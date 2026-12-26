@@ -6,14 +6,13 @@ namespace ApexDrive
     public class TrafficManager : MonoBehaviour
     {
         public ApexCarController player;
-        public HighwayEndlessTrack track;
         public int poolSize = 12;
         public float[] lanes = { -5.8f, -2f, 2f, 5.8f };
 
         public RaceMode activeMode = RaceMode.Endless;
         public int combo = 1;
+        public float comboTimer = 0f;
         public int nearMissCount = 0;
-        public int takedownCount = 0;
         public float score = 0f;
         public int runCash = 0;
 
@@ -30,32 +29,20 @@ namespace ApexDrive
         private GameObject policeCar;
         private Light policeLightR;
         private Light policeLightB;
-        private float policeZ;
-        private float policeLaneX;
         private float policeSpeedMs;
-        private bool policeFlying;
-        private Vector3 policeFlyVel;
 
         public string lastBanner = "";
-        public Color bannerColor = new Color(0.2f, 1f, 0.5f);
+        public Color bannerColor = new Color(0.84f, 1f, 0.26f);
         public float bannerTimer = 0f;
         public bool runFinished = false;
-
-        private float comboTimer = 0f;
-        private float oncomingTick = 0f;
 
         public class TrafficCar
         {
             public GameObject root;
-            public float zPos;
-            public float laneX;
             public float speedMs;
             public float halfLen;
             public bool oncoming;
             public bool passed;
-            public bool flying;
-            public Vector3 flyVel;
-            public Vector3 flySpin;
         }
 
         public readonly List<TrafficCar> pool = new List<TrafficCar>();
@@ -79,18 +66,6 @@ namespace ApexDrive
             {
                 var p = Resources.Load<GameObject>(tp);
                 if (p != null) trafficPrefabs.Add(p);
-            }
-
-            if (player != null)
-            {
-                player.OnLandedAirTime = (airSec) =>
-                {
-                    int bonus = Mathf.RoundToInt(120 + airSec * 160f);
-                    runCash += bonus;
-                    score += bonus * 2f;
-                    ShowBanner("AIR TIME " + airSec.ToString("0.0") + "s!  +$" + bonus, new Color(1f, 0.72f, 0.12f));
-                    player.PlayChime(combo + 2);
-                };
             }
 
             Material tailMat = ModelUtils.MakeEmissiveMaterial(Color.red, new Color(1f, 0.08f, 0.04f) * 3.4f);
@@ -131,7 +106,6 @@ namespace ApexDrive
                 pool.Add(new TrafficCar { root = holder, halfLen = targetLen * 0.5f });
             }
 
-            // Time Attack Checkpoint Gate
             checkpointGate = new GameObject("CheckpointGate");
             checkpointGate.transform.parent = transform;
             Material cpMat = ModelUtils.MakeEmissiveMaterial(new Color(0.84f, 1f, 0.25f), new Color(0.84f, 1f, 0.25f) * 3.8f);
@@ -152,7 +126,6 @@ namespace ApexDrive
             bar.GetComponent<Renderer>().sharedMaterial = cpMat;
             checkpointGate.SetActive(false);
 
-            // Police Car
             policeCar = new GameObject("PolicePursuit");
             policeCar.transform.parent = transform;
             var copPrefab = Resources.Load<GameObject>("Models/cars/police_car");
@@ -199,7 +172,7 @@ namespace ApexDrive
         {
             lastBanner = text;
             bannerColor = col;
-            bannerTimer = 1.65f;
+            bannerTimer = 1.5f;
         }
 
         public void SetEntitiesVisible(bool visible)
@@ -218,7 +191,6 @@ namespace ApexDrive
             combo = 1;
             comboTimer = 0f;
             nearMissCount = 0;
-            takedownCount = 0;
             score = 0f;
             runCash = 0;
             checkpointsCleared = 0;
@@ -230,32 +202,26 @@ namespace ApexDrive
             wasBusted = false;
             wonTimeAttack = false;
             runFinished = false;
-            policeFlying = false;
             lastBanner = "";
             bannerTimer = 0f;
 
             for (int i = 0; i < pool.Count; i++)
             {
                 pool[i].root.SetActive(true);
-                pool[i].flying = false;
-                Respawn(pool[i], 60f + i * 32f);
+                Respawn(pool[i], 55f + i * 32f);
             }
 
             if (checkpointGate != null)
             {
                 checkpointGate.SetActive(mode == RaceMode.TimeAttack);
-                checkpointGate.transform.position = RoadSpline.GetPoint(nextCheckpointZ, 0f, 0f);
-                checkpointGate.transform.rotation = RoadSpline.GetRotation(nextCheckpointZ);
+                checkpointGate.transform.position = new Vector3(0f, 0f, nextCheckpointZ);
             }
 
             if (policeCar != null)
             {
                 policeCar.SetActive(mode == RaceMode.HeatChase);
-                policeZ = -22f;
-                policeLaneX = 2f;
+                policeCar.transform.position = new Vector3(2f, 0f, -22f);
                 policeSpeedMs = 42f;
-                policeCar.transform.position = RoadSpline.GetPoint(policeZ, policeLaneX, 0f);
-                policeCar.transform.rotation = RoadSpline.GetRotation(policeZ);
             }
         }
 
@@ -265,13 +231,11 @@ namespace ApexDrive
             bool isOncoming = (activeMode == RaceMode.TwoWay) && (laneIdx < 2);
             tc.oncoming = isOncoming;
             tc.passed = false;
-            tc.flying = false;
-            tc.laneX = lanes[laneIdx];
-            tc.zPos = (player != null ? player.splineZ : 0f) + zOffset;
             tc.speedMs = isOncoming ? Random.Range(24f, 38f) : Random.Range(18f, 34f);
 
-            tc.root.transform.position = RoadSpline.GetPoint(tc.zPos, tc.laneX, 0f);
-            tc.root.transform.rotation = RoadSpline.GetRotation(tc.zPos) * Quaternion.Euler(0f, isOncoming ? 180f : 0f, 0f);
+            float pz = player != null ? player.transform.position.z : 0f;
+            tc.root.transform.position = new Vector3(lanes[laneIdx], 0f, pz + zOffset);
+            tc.root.transform.rotation = Quaternion.Euler(0f, isOncoming ? 180f : 0f, 0f);
         }
 
         private void Update()
@@ -294,55 +258,21 @@ namespace ApexDrive
             }
 
             float modeMult = activeMode == RaceMode.TwoWay ? 2f : 1f;
-            score += (player.speedKmh * 0.25f * combo * modeMult) * dt;
-            if (player.isDrifting) score += 30f * player.driftBonusMult * dt;
+            score += (player.speedKmh * 0.24f * combo * modeMult) * dt;
+            if (player.isDrifting) score += 26f * player.driftBonusMult * dt;
 
-            // Jump Ramps & Boost Pads (Spline coordinate check!)
-            if (track != null && !player.isAirborne)
-            {
-                for (int i = 0; i < track.features.Count; i++)
-                {
-                    var f = track.features[i];
-                    if (f.triggered) continue;
-                    if (Mathf.Abs(f.zPos - player.splineZ) < 3.8f && Mathf.Abs(f.laneX - player.laneOffsetX) < 2.3f)
-                    {
-                        f.triggered = true;
-                        if (f.isRamp)
-                        {
-                            player.TriggerJump(14.5f);
-                            ShowBanner("STUNT LAUNCH!", new Color(1f, 0.62f, 0.10f));
-                        }
-                        else
-                        {
-                            player.TriggerBoostPad();
-                            runCash += 80;
-                            ShowBanner("NITRO PAD!  +28% NOS", new Color(0.10f, 0.90f, 1f));
-                        }
-                    }
-                }
-            }
-
-            if (activeMode == RaceMode.TwoWay && player.laneOffsetX < -0.5f && player.speedKmh > 130f)
-            {
-                oncomingTick += dt;
-                if (oncomingTick >= 0.75f)
-                {
-                    oncomingTick = 0f;
-                    runCash += 25;
-                    player.nitro = Mathf.Min(100f, player.nitro + 4f);
-                }
-            }
+            Vector3 pPos = player.transform.position;
 
             if (activeMode == RaceMode.TimeAttack)
             {
                 timeLeft -= dt;
-                if (player.splineZ >= nextCheckpointZ)
+                if (pPos.z >= nextCheckpointZ)
                 {
                     checkpointsCleared++;
                     timeLeft += 12f;
                     runCash += 400;
                     player.PlayChime(checkpointsCleared + 2);
-                    ShowBanner("CHECKPOINT " + checkpointsCleared + "/10   +12s  +$400", new Color(0.84f, 1f, 0.25f));
+                    ShowBanner("CHECKPOINT " + checkpointsCleared + "/10  +12s", new Color(0.84f, 1f, 0.25f));
                     if (checkpointsCleared >= 10)
                     {
                         wonTimeAttack = true;
@@ -352,11 +282,7 @@ namespace ApexDrive
                         return;
                     }
                     nextCheckpointZ += 360f;
-                    if (checkpointGate != null)
-                    {
-                        checkpointGate.transform.position = RoadSpline.GetPoint(nextCheckpointZ, 0f, 0f);
-                        checkpointGate.transform.rotation = RoadSpline.GetRotation(nextCheckpointZ);
-                    }
+                    if (checkpointGate != null) checkpointGate.transform.position = new Vector3(0f, 0f, nextCheckpointZ);
                 }
                 else if (timeLeft <= 0f)
                 {
@@ -368,58 +294,25 @@ namespace ApexDrive
             }
 
             if (activeMode == RaceMode.HeatChase && policeCar != null)
-                UpdatePoliceAI(dt);
+                UpdatePoliceAI(dt, pPos);
 
             for (int i = 0; i < pool.Count; i++)
             {
                 TrafficCar tc = pool[i];
-                if (tc.flying)
+                Vector3 tp = tc.root.transform.position;
+                tp.z += (tc.oncoming ? -tc.speedMs : tc.speedMs) * dt;
+                tc.root.transform.position = tp;
+
+                float dz = tp.z - pPos.z;
+                float dx = Mathf.Abs(tp.x - pPos.x);
+
+                if (Mathf.Abs(dz) < (tc.halfLen + 2.0f) && dx < 1.85f)
                 {
-                    tc.flyVel.y -= 28f * dt;
-                    tc.root.transform.position += tc.flyVel * dt;
-                    tc.root.transform.Rotate(tc.flySpin * dt, Space.Self);
-                    if (tc.root.transform.position.y < RoadSpline.GetHeightY(player.splineZ) - 12f)
-                        Respawn(tc, Random.Range(240f, 360f));
-                    continue;
-                }
-
-                tc.zPos += (tc.oncoming ? -tc.speedMs : tc.speedMs) * dt;
-                tc.root.transform.position = RoadSpline.GetPoint(tc.zPos, tc.laneX, 0f);
-                tc.root.transform.rotation = RoadSpline.GetRotation(tc.zPos) * Quaternion.Euler(0f, tc.oncoming ? 180f : 0f, 0f);
-
-                float dz = tc.zPos - player.splineZ;
-                float dx = Mathf.Abs(tc.laneX - player.laneOffsetX);
-                bool clearedOver = player.verticalY > 2.2f;
-
-                if (!clearedOver && Mathf.Abs(dz) < (tc.halfLen + 2.0f) && dx < 1.85f)
-                {
-                    bool canTakedown = player.isShockwave || (player.isBoosting && player.speedKmh > 290f);
-                    if (canTakedown)
-                    {
-                        tc.flying = true;
-                        Vector3 right = player.transform.right;
-                        float sideDir = tc.laneX >= player.laneOffsetX ? 1f : -1f;
-                        tc.flyVel = right * (sideDir * Random.Range(14f, 22f)) + Vector3.up * Random.Range(13f, 19f) + player.transform.forward * ((player.speedKmh / 3.6f) * 0.9f);
-                        tc.flySpin = new Vector3(Random.Range(220f, 420f), Random.Range(260f, 480f), Random.Range(-320f, 320f));
-
-                        takedownCount++;
-                        combo = Mathf.Min(15, combo + 1);
-                        comboTimer = 4.5f;
-                        int tdBonus = Mathf.RoundToInt(300 * modeMult);
-                        runCash += tdBonus;
-                        score += 650f * combo;
-                        player.nitro = Mathf.Min(100f, player.nitro + 16f);
-                        player.TriggerSlowMoHitStop(0.16f);
-                        ShowBanner("TAKEDOWN!  x" + combo + "  +$" + tdBonus, new Color(1f, 0.20f, 0.90f));
-                    }
-                    else
-                    {
-                        float push = player.laneOffsetX >= tc.laneX ? 1f : -1f;
-                        float relKmh = tc.oncoming ? (player.speedKmh + tc.speedMs * 3.6f) : Mathf.Abs(player.speedKmh - tc.speedMs * 3.6f);
-                        player.ApplyImpact(push, relKmh, false);
-                        combo = 1;
-                        Respawn(tc, Random.Range(220f, 340f));
-                    }
+                    float push = pPos.x >= tp.x ? 1f : -1f;
+                    float relKmh = tc.oncoming ? (player.speedKmh + tc.speedMs * 3.6f) : Mathf.Abs(player.speedKmh - tc.speedMs * 3.6f);
+                    player.ApplyImpact(push, relKmh, false);
+                    combo = 1;
+                    Respawn(tc, Random.Range(220f, 340f));
                     continue;
                 }
 
@@ -429,14 +322,14 @@ namespace ApexDrive
                     if (dx < 3.4f && player.speedKmh > 110f)
                     {
                         nearMissCount++;
-                        combo = Mathf.Min(15, combo + 1);
+                        combo = Mathf.Min(12, combo + 1);
                         comboTimer = 4.0f;
-                        int bonus = Mathf.RoundToInt((tc.oncoming ? 120 : 65) * combo * modeMult);
+                        int bonus = Mathf.RoundToInt((tc.oncoming ? 110 : 60) * combo * modeMult);
                         runCash += bonus;
-                        score += 240f * combo;
-                        player.nitro = Mathf.Min(100f, player.nitro + (tc.oncoming ? 16f : 11f));
+                        score += 220f * combo;
+                        player.nitro = Mathf.Min(100f, player.nitro + (tc.oncoming ? 15f : 10f));
                         player.PlayChime(combo);
-                        ShowBanner((tc.oncoming ? "ONCOMING MISS x" : "NEAR MISS x") + combo + "   +$" + bonus, new Color(0.20f, 1f, 0.55f));
+                        ShowBanner((tc.oncoming ? "ONCOMING x" : "NEAR MISS x") + combo + "  +$" + bonus, new Color(0.84f, 1f, 0.25f));
                     }
                 }
 
@@ -445,62 +338,35 @@ namespace ApexDrive
             }
         }
 
-        private void UpdatePoliceAI(float dt)
+        private void UpdatePoliceAI(float dt, Vector3 pPos)
         {
             bool flash = Mathf.FloorToInt(Time.time * 10f) % 2 == 0;
             if (policeLightR != null) policeLightR.enabled = flash;
             if (policeLightB != null) policeLightB.enabled = !flash;
 
-            if (policeFlying)
-            {
-                policeFlyVel.y -= 26f * dt;
-                policeCar.transform.position += policeFlyVel * dt;
-                policeCar.transform.Rotate(new Vector3(320f, 420f, 240f) * dt, Space.Self);
-                if (policeCar.transform.position.y < RoadSpline.GetHeightY(player.splineZ) - 10f)
-                {
-                    policeFlying = false;
-                    policeZ = player.splineZ - 55f;
-                    policeLaneX = player.laneOffsetX;
-                }
-                return;
-            }
-
             heatLevel = Mathf.Clamp(1 + Mathf.FloorToInt(player.distanceMeters / 750f), 1, 5);
-            float targetSpeed = (player.speedKmh / 3.6f) + (policeZ < player.splineZ - 8f ? 15f : 2.5f) + heatLevel * 1.8f;
-            policeSpeedMs = Mathf.Lerp(policeSpeedMs, Mathf.Min(targetSpeed, 102f), dt * 2.5f);
+            Vector3 cp = policeCar.transform.position;
+            float targetSpeed = (player.speedKmh / 3.6f) + (cp.z < pPos.z - 8f ? 15f : 2.5f) + heatLevel * 1.8f;
+            policeSpeedMs = Mathf.Lerp(policeSpeedMs, Mathf.Min(targetSpeed, 100f), dt * 2.5f);
 
-            policeZ += policeSpeedMs * dt;
-            policeLaneX = Mathf.Lerp(policeLaneX, player.laneOffsetX, dt * (2.6f + heatLevel * 0.45f));
-            policeCar.transform.position = RoadSpline.GetPoint(policeZ, policeLaneX, 0f);
-            policeCar.transform.rotation = RoadSpline.GetRotation(policeZ);
+            cp.z += policeSpeedMs * dt;
+            cp.x = Mathf.Lerp(cp.x, pPos.x, dt * (2.6f + heatLevel * 0.45f));
+            policeCar.transform.position = cp;
 
-            float dz = Mathf.Abs(policeZ - player.splineZ);
-            float dx = Mathf.Abs(policeLaneX - player.laneOffsetX);
+            float dz = Mathf.Abs(cp.z - pPos.z);
+            float dx = Mathf.Abs(cp.x - pPos.x);
 
-            if (dz < 4.4f && dx < 2.2f && player.verticalY < 1.8f)
+            if (dz < 4.4f && dx < 2.2f)
             {
-                if (player.isShockwave)
-                {
-                    policeFlying = true;
-                    policeFlyVel = player.transform.right * ((policeLaneX >= player.laneOffsetX ? 1f : -1f) * 18f) + Vector3.up * 16f + player.transform.forward * ((player.speedKmh / 3.6f) * 0.85f);
-                    takedownCount++;
-                    runCash += 500;
-                    score += 1200f;
-                    player.TriggerSlowMoHitStop(0.20f);
-                    ShowBanner("COP TAKEDOWN!   +$500", new Color(1f, 0.25f, 0.25f));
-                    return;
-                }
-                else
-                {
-                    player.ApplyImpact(player.laneOffsetX >= policeLaneX ? 1f : -1f, 65f, true);
-                    policeZ = player.splineZ - 14f;
-                }
+                player.ApplyImpact(pPos.x >= cp.x ? 1f : -1f, 65f, true);
+                cp.z = pPos.z - 14f;
+                policeCar.transform.position = cp;
             }
 
             if (dz < 14f && player.speedKmh < 125f) bustMeter = Mathf.Min(100f, bustMeter + 26f * dt);
             else bustMeter = Mathf.Max(0f, bustMeter - 14f * dt);
 
-            if (player.splineZ - policeZ > 32f && player.speedKmh > 250f) escapeMeter = Mathf.Min(100f, escapeMeter + 20f * dt);
+            if (pPos.z - cp.z > 32f && player.speedKmh > 250f) escapeMeter = Mathf.Min(100f, escapeMeter + 20f * dt);
             else escapeMeter = Mathf.Max(0f, escapeMeter - 8f * dt);
 
             if (escapeMeter >= 100f)
@@ -508,7 +374,8 @@ namespace ApexDrive
                 escapeMeter = 0f;
                 runCash += 900 * heatLevel;
                 ShowBanner("ESCAPED HEAT " + heatLevel + "!  +$" + (900 * heatLevel), new Color(0.2f, 1f, 0.55f));
-                policeZ = player.splineZ - 65f;
+                cp.z = pPos.z - 65f;
+                policeCar.transform.position = cp;
             }
 
             if (bustMeter >= 100f)
@@ -521,7 +388,7 @@ namespace ApexDrive
 
         public void SaveRunRewards()
         {
-            int distCash = Mathf.FloorToInt(player.distanceMeters * 0.40f);
+            int distCash = Mathf.FloorToInt(player.distanceMeters * 0.35f);
             runCash += distCash;
             SaveSystem.Cash += runCash;
             SaveSystem.SetBest(activeMode, Mathf.FloorToInt(score));
