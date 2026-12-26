@@ -20,22 +20,19 @@ jobs:
           unity-version: 6000.0.58f2
           build-targets: Android
           allow-security-alert: true
+          cache-installation: true
 
       - name: Activate Unity Personal License
         uses: RageAgainstThePixel/activate-unity-license@v3
         with:
-          license: 'personal'
+          license: 'Personal'
           username: ${{ secrets.UNITY_USERNAME }}
           password: ${{ secrets.UNITY_PASSWORD }}
 
       - name: Build Android APK
         run: |
-          "${{ steps.unity-setup.outputs.editor-path }}" \
-            -batchmode -nographics -quit \
-            -projectPath . \
-            -buildTarget Android \
-            -executeMethod ApexAndroidBuilder.BuildAndroid \
-            -logFile -
+          echo "Using Unity Editor: $UNITY_EDITOR_PATH"
+          "$UNITY_EDITOR_PATH"             -batchmode -nographics -quit             -projectPath .             -buildTarget Android             -executeMethod ApexAndroidBuilder.BuildAndroid             -logFile -
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4

@@ -16,8 +16,16 @@ namespace ApexDrive
         {
             sunsetExr = Resources.Load<Texture2D>("Sky/venice_sunset_2k");
             sunriseExr = Resources.Load<Texture2D>("Sky/spruit_sunrise_2k");
-            Shader s = Shader.Find("Skybox/Panoramic");
-            if (s != null) skyMat = new Material(s);
+            Material template = Resources.Load<Material>("Materials/SkyPanoramic");
+            if (template != null)
+            {
+                skyMat = new Material(template);
+            }
+            else
+            {
+                Shader s = Shader.Find("Skybox/Panoramic");
+                if (s != null) skyMat = new Material(s);
+            }
         }
 
         public void ApplySky(int index)

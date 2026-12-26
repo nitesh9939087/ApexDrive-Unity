@@ -54,7 +54,7 @@ namespace ApexDrive
             isLoading = true;
             try
             {
-                string fullPath = Path.Combine(Application.streamingAssetsPath, "Models", relativePath);
+                string fullPath = Path.Combine(Application.streamingAssetsPath, "Models", relativePath).Replace("\\", "/");
                 string uri = fullPath.Contains("://") ? fullPath : "file://" + fullPath;
 
                 var gltf = new GltfImport();
@@ -101,7 +101,6 @@ namespace ApexDrive
             Bounds b = renderers[0].bounds;
             for (int i = 1; i < renderers.Length; i++) b.Encapsulate(renderers[i].bounds);
 
-            // Auto-rotate 90 deg if car faces sideways
             if (b.size.x > b.size.z * 1.15f)
             {
                 root.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
@@ -113,7 +112,6 @@ namespace ApexDrive
             float scale = targetLength / maxLen;
             root.transform.localScale = Vector3.one * scale;
 
-            // Recompute bounds and sit flush on wheel contact plane
             b = renderers[0].bounds;
             for (int i = 1; i < renderers.Length; i++) b.Encapsulate(renderers[i].bounds);
 
