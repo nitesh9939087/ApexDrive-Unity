@@ -15,15 +15,15 @@ namespace ApexDrive
 
         private void Start()
         {
-            Application.targetFrameRate = 60;
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = 120; // High-refresh-rate native Android support!
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             Screen.orientation = ScreenOrientation.LandscapeLeft;
 
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogDensity = 0.0020f;
+            RenderSettings.fogDensity = 0.0018f;
 
-            // Sun Light
             Light sun = FindAnyObjectByType<Light>();
             if (sun == null)
             {
@@ -34,36 +34,33 @@ namespace ApexDrive
             sun.shadows = LightShadows.Soft;
             sun.shadowStrength = 0.72f;
 
-            // URP Post-Processing (Bloom + ACES Tonemapping + ChromaticAberration + MotionBlur)
             var volObj = new GameObject("GlobalPostFX");
             var vol = volObj.AddComponent<Volume>();
             vol.isGlobal = true;
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
 
             var bloom = profile.Add<Bloom>(true);
-            bloom.threshold.Override(0.88f);
-            bloom.intensity.Override(0.82f);
-            bloom.scatter.Override(0.68f);
+            bloom.threshold.Override(0.86f);
+            bloom.intensity.Override(0.88f);
+            bloom.scatter.Override(0.70f);
 
             var tone = profile.Add<Tonemapping>(true);
             tone.mode.Override(TonemappingMode.ACES);
 
             var colorAdj = profile.Add<ColorAdjustments>(true);
-            colorAdj.contrast.Override(12f);
-            colorAdj.saturation.Override(16f);
+            colorAdj.contrast.Override(14f);
+            colorAdj.saturation.Override(18f);
 
             var chrom = profile.Add<ChromaticAberration>(true);
             chrom.intensity.Override(0f);
 
             var mblur = profile.Add<MotionBlur>(true);
             mblur.intensity.Override(0f);
-
             vol.profile = profile;
 
-            // PBR Asphalt Road Material
             Material roadMat = CreateRoadMaterial();
 
-            // Build Player Car Rig
+            // Player Car Rig
             var playerObj = new GameObject("PlayerCar");
             var car = playerObj.AddComponent<ApexCarController>();
             var loader = playerObj.AddComponent<CarVisualLoader>();
@@ -77,27 +74,23 @@ namespace ApexDrive
             modelContainer.transform.SetParent(visualRig.transform, false);
             loader.modelContainer = modelContainer.transform;
 
-            // Underglow Neon Light
             var ugObj = new GameObject("UnderglowLight");
             ugObj.transform.SetParent(visualRig.transform, false);
             ugObj.transform.localPosition = new Vector3(0f, 0.35f, 0f);
             var ug = ugObj.AddComponent<Light>();
             ug.type = LightType.Point;
-            ug.range = 7.5f;
-            ug.intensity = 3.2f;
+            ug.range = 8.0f;
+            ug.intensity = 3.5f;
             loader.underglowLight = ug;
 
-            // Night Headlights
             car.headLightL = CreateHeadlight(visualRig.transform, new Vector3(-0.72f, 0.65f, 2.0f));
             car.headLightR = CreateHeadlight(visualRig.transform, new Vector3(0.72f, 0.65f, 2.0f));
 
-            // Dual 3D Glowing Exhaust Flame Cones
             Material flameMat = ModelUtils.MakeEmissiveMaterial(new Color(0.1f, 0.88f, 1f), new Color(0.1f, 0.88f, 1f) * 6f);
             car.exhaustFlameMat = flameMat;
             car.exhaustConeL = CreateExhaustCone(visualRig.transform, new Vector3(-0.55f, 0.36f, -2.35f), flameMat);
             car.exhaustConeR = CreateExhaustCone(visualRig.transform, new Vector3(0.55f, 0.36f, -2.35f), flameMat);
 
-            // Fallback Visual (only shown if GLB missing)
             var fallback = new GameObject("FallbackVisual");
             fallback.transform.SetParent(visualRig.transform, false);
             var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -108,7 +101,6 @@ namespace ApexDrive
             body.GetComponent<Renderer>().sharedMaterial = ModelUtils.MakeLitMaterial(new Color(1f, 0.24f, 0.12f), 0.72f, 0.92f);
             loader.fallbackVisualRoot = fallback;
 
-            // Rear Taillight Glow Bar
             var tailBar = GameObject.CreatePrimitive(PrimitiveType.Cube);
             Destroy(tailBar.GetComponent<Collider>());
             tailBar.transform.SetParent(visualRig.transform, false);
@@ -118,19 +110,18 @@ namespace ApexDrive
             tailBar.GetComponent<Renderer>().sharedMaterial = tailMat;
             car.tailLightMat = tailMat;
 
-            // Particles & Skid Trails
             car.driftSmokeL = CreateParticle(visualRig.transform, "SmokeL", new Vector3(-0.85f, 0.18f, -1.65f), new Color(0.88f, 0.88f, 0.92f, 0.45f), 0.65f, 22f);
             car.driftSmokeR = CreateParticle(visualRig.transform, "SmokeR", new Vector3(0.85f, 0.18f, -1.65f), new Color(0.88f, 0.88f, 0.92f, 0.45f), 0.65f, 22f);
             car.nitroFlameL = CreateParticle(visualRig.transform, "FlameL", new Vector3(-0.55f, 0.34f, -2.28f), new Color(0.12f, 0.85f, 1f, 0.9f), 0.36f, 45f);
             car.nitroFlameR = CreateParticle(visualRig.transform, "FlameR", new Vector3(0.55f, 0.34f, -2.28f), new Color(0.12f, 0.85f, 1f, 0.9f), 0.36f, 45f);
-            car.shockBurst = CreateBurstParticle(visualRig.transform, "ShockBurst", new Color(0.95f, 0.18f, 1f), 42);
-            car.crashSparks = CreateBurstParticle(visualRig.transform, "CrashSparks", new Color(1f, 0.68f, 0.12f), 38);
+            car.shockBurst  = CreateBurstParticle(visualRig.transform, "ShockBurst", new Color(0.95f, 0.18f, 1f), 44);
+            car.crashSparks = CreateBurstParticle(visualRig.transform, "CrashSparks", new Color(1f, 0.68f, 0.12f), 42);
             car.speedStreaks = CreateSpeedStreaks(playerObj.transform);
 
             car.skidTrailL = CreateSkidTrail(visualRig.transform, new Vector3(-0.85f, 0.05f, -1.55f));
             car.skidTrailR = CreateSkidTrail(visualRig.transform, new Vector3(0.85f, 0.05f, -1.55f));
 
-            // Endless Highway Track
+            // Curved & Rolling Coastal Spline Highway
             var trackObj = new GameObject("EndlessHighway");
             var track = trackObj.AddComponent<HighwayEndlessTrack>();
             track.player = playerObj.transform;
@@ -166,11 +157,19 @@ namespace ApexDrive
             sky.playerCar = car;
             sky.ApplySky(SaveSystem.SelectedSky);
 
-            // Load saved car & enter Garage turntable
+            // Live 3D Weather & Wet Mirror Asphalt System
+            var wthObj = new GameObject("WeatherSystem");
+            var weather = wthObj.AddComponent<WeatherSystem>();
+            weather.player = playerObj.transform;
+            weather.roadMaterial = roadMat;
+            weather.sunLight = sun;
+            weather.skyManager = sky;
+            weather.InitWeather();
+
             loader.LoadCarByIndex(SaveSystem.SelectedCar);
             car.EnterGaragePose();
 
-            // Pro Mobile HUD
+            // Pro uGUI Canvas HUD
             var hudObj = new GameObject("MobileHUD");
             var hud = hudObj.AddComponent<MobileHUDController>();
             hud.car = car;
@@ -179,6 +178,7 @@ namespace ApexDrive
             hud.track = track;
             hud.camRig = camRig;
             hud.sky = sky;
+            hud.weather = weather;
         }
 
         private Transform CreateExhaustCone(Transform parent, Vector3 localPos, Material mat)
@@ -203,13 +203,11 @@ namespace ApexDrive
             if (diff != null)
             {
                 mat.SetTexture("_BaseMap", diff);
-                mat.SetTextureScale("_BaseMap", new Vector2(2f, 6f));
                 mat.color = Color.white;
             }
             if (norm != null)
             {
                 mat.SetTexture("_BumpMap", norm);
-                mat.SetTextureScale("_BumpMap", new Vector2(2f, 6f));
                 mat.EnableKeyword("_NORMALMAP");
             }
             return mat;
@@ -223,9 +221,9 @@ namespace ApexDrive
             go.transform.localRotation = Quaternion.Euler(8f, 0f, 0f);
             var l = go.AddComponent<Light>();
             l.type = LightType.Spot;
-            l.range = 60f;
-            l.spotAngle = 62f;
-            l.intensity = 9f;
+            l.range = 65f;
+            l.spotAngle = 64f;
+            l.intensity = 10f;
             l.color = new Color(1f, 0.96f, 0.86f);
             l.enabled = false;
             return l;

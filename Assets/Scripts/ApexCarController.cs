@@ -18,22 +18,23 @@ namespace ApexDrive
         public Light headLightL;
         public Light headLightR;
 
-        // 3D Exhaust Flame Cones + Speed Lines
         public Transform exhaustConeL;
         public Transform exhaustConeR;
         public Material exhaustFlameMat;
         public ParticleSystem speedStreaks;
 
-        // Performance specs
         public float topSpeedKmh = 285f;
         public float nitroTopSpeedKmh = 355f;
-        public float shockTopSpeedKmh = 410f;
-        public float accelKmhPerSec = 84f;
-        public float laneChangeSpeed = 15.0f;
+        public float shockTopSpeedKmh = 415f;
+        public float accelKmhPerSec = 86f;
+        public float laneChangeSpeed = 15.5f;
         public float driftBonusMult = 1.0f;
-        public float roadHalfWidth = 6.7f;
+        public float roadHalfWidth = 6.8f;
 
-        // Runtime state
+        // Spline coordinates (laneOffsetX relative to curved road center, splineZ forward!)
+        public float laneOffsetX = 0f;
+        public float splineZ = 0f;
+
         public float speedKmh = 0f;
         public float maxSpeedReached = 0f;
         public float distanceMeters = 0f;
@@ -44,7 +45,6 @@ namespace ApexDrive
         public float hp = 100f;
         public float maxHp = 100f;
 
-        // Airborne & Stunt state
         public float verticalY = 0f;
         public float verticalVel = 0f;
         public float airTime = 0f;
@@ -62,7 +62,6 @@ namespace ApexDrive
         public float VisualYaw => currentYaw;
         public float VisualRoll => currentRoll;
 
-        // Touch / Keyboard inputs
         [HideInInspector] public float inputSteer;
         [HideInInspector] public bool inputBrake;
         [HideInInspector] public bool inputDrift;
@@ -102,7 +101,7 @@ namespace ApexDrive
 
             topSpeedKmh = spec.top + (eng - 1) * 14f;
             accelKmhPerSec = spec.acc + (trb - 1) * 9f;
-            laneChangeSpeed = 13.8f * spec.handling;
+            laneChangeSpeed = 14.0f * spec.handling;
             driftBonusMult = spec.drift;
             nitroTopSpeedKmh = topSpeedKmh + 62f + (nos - 1) * 10f;
             shockTopSpeedKmh = spec.shock + (eng - 1) * 12f + (nos - 1) * 8f;
@@ -111,8 +110,6 @@ namespace ApexDrive
         private void SetupAudioLayers()
         {
             int sr = 22050;
-
-            // Rich multi-harmonic V8/V12 engine growl
             AudioClip engClip = AudioClip.Create("EngineV8", sr * 2, 1, sr, false);
             float[] engData = new float[sr * 2];
             for (int i = 0; i < engData.Length; i++)
@@ -122,26 +119,20 @@ namespace ApexDrive
                 float s = Mathf.Sin(2f * Mathf.PI * f * t) * 0.40f
                         + Mathf.Sin(2f * Mathf.PI * f * 2f * t) * 0.28f
                         + Mathf.Sin(2f * Mathf.PI * f * 3f * t) * 0.16f
-                        + Mathf.Sin(2f * Mathf.PI * f * 4.5f * t) * 0.08f
                         + Mathf.Sin(2f * Mathf.PI * f * 0.5f * t) * 0.18f;
                 engData[i] = Mathf.Clamp(s, -0.95f, 0.95f);
             }
             engClip.SetData(engData, 0);
-
             engineAudio = gameObject.AddComponent<AudioSource>();
             engineAudio.clip = engClip;
             engineAudio.loop = true;
             engineAudio.volume = 0.22f;
             engineAudio.Play();
 
-            // High-pitched turbo whine
             AudioClip trbClip = AudioClip.Create("TurboWhine", sr, 1, sr, false);
             float[] trbData = new float[sr];
             for (int i = 0; i < trbData.Length; i++)
-            {
-                float t = i / (float)sr;
-                trbData[i] = Mathf.Sin(2f * Mathf.PI * 520f * t) * 0.35f + Mathf.Sin(2f * Mathf.PI * 1040f * t) * 0.15f;
-            }
+                trbData[i] = Mathf.Sin(2f * Mathf.PI * 520f * (i / (float)sr)) * 0.35f;
             trbClip.SetData(trbData, 0);
             turboAudio = gameObject.AddComponent<AudioSource>();
             turboAudio.clip = trbClip;
@@ -149,14 +140,10 @@ namespace ApexDrive
             turboAudio.volume = 0f;
             turboAudio.Play();
 
-            // Tire screech
             AudioClip scrClip = AudioClip.Create("DriftScreech", sr, 1, sr, false);
             float[] scrData = new float[sr];
             for (int i = 0; i < scrData.Length; i++)
-            {
-                float t = i / (float)sr;
-                scrData[i] = (Random.Range(-1f, 1f) * 0.45f) + Mathf.Sin(2f * Mathf.PI * 980f * t) * 0.25f;
-            }
+                scrData[i] = (Random.Range(-1f, 1f) * 0.45f) + Mathf.Sin(2f * Mathf.PI * 980f * (i / (float)sr)) * 0.25f;
             scrClip.SetData(scrData, 0);
             driftAudio = gameObject.AddComponent<AudioSource>();
             driftAudio.clip = scrClip;
@@ -164,14 +151,10 @@ namespace ApexDrive
             driftAudio.volume = 0f;
             driftAudio.Play();
 
-            // Jet Nitro roar
             AudioClip nitClip = AudioClip.Create("NitroRoar", sr, 1, sr, false);
             float[] nitData = new float[sr];
             for (int i = 0; i < nitData.Length; i++)
-            {
-                float t = i / (float)sr;
-                nitData[i] = Random.Range(-0.55f, 0.55f) + Mathf.Sin(2f * Mathf.PI * 140f * t) * 0.45f;
-            }
+                nitData[i] = Random.Range(-0.55f, 0.55f) + Mathf.Sin(2f * Mathf.PI * 140f * (i / (float)sr)) * 0.45f;
             nitClip.SetData(nitData, 0);
             nitroAudio = gameObject.AddComponent<AudioSource>();
             nitroAudio.clip = nitClip;
@@ -179,18 +162,15 @@ namespace ApexDrive
             nitroAudio.volume = 0f;
             nitroAudio.Play();
 
-            // Heavy Takedown / Crash Boom
             crashClip = AudioClip.Create("CrashBoom", sr / 2, 1, sr, false);
             float[] cData = new float[sr / 2];
             for (int i = 0; i < cData.Length; i++)
             {
                 float env = Mathf.Pow(1f - (float)i / cData.Length, 2.0f);
-                float t = i / (float)sr;
-                cData[i] = (Random.Range(-1f, 1f) * 0.7f + Mathf.Sin(2f * Mathf.PI * 55f * t) * 0.5f) * env;
+                cData[i] = (Random.Range(-1f, 1f) * 0.7f + Mathf.Sin(2f * Mathf.PI * 55f * (i / (float)sr)) * 0.5f) * env;
             }
             crashClip.SetData(cData, 0);
 
-            // Crisp reward chime
             chimeClip = AudioClip.Create("Chime", sr / 4, 1, sr, false);
             float[] chData = new float[sr / 4];
             for (int i = 0; i < chData.Length; i++)
@@ -201,14 +181,12 @@ namespace ApexDrive
             }
             chimeClip.SetData(chData, 0);
 
-            // Whoosh jump sound
             jumpClip = AudioClip.Create("JumpWhoosh", sr / 3, 1, sr, false);
             float[] jData = new float[sr / 3];
             for (int i = 0; i < jData.Length; i++)
             {
                 float p = (float)i / jData.Length;
-                float freq = Mathf.Lerp(180f, 680f, p);
-                jData[i] = Mathf.Sin(2f * Mathf.PI * freq * (i / (float)sr)) * (1f - p) * 0.45f;
+                jData[i] = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(180f, 680f, p) * (i / (float)sr)) * (1f - p) * 0.45f;
             }
             jumpClip.SetData(jData, 0);
 
@@ -223,12 +201,12 @@ namespace ApexDrive
             sfxAudio.PlayOneShot(chimeClip, 0.55f);
         }
 
-        public void TriggerJump(float upVelocity = 13.5f)
+        public void TriggerJump(float upVelocity = 14.2f)
         {
             if (isAirborne) return;
             verticalVel = upVelocity;
             airTime = 0f;
-            speedKmh = Mathf.Min(shockTopSpeedKmh + 25f, speedKmh + 24f);
+            speedKmh = Mathf.Min(shockTopSpeedKmh + 25f, speedKmh + 26f);
             nitro = Mathf.Min(100f, nitro + 18f);
             if (sfxAudio != null && jumpClip != null)
             {
@@ -241,22 +219,25 @@ namespace ApexDrive
         {
             boostPadTimer = 1.6f;
             nitro = Mathf.Min(100f, nitro + 28f);
-            speedKmh = Mathf.Min(shockTopSpeedKmh + 20f, speedKmh + 42f);
+            speedKmh = Mathf.Min(shockTopSpeedKmh + 20f, speedKmh + 44f);
             if (shockBurst != null) shockBurst.Play();
             PlayChime(4);
         }
 
-        public void TriggerSlowMoHitStop(float duration = 0.18f)
+        public void TriggerSlowMoHitStop(float duration = 0.16f)
         {
             slowMoTimer = Mathf.Max(slowMoTimer, duration);
             Time.timeScale = 0.28f;
-            crashShake = Mathf.Max(crashShake, 0.65f);
+            crashShake = Mathf.Max(crashShake, 0.70f);
             if (crashSparks != null) crashSparks.Play();
             if (sfxAudio != null && crashClip != null)
             {
                 sfxAudio.pitch = 0.85f;
                 sfxAudio.PlayOneShot(crashClip, 0.85f);
             }
+            #if UNITY_ANDROID && !UNITY_EDITOR
+            Handheld.Vibrate();
+            #endif
         }
 
         public void SetNightHeadlights(bool on)
@@ -278,7 +259,7 @@ namespace ApexDrive
             float dmg = isCop ? 10f : Mathf.Clamp(impactKmh * 0.24f, 10f, 34f);
             hp = Mathf.Max(0f, hp - dmg);
             speedKmh = Mathf.Max(55f, speedKmh * (isCop ? 0.86f : 0.64f));
-            lateralVel += pushX * 8f;
+            lateralVel += pushX * 8.5f;
             crashShake = 0.85f;
 
             if (crashSparks != null) crashSparks.Play();
@@ -287,6 +268,9 @@ namespace ApexDrive
                 sfxAudio.pitch = Random.Range(0.92f, 1.08f);
                 sfxAudio.PlayOneShot(crashClip, 0.72f);
             }
+            #if UNITY_ANDROID && !UNITY_EDITOR
+            Handheld.Vibrate();
+            #endif
 
             if (hp <= 0f)
             {
@@ -297,7 +281,6 @@ namespace ApexDrive
 
         private void Update()
         {
-            // Smoothly recover from Takedown Slow-Mo Hit-Stop using unscaledDeltaTime
             if (slowMoTimer > 0f)
             {
                 slowMoTimer -= Time.unscaledDeltaTime;
@@ -317,24 +300,22 @@ namespace ApexDrive
                 if (turboAudio != null) turboAudio.volume = 0f;
                 if (driftAudio != null) driftAudio.volume = 0f;
                 if (nitroAudio != null) nitroAudio.volume = 0f;
-                UpdateExhaustCones(false, false, dt);
+                UpdateExhaustCones(false, false);
                 return;
             }
 
             if (isCrashed)
             {
                 speedKmh = Mathf.MoveTowards(speedKmh, 0f, 110f * dt);
-                transform.position += Vector3.forward * (speedKmh / 3.6f) * dt;
+                splineZ += (speedKmh / 3.6f) * dt;
+                transform.position = RoadSpline.GetPoint(splineZ, laneOffsetX, verticalY);
+                transform.rotation = RoadSpline.GetRotation(splineZ);
                 crashShake = Mathf.MoveTowards(crashShake, 0f, dt * 1.5f);
                 if (engineAudio != null) engineAudio.volume = Mathf.Lerp(engineAudio.volume, 0f, dt * 4f);
-                if (turboAudio != null) turboAudio.volume = 0f;
-                if (driftAudio != null) driftAudio.volume = 0f;
-                if (nitroAudio != null) nitroAudio.volume = 0f;
-                UpdateExhaustCones(false, false, dt);
+                UpdateExhaustCones(false, false);
                 return;
             }
 
-            // Combine keyboard + touch + tilt
             float steer = inputSteer;
             if (Mathf.Abs(steer) < 0.01f)
             {
@@ -349,8 +330,6 @@ namespace ApexDrive
             bool wantNitro = inputNitro || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.N);
 
             if (boostPadTimer > 0f) boostPadTimer -= dt;
-
-            // Shockwave Nitro activation at 100% (brake cancels it!)
             if (braking && shockTime > 0f) shockTime = 0f;
 
             if (wantNitro && shockTime <= 0f && nitro >= 99.5f)
@@ -375,13 +354,12 @@ namespace ApexDrive
             else
             {
                 isBoosting = false;
-                float recharge = (drifting && Mathf.Abs(steer) > 0.1f) ? (18f * driftBonusMult) : 4.2f;
+                float recharge = (drifting && Mathf.Abs(steer) > 0.1f) ? (19f * driftBonusMult) : 4.5f;
                 nitro = Mathf.Min(100f, nitro + recharge * dt);
             }
 
             isDrifting = drifting && Mathf.Abs(steer) > 0.08f;
 
-            // Speed & acceleration
             float maxTarget = isShockwave ? shockTopSpeedKmh : (isBoosting ? nitroTopSpeedKmh : topSpeedKmh);
             if (braking)
                 speedKmh = Mathf.MoveTowards(speedKmh, 45f, 195f * dt);
@@ -395,22 +373,23 @@ namespace ApexDrive
 
             if (speedKmh > maxSpeedReached) maxSpeedReached = speedKmh;
 
-            // Lateral steering & guardrail bounce
-            float steerSpeed = laneChangeSpeed * (isDrifting ? 1.24f : 1.0f) * (isAirborne ? 0.52f : 1.0f);
-            lateralVel = Mathf.Lerp(lateralVel, steer * steerSpeed, dt * (isDrifting ? 5.5f : 11.5f));
+            // Centrifugal force on curved highway bends (feels like real cornering!)
+            float curvePush = -RoadSpline.GetCurvature(splineZ) * (speedKmh * 0.14f);
+            float steerSpeed = laneChangeSpeed * (isDrifting ? 1.26f : 1.0f) * (isAirborne ? 0.52f : 1.0f);
+            lateralVel = Mathf.Lerp(lateralVel, steer * steerSpeed + curvePush, dt * (isDrifting ? 5.5f : 11.5f));
 
-            // Airborne Vertical Physics
+            // Airborne Jump & Landing Physics
             if (isAirborne || verticalVel > 0f)
             {
                 airTime += dt;
-                verticalVel -= 28f * dt; // punchy arcade gravity
+                verticalVel -= 28f * dt;
                 verticalY += verticalVel * dt;
                 if (verticalY <= 0f)
                 {
                     verticalY = 0f;
                     verticalVel = 0f;
-                    suspensionVel = -4.2f; // heavy landing compression!
-                    landingPunch = Mathf.Clamp(airTime * 0.45f, 0.2f, 0.65f);
+                    suspensionVel = -4.5f;
+                    landingPunch = Mathf.Clamp(airTime * 0.45f, 0.22f, 0.65f);
                     crashShake = Mathf.Max(crashShake, landingPunch);
                     if (crashSparks != null) crashSparks.Play();
                     if (airTime > 0.45f) OnLandedAirTime?.Invoke(airTime);
@@ -419,7 +398,6 @@ namespace ApexDrive
             }
             else
             {
-                // Subtle road suspension spring
                 float springForce = -suspensionOffset * 65f - suspensionVel * 9.5f;
                 suspensionVel += springForce * dt;
                 suspensionOffset += suspensionVel * dt;
@@ -428,15 +406,12 @@ namespace ApexDrive
 
             float forwardStep = (speedKmh / 3.6f) * dt;
             distanceMeters += forwardStep;
+            splineZ += forwardStep;
+            laneOffsetX += lateralVel * dt;
 
-            Vector3 pos = transform.position;
-            pos.x += lateralVel * dt;
-            pos.y = verticalY;
-            pos.z += forwardStep;
-
-            if (Mathf.Abs(pos.x) > roadHalfWidth)
+            if (Mathf.Abs(laneOffsetX) > roadHalfWidth)
             {
-                pos.x = Mathf.Sign(pos.x) * roadHalfWidth;
+                laneOffsetX = Mathf.Sign(laneOffsetX) * roadHalfWidth;
                 lateralVel *= -0.30f;
                 if (speedKmh > 120f)
                 {
@@ -444,9 +419,11 @@ namespace ApexDrive
                     if (crashSparks != null) crashSparks.Play();
                 }
             }
-            transform.position = pos;
 
-            // Visual car body yaw, roll, squat/dive & airborne pitch
+            // Place car on the 3D Curved & Rolling Coastal Highway Spline!
+            transform.position = RoadSpline.GetPoint(splineZ, laneOffsetX, verticalY);
+            transform.rotation = RoadSpline.GetRotation(splineZ);
+
             float targetYaw = steer * (isDrifting ? 25f : 9.5f);
             float targetRoll = -steer * (isDrifting ? 8.5f : 3.8f);
             float targetPitch = isAirborne
@@ -465,12 +442,9 @@ namespace ApexDrive
 
             if (visualLoader != null) visualLoader.SpinWheels(speedKmh, dt);
 
-            // Gear & RPM
             gear = Mathf.Clamp(1 + Mathf.FloorToInt(speedKmh / 54f), 1, 6);
-            float gMin = (gear - 1) * 54f;
-            rpmNorm = Mathf.Clamp01((speedKmh - gMin) / 60f);
+            rpmNorm = Mathf.Clamp01((speedKmh - (gear - 1) * 54f) / 60f);
 
-            // Audio layers
             if (engineAudio != null)
             {
                 engineAudio.pitch = Mathf.Lerp(engineAudio.pitch, 0.78f + rpmNorm * 1.45f + (isShockwave ? 0.35f : 0f), dt * 9f);
@@ -478,19 +452,16 @@ namespace ApexDrive
             }
             if (turboAudio != null)
             {
-                float tTarget = isBoosting ? 0.14f : Mathf.Clamp01((speedKmh - 160f) / 200f) * 0.07f;
-                turboAudio.volume = Mathf.Lerp(turboAudio.volume, tTarget, dt * 6f);
+                turboAudio.volume = Mathf.Lerp(turboAudio.volume, isBoosting ? 0.14f : Mathf.Clamp01((speedKmh - 160f) / 200f) * 0.07f, dt * 6f);
                 turboAudio.pitch = 0.85f + (speedKmh / 350f) * 1.15f;
             }
-            if (driftAudio != null)
-                driftAudio.volume = Mathf.Lerp(driftAudio.volume, isDrifting ? 0.20f : 0f, dt * 8f);
+            if (driftAudio != null) driftAudio.volume = Mathf.Lerp(driftAudio.volume, isDrifting ? 0.20f : 0f, dt * 8f);
             if (nitroAudio != null)
             {
                 nitroAudio.volume = Mathf.Lerp(nitroAudio.volume, isBoosting ? (isShockwave ? 0.38f : 0.24f) : 0f, dt * 8f);
                 nitroAudio.pitch = isShockwave ? 1.45f : 1.05f;
             }
 
-            // Taillight glow flare
             if (tailLightMat != null)
             {
                 Color em = braking ? new Color(1f, 0.05f, 0.02f) * 6.5f
@@ -499,32 +470,29 @@ namespace ApexDrive
                 tailLightMat.SetColor("_EmissionColor", em);
             }
 
-            // Dynamic Underglow color during Shockwave
             if (visualLoader != null && visualLoader.underglowLight != null)
             {
                 if (isShockwave)
                 {
                     visualLoader.underglowLight.color = new Color(0.95f, 0.15f, 1f);
-                    visualLoader.underglowLight.intensity = 6.0f + Mathf.Sin(Time.time * 28f) * 1.5f;
+                    visualLoader.underglowLight.intensity = 6.2f + Mathf.Sin(Time.time * 28f) * 1.5f;
                 }
                 else
                 {
                     int pIdx = SaveSystem.SelectedPaint;
                     visualLoader.underglowLight.color = pIdx > 0 ? ModelUtils.PaintColors[pIdx % ModelUtils.PaintColors.Length] : visualLoader.CurrentSpec.color;
-                    visualLoader.underglowLight.intensity = isBoosting ? 4.8f : 2.8f;
+                    visualLoader.underglowLight.intensity = isBoosting ? 4.8f : 3.0f;
                 }
             }
 
             SetEffects(isDrifting, isBoosting);
-            UpdateExhaustCones(isBoosting, isShockwave, dt);
+            UpdateExhaustCones(isBoosting, isShockwave);
 
-            if (speedStreaks != null)
-                SetParticleEmit(speedStreaks, speedKmh > 210f || isBoosting);
-
+            if (speedStreaks != null) SetParticleEmit(speedStreaks, speedKmh > 210f || isBoosting);
             crashShake = Mathf.MoveTowards(crashShake, 0f, dt * 1.9f);
         }
 
-        private void UpdateExhaustCones(bool boost, bool shock, float dt)
+        private void UpdateExhaustCones(bool boost, bool shock)
         {
             if (exhaustConeL == null || exhaustConeR == null) return;
             bool show = boost || shock;
@@ -533,9 +501,7 @@ namespace ApexDrive
             if (!show) return;
 
             float pulse = 1f + Mathf.Sin(Time.time * 52f) * 0.22f;
-            float len = (shock ? 2.4f : 1.35f) * pulse;
-            float wid = (shock ? 0.42f : 0.24f) * pulse;
-            Vector3 sc = new Vector3(wid, len, wid);
+            Vector3 sc = new Vector3((shock ? 0.42f : 0.24f) * pulse, (shock ? 2.4f : 1.35f) * pulse, (shock ? 0.42f : 0.24f) * pulse);
             exhaustConeL.localScale = sc;
             exhaustConeR.localScale = sc;
 
@@ -570,7 +536,10 @@ namespace ApexDrive
             ApplySpecAndUpgrades(spec);
             Time.timeScale = 1f;
             slowMoTimer = 0f;
-            transform.position = Vector3.zero;
+            laneOffsetX = 0f;
+            splineZ = 0f;
+            transform.position = RoadSpline.GetPoint(0f, 0f, 0f);
+            transform.rotation = RoadSpline.GetRotation(0f);
             lateralVel = 0f;
             verticalY = 0f;
             verticalVel = 0f;
@@ -583,7 +552,7 @@ namespace ApexDrive
             speedKmh = 95f;
             maxSpeedReached = 95f;
             distanceMeters = 0f;
-            nitro = 60f;
+            nitro = 65f;
             shockTime = 0f;
             boostPadTimer = 0f;
             hp = maxHp;
@@ -606,16 +575,19 @@ namespace ApexDrive
             isPaused = false;
             isCrashed = false;
             speedKmh = 0f;
+            laneOffsetX = 0f;
+            splineZ = 0f;
             verticalY = 0f;
             verticalVel = 0f;
-            transform.position = Vector3.zero;
+            transform.position = RoadSpline.GetPoint(0f, 0f, 0f);
+            transform.rotation = Quaternion.identity;
             if (visualRig != null)
             {
                 visualRig.localRotation = Quaternion.identity;
                 visualRig.localPosition = Vector3.zero;
             }
             SetEffects(false, false);
-            UpdateExhaustCones(false, false, 0f);
+            UpdateExhaustCones(false, false);
         }
     }
 }

@@ -1,4 +1,6 @@
 using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 namespace ApexDrive
 {
@@ -10,501 +12,552 @@ namespace ApexDrive
         public HighwayEndlessTrack track;
         public ChaseCameraRig camRig;
         public SkyManager sky;
+        public WeatherSystem weather;
 
-        private Texture2D texDarkGlass;
-        private Texture2D texDeepPanel;
-        private Texture2D texCyan;
-        private Texture2D texMagenta;
-        private Texture2D texGold;
-        private Texture2D texGreen;
-        private Texture2D texRed;
-        private Texture2D texWhite;
-        private Texture2D texBtnIdle;
+        private Font uiFont;
+        private Sprite roundedSprite;
+        private Sprite ringSprite;
 
-        private GUIStyle lblBig;
-        private GUIStyle lblMed;
-        private GUIStyle lblSmall;
-        private GUIStyle lblBanner;
-        private GUIStyle btnStyle;
-        private bool stylesReady;
+        private GameObject garageRoot;
+        private GameObject raceRoot;
+        private GameObject pauseRoot;
+        private GameObject gameOverRoot;
+        private GameObject tuningDrawer;
 
-        private float wheelAngleVisual;
-        private bool showUpgradePanel;
+        // Garage UI refs
+        private Text gCashTxt, gCarName, gCarDesc, gCarIdx, gPaintBtnTxt, gPlayBtnTxt;
+        private Text gSkyBtnTxt, gWeatherBtnTxt, gCtrlBtnTxt;
+        private Image gBarTop, gBarAcc, gBarHnd, gBarShk, gPlayBtnBg;
+        private Image[] gModeBgs = new Image[4];
+        private Text[] gUpgLabels = new Text[3];
+        private Text[] gUpgBtnTxts = new Text[3];
+
+        // Race HUD refs
+        private Text rCashTxt, rDistTxt, rScoreTxt, rTdTxt, rSpeedTxt, rGearTxt, rFpsTxt;
+        private Text rModeInfoTxt, rBannerTxt, rCamTxt, rSkyTxt, rWthTxt, rNitroBtnTxt;
+        private Image rHpFill, rNitroFill, rRpmArc, rNitroBtnBg, rDriftBtnBg, rLeftBg, rRightBg;
+        private GameObject rModeStrip;
+
+        // GameOver refs
+        private Text goTitle, goStats, goCash;
+
+        // Touch state via real uGUI EventTriggers
+        private bool holdLeft, holdRight, holdDrift, holdNitro;
+        private float fpsAccum;
+        private int fpsFrames;
+        private int currentFps = 60;
 
         private readonly string[] modeNames = { "ENDLESS", "TWO-WAY 2X", "TIME ATTACK", "HEAT CHASE" };
         private readonly string[] steerNames = { "BTNS", "WHEEL", "TILT" };
 
-        private void Awake()
+        private void Start()
         {
-            texDarkGlass = MakeTex(new Color(0.04f, 0.06f, 0.10f, 0.78f));
-            texDeepPanel = MakeTex(new Color(0.02f, 0.03f, 0.06f, 0.90f));
-            texCyan      = MakeTex(new Color(0.08f, 0.88f, 1.00f, 0.95f));
-            texMagenta   = MakeTex(new Color(0.96f, 0.16f, 0.88f, 0.95f));
-            texGold      = MakeTex(new Color(1.00f, 0.76f, 0.12f, 0.95f));
-            texGreen     = MakeTex(new Color(0.18f, 0.95f, 0.48f, 0.95f));
-            texRed       = MakeTex(new Color(0.98f, 0.18f, 0.22f, 0.95f));
-            texWhite     = MakeTex(new Color(1f, 1f, 1f, 0.90f));
-            texBtnIdle   = MakeTex(new Color(0.06f, 0.09f, 0.15f, 0.68f));
+            uiFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (uiFont == null) uiFont = Resources.GetBuiltinResource<Font>("Arial.ttf");
+
+            roundedSprite = CreateRoundedSprite(64, 16);
+            ringSprite = CreateRingSprite(128, 18);
+
+            EnsureEventSystem();
+            BuildCanvasUI();
+            RefreshGarageUI();
         }
 
-        private Texture2D MakeTex(Color c)
+        private void EnsureEventSystem()
         {
-            var t = new Texture2D(1, 1);
-            t.SetPixel(0, 0, c);
-            t.Apply();
+            if (FindAnyObjectByType<EventSystem>() == null)
+            {
+                var es = new GameObject("EventSystem");
+                es.AddComponent<EventSystem>();
+                es.AddComponent<StandaloneInputModule>();
+            }
+        }
+
+        private Sprite CreateRoundedSprite(int size, int radius)
+        {
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                int dx = Mathf.Max(0, Mathf.Max(radius - x, x - (size - 1 - radius)));
+                int dy = Mathf.Max(0, Mathf.Max(radius - y, y - (size - 1 - radius)));
+                float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                float a = Mathf.Clamp01(radius - dist + 0.5f);
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(radius, radius, radius, radius));
+        }
+
+        private Sprite CreateRingSprite(int size, int thickness)
+        {
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            float c = size * 0.5f;
+            float outer = c - 2f;
+            float inner = outer - thickness;
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float d = Vector2.Distance(new Vector2(x, y), new Vector2(c, c));
+                float a = Mathf.Clamp01(outer - d + 0.5f) * Mathf.Clamp01(d - inner + 0.5f);
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+        }
+
+        private void BuildCanvasUI()
+        {
+            var cObj = new GameObject("ProCanvasHUD");
+            var canvas = cObj.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 10;
+
+            var scaler = cObj.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1280f, 720f);
+            scaler.matchWidthOrHeight = 0.5f;
+            cObj.AddComponent<GraphicRaycaster>();
+
+            garageRoot = MakeFullLayer(cObj.transform, "GarageLayer");
+            raceRoot = MakeFullLayer(cObj.transform, "RaceLayer");
+            pauseRoot = MakeFullLayer(cObj.transform, "PauseLayer");
+            gameOverRoot = MakeFullLayer(cObj.transform, "GameOverLayer");
+
+            BuildGarageLayer();
+            BuildRaceLayer();
+            BuildPauseLayer();
+            BuildGameOverLayer();
+        }
+
+        private GameObject MakeFullLayer(Transform parent, string name)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+            return go;
+        }
+
+        private Image MakePanel(Transform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 pos, Vector2 size, Color col)
+        {
+            var go = new GameObject("Panel");
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = anchorMin; rt.anchorMax = anchorMax;
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+            var img = go.AddComponent<Image>();
+            img.sprite = roundedSprite;
+            img.type = Image.Type.Sliced;
+            img.color = col;
+            return img;
+        }
+
+        private Text MakeText(Transform parent, Vector2 pos, Vector2 size, string txt, int fontSize, Color col, TextAnchor align = TextAnchor.MiddleCenter, FontStyle style = FontStyle.Bold)
+        {
+            var go = new GameObject("Txt");
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+            var t = go.AddComponent<Text>();
+            t.font = uiFont;
+            t.text = txt;
+            t.fontSize = fontSize;
+            t.fontStyle = style;
+            t.color = col;
+            t.alignment = align;
+            var sh = go.AddComponent<Shadow>();
+            sh.effectColor = new Color(0f, 0f, 0f, 0.72f);
+            sh.effectDistance = new Vector2(1.5f, -1.5f);
             return t;
         }
 
-        private void EnsureStyles()
+        private Button MakeButton(Transform parent, Vector2 anchor, Vector2 pos, Vector2 size, string label, Color bgCol, int fontSize, out Text txtOut, out Image imgOut, UnityEngine.Events.UnityAction onClick)
         {
-            if (stylesReady) return;
-            stylesReady = true;
-
-            lblBig = new GUIStyle(GUI.skin.label) { fontSize = 36, fontStyle = FontStyle.BoldAndItalic, alignment = TextAnchor.MiddleCenter };
-            lblBig.normal.textColor = Color.white;
-
-            lblMed = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
-            lblMed.normal.textColor = Color.white;
-
-            lblSmall = new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
-            lblSmall.normal.textColor = new Color(0.84f, 0.90f, 0.96f);
-
-            lblBanner = new GUIStyle(GUI.skin.label) { fontSize = 32, fontStyle = FontStyle.BoldAndItalic, alignment = TextAnchor.MiddleCenter };
-            lblBanner.normal.textColor = Color.white;
-
-            btnStyle = new GUIStyle(GUI.skin.button) { fontSize = 18, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-            btnStyle.normal.background = texBtnIdle;
-            btnStyle.hover.background = texDarkGlass;
-            btnStyle.active.background = texCyan;
-            btnStyle.normal.textColor = Color.white;
+            imgOut = MakePanel(parent, anchor, anchor, pos, size, bgCol);
+            var btn = imgOut.gameObject.AddComponent<Button>();
+            btn.targetGraphic = imgOut;
+            if (onClick != null) btn.onClick.AddListener(onClick);
+            txtOut = MakeText(imgOut.transform, Vector2.zero, size, label, fontSize, Color.white);
+            return btn;
         }
 
-        private void DrawNeonPanel(Rect r, Texture2D bg, Texture2D accent, float barH = 3f)
+        private void AddHoldEvents(GameObject go, System.Action<bool> onState)
         {
-            GUI.DrawTexture(r, bg);
-            if (accent != null)
-                GUI.DrawTexture(new Rect(r.x, r.y, r.width, barH), accent);
+            var et = go.AddComponent<EventTrigger>();
+            var down = new EventTrigger.Entry { eventID = EventTriggerType.PointerDown };
+            down.callback.AddListener(_ => onState(true));
+            et.triggers.Add(down);
+
+            var up = new EventTrigger.Entry { eventID = EventTriggerType.PointerUp };
+            up.callback.AddListener(_ => onState(false));
+            et.triggers.Add(up);
+
+            var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
+            exit.callback.AddListener(_ => onState(false));
+            et.triggers.Add(exit);
         }
 
-        private void OnGUI()
+        private void BuildGarageLayer()
         {
-            if (car == null || loader == null || traffic == null) return;
-            EnsureStyles();
+            Color glass = new Color(0.04f, 0.06f, 0.11f, 0.82f);
+            Color accent = new Color(0.08f, 0.86f, 1f, 0.95f);
 
-            float scale = Mathf.Clamp(Screen.height / 720f, 0.72f, 2.2f);
-            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
-            float w = Screen.width / scale;
-            float h = Screen.height / scale;
+            // Top Header
+            var topBar = MakePanel(garageRoot.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -38f), new Vector2(1240f, 58f), glass);
+            MakeText(topBar.transform, new Vector2(-390f, 0f), new Vector2(420f, 50f), "APEX DRIVE // UNITY 6 NEXT-GEN", 24, accent, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
+            gCashTxt = MakeText(topBar.transform, new Vector2(430f, 0f), new Vector2(320f, 50f), "$ 5,000", 24, new Color(1f, 0.82f, 0.18f), TextAnchor.MiddleRight);
 
-            if (!car.isRacing)
-            {
-                DrawGarageUI(w, h);
-                return;
-            }
+            // Left Spec Card
+            var leftCard = MakePanel(garageRoot.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(190f, 20f), new Vector2(344f, 360f), glass);
+            gCarName = MakeText(leftCard.transform, new Vector2(0f, 146f), new Vector2(310f, 38f), "APEX GT", 26, Color.white, TextAnchor.MiddleLeft, FontStyle.BoldAndItalic);
+            gCarDesc = MakeText(leftCard.transform, new Vector2(0f, 110f), new Vector2(310f, 36f), "Sports coupe", 14, new Color(0.75f, 0.85f, 0.95f), TextAnchor.MiddleLeft, FontStyle.Normal);
 
-            if (traffic.runFinished)
-            {
-                DrawGameOverUI(w, h);
-                return;
-            }
+            gBarTop = MakeStatRow(leftCard.transform, 64f, "TOP SPEED", accent);
+            gBarAcc = MakeStatRow(leftCard.transform, 28f, "ACCEL", new Color(1f, 0.76f, 0.14f));
+            gBarHnd = MakeStatRow(leftCard.transform, -8f, "HANDLING", new Color(0.18f, 0.95f, 0.48f));
+            gBarShk = MakeStatRow(leftCard.transform, -44f, "SHOCKWAVE", new Color(0.96f, 0.18f, 0.90f));
 
-            if (car.isPaused)
-            {
-                DrawPauseUI(w, h);
-                return;
-            }
-
-            DrawRacingHUD(w, h);
-        }
-
-        private void DrawGarageUI(float w, float h)
-        {
-            CarSpec spec = loader.CurrentSpec;
-            bool unlocked = SaveSystem.IsCarUnlocked(loader.CurrentIndex);
-            string paintName = ModelUtils.PaintNames[SaveSystem.SelectedPaint % ModelUtils.PaintNames.Length];
-
-            // Top Brand & Wallet Bar
-            DrawNeonPanel(new Rect(18, 14, w - 36, 56), texDarkGlass, texCyan, 3f);
-            lblBig.alignment = TextAnchor.MiddleLeft;
-            lblBig.fontSize = 26;
-            lblBig.normal.textColor = new Color(0.12f, 0.90f, 1f);
-            GUI.Label(new Rect(34, 18, 280, 48), "APEX DRIVE // PRO", lblBig);
-
-            lblMed.alignment = TextAnchor.MiddleRight;
-            lblMed.normal.textColor = new Color(1f, 0.82f, 0.18f);
-            GUI.Label(new Rect(w - 280, 20, 244, 44), "$ " + SaveSystem.Cash.ToString("N0"), lblMed);
-            lblMed.normal.textColor = Color.white;
-
-            // Left Panel: Car Specs + Paint + Upgrades
-            DrawNeonPanel(new Rect(18, 82, 330, 320), texDarkGlass, texGold, 3f);
-            lblBig.fontSize = 24;
-            lblBig.normal.textColor = Color.white;
-            GUI.Label(new Rect(32, 92, 300, 34), spec.name, lblBig);
-
-            lblSmall.normal.textColor = new Color(0.75f, 0.85f, 0.95f);
-            GUI.Label(new Rect(32, 126, 300, 36), spec.desc, lblSmall);
-
-            // Stat Bars
-            DrawStatBar(32, 168, 296, "TOP SPEED", (spec.top + (SaveSystem.GetUpgrade("eng") - 1) * 14f) / 420f, texCyan);
-            DrawStatBar(32, 202, 296, "ACCEL", (spec.acc + (SaveSystem.GetUpgrade("trb") - 1) * 9f) / 145f, texGold);
-            DrawStatBar(32, 236, 296, "HANDLING", spec.handling / 1.35f, texGreen);
-            DrawStatBar(32, 270, 296, "SHOCKWAVE", spec.shock / 430f, texMagenta);
-
-            // Paint & Upgrades buttons
-            if (GUI.Button(new Rect(32, 312, 144, 40), "PAINT: " + paintName, btnStyle))
+            MakeButton(leftCard.transform, new Vector2(0.5f, 0.5f), new Vector2(-78f, -96f), new Vector2(148f, 40f), "PAINT: STOCK", new Color(0.12f, 0.18f, 0.28f, 0.92f), 14, out gPaintBtnTxt, out _, () => {
                 loader.CyclePaint();
+                RefreshGarageUI();
+            });
+            MakeButton(leftCard.transform, new Vector2(0.5f, 0.5f), new Vector2(78f, -96f), new Vector2(148f, 40f), "TUNING SHOP", new Color(0.32f, 0.10f, 0.42f, 0.92f), 14, out _, out _, () => {
+                tuningDrawer.SetActive(!tuningDrawer.activeSelf);
+                RefreshGarageUI();
+            });
 
-            if (GUI.Button(new Rect(184, 312, 144, 40), showUpgradePanel ? "CLOSE TUNING" : "TUNING SHOP", btnStyle))
-                showUpgradePanel = !showUpgradePanel;
+            MakeButton(leftCard.transform, new Vector2(0.5f, 0.5f), new Vector2(-104f, -148f), new Vector2(96f, 38f), "< PREV", new Color(0.10f, 0.14f, 0.22f, 0.92f), 15, out _, out _, () => {
+                loader.PrevCar(); SaveSystem.SelectedCar = loader.CurrentIndex; RefreshGarageUI();
+            });
+            gCarIdx = MakeText(leftCard.transform, new Vector2(0f, -148f), new Vector2(100f, 38f), "1 / 21", 16, Color.white);
+            MakeButton(leftCard.transform, new Vector2(0.5f, 0.5f), new Vector2(104f, -148f), new Vector2(96f, 38f), "NEXT >", new Color(0.10f, 0.14f, 0.22f, 0.92f), 15, out _, out _, () => {
+                loader.NextCar(); SaveSystem.SelectedCar = loader.CurrentIndex; RefreshGarageUI();
+            });
 
-            // Car Switcher
-            if (GUI.Button(new Rect(32, 358, 92, 36), "< PREV", btnStyle))
+            // Tuning Drawer
+            var tdImg = MakePanel(garageRoot.transform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(190f, 96f), new Vector2(344f, 152f), new Color(0.03f, 0.04f, 0.08f, 0.94f));
+            tuningDrawer = tdImg.gameObject;
+            string[] uNames = { "ENGINE", "TURBO", "NITRO" };
+            string[] uKeys = { "eng", "trb", "nos" };
+            for (int i = 0; i < 3; i++)
             {
-                loader.PrevCar();
-                SaveSystem.SelectedCar = loader.CurrentIndex;
+                int idx = i;
+                float y = 46f - i * 46f;
+                gUpgLabels[i] = MakeText(tuningDrawer.transform, new Vector2(-86f, y), new Vector2(140f, 34f), uNames[i] + " LV.1", 15, Color.white, TextAnchor.MiddleLeft);
+                MakeButton(tuningDrawer.transform, new Vector2(0.5f, 0.5f), new Vector2(78f, y), new Vector2(150f, 34f), "UPGRADE $750", new Color(0.08f, 0.52f, 0.72f, 0.95f), 14, out gUpgBtnTxts[i], out _, () => {
+                    int lv = SaveSystem.GetUpgrade(uKeys[idx]);
+                    int cost = SaveSystem.UpgradeCost(lv);
+                    if (lv < 5 && SaveSystem.Cash >= cost) { SaveSystem.Cash -= cost; SaveSystem.SetUpgrade(uKeys[idx], lv + 1); RefreshGarageUI(); }
+                });
             }
-            lblSmall.alignment = TextAnchor.MiddleCenter;
-            GUI.Label(new Rect(128, 358, 102, 36), (loader.CurrentIndex + 1) + " / " + CarCatalog.Cars.Length, lblSmall);
-            lblSmall.alignment = TextAnchor.MiddleLeft;
-            if (GUI.Button(new Rect(236, 358, 92, 36), "NEXT >", btnStyle))
-            {
-                loader.NextCar();
-                SaveSystem.SelectedCar = loader.CurrentIndex;
-            }
+            tuningDrawer.SetActive(false);
 
-            // Optional Tuning Upgrade Drawer
-            if (showUpgradePanel)
-            {
-                DrawNeonPanel(new Rect(18, 412, 330, 152), texDeepPanel, texMagenta, 3f);
-                DrawUpgradeRow(32, 424, "ENGINE", "eng");
-                DrawUpgradeRow(32, 468, "TURBO", "trb");
-                DrawUpgradeRow(32, 512, "NITRO", "nos");
-            }
-
-            // Right Panel: Mode, Sky & Controls
-            DrawNeonPanel(new Rect(w - 280, 82, 262, 248), texDarkGlass, texCyan, 3f);
-            lblSmall.normal.textColor = new Color(0.12f, 0.90f, 1f);
-            GUI.Label(new Rect(w - 266, 90, 230, 24), "SELECT RACE MODE", lblSmall);
+            // Right Mode & World Card
+            var rightCard = MakePanel(garageRoot.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-156f, 24f), new Vector2(276f, 354f), glass);
+            MakeText(rightCard.transform, new Vector2(0f, 150f), new Vector2(244f, 28f), "SELECT RACE MODE", 15, accent, TextAnchor.MiddleLeft);
             for (int i = 0; i < 4; i++)
             {
-                Rect mr = new Rect(w - 266, 118 + i * 44, 234, 38);
-                bool sel = (int)SaveSystem.SelectedMode == i;
-                if (sel) GUI.DrawTexture(new Rect(mr.x - 2, mr.y - 2, mr.width + 4, mr.height + 4), texCyan);
-                if (GUI.Button(mr, modeNames[i], btnStyle)) SaveSystem.SelectedMode = (RaceMode)i;
+                int mIdx = i;
+                MakeButton(rightCard.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, 108f - i * 46f), new Vector2(246f, 38f), modeNames[i], new Color(0.10f, 0.14f, 0.22f, 0.9f), 15, out _, out gModeBgs[i], () => {
+                    SaveSystem.SelectedMode = (RaceMode)mIdx; RefreshGarageUI();
+                });
             }
+            MakeButton(rightCard.transform, new Vector2(0.5f, 0.5f), new Vector2(-64f, -90f), new Vector2(118f, 40f), "SUNSET", new Color(0.14f, 0.18f, 0.28f, 0.9f), 14, out gSkyBtnTxt, out _, () => {
+                if (sky != null) sky.NextSky(); RefreshGarageUI();
+            });
+            MakeButton(rightCard.transform, new Vector2(0.5f, 0.5f), new Vector2(64f, -90f), new Vector2(118f, 40f), "RAIN", new Color(0.10f, 0.34f, 0.52f, 0.95f), 14, out gWeatherBtnTxt, out _, () => {
+                if (weather != null) weather.NextWeather(); RefreshGarageUI();
+            });
+            MakeButton(rightCard.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -142f), new Vector2(246f, 38f), "CONTROLS: BTNS", new Color(0.12f, 0.16f, 0.25f, 0.9f), 14, out gCtrlBtnTxt, out _, () => {
+                SaveSystem.SelectedSteer = (SteerMode)(((int)SaveSystem.SelectedSteer + 1) % 3); RefreshGarageUI();
+            });
 
-            // Sky & Control toggles below mode
-            if (GUI.Button(new Rect(w - 280, 340, 126, 44), sky != null ? sky.skyNames[sky.CurrentSky] : "SKY", btnStyle))
-                if (sky != null) sky.NextSky();
-
-            if (GUI.Button(new Rect(w - 144, 340, 126, 44), "CTRL: " + steerNames[(int)SaveSystem.SelectedSteer], btnStyle))
-                SaveSystem.SelectedSteer = (SteerMode)(((int)SaveSystem.SelectedSteer + 1) % 3);
-
-            // Bottom Center PLAY / BUY CTA
-            Rect playRect = new Rect(w * 0.5f - 170, h - 92, 340, 68);
-            GUI.DrawTexture(new Rect(playRect.x - 3, playRect.y - 3, playRect.width + 6, playRect.height + 6), unlocked ? texGreen : texGold);
-            GUI.DrawTexture(playRect, texDeepPanel);
-
-            if (unlocked)
-            {
-                if (GUI.Button(playRect, "RACE NOW  >>", btnStyle))
+            // Bottom Center PLAY CTA
+            MakeButton(garageRoot.transform, new Vector2(0.5f, 0f), new Vector2(0f, 62f), new Vector2(360f, 66f), "RACE NOW  >>", new Color(0.10f, 0.78f, 0.42f, 0.96f), 24, out gPlayBtnTxt, out gPlayBtnBg, () => {
+                CarSpec sp = loader.CurrentSpec;
+                if (SaveSystem.IsCarUnlocked(loader.CurrentIndex))
                 {
-                    showUpgradePanel = false;
+                    tuningDrawer.SetActive(false);
                     track.ResetTrack();
-                    car.StartNewRun(spec);
+                    car.StartNewRun(sp);
                     traffic.ResetForRun(SaveSystem.SelectedMode);
                 }
-            }
-            else
-            {
-                bool canAfford = SaveSystem.Cash >= spec.price;
-                if (GUI.Button(playRect, "UNLOCK  $" + spec.price.ToString("N0"), btnStyle) && canAfford)
+                else if (SaveSystem.Cash >= sp.price)
                 {
-                    SaveSystem.Cash -= spec.price;
+                    SaveSystem.Cash -= sp.price;
                     SaveSystem.UnlockCar(loader.CurrentIndex);
+                    RefreshGarageUI();
                 }
-            }
-
-            lblSmall.alignment = TextAnchor.MiddleCenter;
-            lblSmall.normal.textColor = new Color(0.8f, 0.85f, 0.92f, 0.75f);
-            GUI.Label(new Rect(w * 0.5f - 180, h - 24, 360, 22), "SWIPE CENTER TO ROTATE 3D CAR", lblSmall);
-            lblSmall.alignment = TextAnchor.MiddleLeft;
+            });
         }
 
-        private void DrawUpgradeRow(float x, float y, string label, string key)
+        private Image MakeStatRow(Transform parent, float y, string label, Color col)
         {
-            int lvl = SaveSystem.GetUpgrade(key);
-            int cost = SaveSystem.UpgradeCost(lvl);
-            lblSmall.normal.textColor = Color.white;
-            GUI.Label(new Rect(x, y, 140, 34), label + "  LV." + lvl + "/5", lblSmall);
-            if (lvl < 5)
-            {
-                if (GUI.Button(new Rect(x + 150, y, 146, 34), "UPGRADE $" + cost, btnStyle) && SaveSystem.Cash >= cost)
-                {
-                    SaveSystem.Cash -= cost;
-                    SaveSystem.SetUpgrade(key, lvl + 1);
-                }
-            }
-            else
-            {
-                lblSmall.normal.textColor = new Color(0.2f, 1f, 0.5f);
-                GUI.Label(new Rect(x + 175, y, 120, 34), "MAXED", lblSmall);
-            }
+            MakeText(parent, new Vector2(-106f, y), new Vector2(100f, 22f), label, 13, new Color(0.82f, 0.88f, 0.96f), TextAnchor.MiddleLeft);
+            var bg = MakePanel(parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(54f, y), new Vector2(204f, 12f), new Color(0.02f, 0.03f, 0.06f, 0.9f));
+            var fillGo = new GameObject("Fill");
+            fillGo.transform.SetParent(bg.transform, false);
+            var rt = fillGo.AddComponent<RectTransform>();
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+            var img = fillGo.AddComponent<Image>();
+            img.sprite = roundedSprite;
+            img.type = Image.Type.Filled;
+            img.fillMethod = Image.FillMethod.Horizontal;
+            img.color = col;
+            return img;
         }
 
-        private void DrawStatBar(float x, float y, float w, string name, float norm, Texture2D fill)
+        private void BuildRaceLayer()
         {
-            lblSmall.fontSize = 13;
-            lblSmall.normal.textColor = new Color(0.8f, 0.86f, 0.94f);
-            GUI.Label(new Rect(x, y, 100, 22), name, lblSmall);
-            GUI.DrawTexture(new Rect(x + 104, y + 6, w - 104, 11), texDeepPanel);
-            GUI.DrawTexture(new Rect(x + 104, y + 6, (w - 104) * Mathf.Clamp01(norm), 11), fill);
-            lblSmall.fontSize = 15;
+            Color glass = new Color(0.04f, 0.06f, 0.11f, 0.76f);
+
+            // Top-Left Stats Pill
+            var tl = MakePanel(raceRoot.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(138f, -62f), new Vector2(246f, 102f), glass);
+            rCashTxt  = MakeText(tl.transform, new Vector2(-56f, 30f), new Vector2(115f, 26f), "+$0", 20, new Color(1f, 0.82f, 0.18f), TextAnchor.MiddleLeft);
+            rDistTxt  = MakeText(tl.transform, new Vector2(60f, 30f), new Vector2(105f, 24f), "0.00 km", 16, Color.white, TextAnchor.MiddleRight);
+            rScoreTxt = MakeText(tl.transform, new Vector2(0f, 4f), new Vector2(222f, 24f), "SCORE 0  x1", 16, new Color(0.82f, 0.94f, 1f), TextAnchor.MiddleLeft);
+            rTdTxt    = MakeText(tl.transform, new Vector2(0f, -18f), new Vector2(222f, 20f), "", 14, new Color(1f, 0.25f, 0.92f), TextAnchor.MiddleLeft);
+
+            var hpBg = MakePanel(tl.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -38f), new Vector2(220f, 10f), new Color(0.02f, 0.03f, 0.06f, 0.9f));
+            var hpF = new GameObject("HPFill"); hpF.transform.SetParent(hpBg.transform, false);
+            var hpRt = hpF.AddComponent<RectTransform>(); hpRt.anchorMin = Vector2.zero; hpRt.anchorMax = Vector2.one; hpRt.offsetMin = Vector2.zero; hpRt.offsetMax = Vector2.zero;
+            rHpFill = hpF.AddComponent<Image>(); rHpFill.sprite = roundedSprite; rHpFill.type = Image.Type.Filled; rHpFill.fillMethod = Image.FillMethod.Horizontal; rHpFill.color = new Color(0.18f, 0.95f, 0.48f);
+
+            // Top-Center Radial 360 Speedometer & Nitro Gauge!
+            var spCard = MakePanel(raceRoot.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -68f), new Vector2(310f, 114f), glass);
+
+            // Radial RPM Ring on left side of speed card
+            var ringBgGo = new GameObject("RpmRingBg"); ringBgGo.transform.SetParent(spCard.transform, false);
+            var rbRt = ringBgGo.AddComponent<RectTransform>(); rbRt.anchoredPosition = new Vector2(-102f, 6f); rbRt.sizeDelta = new Vector2(82f, 82f);
+            var rbImg = ringBgGo.AddComponent<Image>(); rbImg.sprite = ringSprite; rbImg.color = new Color(1f, 1f, 1f, 0.14f);
+
+            var ringFillGo = new GameObject("RpmRingFill"); ringFillGo.transform.SetParent(ringBgGo.transform, false);
+            var rfRt = ringFillGo.AddComponent<RectTransform>(); rfRt.anchorMin = Vector2.zero; rfRt.anchorMax = Vector2.one; rfRt.offsetMin = Vector2.zero; rfRt.offsetMax = Vector2.zero;
+            rRpmArc = ringFillGo.AddComponent<Image>(); rRpmArc.sprite = ringSprite; rRpmArc.type = Image.Type.Filled; rRpmArc.fillMethod = Image.FillMethod.Radial360; rRpmArc.fillOrigin = 2; rRpmArc.color = new Color(0.08f, 0.90f, 1f);
+
+            rGearTxt  = MakeText(ringBgGo.transform, Vector2.zero, new Vector2(64f, 40f), "G1", 26, Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            rSpeedTxt = MakeText(spCard.transform, new Vector2(44f, 14f), new Vector2(204f, 54f), "0 km/h", 38, new Color(0.96f, 1f, 0.25f), TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+
+            // Nitro Bar under speed
+            var nBg = MakePanel(spCard.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(44f, -34f), new Vector2(188f, 14f), new Color(0.02f, 0.03f, 0.06f, 0.95f));
+            var nF = new GameObject("NitroFill"); nF.transform.SetParent(nBg.transform, false);
+            var nRt = nF.AddComponent<RectTransform>(); nRt.anchorMin = Vector2.zero; nRt.anchorMax = Vector2.one; nRt.offsetMin = Vector2.zero; nRt.offsetMax = Vector2.zero;
+            rNitroFill = nF.AddComponent<Image>(); rNitroFill.sprite = roundedSprite; rNitroFill.type = Image.Type.Filled; rNitroFill.fillMethod = Image.FillMethod.Horizontal; rNitroFill.color = new Color(0.08f, 0.88f, 1f);
+
+            // Mode info pill below speedo
+            var msImg = MakePanel(raceRoot.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -144f), new Vector2(260f, 32f), glass);
+            rModeStrip = msImg.gameObject;
+            rModeInfoTxt = MakeText(rModeStrip.transform, Vector2.zero, new Vector2(250f, 28f), "", 15, Color.white);
+            rModeStrip.SetActive(false);
+
+            // Center Action Banner
+            rBannerTxt = MakeText(raceRoot.transform, new Vector2(0f, 130f), new Vector2(760f, 56f), "", 34, Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+
+            // Top-Right Quick Buttons + Live FPS Counter
+            rFpsTxt = MakeText(raceRoot.transform, new Vector2(540f, 336f), new Vector2(160f, 26f), "60 FPS", 14, new Color(0.25f, 1f, 0.55f), TextAnchor.MiddleRight);
+            MakeButton(raceRoot.transform, new Vector2(1f, 1f), new Vector2(-146f, -46f), new Vector2(84f, 38f), "CHASE", glass, 14, out rCamTxt, out _, () => {
+                if (camRig != null) { camRig.NextView(); rCamTxt.text = camRig.viewNames[camRig.viewIndex]; }
+            });
+            MakeButton(raceRoot.transform, new Vector2(1f, 1f), new Vector2(-54f, -46f), new Vector2(84f, 38f), "PAUSE", glass, 14, out _, out _, () => {
+                car.isPaused = true; Time.timeScale = 0f;
+            });
+            MakeButton(raceRoot.transform, new Vector2(1f, 1f), new Vector2(-146f, -92f), new Vector2(84f, 38f), "SUNSET", glass, 13, out rSkyTxt, out _, () => {
+                if (sky != null) { sky.NextSky(); rSkyTxt.text = sky.skyNames[sky.CurrentSky]; }
+            });
+            MakeButton(raceRoot.transform, new Vector2(1f, 1f), new Vector2(-54f, -92f), new Vector2(84f, 38f), "RAIN", new Color(0.08f, 0.32f, 0.52f, 0.85f), 13, out rWthTxt, out _, () => {
+                if (weather != null) { weather.NextWeather(); rWthTxt.text = weather.weatherNames[weather.CurrentWeather]; }
+            });
+
+            // Bottom Touch Controls (Rounded Glass Multi-Touch Buttons!)
+            var bL = MakeButton(raceRoot.transform, new Vector2(0f, 0f), new Vector2(82f, 82f), new Vector2(120f, 120f), "<", glass, 42, out _, out rLeftBg, null);
+            AddHoldEvents(bL.gameObject, v => holdLeft = v);
+
+            var bR = MakeButton(raceRoot.transform, new Vector2(0f, 0f), new Vector2(218f, 82f), new Vector2(120f, 120f), ">", glass, 42, out _, out rRightBg, null);
+            AddHoldEvents(bR.gameObject, v => holdRight = v);
+
+            var bD = MakeButton(raceRoot.transform, new Vector2(1f, 0f), new Vector2(-216f, 78f), new Vector2(114f, 110f), "DRIFT", glass, 20, out _, out rDriftBtnBg, null);
+            AddHoldEvents(bD.gameObject, v => holdDrift = v);
+
+            var bN = MakeButton(raceRoot.transform, new Vector2(1f, 0f), new Vector2(-84f, 88f), new Vector2(126f, 128f), "NITRO", new Color(0.06f, 0.42f, 0.62f, 0.85f), 22, out rNitroBtnTxt, out rNitroBtnBg, null);
+            AddHoldEvents(bN.gameObject, v => holdNitro = v);
         }
 
-        private void DrawRacingHUD(float w, float h)
+        private void BuildPauseLayer()
         {
-            // Top-Left: Score, Distance, Cash, Health & Takedowns
-            DrawNeonPanel(new Rect(14, 12, 232, 102), texDarkGlass, texCyan, 3f);
-            lblMed.alignment = TextAnchor.MiddleLeft;
-            lblMed.normal.textColor = new Color(1f, 0.82f, 0.18f);
-            GUI.Label(new Rect(24, 16, 110, 26), "+$" + traffic.runCash, lblMed);
-            lblSmall.normal.textColor = new Color(0.85f, 0.92f, 1f);
-            GUI.Label(new Rect(136, 18, 100, 24), (car.distanceMeters / 1000f).ToString("0.00") + " km", lblSmall);
+            MakePanel(pauseRoot.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0f, 0f, 0f, 0.68f));
+            var card = MakePanel(pauseRoot.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(360f, 300f), new Color(0.05f, 0.08f, 0.14f, 0.95f));
+            MakeText(card.transform, new Vector2(0f, 108f), new Vector2(300f, 46f), "PAUSED", 32, Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
 
-            GUI.Label(new Rect(24, 44, 212, 24), "SCORE " + Mathf.FloorToInt(traffic.score) + "   x" + traffic.combo, lblSmall);
-            if (traffic.takedownCount > 0)
+            MakeButton(card.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, 36f), new Vector2(260f, 50f), "RESUME", new Color(0.10f, 0.72f, 0.40f, 0.95f), 20, out _, out _, () => {
+                car.isPaused = false; Time.timeScale = 1f;
+            });
+            MakeButton(card.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -26f), new Vector2(260f, 50f), "RESTART", new Color(0.12f, 0.45f, 0.78f, 0.95f), 20, out _, out _, () => {
+                Time.timeScale = 1f; track.ResetTrack(); car.StartNewRun(loader.CurrentSpec); traffic.ResetForRun(SaveSystem.SelectedMode);
+            });
+            MakeButton(card.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -88f), new Vector2(260f, 50f), "GARAGE", new Color(0.24f, 0.26f, 0.34f, 0.95f), 20, out _, out _, () => {
+                Time.timeScale = 1f; traffic.SetEntitiesVisible(false); car.EnterGaragePose(); RefreshGarageUI();
+            });
+        }
+
+        private void BuildGameOverLayer()
+        {
+            MakePanel(gameOverRoot.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0f, 0f, 0f, 0.74f));
+            var card = MakePanel(gameOverRoot.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(460f, 350f), new Color(0.05f, 0.08f, 0.14f, 0.96f));
+            goTitle = MakeText(card.transform, new Vector2(0f, 128f), new Vector2(420f, 48f), "RUN COMPLETE", 32, Color.white, TextAnchor.MiddleCenter, FontStyle.BoldAndItalic);
+            goStats = MakeText(card.transform, new Vector2(0f, 34f), new Vector2(420f, 120f), "", 19, new Color(0.86f, 0.92f, 0.98f));
+            goCash  = MakeText(card.transform, new Vector2(0f, -44f), new Vector2(420f, 36f), "+$0", 24, new Color(1f, 0.82f, 0.18f));
+
+            MakeButton(card.transform, new Vector2(0.5f, 0.5f), new Vector2(-102f, -116f), new Vector2(182f, 56f), "RETRY", new Color(0.10f, 0.75f, 0.42f, 0.95f), 20, out _, out _, () => {
+                track.ResetTrack(); car.StartNewRun(loader.CurrentSpec); traffic.ResetForRun(SaveSystem.SelectedMode);
+            });
+            MakeButton(card.transform, new Vector2(0.5f, 0.5f), new Vector2(102f, -116f), new Vector2(182f, 56f), "GARAGE", new Color(0.22f, 0.26f, 0.36f, 0.95f), 20, out _, out _, () => {
+                traffic.SetEntitiesVisible(false); car.EnterGaragePose(); RefreshGarageUI();
+            });
+        }
+
+        private void RefreshGarageUI()
+        {
+            if (loader == null) return;
+            CarSpec sp = loader.CurrentSpec;
+            bool unlocked = SaveSystem.IsCarUnlocked(loader.CurrentIndex);
+
+            gCashTxt.text = "$ " + SaveSystem.Cash.ToString("N0");
+            gCarName.text = sp.name;
+            gCarDesc.text = sp.desc;
+            gCarIdx.text = (loader.CurrentIndex + 1) + " / " + CarCatalog.Cars.Length;
+
+            gBarTop.fillAmount = Mathf.Clamp01((sp.top + (SaveSystem.GetUpgrade("eng") - 1) * 14f) / 420f);
+            gBarAcc.fillAmount = Mathf.Clamp01((sp.acc + (SaveSystem.GetUpgrade("trb") - 1) * 9f) / 145f);
+            gBarHnd.fillAmount = Mathf.Clamp01(sp.handling / 1.35f);
+            gBarShk.fillAmount = Mathf.Clamp01(sp.shock / 430f);
+
+            gPaintBtnTxt.text = "PAINT: " + ModelUtils.PaintNames[SaveSystem.SelectedPaint % ModelUtils.PaintNames.Length];
+            if (sky != null) gSkyBtnTxt.text = sky.skyNames[sky.CurrentSky];
+            if (weather != null) gWeatherBtnTxt.text = weather.weatherNames[weather.CurrentWeather];
+            gCtrlBtnTxt.text = "CONTROLS: " + steerNames[(int)SaveSystem.SelectedSteer];
+
+            for (int i = 0; i < 4; i++)
+                gModeBgs[i].color = ((int)SaveSystem.SelectedMode == i) ? new Color(0.08f, 0.62f, 0.88f, 0.96f) : new Color(0.10f, 0.14f, 0.22f, 0.9f);
+
+            string[] uNames = { "ENGINE", "TURBO", "NITRO" };
+            string[] uKeys = { "eng", "trb", "nos" };
+            for (int i = 0; i < 3; i++)
             {
-                lblSmall.normal.textColor = new Color(1f, 0.25f, 0.9f);
-                GUI.Label(new Rect(24, 66, 212, 20), "TAKEDOWNS: " + traffic.takedownCount, lblSmall);
+                int lv = SaveSystem.GetUpgrade(uKeys[i]);
+                gUpgLabels[i].text = uNames[i] + "  LV." + lv + "/5";
+                gUpgBtnTxts[i].text = lv < 5 ? ("UPGRADE $" + SaveSystem.UpgradeCost(lv)) : "MAXED";
             }
 
-            // Car HP Bar
-            GUI.DrawTexture(new Rect(24, 92, 208, 11), texDeepPanel);
-            Texture2D hpCol = car.hp > 40f ? texGreen : texRed;
-            GUI.DrawTexture(new Rect(24, 92, 208 * (car.hp / car.maxHp), 11), hpCol);
+            gPlayBtnTxt.text = unlocked ? "RACE NOW  >>" : ("UNLOCK  $" + sp.price.ToString("N0"));
+            gPlayBtnBg.color = unlocked ? new Color(0.10f, 0.78f, 0.42f, 0.96f) : new Color(0.86f, 0.62f, 0.08f, 0.96f);
+        }
 
-            // Top-Center: Pro Digital Speedometer + RPM + Nitro/Shockwave Bar
-            Rect speedRect = new Rect(w * 0.5f - 148, 12, 296, 98);
-            DrawNeonPanel(speedRect, texDarkGlass, car.isShockwave ? texMagenta : texGold, 3f);
+        private void Update()
+        {
+            if (car == null || traffic == null) return;
 
-            // 12-segment RPM LED strip
-            for (int i = 0; i < 12; i++)
+            // Live FPS counter
+            fpsAccum += Time.unscaledDeltaTime;
+            fpsFrames++;
+            if (fpsAccum >= 0.4f)
             {
-                bool lit = car.rpmNorm >= (i / 12f);
-                Texture2D seg = !lit ? texDeepPanel : (i >= 10 ? texRed : i >= 7 ? texGold : texGreen);
-                GUI.DrawTexture(new Rect(speedRect.x + 16 + i * 22, speedRect.y + 10, 18, 8), seg);
+                currentFps = Mathf.RoundToInt(fpsFrames / fpsAccum);
+                fpsAccum = 0f; fpsFrames = 0;
             }
 
-            lblBig.alignment = TextAnchor.MiddleCenter;
-            lblBig.fontSize = 36;
-            lblBig.normal.textColor = car.isShockwave ? new Color(1f, 0.3f, 1f) : (car.isBoosting ? new Color(0.15f, 0.92f, 1f) : new Color(0.95f, 1f, 0.25f));
-            GUI.Label(new Rect(speedRect.x, speedRect.y + 20, speedRect.width, 46), "G" + car.gear + "   " + Mathf.RoundToInt(car.speedKmh) + " km/h", lblBig);
+            bool inGarage = !car.isRacing;
+            bool inGameOver = car.isRacing && traffic.runFinished;
+            bool inPause = car.isRacing && !traffic.runFinished && car.isPaused;
+            bool inRace = car.isRacing && !traffic.runFinished && !car.isPaused;
 
-            // Nitro / Shockwave Gauge
-            GUI.DrawTexture(new Rect(speedRect.x + 16, speedRect.y + 72, speedRect.width - 32, 14), texDeepPanel);
-            Texture2D nitTex = (car.nitro >= 99.5f || car.isShockwave) ? texMagenta : texCyan;
-            GUI.DrawTexture(new Rect(speedRect.x + 16, speedRect.y + 72, (speedRect.width - 32) * (car.nitro / 100f), 14), nitTex);
+            garageRoot.SetActive(inGarage);
+            raceRoot.SetActive(inRace);
+            pauseRoot.SetActive(inPause);
+            gameOverRoot.SetActive(inGameOver);
 
-            // Mini Radar below speedo
-            DrawRadar(new Rect(w * 0.5f - 84, 114, 168, 28));
+            if (inGameOver)
+            {
+                goTitle.text = traffic.wonTimeAttack ? "VICTORY!" : (traffic.wasBusted ? "BUSTED!" : "RUN COMPLETE");
+                goTitle.color = traffic.wonTimeAttack ? new Color(0.2f, 1f, 0.5f) : new Color(1f, 0.3f, 0.3f);
+                goStats.text = "SCORE: " + Mathf.FloorToInt(traffic.score).ToString("N0")
+                             + "\nDIST: " + (car.distanceMeters / 1000f).ToString("0.00") + " km   |   TOP: " + Mathf.RoundToInt(car.maxSpeedReached) + " km/h"
+                             + "\nNEAR MISS: " + traffic.nearMissCount + "   |   TAKEDOWNS: " + traffic.takedownCount;
+                goCash.text = "EARNED  +$" + traffic.runCash.ToString("N0");
+                holdLeft = holdRight = holdDrift = holdNitro = false;
+                return;
+            }
 
-            // Mode-specific HUD strip
+            if (!inRace)
+            {
+                holdLeft = holdRight = holdDrift = holdNitro = false;
+                return;
+            }
+
+            // Apply uGUI touch state to car controller
+            car.inputSteer = (holdRight ? 1f : 0f) - (holdLeft ? 1f : 0f);
+            car.inputDrift = holdDrift;
+            car.inputNitro = holdNitro;
+            car.inputBrake = holdDrift && car.isShockwave;
+
+            // Update Live Race HUD
+            rCashTxt.text = "+$" + traffic.runCash;
+            rDistTxt.text = (car.distanceMeters / 1000f).ToString("0.00") + " km";
+            rScoreTxt.text = "SCORE " + Mathf.FloorToInt(traffic.score) + "   x" + traffic.combo;
+            rTdTxt.text = traffic.takedownCount > 0 ? ("TAKEDOWNS: " + traffic.takedownCount) : "";
+            rHpFill.fillAmount = car.hp / car.maxHp;
+            rHpFill.color = car.hp > 40f ? new Color(0.18f, 0.95f, 0.48f) : new Color(0.98f, 0.18f, 0.22f);
+
+            rGearTxt.text = "G" + car.gear;
+            rSpeedTxt.text = Mathf.RoundToInt(car.speedKmh) + " km/h";
+            rSpeedTxt.color = car.isShockwave ? new Color(1f, 0.28f, 1f) : (car.isBoosting ? new Color(0.12f, 0.92f, 1f) : new Color(0.96f, 1f, 0.25f));
+
+            rRpmArc.fillAmount = Mathf.Clamp(car.rpmNorm * 0.85f + 0.10f, 0.10f, 0.98f);
+            rRpmArc.color = car.rpmNorm > 0.86f ? new Color(1f, 0.2f, 0.2f) : (car.rpmNorm > 0.65f ? new Color(1f, 0.78f, 0.14f) : new Color(0.08f, 0.90f, 1f));
+
+            rNitroFill.fillAmount = car.nitro / 100f;
+            bool shockReady = car.nitro >= 99.5f || car.isShockwave;
+            rNitroFill.color = shockReady ? new Color(0.96f, 0.18f, 0.92f) : new Color(0.08f, 0.88f, 1f);
+            rNitroBtnTxt.text = shockReady ? "SHOCK!" : "NITRO";
+            rNitroBtnBg.color = shockReady ? new Color(0.88f, 0.12f, 0.82f, 0.94f) : (holdNitro ? new Color(0.08f, 0.82f, 1f, 0.94f) : new Color(0.06f, 0.42f, 0.62f, 0.82f));
+            rDriftBtnBg.color = holdDrift ? new Color(0.95f, 0.68f, 0.10f, 0.92f) : new Color(0.04f, 0.06f, 0.11f, 0.76f);
+            rLeftBg.color = holdLeft ? new Color(0.08f, 0.82f, 1f, 0.90f) : new Color(0.04f, 0.06f, 0.11f, 0.76f);
+            rRightBg.color = holdRight ? new Color(0.08f, 0.82f, 1f, 0.90f) : new Color(0.04f, 0.06f, 0.11f, 0.76f);
+
+            rFpsTxt.text = currentFps + " FPS";
+            if (sky != null) rSkyTxt.text = sky.skyNames[sky.CurrentSky];
+            if (weather != null) rWthTxt.text = weather.weatherNames[weather.CurrentWeather];
+
             if (traffic.activeMode == RaceMode.TimeAttack)
             {
-                DrawNeonPanel(new Rect(w * 0.5f - 120, 148, 240, 32), texDarkGlass, texGold, 2f);
-                lblSmall.alignment = TextAnchor.MiddleCenter;
-                lblSmall.normal.textColor = traffic.timeLeft < 6f ? new Color(1f, 0.25f, 0.25f) : Color.white;
-                GUI.Label(new Rect(w * 0.5f - 120, 150, 240, 28), "TIME " + traffic.timeLeft.ToString("0.0") + "s  |  CP " + traffic.checkpointsCleared + "/10", lblSmall);
-                lblSmall.alignment = TextAnchor.MiddleLeft;
+                rModeStrip.SetActive(true);
+                rModeInfoTxt.text = "TIME " + traffic.timeLeft.ToString("0.0") + "s   |   CP " + traffic.checkpointsCleared + "/10";
+                rModeInfoTxt.color = traffic.timeLeft < 6f ? new Color(1f, 0.25f, 0.25f) : Color.white;
             }
             else if (traffic.activeMode == RaceMode.HeatChase)
             {
-                DrawNeonPanel(new Rect(w * 0.5f - 120, 148, 240, 34), texDarkGlass, texRed, 2f);
-                lblSmall.alignment = TextAnchor.MiddleCenter;
-                lblSmall.normal.textColor = new Color(1f, 0.35f, 0.35f);
-                GUI.Label(new Rect(w * 0.5f - 120, 150, 240, 20), "HEAT LVL " + traffic.heatLevel + "  |  BUST " + Mathf.RoundToInt(traffic.bustMeter) + "%", lblSmall);
-                GUI.DrawTexture(new Rect(w * 0.5f - 108, 172, 216 * (traffic.bustMeter / 100f), 6), texRed);
-                lblSmall.alignment = TextAnchor.MiddleLeft;
+                rModeStrip.SetActive(true);
+                rModeInfoTxt.text = "HEAT LVL " + traffic.heatLevel + "   |   BUST " + Mathf.RoundToInt(traffic.bustMeter) + "%";
+                rModeInfoTxt.color = new Color(1f, 0.35f, 0.35f);
             }
-
-            // Top-Right Quick Controls
-            if (GUI.Button(new Rect(w - 178, 12, 80, 38), camRig != null ? camRig.viewNames[camRig.viewIndex] : "CAM", btnStyle))
-                if (camRig != null) camRig.NextView();
-            if (GUI.Button(new Rect(w - 92, 12, 80, 38), "PAUSE", btnStyle))
+            else
             {
-                car.isPaused = true;
-                Time.timeScale = 0f;
+                rModeStrip.SetActive(false);
             }
-            if (GUI.Button(new Rect(w - 178, 56, 80, 38), sky != null ? sky.skyNames[sky.CurrentSky] : "SKY", btnStyle))
-                if (sky != null) sky.NextSky();
-            if (GUI.Button(new Rect(w - 92, 56, 80, 38), steerNames[(int)SaveSystem.SelectedSteer], btnStyle))
-                SaveSystem.SelectedSteer = (SteerMode)(((int)SaveSystem.SelectedSteer + 1) % 3);
 
-            // Animated Action Banner (NEAR MISS, TAKEDOWN, AIR TIME, NITRO PAD!)
             if (traffic.bannerTimer > 0f)
             {
-                float alpha = Mathf.Clamp01(traffic.bannerTimer * 1.5f);
-                float ySlide = (1f - alpha) * -18f;
-                lblBanner.normal.textColor = new Color(traffic.bannerColor.r, traffic.bannerColor.g, traffic.bannerColor.b, alpha);
-                GUI.Label(new Rect(0, 190 + ySlide, w, 48), traffic.lastBanner, lblBanner);
+                rBannerTxt.text = traffic.lastBanner;
+                rBannerTxt.color = new Color(traffic.bannerColor.r, traffic.bannerColor.g, traffic.bannerColor.b, Mathf.Clamp01(traffic.bannerTimer * 1.5f));
             }
-
-            // Touch Controls (Left Steering + Right Drift / Nitro)
-            HandleTouchControls(w, h);
-        }
-
-        private void DrawRadar(Rect r)
-        {
-            GUI.DrawTexture(r, texDarkGlass);
-            float px = r.x + r.width * 0.5f + (car.transform.position.x / 7.5f) * (r.width * 0.42f);
-            GUI.DrawTexture(new Rect(px - 3, r.y + r.height - 9, 7, 7), texGold);
-
-            foreach (var tc in traffic.pool)
+            else
             {
-                if (tc.root == null || !tc.root.activeSelf || tc.flying) continue;
-                float dz = tc.root.transform.position.z - car.transform.position.z;
-                if (dz < -10f || dz > 140f) continue;
-                float tx = r.x + r.width * 0.5f + (tc.root.transform.position.x / 7.5f) * (r.width * 0.42f);
-                float ty = r.y + r.height - 6 - ((dz + 10f) / 150f) * (r.height - 8);
-                GUI.DrawTexture(new Rect(tx - 2.5f, ty - 2.5f, 5, 5), tc.oncoming ? texRed : texCyan);
-            }
-        }
-
-        private void HandleTouchControls(float w, float h)
-        {
-            float scale = Screen.height / h;
-            float steer = 0f;
-            bool drift = false;
-            bool nitro = false;
-            bool brake = false;
-
-            Rect leftBtn  = new Rect(18, h - 134, 114, 114);
-            Rect rightBtn = new Rect(144, h - 134, 114, 114);
-            Rect wheelRect = new Rect(22, h - 172, 152, 152);
-            Rect driftBtn = new Rect(w - 256, h - 126, 110, 106);
-            Rect nitroBtn = new Rect(w - 136, h - 142, 120, 122);
-
-            for (int i = 0; i < Input.touchCount; i++)
-            {
-                Touch t = Input.GetTouch(i);
-                if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled) continue;
-                Vector2 gp = new Vector2(t.position.x / scale, (Screen.height - t.position.y) / scale);
-
-                if (SaveSystem.SelectedSteer == SteerMode.Buttons)
-                {
-                    if (leftBtn.Contains(gp)) steer = -1f;
-                    if (rightBtn.Contains(gp)) steer = 1f;
-                }
-                else if (SaveSystem.SelectedSteer == SteerMode.Wheel && wheelRect.Contains(gp))
-                {
-                    steer = Mathf.Clamp((gp.x - wheelRect.center.x) / (wheelRect.width * 0.45f), -1f, 1f);
-                }
-
-                if (driftBtn.Contains(gp)) { drift = true; if (car.isShockwave) brake = true; }
-                if (nitroBtn.Contains(gp)) nitro = true;
-            }
-
-            if (Input.GetMouseButton(0) && Input.touchCount == 0)
-            {
-                Vector2 mp = new Vector2(Input.mousePosition.x / scale, (Screen.height - Input.mousePosition.y) / scale);
-                if (SaveSystem.SelectedSteer == SteerMode.Buttons)
-                {
-                    if (leftBtn.Contains(mp)) steer = -1f;
-                    if (rightBtn.Contains(mp)) steer = 1f;
-                }
-                if (driftBtn.Contains(mp)) drift = true;
-                if (nitroBtn.Contains(mp)) nitro = true;
-            }
-
-            car.inputSteer = steer;
-            car.inputDrift = drift;
-            car.inputNitro = nitro;
-            car.inputBrake = brake;
-
-            if (SaveSystem.SelectedSteer == SteerMode.Buttons)
-            {
-                DrawNeonPanel(leftBtn, steer < -0.1f ? texCyan : texBtnIdle, texCyan, 3f);
-                GUI.Label(leftBtn, "<", lblBig);
-                DrawNeonPanel(rightBtn, steer > 0.1f ? texCyan : texBtnIdle, texCyan, 3f);
-                GUI.Label(rightBtn, ">", lblBig);
-            }
-            else if (SaveSystem.SelectedSteer == SteerMode.Wheel)
-            {
-                wheelAngleVisual = Mathf.Lerp(wheelAngleVisual, steer * 65f, Time.deltaTime * 12f);
-                DrawNeonPanel(wheelRect, texBtnIdle, texCyan, 3f);
-                lblMed.alignment = TextAnchor.MiddleCenter;
-                GUI.Label(wheelRect, "STEER\n" + Mathf.RoundToInt(wheelAngleVisual) + " deg", lblMed);
-                lblMed.alignment = TextAnchor.MiddleLeft;
-            }
-
-            DrawNeonPanel(driftBtn, drift ? texGold : texBtnIdle, texGold, 3f);
-            lblMed.alignment = TextAnchor.MiddleCenter;
-            GUI.Label(driftBtn, "DRIFT", lblMed);
-
-            bool shockReady = car.nitro >= 99.5f || car.isShockwave;
-            DrawNeonPanel(nitroBtn, shockReady ? texMagenta : (nitro ? texCyan : texBtnIdle), shockReady ? texMagenta : texCyan, 4f);
-            GUI.Label(nitroBtn, shockReady ? "SHOCK!" : "NITRO", lblMed);
-            lblMed.alignment = TextAnchor.MiddleLeft;
-        }
-
-        private void DrawPauseUI(float w, float h)
-        {
-            GUI.DrawTexture(new Rect(0, 0, w, h), texDeepPanel);
-            DrawNeonPanel(new Rect(w * 0.5f - 170, h * 0.5f - 140, 340, 280), texDarkGlass, texCyan, 4f);
-            lblBig.alignment = TextAnchor.MiddleCenter;
-            lblBig.normal.textColor = Color.white;
-            GUI.Label(new Rect(w * 0.5f - 160, h * 0.5f - 122, 320, 48), "PAUSED", lblBig);
-
-            if (GUI.Button(new Rect(w * 0.5f - 120, h * 0.5f - 54, 240, 50), "RESUME", btnStyle))
-            {
-                car.isPaused = false;
-                Time.timeScale = 1f;
-            }
-            if (GUI.Button(new Rect(w * 0.5f - 120, h * 0.5f + 10, 240, 50), "RESTART", btnStyle))
-            {
-                Time.timeScale = 1f;
-                track.ResetTrack();
-                car.StartNewRun(loader.CurrentSpec);
-                traffic.ResetForRun(SaveSystem.SelectedMode);
-            }
-            if (GUI.Button(new Rect(w * 0.5f - 120, h * 0.5f + 74, 240, 50), "GARAGE", btnStyle))
-            {
-                Time.timeScale = 1f;
-                traffic.SetEntitiesVisible(false);
-                car.EnterGaragePose();
-            }
-        }
-
-        private void DrawGameOverUI(float w, float h)
-        {
-            GUI.DrawTexture(new Rect(0, 0, w, h), texDeepPanel);
-            DrawNeonPanel(new Rect(w * 0.5f - 210, h * 0.5f - 175, 420, 350), texDarkGlass, traffic.wonTimeAttack ? texGreen : texRed, 4f);
-
-            string title = traffic.wonTimeAttack ? "VICTORY!" : (traffic.wasBusted ? "BUSTED!" : "RUN COMPLETE");
-            lblBig.alignment = TextAnchor.MiddleCenter;
-            lblBig.normal.textColor = traffic.wonTimeAttack ? new Color(0.2f, 1f, 0.5f) : new Color(1f, 0.3f, 0.3f);
-            GUI.Label(new Rect(w * 0.5f - 200, h * 0.5f - 156, 400, 48), title, lblBig);
-
-            lblMed.alignment = TextAnchor.MiddleCenter;
-            lblMed.normal.textColor = Color.white;
-            GUI.Label(new Rect(w * 0.5f - 200, h * 0.5f - 102, 400, 32), "SCORE: " + Mathf.FloorToInt(traffic.score).ToString("N0"), lblMed);
-            GUI.Label(new Rect(w * 0.5f - 200, h * 0.5f - 66, 400, 32), "DIST: " + (car.distanceMeters / 1000f).ToString("0.00") + " km  |  TOP: " + Mathf.RoundToInt(car.maxSpeedReached) + " km/h", lblMed);
-            GUI.Label(new Rect(w * 0.5f - 200, h * 0.5f - 30, 400, 32), "NEAR MISS: " + traffic.nearMissCount + "  |  TAKEDOWNS: " + traffic.takedownCount, lblMed);
-            lblMed.normal.textColor = new Color(1f, 0.82f, 0.18f);
-            GUI.Label(new Rect(w * 0.5f - 200, h * 0.5f + 8, 400, 34), "EARNED  +$" + traffic.runCash.ToString("N0"), lblMed);
-            lblMed.alignment = TextAnchor.MiddleLeft;
-
-            if (GUI.Button(new Rect(w * 0.5f - 180, h * 0.5f + 68, 170, 56), "RETRY", btnStyle))
-            {
-                track.ResetTrack();
-                car.StartNewRun(loader.CurrentSpec);
-                traffic.ResetForRun(SaveSystem.SelectedMode);
-            }
-            if (GUI.Button(new Rect(w * 0.5f + 10, h * 0.5f + 68, 170, 56), "GARAGE", btnStyle))
-            {
-                traffic.SetEntitiesVisible(false);
-                car.EnterGaragePose();
+                rBannerTxt.text = "";
             }
         }
     }
