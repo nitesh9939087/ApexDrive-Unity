@@ -17,8 +17,9 @@ jobs:
         id: unity-setup
         uses: RageAgainstThePixel/unity-setup@v3
         with:
-          version: 6000.0.42f1
+          unity-version: 6000.0.58f2
           build-targets: Android
+          allow-security-alert: true
 
       - name: Activate Unity Personal License
         uses: RageAgainstThePixel/activate-unity-license@v3
