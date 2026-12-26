@@ -1,0 +1,43 @@
+name: Build Apex Drive Pro (Unity 6 Android APK)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Unity 6 (Android)
+        id: unity-setup
+        uses: RageAgainstThePixel/unity-setup@v3
+        with:
+          version: 6000.0.42f1
+          build-targets: Android
+
+      - name: Activate Unity Personal License
+        uses: RageAgainstThePixel/activate-unity-license@v3
+        with:
+          license: 'personal'
+          username: ${{ secrets.UNITY_USERNAME }}
+          password: ${{ secrets.UNITY_PASSWORD }}
+
+      - name: Build Android APK
+        run: |
+          "${{ steps.unity-setup.outputs.editor-path }}" \
+            -batchmode -nographics -quit \
+            -projectPath . \
+            -buildTarget Android \
+            -executeMethod ApexAndroidBuilder.BuildAndroid \
+            -logFile -
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ApexDrive-Pro-APK
+          path: build/Android/ApexDrive-Pro.apk
