@@ -77,13 +77,13 @@ public static class ApexAndroidBuilder
         // 4. Create MainScene with GameBootstrap
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         var boot = new GameObject("ApexDriveBootstrap");
-        boot.AddComponent<ApexDrive.GameBootstrap>();
+        boot.AddComponent<ShatterPulse.ShatterBootstrap>();
         string scenePath = "Assets/Scenes/MainScene.unity";
         EditorSceneManager.SaveScene(scene, scenePath);
 
         // 5. Configure Android PlayerSettings (Unity 6 NamedBuildTarget + ARM64 IL2CPP + Linear ColorSpace + Debug Keystore)
         PlayerSettings.companyName = "Novelxplin";
-        PlayerSettings.productName = "Apex Drive Pro";
+        PlayerSettings.productName = "Shatter Pulse";
         PlayerSettings.colorSpace = ColorSpace.Linear;
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.novelxplin.apexdrive");
         PlayerSettings.bundleVersion = "1.0.0";
@@ -93,7 +93,7 @@ public static class ApexAndroidBuilder
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
         PlayerSettings.Android.useCustomKeystore = false;
-        PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
+        PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
 
         Directory.CreateDirectory("build/Android");
         string apkPath = "build/Android/ApexDrive-Pro.apk";
