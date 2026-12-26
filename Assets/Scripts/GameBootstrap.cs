@@ -12,13 +12,14 @@ namespace ApexDrive
             QualitySettings.vSyncCount = 0;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
 
-            Light sun = SetupLightingAndPostFX();
-            var skyMgr = gameObject.AddComponent<SkyManager>();
-            skyMgr.sunLight = sun;
-            skyMgr.ApplySky(0);
-
+            Light sun = SetupLightingAndPostFX(out ChromaticAberration ca, out MotionBlur mb);
             Material roadMat = CreateRoadMaterial();
             ApexCarController car = CreatePlayerCar(out CarVisualLoader carLoader);
+
+            var skyMgr = gameObject.AddComponent<SkyManager>();
+            skyMgr.sunLight = sun;
+            skyMgr.playerCar = car;
+            skyMgr.ApplySky(SaveSystem.SelectedSky);
 
             var trackGo = new GameObject("HighwayTrack");
             var track = trackGo.AddComponent<HighwayEndlessTrack>();
@@ -39,19 +40,22 @@ namespace ApexDrive
             }
             var rig = mainCam.gameObject.AddComponent<ChaseCameraRig>();
             rig.target = car;
+            rig.chromaticAberration = ca;
+            rig.motionBlur = mb;
 
             var hud = gameObject.AddComponent<MobileHUDController>();
             hud.car = car;
             hud.traffic = traffic;
+            hud.track = track;
             hud.camRig = rig;
             hud.carLoader = carLoader;
             hud.skyMgr = skyMgr;
 
-            // Load real GLB car automatically!
-            carLoader.LoadCarByIndex(0);
+            carLoader.LoadCarByIndex(SaveSystem.SelectedCar);
+            car.EnterGaragePose();
         }
 
-        private Light SetupLightingAndPostFX()
+        private Light SetupLightingAndPostFX(out ChromaticAberration ca, out MotionBlur mb)
         {
             var sunGo = new GameObject("SunLight");
             var light = sunGo.AddComponent<Light>();
@@ -63,30 +67,33 @@ namespace ApexDrive
 
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogStartDistance = 125f;
-            RenderSettings.fogEndDistance = 450f;
+            RenderSettings.fogStartDistance = 135f;
+            RenderSettings.fogEndDistance = 460f;
 
-            // Global URP Post-Processing Volume (ACES Tonemapping + Bloom + Color Grade + Vignette)
             var volGo = new GameObject("GlobalPostFX");
             var vol = volGo.AddComponent<Volume>();
             vol.isGlobal = true;
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
 
-            var tone = profile.Add<Tonemapping>(true);
-            tone.mode.Override(TonemappingMode.ACES);
-
+            profile.Add<Tonemapping>(true).mode.Override(TonemappingMode.ACES);
             var bloom = profile.Add<Bloom>(true);
             bloom.threshold.Override(0.95f);
-            bloom.intensity.Override(0.60f);
-            bloom.scatter.Override(0.68f);
+            bloom.intensity.Override(0.55f);
+            bloom.scatter.Override(0.65f);
 
             var colorAdj = profile.Add<ColorAdjustments>(true);
             colorAdj.contrast.Override(12f);
-            colorAdj.saturation.Override(14f);
+            colorAdj.saturation.Override(15f);
 
             var vig = profile.Add<Vignette>(true);
-            vig.intensity.Override(0.22f);
+            vig.intensity.Override(0.20f);
             vig.smoothness.Override(0.45f);
+
+            ca = profile.Add<ChromaticAberration>(true);
+            ca.intensity.Override(0f);
+
+            mb = profile.Add<MotionBlur>(true);
+            mb.intensity.Override(0f);
 
             vol.profile = profile;
             return light;
@@ -94,11 +101,7 @@ namespace ApexDrive
 
         private Material CreateRoadMaterial()
         {
-            Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            var mat = new Material(lit);
-            mat.color = new Color(0.22f, 0.23f, 0.25f);
-            mat.SetFloat("_Smoothness", 0.42f);
-
+            Material mat = ModelUtils.MakeLitMaterial(new Color(0.22f, 0.23f, 0.25f), 0.08f, 0.48f);
             Texture2D diff = Resources.Load<Texture2D>("Textures/asphalt_02_diff");
             Texture2D norm = Resources.Load<Texture2D>("Textures/asphalt_02_normal");
             if (diff != null)
@@ -106,6 +109,7 @@ namespace ApexDrive
                 mat.SetTexture("_BaseMap", diff);
                 mat.SetTextureScale("_BaseMap", new Vector2(2.5f, 6.5f));
                 mat.color = Color.white;
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
             }
             if (norm != null)
             {
@@ -118,73 +122,96 @@ namespace ApexDrive
 
         private ApexCarController CreatePlayerCar(out CarVisualLoader loader)
         {
-            Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             GameObject root = new GameObject("PlayerCar");
-            root.transform.position = new Vector3(1.9f, 0.9f, 0f);
+            root.transform.position = new Vector3(0f, 0.02f, 0f);
 
-            // Physics chassis box collider
-            var col = root.AddComponent<BoxCollider>();
-            col.center = new Vector3(0f, 0.55f, 0f);
-            col.size = new Vector3(1.92f, 0.85f, 4.48f);
+            var visualRig = new GameObject("VisualRig");
+            visualRig.transform.SetParent(root.transform, false);
 
-            // Fallback visual container (hidden automatically once real GLB loads)
             var fallback = new GameObject("FallbackVisual");
-            fallback.transform.SetParent(root.transform, false);
-
+            fallback.transform.SetParent(visualRig.transform, false);
             var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
             Destroy(body.GetComponent<Collider>());
             body.transform.SetParent(fallback.transform, false);
             body.transform.localScale = new Vector3(1.92f, 0.68f, 4.45f);
             body.transform.localPosition = new Vector3(0f, 0.44f, 0f);
-            var paint = new Material(lit) { color = new Color(1f, 0.24f, 0.12f) };
-            paint.SetFloat("_Metallic", 0.72f);
-            paint.SetFloat("_Smoothness", 0.92f);
-            body.GetComponent<Renderer>().sharedMaterial = paint;
+            body.GetComponent<Renderer>().sharedMaterial = ModelUtils.MakeLitMaterial(new Color(1f, 0.24f, 0.12f), 0.72f, 0.92f);
 
-            var cabin = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            Destroy(cabin.GetComponent<Collider>());
-            cabin.transform.SetParent(fallback.transform, false);
-            cabin.transform.localScale = new Vector3(1.56f, 0.50f, 2.05f);
-            cabin.transform.localPosition = new Vector3(0f, 0.94f, -0.15f);
-            var glass = new Material(lit) { color = new Color(0.06f, 0.10f, 0.18f) };
-            glass.SetFloat("_Smoothness", 0.96f);
-            cabin.GetComponent<Renderer>().sharedMaterial = glass;
-
-            // Glowing tail-light strip
-            var tailMat = new Material(lit) { color = Color.red };
-            tailMat.EnableKeyword("_EMISSION");
-            tailMat.SetColor("_EmissionColor", new Color(1f, 0.08f, 0.04f) * 2.2f);
+            var tailMat = ModelUtils.MakeEmissiveMaterial(Color.red, new Color(1f, 0.08f, 0.04f) * 2.2f);
             var tailBar = GameObject.CreatePrimitive(PrimitiveType.Cube);
             Destroy(tailBar.GetComponent<Collider>());
-            tailBar.transform.SetParent(root.transform, false);
-            tailBar.transform.localScale = new Vector3(1.75f, 0.12f, 0.06f);
-            tailBar.transform.localPosition = new Vector3(0f, 0.56f, -2.24f);
+            tailBar.transform.SetParent(visualRig.transform, false);
+            tailBar.transform.localScale = new Vector3(1.55f, 0.10f, 0.06f);
+            tailBar.transform.localPosition = new Vector3(0f, 0.56f, -2.26f);
             tailBar.GetComponent<Renderer>().sharedMaterial = tailMat;
 
-            // Real GLB model container
-            var modelHolder = new GameObject("GLBModelHolder");
-            modelHolder.transform.SetParent(root.transform, false);
+            var glowGo = new GameObject("Underglow");
+            glowGo.transform.SetParent(visualRig.transform, false);
+            glowGo.transform.localPosition = new Vector3(0f, 0.35f, 0f);
+            var underglow = glowGo.AddComponent<Light>();
+            underglow.type = LightType.Point;
+            underglow.range = 5.5f;
+            underglow.intensity = 3.2f;
+
+            var modelHolder = new GameObject("CarModelHolder");
+            modelHolder.transform.SetParent(visualRig.transform, false);
 
             loader = root.AddComponent<CarVisualLoader>();
             loader.fallbackVisualRoot = fallback;
             loader.modelContainer = modelHolder.transform;
+            loader.underglowLight = underglow;
 
             var ctrl = root.AddComponent<ApexCarController>();
+            ctrl.visualRig = visualRig.transform;
+            ctrl.visualLoader = loader;
             ctrl.tailLightMat = tailMat;
 
-            ctrl.wheelFL = MakeWheel(root.transform, fallback.transform, "FL", new Vector3(-0.92f, 0.36f, 1.42f), out ctrl.meshFL);
-            ctrl.wheelFR = MakeWheel(root.transform, fallback.transform, "FR", new Vector3(0.92f, 0.36f, 1.42f), out ctrl.meshFR);
-            ctrl.wheelRL = MakeWheel(root.transform, fallback.transform, "RL", new Vector3(-0.92f, 0.36f, -1.42f), out ctrl.meshRL);
-            ctrl.wheelRR = MakeWheel(root.transform, fallback.transform, "RR", new Vector3(0.92f, 0.36f, -1.42f), out ctrl.meshRR);
+            ctrl.headLightL = MakeHeadlight(visualRig.transform, new Vector3(-0.68f, 0.65f, 2.15f));
+            ctrl.headLightR = MakeHeadlight(visualRig.transform, new Vector3(0.68f, 0.65f, 2.15f));
 
-            // Particle VFX: Drift Smoke, Nitro Flames, Crash Sparks
-            ctrl.driftSmokeL = CreateParticle(root.transform, "SmokeL", new Vector3(-0.88f, 0.15f, -1.55f), new Color(0.85f, 0.88f, 0.92f, 0.45f), 0.7f, 24f, 1.8f);
-            ctrl.driftSmokeR = CreateParticle(root.transform, "SmokeR", new Vector3(0.88f, 0.15f, -1.55f), new Color(0.85f, 0.88f, 0.92f, 0.45f), 0.7f, 24f, 1.8f);
-            ctrl.nitroFlameL = CreateParticle(root.transform, "NitroL", new Vector3(-0.42f, 0.34f, -2.28f), new Color(0.20f, 0.85f, 1f, 0.9f), 0.25f, 45f, 8.5f);
-            ctrl.nitroFlameR = CreateParticle(root.transform, "NitroR", new Vector3(0.42f, 0.34f, -2.28f), new Color(0.68f, 0.30f, 1f, 0.9f), 0.25f, 45f, 8.5f);
-            ctrl.crashSparks = CreateParticle(root.transform, "Sparks", new Vector3(0f, 0.5f, 1.5f), new Color(1f, 0.78f, 0.22f, 1f), 0.35f, 0f, 11f);
+            ctrl.driftSmokeL = CreateParticle(visualRig.transform, "SmokeL", new Vector3(-0.85f, 0.14f, -1.6f), new Color(0.88f, 0.90f, 0.94f, 0.48f), 0.65f, 26f, 2.0f);
+            ctrl.driftSmokeR = CreateParticle(visualRig.transform, "SmokeR", new Vector3(0.85f, 0.14f, -1.6f), new Color(0.88f, 0.90f, 0.94f, 0.48f), 0.65f, 26f, 2.0f);
+            ctrl.nitroFlameL = CreateParticle(visualRig.transform, "NitroL", new Vector3(-0.38f, 0.34f, -2.32f), new Color(0.18f, 0.88f, 1f, 0.92f), 0.22f, 48f, 9.5f);
+            ctrl.nitroFlameR = CreateParticle(visualRig.transform, "NitroR", new Vector3(0.38f, 0.34f, -2.32f), new Color(0.68f, 0.30f, 1f, 0.92f), 0.22f, 48f, 9.5f);
+            ctrl.shockBurst = CreateParticle(visualRig.transform, "ShockBurst", new Vector3(0f, 0.6f, 0f), new Color(0.82f, 0.25f, 1f, 0.95f), 0.45f, 0f, 16f);
+            ctrl.crashSparks = CreateParticle(visualRig.transform, "Sparks", new Vector3(0f, 0.5f, 1.5f), new Color(1f, 0.78f, 0.22f, 1f), 0.32f, 0f, 11f);
+
+            Material skidMat = ModelUtils.MakeLitMaterial(new Color(0.05f, 0.05f, 0.06f), 0f, 0.1f);
+            ctrl.skidTrailL = CreateSkidTrail(visualRig.transform, "SkidL", new Vector3(-0.85f, 0.05f, -1.55f), skidMat);
+            ctrl.skidTrailR = CreateSkidTrail(visualRig.transform, "SkidR", new Vector3(0.85f, 0.05f, -1.55f), skidMat);
 
             return ctrl;
+        }
+
+        private Light MakeHeadlight(Transform parent, Vector3 pos)
+        {
+            var go = new GameObject("Headlight");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            go.transform.localRotation = Quaternion.Euler(8f, 0f, 0f);
+            var l = go.AddComponent<Light>();
+            l.type = LightType.Spot;
+            l.range = 42f;
+            l.spotAngle = 55f;
+            l.color = new Color(0.95f, 0.97f, 1f);
+            l.intensity = 0f;
+            return l;
+        }
+
+        private TrailRenderer CreateSkidTrail(Transform parent, string name, Vector3 pos, Material mat)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            var tr = go.AddComponent<TrailRenderer>();
+            tr.time = 1.6f;
+            tr.startWidth = 0.28f;
+            tr.endWidth = 0.28f;
+            tr.emitting = false;
+            tr.sharedMaterial = mat;
+            tr.startColor = new Color(0.05f, 0.05f, 0.06f, 0.85f);
+            tr.endColor = new Color(0.05f, 0.05f, 0.06f, 0f);
+            return tr;
         }
 
         private ParticleSystem CreateParticle(Transform parent, string name, Vector3 pos, Color col, float lifetime, float rate, float speed)
@@ -198,7 +225,7 @@ namespace ApexDrive
             var main = ps.main;
             main.startLifetime = lifetime;
             main.startSpeed = speed;
-            main.startSize = rate > 30f ? 0.28f : 0.65f;
+            main.startSize = rate > 30f ? 0.26f : 0.62f;
             main.startColor = col;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
 
@@ -207,52 +234,9 @@ namespace ApexDrive
             em.enabled = false;
 
             var rend = go.GetComponent<ParticleSystemRenderer>();
-            Shader pShader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Particles/Standard Unlit");
-            if (pShader != null)
-            {
-                var pMat = new Material(pShader) { color = col };
-                rend.sharedMaterial = pMat;
-            }
+            Material tpl = Resources.Load<Material>("Materials/URPParticleTemplate");
+            if (tpl != null) rend.sharedMaterial = new Material(tpl) { color = col };
             return ps;
-        }
-
-        private WheelCollider MakeWheel(Transform physicsParent, Transform visualParent, string id, Vector3 pos, out Transform visual)
-        {
-            var colGo = new GameObject("WheelCol_" + id);
-            colGo.transform.SetParent(physicsParent, false);
-            colGo.transform.localPosition = pos;
-            var wc = colGo.AddComponent<WheelCollider>();
-            wc.radius = 0.36f;
-            wc.suspensionDistance = 0.18f;
-            wc.mass = 22f;
-
-            var spring = wc.suspensionSpring;
-            spring.spring = 40000f;
-            spring.damper = 4800f;
-            spring.targetPosition = 0.5f;
-            wc.suspensionSpring = spring;
-
-            var fwd = wc.forwardFriction;
-            fwd.stiffness = 2.2f;
-            wc.forwardFriction = fwd;
-
-            var side = wc.sidewaysFriction;
-            side.stiffness = 2.35f;
-            wc.sidewaysFriction = side;
-
-            var meshGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            Destroy(meshGo.GetComponent<Collider>());
-            meshGo.transform.localScale = new Vector3(0.72f, 0.16f, 0.72f);
-            meshGo.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-            Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            meshGo.GetComponent<Renderer>().sharedMaterial = new Material(lit) { color = new Color(0.09f, 0.09f, 0.11f) };
-
-            var holder = new GameObject("WheelVisual_" + id).transform;
-            holder.SetParent(visualParent, false);
-            meshGo.transform.SetParent(holder, false);
-            visual = holder;
-
-            return wc;
         }
     }
 }

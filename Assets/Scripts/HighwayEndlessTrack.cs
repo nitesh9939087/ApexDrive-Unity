@@ -7,51 +7,64 @@ namespace ApexDrive
     {
         public Transform player;
         public Material roadMaterial;
-        public int chunkCount = 11;
-        public float chunkLength = 50f;
+        public int chunkCount = 12;
+        public float chunkLength = 48f;
         public float roadWidth = 16f;
 
         private readonly List<GameObject> chunks = new List<GameObject>();
+        private readonly List<GameObject> buildingPrefabs = new List<GameObject>();
         private float nextZ;
+
+        private readonly string[] buildingPaths =
+        {
+            "Models/city/red_building",
+            "Models/city/brown_building",
+            "Models/city/green_building",
+            "Models/city/pizza_corner",
+            "Models/city/red_corner"
+        };
 
         public void BuildTrack()
         {
-            Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            foreach (string bp in buildingPaths)
+            {
+                var p = Resources.Load<GameObject>(bp);
+                if (p != null) buildingPrefabs.Add(p);
+            }
 
-            Material dashMat = new Material(lit) { color = new Color(0.96f, 0.96f, 0.98f) };
-            Material centerMat = new Material(lit) { color = new Color(1f, 0.80f, 0.18f) };
-            Material railMat = new Material(lit) { color = new Color(0.62f, 0.68f, 0.75f) };
-            railMat.SetFloat("_Metallic", 0.65f);
-            railMat.SetFloat("_Smoothness", 0.55f);
-
-            Material lampGlow = new Material(lit);
-            lampGlow.color = new Color(1f, 0.92f, 0.74f);
-            lampGlow.EnableKeyword("_EMISSION");
-            lampGlow.SetColor("_EmissionColor", new Color(1f, 0.86f, 0.55f) * 3.8f);
-
-            Material bldgMat = new Material(lit) { color = new Color(0.12f, 0.16f, 0.25f) };
-            bldgMat.SetFloat("_Smoothness", 0.4f);
-
-            Material neonAccent = new Material(lit);
-            neonAccent.EnableKeyword("_EMISSION");
-            neonAccent.SetColor("_EmissionColor", new Color(0.25f, 0.88f, 1f) * 3.2f);
+            Material dashMat = ModelUtils.MakeLitMaterial(new Color(0.96f, 0.96f, 0.98f), 0f, 0.3f);
+            Material centerMat = ModelUtils.MakeLitMaterial(new Color(1f, 0.80f, 0.16f), 0f, 0.3f);
+            Material sidewalkMat = ModelUtils.MakeLitMaterial(new Color(0.36f, 0.38f, 0.42f), 0.05f, 0.25f);
+            Material railMat = ModelUtils.MakeLitMaterial(new Color(0.68f, 0.72f, 0.78f), 0.72f, 0.62f);
+            Material lampGlow = ModelUtils.MakeEmissiveMaterial(new Color(1f, 0.94f, 0.78f), new Color(1f, 0.86f, 0.55f) * 3.8f);
+            Material signGlow = ModelUtils.MakeEmissiveMaterial(new Color(0.08f, 0.42f, 0.30f), new Color(0.18f, 0.92f, 0.75f) * 1.8f);
 
             nextZ = -chunkLength;
             for (int i = 0; i < chunkCount; i++)
             {
-                chunks.Add(CreateChunk(nextZ, dashMat, centerMat, railMat, lampGlow, bldgMat, neonAccent));
+                chunks.Add(CreateChunk(nextZ, i, dashMat, centerMat, sidewalkMat, railMat, lampGlow, signGlow));
                 nextZ += chunkLength;
             }
         }
 
-        private GameObject CreateChunk(float zPos, Material dashMat, Material centerMat, Material railMat, Material lampGlow, Material bldgMat, Material neonAccent)
+        public void ResetTrack()
         {
-            GameObject root = new GameObject("HighwayChunk");
+            nextZ = -chunkLength;
+            for (int i = 0; i < chunks.Count; i++)
+            {
+                chunks[i].transform.position = new Vector3(0f, 0f, nextZ);
+                nextZ += chunkLength;
+            }
+        }
+
+        private GameObject CreateChunk(float zPos, int idx, Material dashMat, Material centerMat, Material sidewalkMat, Material railMat, Material lampGlow, Material signGlow)
+        {
+            GameObject root = new GameObject("HighwayChunk_" + idx);
             root.transform.parent = transform;
             root.transform.position = new Vector3(0f, 0f, zPos);
 
             GameObject road = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            road.name = "Road";
+            Destroy(road.GetComponent<Collider>());
             road.transform.SetParent(root.transform, false);
             road.transform.localScale = new Vector3(roadWidth, 0.4f, chunkLength);
             road.transform.localPosition = new Vector3(0f, -0.2f, chunkLength * 0.5f);
@@ -71,46 +84,69 @@ namespace ApexDrive
                 }
             }
 
+            if (idx % 4 == 2)
+            {
+                GameObject beam = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(beam.GetComponent<Collider>());
+                beam.transform.SetParent(root.transform, false);
+                beam.transform.localScale = new Vector3(roadWidth + 2.4f, 0.45f, 0.45f);
+                beam.transform.localPosition = new Vector3(0f, 8.8f, chunkLength * 0.5f);
+                beam.GetComponent<Renderer>().sharedMaterial = railMat;
+
+                GameObject board = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(board.GetComponent<Collider>());
+                board.transform.SetParent(root.transform, false);
+                board.transform.localScale = new Vector3(7.5f, 1.45f, 0.18f);
+                board.transform.localPosition = new Vector3(0f, 8.6f, chunkLength * 0.5f - 0.28f);
+                board.GetComponent<Renderer>().sharedMaterial = signGlow;
+            }
+
             for (int side = -1; side <= 1; side += 2)
             {
+                GameObject walk = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(walk.GetComponent<Collider>());
+                walk.transform.SetParent(root.transform, false);
+                walk.transform.localScale = new Vector3(24f, 0.5f, chunkLength);
+                walk.transform.localPosition = new Vector3(side * (roadWidth * 0.5f + 12f), -0.1f, chunkLength * 0.5f);
+                walk.GetComponent<Renderer>().sharedMaterial = sidewalkMat;
+
                 GameObject rail = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(rail.GetComponent<Collider>());
                 rail.transform.SetParent(root.transform, false);
-                rail.transform.localScale = new Vector3(0.45f, 0.92f, chunkLength);
-                rail.transform.localPosition = new Vector3(side * (roadWidth * 0.5f + 0.25f), 0.44f, chunkLength * 0.5f);
+                rail.transform.localScale = new Vector3(0.32f, 0.78f, chunkLength);
+                rail.transform.localPosition = new Vector3(side * (roadWidth * 0.5f + 0.2f), 0.39f, chunkLength * 0.5f);
                 rail.GetComponent<Renderer>().sharedMaterial = railMat;
 
-                // Streetlight pole + glowing fixture
                 GameObject pole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 Destroy(pole.GetComponent<Collider>());
                 pole.transform.SetParent(root.transform, false);
-                pole.transform.localScale = new Vector3(0.18f, 4.4f, 0.18f);
-                pole.transform.localPosition = new Vector3(side * (roadWidth * 0.5f + 1.0f), 4.4f, chunkLength * 0.5f);
+                pole.transform.localScale = new Vector3(0.16f, 4.2f, 0.16f);
+                pole.transform.localPosition = new Vector3(side * (roadWidth * 0.5f + 0.9f), 4.2f, chunkLength * 0.5f);
                 pole.GetComponent<Renderer>().sharedMaterial = railMat;
 
                 GameObject bulb = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 Destroy(bulb.GetComponent<Collider>());
                 bulb.transform.SetParent(root.transform, false);
-                bulb.transform.localScale = new Vector3(1.5f, 0.16f, 0.42f);
-                bulb.transform.localPosition = new Vector3(side * (roadWidth * 0.5f + 0.2f), 8.6f, chunkLength * 0.5f);
+                bulb.transform.localScale = new Vector3(1.6f, 0.14f, 0.36f);
+                bulb.transform.localPosition = new Vector3(side * (roadWidth * 0.5f + 0.1f), 8.2f, chunkLength * 0.5f);
                 bulb.GetComponent<Renderer>().sharedMaterial = lampGlow;
 
-                // Skyline tower with glowing neon trim
-                float h = Random.Range(14f, 42f);
-                GameObject b = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                Destroy(b.GetComponent<Collider>());
-                b.transform.SetParent(root.transform, false);
-                float bx = side * (roadWidth * 0.5f + Random.Range(11f, 20f));
-                float bz = Random.Range(10f, chunkLength - 10f);
-                b.transform.localScale = new Vector3(Random.Range(8f, 15f), h, Random.Range(10f, 18f));
-                b.transform.localPosition = new Vector3(bx, h * 0.5f, bz);
-                b.GetComponent<Renderer>().sharedMaterial = bldgMat;
+                if (buildingPrefabs.Count > 0)
+                {
+                    for (int bIdx = 0; bIdx < 2; bIdx++)
+                    {
+                        GameObject prefab = buildingPrefabs[(idx * 3 + bIdx + (side > 0 ? 2 : 0)) % buildingPrefabs.Count];
+                        GameObject slot = new GameObject("BuildingSlot");
+                        slot.transform.SetParent(root.transform, false);
+                        slot.transform.localPosition = new Vector3(side * (roadWidth * 0.5f + 11.5f), 0.15f, 12f + bIdx * 24f);
+                        slot.transform.localRotation = Quaternion.Euler(0f, side > 0 ? -90f : 90f, 0f);
 
-                GameObject strip = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                Destroy(strip.GetComponent<Collider>());
-                strip.transform.SetParent(root.transform, false);
-                strip.transform.localScale = new Vector3(0.3f, 0.35f, 10f);
-                strip.transform.localPosition = new Vector3(bx - side * 4.5f, h - 1.5f, bz);
-                strip.GetComponent<Renderer>().sharedMaterial = neonAccent;
+                        GameObject bldg = Instantiate(prefab, slot.transform);
+                        foreach (var c in bldg.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                        ModelUtils.EnsureVisibleMaterials(bldg);
+                        ModelUtils.NormalizeModel(bldg, 14f + ((idx + bIdx) % 3) * 4.5f, true, 0f);
+                    }
+                }
             }
 
             return root;
@@ -121,7 +157,7 @@ namespace ApexDrive
             if (player == null || chunks.Count == 0) return;
             for (int i = 0; i < chunks.Count; i++)
             {
-                if (chunks[i].transform.position.z + chunkLength < player.position.z - 25f)
+                if (chunks[i].transform.position.z + chunkLength < player.position.z - 28f)
                 {
                     chunks[i].transform.position = new Vector3(0f, 0f, nextZ);
                     nextZ += chunkLength;

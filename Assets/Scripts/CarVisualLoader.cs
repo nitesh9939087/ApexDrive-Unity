@@ -1,7 +1,4 @@
-using System;
-using System.IO;
-using System.Threading.Tasks;
-using GLTFast;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ApexDrive
@@ -10,114 +7,112 @@ namespace ApexDrive
     {
         public GameObject fallbackVisualRoot;
         public Transform modelContainer;
-
-        public readonly string[] carFiles =
-        {
-            "cars/2021_redbull_rb16b.glb",
-            "cars/city_muscle.glb",
-            "cars/city_coupe.glb",
-            "cars/police_car.glb",
-            "cars/city_suv.glb",
-            "cars/city_sedan.glb"
-        };
-
-        public readonly string[] carNames =
-        {
-            "RB16B FORMULA",
-            "APEX MUSCLE",
-            "KURO COUPE",
-            "INTERCEPTOR",
-            "TITAN SUV",
-            "STREET SEDAN"
-        };
+        public Light underglowLight;
 
         public int CurrentIndex { get; private set; }
-        public string CurrentName => carNames[CurrentIndex];
+        public CarSpec CurrentSpec => CarCatalog.Cars[CurrentIndex];
 
         private GameObject activeModel;
-        private bool isLoading;
+        private readonly List<Transform> wheels = new List<Transform>();
 
-        public async void LoadCarByIndex(int index)
+        public void LoadCarByIndex(int index)
         {
-            if (isLoading) return;
-            CurrentIndex = (index % carFiles.Length + carFiles.Length) % carFiles.Length;
-            await LoadGlbAsync(carFiles[CurrentIndex]);
-        }
+            int count = CarCatalog.Cars.Length;
+            CurrentIndex = (index % count + count) % count;
+            if (activeModel != null) Destroy(activeModel);
+            wheels.Clear();
 
-        public void NextCar()
-        {
-            LoadCarByIndex(CurrentIndex + 1);
-        }
+            CarSpec spec = CarCatalog.Cars[CurrentIndex];
+            if (underglowLight != null) underglowLight.color = spec.color;
 
-        private async Task LoadGlbAsync(string relativePath)
-        {
-            isLoading = true;
-            try
+            Transform parent = modelContainer != null ? modelContainer : transform;
+
+            if (spec.rallyIndex < 0)
             {
-                string fullPath = Path.Combine(Application.streamingAssetsPath, "Models", relativePath).Replace("\\", "/");
-                string uri = fullPath.Contains("://") ? fullPath : "file://" + fullPath;
-
-                var gltf = new GltfImport();
-                bool ok = await gltf.Load(uri);
-                if (!ok)
+                // Load RB16B Formula with real baked livery textures!
+                GameObject fPrefab = Resources.Load<GameObject>("Models/cars/2021_redbull_rb16b");
+                if (fPrefab == null) fPrefab = Resources.Load<GameObject>("Models/cars/2021_redbull_rb16b_plain");
+                if (fPrefab != null)
                 {
-                    if (fallbackVisualRoot != null) fallbackVisualRoot.SetActive(true);
-                    isLoading = false;
+                    activeModel = Instantiate(fPrefab, parent);
+                    StripColliders(activeModel);
+                    ModelUtils.ApplyRB16BLivery(activeModel);
+                    ModelUtils.NormalizeModel(activeModel, spec.length, false, 0f);
+                    ModelUtils.FindWheels(activeModel, wheels);
+                    if (fallbackVisualRoot != null) fallbackVisualRoot.SetActive(false);
                     return;
                 }
-
-                if (activeModel != null) Destroy(activeModel);
-                activeModel = new GameObject("LoadedCarGLB");
-                activeModel.transform.SetParent(modelContainer != null ? modelContainer : transform, false);
-
-                bool instantiated = await gltf.InstantiateMainSceneAsync(activeModel.transform);
-                if (instantiated)
+            }
+            else
+            {
+                // Load exact car from rally_cars_arcade.glb's Rally_Cars child index!
+                GameObject rPrefab = Resources.Load<GameObject>("Models/cars/rally_cars_arcade");
+                if (rPrefab != null)
                 {
-                    NormalizeBounds(activeModel, 4.55f);
-                    if (fallbackVisualRoot != null) fallbackVisualRoot.SetActive(false);
-                }
-                else
-                {
+                    activeModel = Instantiate(rPrefab, parent);
+                    StripColliders(activeModel);
+
+                    Transform rallyGroup = FindChildRecursive(activeModel.transform, "Rally_Cars");
+                    if (rallyGroup != null && rallyGroup.childCount > 0)
+                    {
+                        int pick = Mathf.Clamp(spec.rallyIndex, 0, rallyGroup.childCount - 1);
+                        for (int i = 0; i < rallyGroup.childCount; i++)
+                            rallyGroup.GetChild(i).gameObject.SetActive(i == pick);
+
+                        Transform chosen = rallyGroup.GetChild(pick);
+                        ModelUtils.EnsureVisibleMaterials(chosen.gameObject);
+                        ModelUtils.NormalizeModel(activeModel, spec.length, false, 0f);
+                        ModelUtils.FindWheels(chosen.gameObject, wheels);
+                        if (fallbackVisualRoot != null) fallbackVisualRoot.SetActive(false);
+                        return;
+                    }
                     Destroy(activeModel);
-                    if (fallbackVisualRoot != null) fallbackVisualRoot.SetActive(true);
                 }
             }
-            catch (Exception ex)
+
+            // Fallback to city_muscle if anything missing
+            GameObject fb = Resources.Load<GameObject>("Models/cars/city_muscle");
+            if (fb != null)
             {
-                Debug.LogWarning("GLB load fallback: " + ex.Message);
-                if (fallbackVisualRoot != null) fallbackVisualRoot.SetActive(true);
+                activeModel = Instantiate(fb, parent);
+                StripColliders(activeModel);
+                ModelUtils.EnsureVisibleMaterials(activeModel);
+                ModelUtils.NormalizeModel(activeModel, spec.length, false, 0f);
+                if (fallbackVisualRoot != null) fallbackVisualRoot.SetActive(false);
             }
-            finally
+            else if (fallbackVisualRoot != null)
             {
-                isLoading = false;
+                fallbackVisualRoot.SetActive(true);
             }
         }
 
-        private void NormalizeBounds(GameObject root, float targetLength)
+        public void SpinWheels(float speedKmh, float dt)
         {
-            var renderers = root.GetComponentsInChildren<Renderer>();
-            if (renderers.Length == 0) return;
-
-            Bounds b = renderers[0].bounds;
-            for (int i = 1; i < renderers.Length; i++) b.Encapsulate(renderers[i].bounds);
-
-            if (b.size.x > b.size.z * 1.15f)
+            if (wheels.Count == 0) return;
+            float degPerSec = (speedKmh / 3.6f) * 185f;
+            foreach (var w in wheels)
             {
-                root.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
-                b = renderers[0].bounds;
-                for (int i = 1; i < renderers.Length; i++) b.Encapsulate(renderers[i].bounds);
+                if (w != null) w.Rotate(degPerSec * dt, 0f, 0f, Space.Self);
             }
-
-            float maxLen = Mathf.Max(0.1f, b.size.z);
-            float scale = targetLength / maxLen;
-            root.transform.localScale = Vector3.one * scale;
-
-            b = renderers[0].bounds;
-            for (int i = 1; i < renderers.Length; i++) b.Encapsulate(renderers[i].bounds);
-
-            Vector3 localCenter = root.transform.parent.InverseTransformPoint(b.center);
-            Vector3 localMin = root.transform.parent.InverseTransformPoint(b.min);
-            root.transform.localPosition -= new Vector3(localCenter.x, localMin.y - 0.05f, localCenter.z);
         }
+
+        private void StripColliders(GameObject go)
+        {
+            foreach (var c in go.GetComponentsInChildren<Collider>(true)) Destroy(c);
+        }
+
+        private Transform FindChildRecursive(Transform root, string targetName)
+        {
+            if (root.name == targetName) return root;
+            for (int i = 0; i < root.childCount; i++)
+            {
+                var found = FindChildRecursive(root.GetChild(i), targetName);
+                if (found != null) return found;
+            }
+            return null;
+        }
+
+        public void NextCar() => LoadCarByIndex(CurrentIndex + 1);
+        public void PrevCar() => LoadCarByIndex(CurrentIndex - 1);
     }
 }
