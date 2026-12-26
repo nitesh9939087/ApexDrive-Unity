@@ -9,7 +9,7 @@ namespace ApexDrive
     {
         public static int Cash
         {
-            get => PlayerPrefs.GetInt("ad_cash", 2500);
+            get => PlayerPrefs.GetInt("ad_cash", 5000);
             set { PlayerPrefs.SetInt("ad_cash", Mathf.Max(0, value)); PlayerPrefs.Save(); }
         }
 
@@ -43,9 +43,15 @@ namespace ApexDrive
             set { PlayerPrefs.SetInt("ad_steer", (int)value); PlayerPrefs.Save(); }
         }
 
+        public static int SelectedPaint
+        {
+            get => PlayerPrefs.GetInt("ad_paint", 0);
+            set { PlayerPrefs.SetInt("ad_paint", value); PlayerPrefs.Save(); }
+        }
+
         public static bool IsCarUnlocked(int idx)
         {
-            if (idx == 0 || idx == 4) return true; // APEX GT & RB16B FORMULA free like apex-drive-web
+            if (idx == 0 || idx == 4) return true;
             return PlayerPrefs.GetInt("ad_unlock_" + idx, 0) == 1;
         }
 

@@ -23,13 +23,14 @@ namespace ApexDrive
             wheels.Clear();
 
             CarSpec spec = CarCatalog.Cars[CurrentIndex];
-            if (underglowLight != null) underglowLight.color = spec.color;
+            int paintIdx = SaveSystem.SelectedPaint;
+            if (underglowLight != null)
+                underglowLight.color = paintIdx > 0 ? ModelUtils.PaintColors[paintIdx % ModelUtils.PaintColors.Length] : spec.color;
 
             Transform parent = modelContainer != null ? modelContainer : transform;
 
             if (spec.rallyIndex < 0)
             {
-                // Load RB16B Formula with real baked livery textures!
                 GameObject fPrefab = Resources.Load<GameObject>("Models/cars/2021_redbull_rb16b");
                 if (fPrefab == null) fPrefab = Resources.Load<GameObject>("Models/cars/2021_redbull_rb16b_plain");
                 if (fPrefab != null)
@@ -37,6 +38,7 @@ namespace ApexDrive
                     activeModel = Instantiate(fPrefab, parent);
                     StripColliders(activeModel);
                     ModelUtils.ApplyRB16BLivery(activeModel);
+                    if (paintIdx > 0) ModelUtils.ApplyCustomPaint(activeModel, paintIdx);
                     ModelUtils.NormalizeModel(activeModel, spec.length, false, 0f);
                     ModelUtils.FindWheels(activeModel, wheels);
                     if (fallbackVisualRoot != null) fallbackVisualRoot.SetActive(false);
@@ -45,7 +47,6 @@ namespace ApexDrive
             }
             else
             {
-                // Load exact car from rally_cars_arcade.glb's Rally_Cars child index!
                 GameObject rPrefab = Resources.Load<GameObject>("Models/cars/rally_cars_arcade");
                 if (rPrefab != null)
                 {
@@ -61,6 +62,7 @@ namespace ApexDrive
 
                         Transform chosen = rallyGroup.GetChild(pick);
                         ModelUtils.EnsureVisibleMaterials(chosen.gameObject);
+                        if (paintIdx > 0) ModelUtils.ApplyCustomPaint(chosen.gameObject, paintIdx);
                         ModelUtils.NormalizeModel(activeModel, spec.length, false, 0f);
                         ModelUtils.FindWheels(chosen.gameObject, wheels);
                         if (fallbackVisualRoot != null) fallbackVisualRoot.SetActive(false);
@@ -70,13 +72,13 @@ namespace ApexDrive
                 }
             }
 
-            // Fallback to city_muscle if anything missing
             GameObject fb = Resources.Load<GameObject>("Models/cars/city_muscle");
             if (fb != null)
             {
                 activeModel = Instantiate(fb, parent);
                 StripColliders(activeModel);
                 ModelUtils.EnsureVisibleMaterials(activeModel);
+                if (paintIdx > 0) ModelUtils.ApplyCustomPaint(activeModel, paintIdx);
                 ModelUtils.NormalizeModel(activeModel, spec.length, false, 0f);
                 if (fallbackVisualRoot != null) fallbackVisualRoot.SetActive(false);
             }
@@ -86,10 +88,16 @@ namespace ApexDrive
             }
         }
 
+        public void CyclePaint()
+        {
+            SaveSystem.SelectedPaint = (SaveSystem.SelectedPaint + 1) % ModelUtils.PaintNames.Length;
+            LoadCarByIndex(CurrentIndex);
+        }
+
         public void SpinWheels(float speedKmh, float dt)
         {
             if (wheels.Count == 0) return;
-            float degPerSec = (speedKmh / 3.6f) * 185f;
+            float degPerSec = (speedKmh / 3.6f) * 200f;
             foreach (var w in wheels)
             {
                 if (w != null) w.Rotate(degPerSec * dt, 0f, 0f, Space.Self);

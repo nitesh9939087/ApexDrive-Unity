@@ -6,36 +6,43 @@ namespace ApexDrive
     public class TrafficManager : MonoBehaviour
     {
         public ApexCarController player;
+        public HighwayEndlessTrack track;
         public int poolSize = 12;
         public float[] lanes = { -5.8f, -2f, 2f, 5.8f };
 
         public RaceMode activeMode = RaceMode.Endless;
         public int combo = 1;
         public int nearMissCount = 0;
+        public int takedownCount = 0;
         public float score = 0f;
         public int runCash = 0;
 
-        // Time Attack (10 checkpoints)
+        // Time Attack
         public int checkpointsCleared = 0;
         public float timeLeft = 22f;
-        private GameObject checkpointArch;
-        private float nextCheckpointZ = 550f;
+        private float nextCheckpointZ = 340f;
+        private GameObject checkpointGate;
 
-        // Heat Chase (Police AI)
+        // Heat Chase Police
         public int heatLevel = 1;
         public float bustMeter = 0f;
         public float escapeMeter = 0f;
         public bool wasBusted = false;
         public bool wonTimeAttack = false;
-        private GameObject policeRoot;
-        private Light sirenRed;
-        private Light sirenBlue;
+        private GameObject policeCar;
+        private Light policeLightR;
+        private Light policeLightB;
         private float policeSpeedMs;
-        private float sirenTimer;
+        private bool policeFlying;
+        private Vector3 policeFlyVel;
 
         public string lastBanner = "";
+        public Color bannerColor = new Color(0.2f, 1f, 0.5f);
         public float bannerTimer = 0f;
         public bool runFinished = false;
+
+        private float comboTimer = 0f;
+        private float oncomingTick = 0f;
 
         public class TrafficCar
         {
@@ -44,11 +51,13 @@ namespace ApexDrive
             public float halfLen;
             public bool oncoming;
             public bool passed;
+            public bool flying;
+            public Vector3 flyVel;
+            public Vector3 flySpin;
         }
 
         public readonly List<TrafficCar> pool = new List<TrafficCar>();
-        private float comboTimer;
-        private float wrongWayAccum;
+        private readonly List<GameObject> trafficPrefabs = new List<GameObject>();
 
         private readonly string[] trafficPaths =
         {
@@ -64,12 +73,22 @@ namespace ApexDrive
 
         public void InitTraffic()
         {
-            var prefabs = new List<GameObject>();
-            var isBusList = new List<bool>();
             foreach (string tp in trafficPaths)
             {
                 var p = Resources.Load<GameObject>(tp);
-                if (p != null) { prefabs.Add(p); isBusList.Add(tp.Contains("bus")); }
+                if (p != null) trafficPrefabs.Add(p);
+            }
+
+            if (player != null)
+            {
+                player.OnLandedAirTime = (airSec) =>
+                {
+                    int bonus = Mathf.RoundToInt(120 + airSec * 160f);
+                    runCash += bonus;
+                    score += bonus * 2f;
+                    ShowBanner("AIR TIME " + airSec.ToString("0.0") + "s!  +$" + bonus, new Color(1f, 0.72f, 0.12f));
+                    player.PlayChime(combo + 2);
+                };
             }
 
             Material tailMat = ModelUtils.MakeEmissiveMaterial(Color.red, new Color(1f, 0.08f, 0.04f) * 3.4f);
@@ -77,167 +96,273 @@ namespace ApexDrive
 
             for (int i = 0; i < poolSize; i++)
             {
-                GameObject root = new GameObject("TrafficCar_" + i);
-                bool isBus = false;
+                GameObject holder = new GameObject("Traffic_" + i);
+                holder.transform.parent = transform;
 
-                if (prefabs.Count > 0)
+                float targetLen = 4.4f;
+                if (trafficPrefabs.Count > 0)
                 {
-                    int pick = i % prefabs.Count;
-                    isBus = isBusList[pick];
-                    GameObject model = Instantiate(prefabs[pick], root.transform);
+                    int idx = i % trafficPrefabs.Count;
+                    if (idx == trafficPrefabs.Count - 1) targetLen = 7.4f;
+                    else if (idx == trafficPrefabs.Count - 2) targetLen = 5.1f;
+
+                    GameObject model = Instantiate(trafficPrefabs[idx], holder.transform);
                     foreach (var c in model.GetComponentsInChildren<Collider>(true)) Destroy(c);
                     ModelUtils.EnsureVisibleMaterials(model);
-                    ModelUtils.NormalizeModel(model, isBus ? 7.4f : 4.4f, false, 0f);
+                    ModelUtils.NormalizeModel(model, targetLen, false, 0f);
+                }
+                else
+                {
+                    GameObject box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    Destroy(box.GetComponent<Collider>());
+                    box.transform.SetParent(holder.transform, false);
+                    box.transform.localScale = new Vector3(1.9f, 1.35f, targetLen);
+                    box.transform.localPosition = new Vector3(0f, 0.72f, 0f);
+                    box.GetComponent<Renderer>().sharedMaterial = ModelUtils.MakeLitMaterial(Color.HSVToRGB((i * 0.17f) % 1f, 0.65f, 0.82f), 0.3f, 0.7f);
                 }
 
-                float zEnd = isBus ? 3.72f : 2.22f;
-                var tail = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                Destroy(tail.GetComponent<Collider>());
-                tail.transform.SetParent(root.transform, false);
-                tail.transform.localScale = new Vector3(1.6f, 0.14f, 0.06f);
-                tail.transform.localPosition = new Vector3(0f, 0.72f, -zEnd);
-                tail.GetComponent<Renderer>().sharedMaterial = tailMat;
+                GameObject tl = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(tl.GetComponent<Collider>());
+                tl.transform.SetParent(holder.transform, false);
+                tl.transform.localScale = new Vector3(1.45f, 0.16f, 0.12f);
+                tl.transform.localPosition = new Vector3(0f, 0.62f, -targetLen * 0.49f);
+                tl.GetComponent<Renderer>().sharedMaterial = tailMat;
 
-                var head = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                Destroy(head.GetComponent<Collider>());
-                head.transform.SetParent(root.transform, false);
-                head.transform.localScale = new Vector3(1.6f, 0.16f, 0.06f);
-                head.transform.localPosition = new Vector3(0f, 0.68f, zEnd);
-                head.GetComponent<Renderer>().sharedMaterial = headMat;
+                GameObject hl = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(hl.GetComponent<Collider>());
+                hl.transform.SetParent(holder.transform, false);
+                hl.transform.localScale = new Vector3(1.45f, 0.16f, 0.12f);
+                hl.transform.localPosition = new Vector3(0f, 0.62f, targetLen * 0.49f);
+                hl.GetComponent<Renderer>().sharedMaterial = headMat;
 
-                pool.Add(new TrafficCar { root = root, halfLen = isBus ? 3.8f : 2.25f });
+                pool.Add(new TrafficCar { root = holder, halfLen = targetLen * 0.5f });
             }
 
-            // Build Glowing Checkpoint Arch for Time Attack
-            checkpointArch = new GameObject("CheckpointArch");
-            Material cpMat = ModelUtils.MakeEmissiveMaterial(new Color(0.84f, 1f, 0.25f), new Color(0.84f, 1f, 0.25f) * 3.5f);
+            // Time Attack Checkpoint Gate
+            checkpointGate = new GameObject("CheckpointGate");
+            checkpointGate.transform.parent = transform;
+            Material cpMat = ModelUtils.MakeEmissiveMaterial(new Color(0.84f, 1f, 0.25f), new Color(0.84f, 1f, 0.25f) * 3.8f);
             for (int s = -1; s <= 1; s += 2)
             {
                 var p = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 Destroy(p.GetComponent<Collider>());
-                p.transform.SetParent(checkpointArch.transform, false);
-                p.transform.localScale = new Vector3(0.6f, 9f, 0.6f);
-                p.transform.localPosition = new Vector3(s * 8.2f, 4.5f, 0f);
+                p.transform.SetParent(checkpointGate.transform, false);
+                p.transform.localScale = new Vector3(0.55f, 7.5f, 0.55f);
+                p.transform.localPosition = new Vector3(s * 8.2f, 3.75f, 0f);
                 p.GetComponent<Renderer>().sharedMaterial = cpMat;
             }
-            var topBar = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            Destroy(topBar.GetComponent<Collider>());
-            topBar.transform.SetParent(checkpointArch.transform, false);
-            topBar.transform.localScale = new Vector3(17f, 0.9f, 0.6f);
-            topBar.transform.localPosition = new Vector3(0f, 8.8f, 0f);
-            topBar.GetComponent<Renderer>().sharedMaterial = cpMat;
+            var bar = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(bar.GetComponent<Collider>());
+            bar.transform.SetParent(checkpointGate.transform, false);
+            bar.transform.localScale = new Vector3(17f, 0.7f, 0.5f);
+            bar.transform.localPosition = new Vector3(0f, 7.2f, 0f);
+            bar.GetComponent<Renderer>().sharedMaterial = cpMat;
+            checkpointGate.SetActive(false);
 
-            // Build Real 3D Police Interceptor for Heat Chase mode!
-            policeRoot = new GameObject("PoliceInterceptor");
+            // Police Car (Heat Chase)
+            policeCar = new GameObject("PolicePursuit");
+            policeCar.transform.parent = transform;
             var copPrefab = Resources.Load<GameObject>("Models/cars/police_car");
             if (copPrefab != null)
             {
-                var m = Instantiate(copPrefab, policeRoot.transform);
+                var m = Instantiate(copPrefab, policeCar.transform);
                 foreach (var c in m.GetComponentsInChildren<Collider>(true)) Destroy(c);
                 ModelUtils.EnsureVisibleMaterials(m);
                 ModelUtils.NormalizeModel(m, 4.65f, false, 0f);
             }
-            sirenRed = MakeSirenLight(policeRoot.transform, new Vector3(-0.45f, 1.8f, 0f), Color.red);
-            sirenBlue = MakeSirenLight(policeRoot.transform, new Vector3(0.45f, 1.8f, 0f), new Color(0.15f, 0.45f, 1f));
+            var rBar = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(rBar.GetComponent<Collider>());
+            rBar.transform.SetParent(policeCar.transform, false);
+            rBar.transform.localScale = new Vector3(0.55f, 0.16f, 0.25f);
+            rBar.transform.localPosition = new Vector3(-0.35f, 1.58f, 0.1f);
+            rBar.GetComponent<Renderer>().sharedMaterial = ModelUtils.MakeEmissiveMaterial(Color.red, Color.red * 7f);
 
-            SetEntitiesVisible(false);
+            var bBar = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(bBar.GetComponent<Collider>());
+            bBar.transform.SetParent(policeCar.transform, false);
+            bBar.transform.localScale = new Vector3(0.55f, 0.16f, 0.25f);
+            bBar.transform.localPosition = new Vector3(0.35f, 1.58f, 0.1f);
+            bBar.GetComponent<Renderer>().sharedMaterial = ModelUtils.MakeEmissiveMaterial(Color.blue, new Color(0.1f, 0.45f, 1f) * 7f);
+
+            var lrObj = new GameObject("CopRedLight");
+            lrObj.transform.SetParent(policeCar.transform, false);
+            lrObj.transform.localPosition = new Vector3(-0.4f, 2.0f, 0.1f);
+            policeLightR = lrObj.AddComponent<Light>();
+            policeLightR.color = Color.red;
+            policeLightR.range = 14f;
+            policeLightR.intensity = 6f;
+
+            var lbObj = new GameObject("CopBlueLight");
+            lbObj.transform.SetParent(policeCar.transform, false);
+            lbObj.transform.localPosition = new Vector3(0.4f, 2.0f, 0.1f);
+            policeLightB = lbObj.AddComponent<Light>();
+            policeLightB.color = new Color(0.15f, 0.55f, 1f);
+            policeLightB.range = 14f;
+            policeLightB.intensity = 6f;
+            policeCar.SetActive(false);
         }
 
-        private Light MakeSirenLight(Transform parent, Vector3 pos, Color col)
+        public void ShowBanner(string text, Color col)
         {
-            var go = new GameObject("Siren");
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = pos;
-            var l = go.AddComponent<Light>();
-            l.type = LightType.Point;
-            l.range = 10f;
-            l.color = col;
-            l.intensity = 6f;
-            return l;
+            lastBanner = text;
+            bannerColor = col;
+            bannerTimer = 1.65f;
         }
 
         public void SetEntitiesVisible(bool visible)
         {
-            foreach (var tc in pool) tc.root.SetActive(visible);
-            if (checkpointArch != null) checkpointArch.SetActive(visible && activeMode == RaceMode.TimeAttack);
-            if (policeRoot != null) policeRoot.SetActive(visible && activeMode == RaceMode.HeatChase);
+            foreach (var tc in pool) if (tc.root != null) tc.root.SetActive(visible);
+            if (!visible)
+            {
+                if (checkpointGate != null) checkpointGate.SetActive(false);
+                if (policeCar != null) policeCar.SetActive(false);
+            }
         }
 
         public void ResetForRun(RaceMode mode)
         {
             activeMode = mode;
             combo = 1;
+            comboTimer = 0f;
             nearMissCount = 0;
+            takedownCount = 0;
             score = 0f;
             runCash = 0;
             checkpointsCleared = 0;
-            timeLeft = 24f;
-            nextCheckpointZ = 520f;
+            timeLeft = 22f;
+            nextCheckpointZ = 340f;
             heatLevel = 1;
             bustMeter = 0f;
             escapeMeter = 0f;
             wasBusted = false;
             wonTimeAttack = false;
-            bannerTimer = 0f;
-            lastBanner = "";
-            wrongWayAccum = 0f;
             runFinished = false;
+            policeFlying = false;
+            lastBanner = "";
+            bannerTimer = 0f;
 
-            SetEntitiesVisible(true);
-            for (int i = 0; i < pool.Count; i++) Respawn(pool[i], 75f + i * 35f);
-
-            if (checkpointArch != null)
-                checkpointArch.transform.position = new Vector3(0f, 0f, nextCheckpointZ);
-            if (policeRoot != null)
+            for (int i = 0; i < pool.Count; i++)
             {
-                policeRoot.transform.position = new Vector3(-2f, 0.02f, -24f);
-                policeSpeedMs = 35f;
+                pool[i].root.SetActive(true);
+                pool[i].flying = false;
+                Respawn(pool[i], 55f + i * 32f);
+            }
+
+            if (checkpointGate != null)
+            {
+                checkpointGate.SetActive(mode == RaceMode.TimeAttack);
+                checkpointGate.transform.position = new Vector3(0f, 0f, nextCheckpointZ);
+            }
+
+            if (policeCar != null)
+            {
+                policeCar.SetActive(mode == RaceMode.HeatChase);
+                policeCar.transform.position = new Vector3(2f, 0f, -22f);
+                policeCar.transform.rotation = Quaternion.identity;
+                policeSpeedMs = 42f;
             }
         }
 
         private void Respawn(TrafficCar tc, float zOffset)
         {
             int laneIdx = Random.Range(0, lanes.Length);
-            float laneX = lanes[laneIdx];
             bool isOncoming = (activeMode == RaceMode.TwoWay) && (laneIdx < 2);
-            float baseZ = player != null ? player.transform.position.z : 0f;
-
             tc.oncoming = isOncoming;
-            tc.root.transform.position = new Vector3(laneX, 0.02f, baseZ + zOffset);
-            tc.root.transform.rotation = isOncoming ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity;
-            tc.speedMs = isOncoming ? -Random.Range(24f, 36f) : Random.Range(22f, 38f);
             tc.passed = false;
+            tc.flying = false;
+            tc.speedMs = isOncoming ? Random.Range(24f, 38f) : Random.Range(18f, 34f);
+
+            float pz = player != null ? player.transform.position.z : 0f;
+            tc.root.transform.position = new Vector3(lanes[laneIdx], 0f, pz + zOffset);
+            tc.root.transform.rotation = Quaternion.Euler(0f, isOncoming ? 180f : 0f, 0f);
         }
 
         private void Update()
         {
-            if (player == null || !player.isRacing || player.isPaused || player.isCrashed || runFinished) return;
+            if (player == null || !player.isRacing || player.isPaused || runFinished) return;
 
-            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            float dt = Time.deltaTime;
+            if (bannerTimer > 0f) bannerTimer -= dt;
+            if (comboTimer > 0f)
+            {
+                comboTimer -= dt;
+                if (comboTimer <= 0f) combo = 1;
+            }
+
+            if (player.isCrashed)
+            {
+                runFinished = true;
+                SaveRunRewards();
+                return;
+            }
+
+            float modeMult = activeMode == RaceMode.TwoWay ? 2f : 1f;
+            score += (player.speedKmh * 0.24f * combo * modeMult) * dt;
+            if (player.isDrifting) score += 28f * player.driftBonusMult * dt;
+
             Vector3 pPos = player.transform.position;
 
-            // Mode 2: Time Attack (10 Checkpoints!)
+            // Check Jump Ramps & Boost Pads on the highway!
+            if (track != null && !player.isAirborne)
+            {
+                for (int i = 0; i < track.features.Count; i++)
+                {
+                    var f = track.features[i];
+                    if (f.triggered || f.tr == null) continue;
+                    Vector3 fp = f.tr.position;
+                    float dz = Mathf.Abs(fp.z - pPos.z);
+                    float dx = Mathf.Abs(fp.x - pPos.x);
+                    if (dz < 3.6f && dx < 2.2f)
+                    {
+                        f.triggered = true;
+                        if (f.isRamp)
+                        {
+                            player.TriggerJump(14.0f);
+                            ShowBanner("STUNT LAUNCH!", new Color(1f, 0.62f, 0.10f));
+                        }
+                        else
+                        {
+                            player.TriggerBoostPad();
+                            runCash += 75;
+                            ShowBanner("NITRO PAD!  +28% NOS", new Color(0.10f, 0.90f, 1f));
+                        }
+                    }
+                }
+            }
+
+            // Oncoming lane bonus in Two-Way mode
+            if (activeMode == RaceMode.TwoWay && pPos.x < -0.5f && player.speedKmh > 130f)
+            {
+                oncomingTick += dt;
+                if (oncomingTick >= 0.75f)
+                {
+                    oncomingTick = 0f;
+                    runCash += 25;
+                    player.nitro = Mathf.Min(100f, player.nitro + 4f);
+                }
+            }
+
+            // Time Attack Checkpoints
             if (activeMode == RaceMode.TimeAttack)
             {
                 timeLeft -= dt;
                 if (pPos.z >= nextCheckpointZ)
                 {
                     checkpointsCleared++;
-                    runCash += 350;
-                    player.PlayChime(checkpointsCleared);
+                    timeLeft += 12f;
+                    runCash += 400;
+                    player.PlayChime(checkpointsCleared + 2);
+                    ShowBanner("CHECKPOINT " + checkpointsCleared + "/10   +12s  +$400", new Color(0.84f, 1f, 0.25f));
                     if (checkpointsCleared >= 10)
                     {
                         wonTimeAttack = true;
-                        runCash += 2500;
                         runFinished = true;
+                        runCash += 3000;
                         SaveRunRewards();
                         return;
                     }
-                    timeLeft += 14f;
-                    nextCheckpointZ += 560f;
-                    checkpointArch.transform.position = new Vector3(0f, 0f, nextCheckpointZ);
-                    lastBanner = $"CHECKPOINT {checkpointsCleared}/10  +14s";
-                    bannerTimer = 1.6f;
+                    nextCheckpointZ += 360f;
+                    if (checkpointGate != null) checkpointGate.transform.position = new Vector3(0f, 0f, nextCheckpointZ);
                 }
                 else if (timeLeft <= 0f)
                 {
@@ -248,135 +373,167 @@ namespace ApexDrive
                 }
             }
 
-            // Mode 3: Heat Chase (Police AI)
-            if (activeMode == RaceMode.HeatChase && policeRoot != null)
+            // Heat Chase Police AI
+            if (activeMode == RaceMode.HeatChase && policeCar != null)
             {
                 UpdatePoliceAI(dt, pPos);
-                if (runFinished) return;
             }
 
-            // Mode 1: Two-Way Wrong-Way Bonus
-            if (activeMode == RaceMode.TwoWay && pPos.x < -0.2f && player.speedKmh > 120f)
+            // Update Traffic Pool
+            for (int i = 0; i < pool.Count; i++)
             {
-                wrongWayAccum += dt;
-                if (wrongWayAccum >= 1.5f)
+                TrafficCar tc = pool[i];
+                if (tc.flying)
                 {
-                    wrongWayAccum = 0f;
-                    runCash += 80;
-                    score += 200f;
-                    lastBanner = "WRONG WAY! +$80";
-                    bannerTimer = 0.9f;
-                }
-            }
-
-            score += player.speedKmh * dt * 0.28f * combo;
-            if (comboTimer > 0f) { comboTimer -= dt; if (comboTimer <= 0f) combo = 1; }
-            if (bannerTimer > 0f) bannerTimer -= dt;
-
-            foreach (var tc in pool)
-            {
-                Vector3 pos = tc.root.transform.position;
-                pos.z += tc.speedMs * dt;
-                tc.root.transform.position = pos;
-
-                float dz = pos.z - pPos.z;
-                float dx = pos.x - pPos.x;
-                float absDx = Mathf.Abs(dx);
-
-                if (absDx < 1.82f && Mathf.Abs(dz) < (tc.halfLen + 2.1f))
-                {
-                    float pushDir = dx >= 0f ? -1f : 1f;
-                    float relKmh = Mathf.Max(50f, Mathf.Abs(player.speedKmh - tc.speedMs * 3.6f));
-                    player.ApplyImpact(pushDir, relKmh, false);
-                    Respawn(tc, Random.Range(210f, 360f));
-                    if (player.isCrashed) { runFinished = true; SaveRunRewards(); }
+                    tc.flyVel.y -= 28f * dt;
+                    tc.root.transform.position += tc.flyVel * dt;
+                    tc.root.transform.Rotate(tc.flySpin * dt, Space.Self);
+                    if (tc.root.transform.position.y < -4f || tc.root.transform.position.z < pPos.z - 40f)
+                        Respawn(tc, Random.Range(240f, 360f));
                     continue;
                 }
 
-                if (!tc.passed && dz < -(tc.halfLen + 1.5f))
+                Vector3 tp = tc.root.transform.position;
+                tp.z += (tc.oncoming ? -tc.speedMs : tc.speedMs) * dt;
+                tc.root.transform.position = tp;
+
+                float dz = tp.z - pPos.z;
+                float dx = Mathf.Abs(tp.x - pPos.x);
+
+                // Can jump OVER traffic if airborne high enough!
+                bool clearedOver = pPos.y > 2.2f;
+
+                // Collision or TAKEDOWN!
+                if (!clearedOver && Mathf.Abs(dz) < (tc.halfLen + 2.0f) && dx < 1.85f)
+                {
+                    bool canTakedown = player.isShockwave || (player.isBoosting && player.speedKmh > 295f);
+                    if (canTakedown)
+                    {
+                        // ASPHALT-STYLE TAKEDOWN!!
+                        tc.flying = true;
+                        float sideDir = tp.x >= pPos.x ? 1f : -1f;
+                        tc.flyVel = new Vector3(sideDir * Random.Range(14f, 22f), Random.Range(12f, 18f), (player.speedKmh / 3.6f) * 0.9f);
+                        tc.flySpin = new Vector3(Random.Range(220f, 420f), Random.Range(260f, 480f), Random.Range(-320f, 320f));
+
+                        takedownCount++;
+                        combo = Mathf.Min(15, combo + 1);
+                        comboTimer = 4.5f;
+                        int tdBonus = Mathf.RoundToInt(300 * modeMult);
+                        runCash += tdBonus;
+                        score += 650f * combo;
+                        player.nitro = Mathf.Min(100f, player.nitro + 16f);
+                        player.TriggerSlowMoHitStop(0.16f);
+                        ShowBanner("TAKEDOWN!  x" + combo + "  +$" + tdBonus, new Color(1f, 0.20f, 0.90f));
+                    }
+                    else
+                    {
+                        float push = pPos.x >= tp.x ? 1f : -1f;
+                        float relKmh = tc.oncoming ? (player.speedKmh + tc.speedMs * 3.6f) : Mathf.Abs(player.speedKmh - tc.speedMs * 3.6f);
+                        player.ApplyImpact(push, relKmh, false);
+                        combo = 1;
+                        Respawn(tc, Random.Range(220f, 340f));
+                    }
+                    continue;
+                }
+
+                // Near-Miss Combo!
+                if (!tc.passed && dz < -1.5f)
                 {
                     tc.passed = true;
-                    if (absDx < 3.45f && player.speedKmh > 110f)
+                    if (dx < 3.4f && player.speedKmh > 110f)
                     {
-                        combo = Mathf.Min(12, combo + 1);
-                        comboTimer = 4.2f;
                         nearMissCount++;
-                        int mult = activeMode == RaceMode.TwoWay ? 2 : 1;
-                        int reward = 95 * combo * mult;
-                        runCash += reward;
-                        player.nitro = Mathf.Min(100f, player.nitro + 18f);
+                        combo = Mathf.Min(15, combo + 1);
+                        comboTimer = 4.0f;
+                        int bonus = Mathf.RoundToInt((tc.oncoming ? 120 : 65) * combo * modeMult);
+                        runCash += bonus;
+                        score += 240f * combo;
+                        player.nitro = Mathf.Min(100f, player.nitro + (tc.oncoming ? 16f : 11f));
                         player.PlayChime(combo);
-                        lastBanner = tc.oncoming ? $"ONCOMING MISS x{combo}! +${reward}" : $"NEAR MISS x{combo}  +${reward}";
-                        bannerTimer = 1.3f;
+                        ShowBanner((tc.oncoming ? "ONCOMING MISS x" : "NEAR MISS x") + combo + "   +$" + bonus, new Color(0.20f, 1f, 0.55f));
                     }
                 }
 
-                if (dz < -32f || dz > 450f) Respawn(tc, Random.Range(165f, 380f));
+                if (dz < -32f || dz > 420f)
+                    Respawn(tc, Random.Range(220f, 360f));
             }
         }
 
         private void UpdatePoliceAI(float dt, Vector3 pPos)
         {
-            sirenTimer += dt * 9f;
-            bool redOn = Mathf.Sin(sirenTimer) > 0f;
-            if (sirenRed != null) sirenRed.intensity = redOn ? 9f : 0.2f;
-            if (sirenBlue != null) sirenBlue.intensity = redOn ? 0.2f : 9f;
+            bool flash = Mathf.FloorToInt(Time.time * 10f) % 2 == 0;
+            if (policeLightR != null) policeLightR.enabled = flash;
+            if (policeLightB != null) policeLightB.enabled = !flash;
 
-            heatLevel = Mathf.Clamp(1 + Mathf.FloorToInt(player.distanceMeters / 900f), 1, 5);
-            runCash += Mathf.FloorToInt(dt * heatLevel * 12f);
+            if (policeFlying)
+            {
+                policeFlyVel.y -= 26f * dt;
+                policeCar.transform.position += policeFlyVel * dt;
+                policeCar.transform.Rotate(new Vector3(320f, 420f, 240f) * dt, Space.Self);
+                if (policeCar.transform.position.y < -5f)
+                {
+                    policeFlying = false;
+                    policeCar.transform.rotation = Quaternion.identity;
+                    policeCar.transform.position = new Vector3(pPos.x, 0f, pPos.z - 55f);
+                }
+                return;
+            }
 
-            Vector3 cPos = policeRoot.transform.position;
-            float targetZ = pPos.z - 2.5f;
-            float desiredSpeed = (player.speedKmh / 3.6f) + Mathf.Clamp((targetZ - cPos.z) * 1.4f, -15f, 22f + heatLevel * 3f);
-            policeSpeedMs = Mathf.Lerp(policeSpeedMs, Mathf.Clamp(desiredSpeed, 25f, 92f + heatLevel * 5f), dt * 3f);
+            heatLevel = Mathf.Clamp(1 + Mathf.FloorToInt(player.distanceMeters / 750f), 1, 5);
+            Vector3 cp = policeCar.transform.position;
+            float targetSpeed = (player.speedKmh / 3.6f) + (cp.z < pPos.z - 8f ? 15f : 2.5f) + heatLevel * 1.8f;
+            policeSpeedMs = Mathf.Lerp(policeSpeedMs, Mathf.Min(targetSpeed, 102f), dt * 2.5f);
 
-            cPos.z += policeSpeedMs * dt;
-            cPos.x = Mathf.Lerp(cPos.x, Mathf.Clamp(pPos.x, -6.5f, 6.5f), dt * (2.6f + heatLevel * 0.4f));
-            policeRoot.transform.position = cPos;
+            cp.z += policeSpeedMs * dt;
+            cp.x = Mathf.Lerp(cp.x, pPos.x, dt * (2.6f + heatLevel * 0.45f));
+            policeCar.transform.position = cp;
 
-            float dz = Mathf.Abs(cPos.z - pPos.z);
-            float dx = Mathf.Abs(cPos.x - pPos.x);
+            float dz = Mathf.Abs(cp.z - pPos.z);
+            float dx = Mathf.Abs(cp.x - pPos.x);
 
-            if (dx < 2.0f && dz < 4.4f)
+            if (dz < 4.4f && dx < 2.2f && pPos.y < 1.8f)
             {
                 if (player.isShockwave)
                 {
-                    cPos.z -= 45f;
-                    policeRoot.transform.position = cPos;
-                    runCash += 400;
-                    lastBanner = "COP TAKEDOWN! +$400";
-                    bannerTimer = 1.5f;
+                    policeFlying = true;
+                    policeFlyVel = new Vector3((cp.x >= pPos.x ? 1f : -1f) * 18f, 15f, (player.speedKmh / 3.6f) * 0.85f);
+                    takedownCount++;
+                    runCash += 500;
+                    score += 1200f;
+                    player.TriggerSlowMoHitStop(0.20f);
+                    ShowBanner("COP TAKEDOWN!   +$500", new Color(1f, 0.25f, 0.25f));
                     return;
                 }
-                player.ApplyImpact(pPos.x >= cPos.x ? 1f : -1f, 80f, true);
-                bustMeter = Mathf.Min(100f, bustMeter + 28f * dt);
-            }
-            else if (dz < 14f && player.speedKmh < 125f)
-            {
-                bustMeter = Mathf.Min(100f, bustMeter + 24f * dt);
-            }
-            else
-            {
-                bustMeter = Mathf.Max(0f, bustMeter - 14f * dt);
-            }
-
-            if (pPos.z - cPos.z > 55f)
-            {
-                escapeMeter = Mathf.Min(100f, escapeMeter + 25f * dt);
-                if (escapeMeter >= 100f)
+                else
                 {
-                    escapeMeter = 0f;
-                    runCash += 600 * heatLevel;
-                    lastBanner = $"ESCAPED HEAT {heatLevel}! +${600 * heatLevel}";
-                    bannerTimer = 1.8f;
-                    policeRoot.transform.position = new Vector3(pPos.x, 0.02f, pPos.z - 32f);
+                    player.ApplyImpact(pPos.x >= cp.x ? 1f : -1f, 65f, true);
+                    cp.z = pPos.z - 14f;
+                    policeCar.transform.position = cp;
                 }
             }
-            else escapeMeter = Mathf.Max(0f, escapeMeter - 10f * dt);
 
-            if (bustMeter >= 100f || player.isCrashed)
+            if (dz < 14f && player.speedKmh < 125f)
+                bustMeter = Mathf.Min(100f, bustMeter + 26f * dt);
+            else
+                bustMeter = Mathf.Max(0f, bustMeter - 14f * dt);
+
+            if (pPos.z - cp.z > 32f && player.speedKmh > 250f)
+                escapeMeter = Mathf.Min(100f, escapeMeter + 20f * dt);
+            else
+                escapeMeter = Mathf.Max(0f, escapeMeter - 8f * dt);
+
+            if (escapeMeter >= 100f)
             {
-                wasBusted = bustMeter >= 100f;
+                escapeMeter = 0f;
+                runCash += 900 * heatLevel;
+                ShowBanner("ESCAPED HEAT " + heatLevel + "!  +$" + (900 * heatLevel), new Color(0.2f, 1f, 0.55f));
+                cp.z = pPos.z - 65f;
+                policeCar.transform.position = cp;
+            }
+
+            if (bustMeter >= 100f)
+            {
+                wasBusted = true;
                 runFinished = true;
                 SaveRunRewards();
             }
@@ -384,8 +541,8 @@ namespace ApexDrive
 
         public void SaveRunRewards()
         {
-            int distBonus = Mathf.FloorToInt(player.distanceMeters * 0.08f);
-            runCash += distBonus;
+            int distCash = Mathf.FloorToInt(player.distanceMeters * 0.40f);
+            runCash += distCash;
             SaveSystem.Cash += runCash;
             SaveSystem.SetBest(activeMode, Mathf.FloorToInt(score));
         }
