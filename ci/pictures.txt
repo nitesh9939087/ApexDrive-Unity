@@ -1,11 +1,15 @@
 # What GitHub looks at, see Editor/CI.cs
-sky 0
-pick 5
-menu Cars
-around 325 9 6.4 40
-car 5
-sky 3
-race .95 1 12 1
-wait 9
+menu Home
+season 0 1
+wait 3.4
 shot
-film 14
+person 99 .27 0 1
+finish
+shot
+points
+season 0 1
+wait 2
+shot
+person .97 .2 0 0
+finish
+points
