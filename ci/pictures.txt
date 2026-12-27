@@ -1,13 +1,16 @@
 # What GitHub looks at, see Editor/CI.cs
-menu Settings
+menu Home
 sky 0
-race 0 0 12 1
+race 0 0 12 1 1
 person 99 .27 0 1
-wait 8
+film 7
+wait 14
 smooth 15
+garbage
 to 1380
-film 6
+film 5
 smooth 15
-cost 120
-finish
+finish 0
+film 4
+wait 1
 shot

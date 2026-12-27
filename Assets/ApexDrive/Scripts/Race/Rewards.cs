@@ -6,13 +6,13 @@ namespace ApexDrive
     /// <summary>Who drives well fills the boost: places won, cars passed closely, fast clean bends, slides and the air behind another car. A word on the screen says for what.</summary>
     public sealed class Rewards
     {
-        public int passes, bends, close; readonly Dictionary<F1Car, float> won = new Dictionary<F1Car, float>(); readonly Dictionary<F1Car, bool> infront = new Dictionary<F1Car, bool>(); int corner = -1; float slowest, touched = -9, air, slide, airSaid, slideSaid, asked;
+        public int passes, bends, close, boosts, hits; readonly Dictionary<F1Car, float> won = new Dictionary<F1Car, float>(); readonly Dictionary<F1Car, bool> infront = new Dictionary<F1Car, bool>(); int corner = -1; float slowest, touched = -9, air, slide, airSaid, slideSaid, asked, struck = -9; bool pushed;
 
-        public void Fresh() { passes = bends = close = 0; won.Clear(); infront.Clear(); corner = -1; touched = -9; air = slide = airSaid = slideSaid = 0; asked = 9; }
+        public void Fresh() { passes = bends = close = boosts = hits = 0; struck = -9; pushed = false; won.Clear(); infront.Clear(); corner = -1; touched = -9; air = slide = airSaid = slideSaid = 0; asked = 9; }
 
         public void Step(Game g, float dt)
         {
-            var me = g.me; var s = me.Sim; if (!s.Arcade || me.finished) return; float now = me.raceTime; if (me.hit > 1.5f || me.scrape > 3) touched = now; airSaid -= dt; slideSaid -= dt; var c = s.circuit;
+            var me = g.me; var s = me.Sim; if (!s.Arcade || me.finished) return; float now = me.raceTime; if (me.hit > 1.5f || me.scrape > 3) touched = now; if (me.hit > 9 && now - struck > 2) { struck = now; hits++; } if (s.boosting && !pushed) boosts++; pushed = s.boosting; airSaid -= dt; slideSaid -= dt; var c = s.circuit;
             // Places: a car counts when it is really behind, and not again a moment later.
             int fresh = 0; bool near = false; foreach (var o in g.order)
             {
