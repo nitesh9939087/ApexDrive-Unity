@@ -7,12 +7,13 @@ namespace ApexDrive
     public sealed class Sounds : MonoBehaviour
     {
         public static Sounds I; public GameAssets assets; public Save save; public F1Car car; public bool racing; public float crowd = .0f, duck = 1;
-        readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>(); readonly List<AudioSource> pool = new List<AudioSource>(); readonly Dictionary<string, AudioSource> loops = new Dictionary<string, AudioSource>(); int next; AudioReverbFilter hall; float inside, scrape, gulls = 6; bool pushed; float boostAt = -9;
+        readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>(); readonly List<AudioSource> pool = new List<AudioSource>(); readonly Dictionary<string, AudioSource> loops = new Dictionary<string, AudioSource>(); int next; AudioReverbFilter hall; float inside, scrape, gulls = 6; bool pushed; float boostAt = -9; readonly AudioSource[] music = new AudioSource[2]; readonly float[] musicNow = new float[2];
 
         public void Begin(AudioListener ear)
         {
             I = this; foreach (var s in assets.sounds) clips[s.name] = s; for (int i = 0; i < 10; i++) pool.Add(Source("Short " + i, false));
             foreach (var n in new[] { "wind", "road", "kerb", "scrape", "squeal", "rain", "hiss", "crowd", "sea", "ers" }) if (clips.TryGetValue("loop_" + n, out var c)) { var s = Source("Loop " + n, true); s.clip = c; s.volume = 0; loops[n] = s; }
+            for (int i = 0; i < 2; i++) if (clips.TryGetValue(i == 0 ? "music_menu" : "music_race", out var c)) { var s = music[i] = Source("Music " + i, true); s.clip = c; s.volume = 0; s.priority = 10; s.bypassListenerEffects = true; s.ignoreListenerPause = true; }
             hall = ear.gameObject.AddComponent<AudioReverbFilter>(); hall.reverbPreset = AudioReverbPreset.User; hall.dryLevel = 0; hall.room = -10000; hall.roomHF = -900; hall.decayTime = 2.4f; hall.decayHFRatio = .6f; hall.reflectionsLevel = -300; hall.reflectionsDelay = .012f; hall.reverbLevel = 300; hall.reverbDelay = .02f; hall.diffusion = 90; hall.density = 90; hall.enabled = false; Ui.sound = n => Play(n, .7f);
         }
         AudioSource Source(string name, bool loop) { var o = new GameObject(name); o.transform.SetParent(transform, false); var s = o.AddComponent<AudioSource>(); s.playOnAwake = false; s.loop = loop; s.spatialBlend = 0; s.dopplerLevel = 0; s.priority = loop ? 40 : 90; s.ignoreListenerPause = !loop; return s; }
@@ -27,8 +28,20 @@ namespace ApexDrive
             if (!loops.TryGetValue(n, out var s)) return; volume *= 1.35f * save.world * duck; s.volume = Mathf.Lerp(s.volume, volume, 1 - Mathf.Exp(-rate * dt)); s.pitch = Mathf.Lerp(s.pitch, pitch, 1 - Mathf.Exp(-12 * dt)); if (s.volume > .004f) { if (!s.isPlaying) { s.time = Random.value * s.clip.length * .9f; s.Play(); } } else if (s.isPlaying && volume < .003f) s.Stop();
         }
 
+        // One piece for the menu, one for the race, there quietly behind the engine. The race piece begins with the start; the other fades in after it.
+        void Music(float dt)
+        {
+            var g = Game.I; if (!g || save == null) return; var at = g.stage; bool stop = Time.timeScale == 0; int play = !g.Ready || at == Stage.Lights ? -1 : at == Stage.Racing || at == Stage.Over && g.hudCanvas.gameObject.activeSelf ? 1 : 0; bool race = play == 1;
+            for (int i = 0; i < 2; i++)
+            {
+                var s = music[i]; if (!s) continue; float want = i == play ? save.music * (race ? stop ? .16f : .34f : .5f) : 0; musicNow[i] = Mathf.MoveTowards(musicNow[i], want, dt * (want > musicNow[i] ? .5f : .7f)); s.volume = musicNow[i];
+                if (want > 0 && !s.isPlaying) { s.time = 0; s.Play(); } else if (want <= 0 && musicNow[i] < .002f && s.isPlaying) s.Stop();
+            }
+        }
+
         void Update()
         {
+            Music(Mathf.Min(.05f, Time.unscaledDeltaTime));
             if (!car || save == null || car.Sim == null) return; float dt = Mathf.Min(.05f, Time.unscaledDeltaTime); var m = car.Sim; bool on = racing && Time.timeScale > 0; float v = on ? m.speed : 0, fast = Mathf.Clamp01(v / 85); inside = Mathf.Lerp(inside, m.circuit.InTunnel(m.s) ? 1 : 0, 1 - Mathf.Exp(-5 * dt));
             float slip = 0, kerb = 0; for (int i = 0; i < 4; i++) { ref var w = ref m.wheels[i]; if (!w.grounded) continue; slip = Mathf.Max(slip, Mathf.Max((Mathf.Abs(w.slipAngle) - .12f) * 6, (Mathf.Abs(w.slipRatio) - .16f) * 3)); if (w.surface == Surface.Kerb) kerb = 1; }
             if (m.Arcade && m.brake > .6f && v > 12) slip = Mathf.Max(slip, .5f * m.brake); slip = Mathf.Clamp01(slip) * Mathf.Clamp01(v / 8); scrape = Mathf.Max(car.scrape, scrape * Mathf.Exp(-8 * dt)); Loop("wind", fast * fast * .62f, .7f + fast * .7f, dt); Loop("road", Mathf.Clamp01(v / 25) * (.12f + .2f * fast) * (1 + m.wet * .4f), .6f + fast * .8f, dt); Loop("kerb", kerb * Mathf.Clamp01(v / 12) * .8f, .55f + fast * 1.1f, dt, 25); Loop("scrape", on ? Mathf.Clamp01(scrape / 18) : 0, .8f + fast * .4f, dt, 25); Loop("squeal", slip * .5f * (1 - m.wet * .7f), .85f + fast * .25f, dt, 14);

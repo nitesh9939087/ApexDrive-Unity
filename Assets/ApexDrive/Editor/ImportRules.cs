@@ -25,6 +25,8 @@ namespace ApexDrive.Build
         void OnPreprocessAudio()
         {
             if (!assetPath.StartsWith(Home + "Audio/")) return; var n = Path.GetFileNameWithoutExtension(assetPath); var a = (AudioImporter)assetImporter; a.forceToMono = true; a.loadInBackground = false; var s = a.defaultSampleSettings; s.loadType = AudioClipLoadType.DecompressOnLoad; s.preloadAudioData = true; s.sampleRateSetting = AudioSampleRateSetting.PreserveSampleRate;
+            // Music: in stereo, packed, and only read when it is played.
+            if (n.StartsWith("music_")) { a.forceToMono = false; a.loadInBackground = true; s.loadType = AudioClipLoadType.CompressedInMemory; s.preloadAudioData = false; s.compressionFormat = AudioCompressionFormat.Vorbis; s.quality = .6f; a.defaultSampleSettings = s; return; }
             // Loops stay as they are: packing puts a click at their seam.
             s.compressionFormat = n.StartsWith("engine_") || n.StartsWith("loop_") ? AudioCompressionFormat.PCM : AudioCompressionFormat.ADPCM; a.defaultSampleSettings = s;
         }
