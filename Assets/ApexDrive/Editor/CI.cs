@@ -13,7 +13,7 @@ using UnityEngine.Rendering.Universal;
 namespace ApexDrive.Build
 {
     /// <summary>What GitHub does: builds the scene, drives the game by itself, takes pictures, makes the APK.</summary>
-    public static class CI
+    public static partial class CI
     {
         static string Out; static readonly StringBuilder notes = new StringBuilder(); static readonly HashSet<string> seen = new HashSet<string>(); static IEnumerator run; static float started; static bool failed;
 
@@ -49,7 +49,7 @@ namespace ApexDrive.Build
         static int lastFrame = -1;
         static void Step()
         {
-            if (Time.frameCount == lastFrame) return; lastFrame = Time.frameCount; Tape(); Person(Game.I); bool more; try { more = run.MoveNext(); } catch (Exception e) { Note("Tour failed: " + e); more = false; failed = true; }
+            if (Time.frameCount == lastFrame) return; lastFrame = Time.frameCount; Tape(); Beat(); Person(Game.I); bool more; try { more = run.MoveNext(); } catch (Exception e) { Note("Tour failed: " + e); more = false; failed = true; }
             if (!more) { EditorApplication.update -= Step; Shaders(); Note("Done after " + (Time.realtimeSinceStartup - started).ToString("0") + " s, problems: " + failed); EditorApplication.Exit(0); }
         }
 
@@ -134,6 +134,8 @@ namespace ApexDrive.Build
                     case "cost": { var p = Smooth.Cost(g, eye, F(1, 120), Out + "/" + name + ".csv", Note); while (p.MoveNext()) yield return null; break; }
                     case "boost": g.input.boost = F(1) > 0; break;
                     case "menuend": g.ToMenu(); yield return null; break;
+                    // online WHAT: races against other people, see OnlineTest.cs
+                    case "online": { var p = OnlineStep(g, w); while (p.MoveNext()) yield return null; break; }
                     default: Note("What is " + line + "?"); break;
                 }
             }

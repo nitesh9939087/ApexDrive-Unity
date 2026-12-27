@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace ApexDrive
 {
     /// <summary>Home, race set-up, garage, settings, pause and result. The car stands on the real grid behind them.</summary>
-    public sealed class Menus : MonoBehaviour
+    public sealed partial class Menus : MonoBehaviour
     {
         Game g; RectTransform area, turnPad; readonly Dictionary<string, GameObject> pages = new Dictionary<string, GameObject>(); string now, back = "Home"; Text credits; GameObject wallet; readonly List<Action> refresh = new List<Action>(); Image dim; RectTransform resultRows; Text resultTitle, resultSub; float shown; CanvasGroup group;
         static readonly Vector2 TL = new Vector2(0, 1), TR = new Vector2(1, 1), BL = Vector2.zero, BR = new Vector2(1, 0), T = new Vector2(.5f, 1), B = new Vector2(.5f, 0), M = new Vector2(.5f, .5f), L = new Vector2(0, .5f), R = new Vector2(1, .5f);
@@ -16,19 +16,19 @@ namespace ApexDrive
         public void Build(Game game)
         {
             g = game; dim = Ui.Fill(transform, "Dim").gameObject.AddComponent<Image>(); dim.color = Color.clear; dim.raycastTarget = false; turnPad = Ui.Fill(transform, "Turn the car"); var clear = turnPad.gameObject.AddComponent<Image>(); clear.color = Color.clear; turnPad.gameObject.AddComponent<TurnPad>().rig = g.rig; area = Ui.Fill(transform, "Area"); area.gameObject.AddComponent<SafeArea>(); group = area.gameObject.AddComponent<CanvasGroup>();
-            Home(); Setup(); GaragePage(); Settings(); PausePage(); ResultPage(); var w = Ui.Box(area, "Credits", TR, TR, -26, -20, 170, 46); wallet = w.gameObject; Ui.Panel(w, Ui.Glass, 9, 8); credits = Ui.Label(w, "0", 27, Ui.Text, M, 10, 0, 140, 40); var coin = Ui.Box(w, "Coin", L, M, 26, 0, 20, 20); Ui.Ring(coin, Ui.Accent, 6);
+            Home(); Setup(); GaragePage(); Settings(); PausePage(); ResultPage(); OnlinePages(); var w = Ui.Box(area, "Credits", TR, TR, -26, -20, 170, 46); wallet = w.gameObject; Ui.Panel(w, Ui.Glass, 9, 8); credits = Ui.Label(w, "0", 27, Ui.Text, M, 10, 0, 140, 40); var coin = Ui.Box(w, "Coin", L, M, 26, 0, 20, 20); Ui.Ring(coin, Ui.Accent, 6);
         }
         RectTransform Page(string name) { var p = Ui.Fill(area, name); pages[name] = p.gameObject; p.gameObject.SetActive(false); return p; }
 
         public void Open(string name)
         {
-            foreach (var p in pages) p.Value.SetActive(p.Key == name); if (name == "Settings" && now != "Settings") back = now ?? "Home"; now = name; shown = 0; bool world = name == "Home" || name == "Garage" || name == "Setup"; dim.color = world ? Color.clear : new Color(.01f, .015f, .02f, name == "Result" ? .5f : name == "Settings" ? .87f : .72f); turnPad.gameObject.SetActive(world); wallet.SetActive(world || name == "Result"); var r = g.rig; if (g.stage == Stage.Menu) { r.side = name == "Setup" ? -.24f : name == "Garage" ? -.2f : -.21f; r.away = name == "Garage" ? 8.2f : 8.4f; r.high = name == "Garage" ? 12 : 8; r.look = new Vector3(0, .52f, name == "Garage" ? 0 : .2f); r.showFov = 36; r.turning = name == "Home"; if (name == "Home") r.turn = 212; if (name == "Setup") r.turn = 158; }
+            OnlineOpens(name); foreach (var p in pages) p.Value.SetActive(p.Key == name); if (name == "Settings" && now != "Settings") back = now ?? "Home"; now = name; shown = 0; bool world = name == "Home" || name == "Garage" || name == "Setup" || name == "Online"; dim.color = world ? Color.clear : new Color(.01f, .015f, .02f, name == "Result" || name == "OnlineResult" ? .5f : name == "Settings" ? .87f : .72f); turnPad.gameObject.SetActive(world); wallet.SetActive(world || name == "Result"); var r = g.rig; if (g.stage == Stage.Menu) { r.side = name == "Setup" ? -.24f : name == "Garage" ? -.2f : -.21f; r.away = name == "Garage" ? 8.2f : 8.4f; r.high = name == "Garage" ? 12 : 8; r.look = new Vector3(0, .52f, name == "Garage" ? 0 : .2f); r.showFov = 36; r.turning = name == "Home"; if (name == "Home") r.turn = 212; if (name == "Setup") r.turn = 158; }
             Fresh();
         }
         void Fresh() { foreach (var f in refresh) f(); credits.text = g.save.credits.ToString("N0", System.Globalization.CultureInfo.InvariantCulture); }
         void Update() { shown = Mathf.MoveTowards(shown, 1, Time.unscaledDeltaTime * 5); group.alpha = shown; var k = UnityEngine.InputSystem.Keyboard.current; if (shown > .5f && k != null && k.escapeKey.wasPressedThisFrame) Back(); }
         // The back key of the phone.
-        void Back() { if (now == "Pause") g.Pause(false); else if (now == "Settings") { g.save.Keep(); if (back == "Pause") g.hud.Fresh(); Open(back); } else if (now == "Result") g.ToMenu(); else if (now == "Home") { if (Time.unscaledTime - asked < 2.5f) Application.Quit(); asked = Time.unscaledTime; leave.gameObject.SetActive(true); } else { g.save.Keep(); Open("Home"); } }
+        void Back() { if (OnlineBack()) return; if (now == "Pause") g.Pause(false); else if (now == "Settings") { g.save.Keep(); if (back == "Pause") g.hud.Fresh(); Open(back); } else if (now == "Result") g.ToMenu(); else if (now == "Home") { if (Time.unscaledTime - asked < 2.5f) Application.Quit(); asked = Time.unscaledTime; leave.gameObject.SetActive(true); } else { g.save.Keep(); Open("Home"); } }
         float asked = -9; Text leave;
 
         // A soft dark side, so that letters can be read before the bright world.

@@ -21,6 +21,7 @@ public static class Program
     {
         if (a.Length > 0 && a[0] is "-h" or "--help" or "help") { Console.WriteLine(Help); return 0; }
         if (a.Length > 1 && a[0] == "ping") return Robot.Ping(a[1]);
+        if (a.Length > 3 && a[0] == "stage") return Stage.Run(int.Parse(a[1]), int.Parse(a[2]), int.Parse(a[3]));
         if (a.Length > 2 && a[0] == "robots") return Robot.Run(int.Parse(a[1]), a[2], a.Length > 3 ? a[3] : null);
         if (!int.TryParse(Option(a, "--port", Environment.GetEnvironmentVariable("APEX_PORT") ?? Wire.Port.ToString()), out int port)) { Console.Error.WriteLine("The port has to be a number."); return 2; } var data = Option(a, "--data", Environment.GetEnvironmentVariable("APEX_DATA") ?? "data");
         var lobby = new Lobby(CircuitFile(), new Store(data)); if (!lobby.Open(port)) { Console.Error.WriteLine($"Could not open UDP port {port}. Is another server running?"); return 1; }

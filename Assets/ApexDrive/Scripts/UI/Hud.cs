@@ -38,6 +38,8 @@ namespace ApexDrive
         {
             toast.text = word + "  <color=#ffd21e><size=20>+BOOST</size></color>"; toast.color = tone; toastBox.sizeDelta = new Vector2(toast.preferredWidth + 56, 46); toastBox.gameObject.SetActive(true); toastShown = Time.unscaledTime; toastEnd = toastShown + 1.5f;
         }
+        /// <summary>The same place for news that fill nothing.</summary>
+        public void Toast2(string word) { Toast(word, Ui.Text); toast.text = word; toastBox.sizeDelta = new Vector2(toast.preferredWidth + 56, 46); }
         static readonly Color Dark = new Color(.13f, .14f, .15f);
 
         Tap Round(Transform to, string word, Vector2 anchor, float x, float y, float size, System.Action click, int letters, float alpha = .74f)

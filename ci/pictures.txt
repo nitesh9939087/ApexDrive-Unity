@@ -1,13 +1,35 @@
 # What GitHub looks at, see Editor/CI.cs
-menu Settings
+menu Home
 sky 0
-race 0 0 12 1
-person 99 .27 0 1
-wait 8
-smooth 15
-to 1380
+online on
+shot
+online create 1 12 1
+wait 7
+shot
+online start
+online racing
+online how
+person .95 .2
+wait 5
+shot
+wait 9
+shot
 film 6
-smooth 15
-cost 120
+online how
+online away 6
+wait 2
+shot
 finish
 shot
+online room
+online how
+wait 2
+shot
+online leave
+menu Board
+online quick
+wait 6
+shot
+online ready
+wait 3
+menu Settings

@@ -12,6 +12,7 @@ namespace ApexDrive
         public CarSim Sim { get; private set; }
         public Rigidbody Body { get; private set; }
         public Pilot pilot;                         // null: a person drives
+        public NetCar net;                          // the car of somebody else in an online race
         public Controls controls;
         public bool go = true;                      // false: the brakes hold the car
         public string driver = "You"; public int number, team;
@@ -86,7 +87,7 @@ namespace ApexDrive
         Vector3 before;
         void FixedUpdate()
         {
-            float dt = Time.fixedDeltaTime; if (Sim == null) return; beat++; before = Velocity;
+            float dt = Time.fixedDeltaTime; if (Sim == null) return; if (net != null) { net.Step(Game.I.online.FixedNow, dt); return; } beat++; before = Velocity;
             // Who is far away from the player gets new forces only every second step.
             bool far = pilot != null && Player && Mathf.Abs(Sim.circuit.Ahead(Player.Sim.s, Sim.s)) > 220 && (beat + number & 1) == 0;
             if (!far)
@@ -119,9 +120,9 @@ namespace ApexDrive
 
         void OnCollisionEnter(Collision c)
         {
-            if (c.contactCount == 0) return; float power = Vector3.Dot(c.relativeVelocity, c.GetContact(0).normal); power = Mathf.Abs(power); if (power > hit) { hit = power * .8f; hitAt = c.GetContact(0).point; hitSide = Vector3.Dot(c.GetContact(0).normal, transform.right) > 0 ? -1 : 1; } Forgive(c, true);
+            if (c.contactCount == 0) return; if (net != null) { net.Bumped(); return; } float power = Vector3.Dot(c.relativeVelocity, c.GetContact(0).normal); power = Mathf.Abs(power); if (power > hit) { hit = power * .8f; hitAt = c.GetContact(0).point; hitSide = Vector3.Dot(c.GetContact(0).normal, transform.right) > 0 ? -1 : 1; } Forgive(c, true);
         }
-        void OnCollisionStay(Collision c) { if (c.contactCount > 0) Forgive(c, false); }
+        void OnCollisionStay(Collision c) { if (net != null) net.Bumped(); else if (c.contactCount > 0) Forgive(c, false); }
 
         // Cars touch in every race. With the heavy car a touch from the side costs hardly any speed, and nobody is turned round by it; who drives into the back of another still loses.
         void Forgive(Collision c, bool first)

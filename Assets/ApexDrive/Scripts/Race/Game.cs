@@ -12,7 +12,7 @@ namespace ApexDrive
 
     /// <summary>Starts everything and leads through menu, start, race and result.</summary>
     [DefaultExecutionOrder(-50)]
-    public sealed class Game : MonoBehaviour
+    public sealed partial class Game : MonoBehaviour
     {
         public GameAssets assets; public WorldLight light_; public WorldView view; public Camera cam;
         public static Game I { get; private set; }
@@ -30,7 +30,7 @@ namespace ApexDrive
             save = Save.Load(); circuit = new Circuit(assets.circuit.bytes); Ui.assets = assets; var o = new GameObject("Everything else").transform; rig = cam.gameObject.AddComponent<CameraRig>(); rig.cam = cam; quality = o.gameObject.AddComponent<Quality>(); effects = new GameObject("Effects").AddComponent<Effects>(); effects.assets = assets; effects.cam = cam; effects.Begin(); quality.view = view; quality.effects = effects;
             ghost = new GameObject("Ghost").AddComponent<Ghost>(); ghost.assets = assets; sounds = new GameObject("Sounds").AddComponent<Sounds>(); sounds.assets = assets; sounds.save = save; sounds.Begin(cam.GetComponent<AudioListener>()); voices = new GameObject("Rival voices").AddComponent<RivalVoices>(); voices.save = save; voices.Begin(assets);
             var events = new GameObject("Events", typeof(EventSystem), typeof(InputSystemUIInputModule)); events.GetComponent<EventSystem>().sendNavigationEvents = false; hudCanvas = Screen_("Hud", 1); menuCanvas = Screen_("Menus", 5); coverCanvas = Screen_("Cover", 9); black = coverCanvas.gameObject.AddComponent<Image>(); black.color = Color.black; black.raycastTarget = false;
-            MakeMine(); hud = hudCanvas.gameObject.AddComponent<Hud>(); hud.Build(this); menus = menuCanvas.gameObject.AddComponent<Menus>(); menus.Build(this); quality.Set(save.quality, save.frames); Sky(save.weather); StartCoroutine(Warm());
+            online = Online.Make(this); MakeMine(); hud = hudCanvas.gameObject.AddComponent<Hud>(); hud.Build(this); menus = menuCanvas.gameObject.AddComponent<Menus>(); menus.Build(this); quality.Set(save.quality, save.frames); Sky(save.weather); StartCoroutine(Warm());
         }
 
         Canvas Screen_(string name, int layer)
@@ -40,9 +40,9 @@ namespace ApexDrive
 
         void MakeMine()
         {
-            if (me) { me.gameObject.SetActive(false); Destroy(me.gameObject); } me = F1Car.Make(assets, circuit, Garage.Spec(save), 0, "YOU", true, save.livery); F1Car.Player = me; me.Sim.helpers = Mine; rig.car = me; effects.car = me; sounds.car = me; voices.player = me; engine = EngineVoice.Make(assets, me, save); me.Sim.wet = light_ && light_.Now >= 0 ? light_.Look.wet : 0;
+            if (me) { me.gameObject.SetActive(false); Destroy(me.gameObject); } me = F1Car.Make(assets, circuit, OnlineRace ? new CarSpec() : Garage.Spec(save), 0, "YOU", true, save.livery); F1Car.Player = me; me.Sim.helpers = Mine; rig.car = me; effects.car = me; sounds.car = me; voices.player = me; engine = EngineVoice.Make(assets, me, save); me.Sim.wet = light_ && light_.Now >= 0 ? light_.Look.wet : 0;
         }
-        public Helpers Mine => save.handling == 3 ? Helpers.Pro : save.handling == 2 ? Helpers.Mine : save.handling == 1 ? Helpers.Thumbs : Heavy;
+        public Helpers Mine => Handling == 3 ? Helpers.Pro : Handling == 2 ? Helpers.Mine : Handling == 1 ? Helpers.Thumbs : Heavy;
         Helpers Heavy { get { var h = Helpers.Arcade; h.guard = HelpShare[Mathf.Clamp(save.steerHelp, 0, 2)]; return h; } }
         public void Renew() { var p = me.transform.position; float s = me.Sim.s, x = me.Sim.x; MakeMine(); me.go = false; me.Place(s, x); rig.car = me; Look(me)?.Close(stage == Stage.Menu); }
         public static PlayerLook Look(F1Car c) => c.Look as PlayerLook;
@@ -69,7 +69,7 @@ namespace ApexDrive
         // --- Menu -----------------------------------------------------------------------------------------------
         public void ToMenu()
         {
-            StopAllCoroutines(); Pause(false); stage = Stage.Menu; quality.Keep(); ClearRivals(); ghost.Stop(); me.pilot = null; me.go = false; me.controls = default; me.Place(F1Car.Line - 11.2f, 2); me.StartRace(); light_.startLights = 0; light_.yellow = false; rig.show = true; rig.side = 0; rig.Fresh(); effects.Clear(); effects.racing = false; sounds.racing = false; Look(me)?.Close(true); Look(me)?.Inside(false); input.Free(); hudCanvas.gameObject.SetActive(false); menuCanvas.gameObject.SetActive(true); menus.Open("Home"); fade = 1; fadeTo = 0; quality.measure = false; AudioDuck(.35f);
+            StopAllCoroutines(); online.Off(); Pause(false); stage = Stage.Menu; quality.Keep(); ClearRivals(); ghost.Stop(); me.pilot = null; me.go = false; me.controls = default; me.Place(F1Car.Line - 11.2f, 2); me.StartRace(); light_.startLights = 0; light_.yellow = false; rig.show = true; rig.side = 0; rig.Fresh(); effects.Clear(); effects.racing = false; sounds.racing = false; Look(me)?.Close(true); Look(me)?.Inside(false); input.Free(); hudCanvas.gameObject.SetActive(false); menuCanvas.gameObject.SetActive(true); menus.Open(online.Page); fade = 1; fadeTo = 0; quality.measure = false; AudioDuck(.35f);
         }
         void ClearRivals() { foreach (var c in F1Car.All.ToArray()) if (c != me) { c.gameObject.SetActive(false); Destroy(c.gameObject); } order.Clear(); order.Add(me); }
         void AudioDuck(float v) { engine.duck = v; voices.duck = v; sounds.duck = Mathf.Max(.5f, v); }
@@ -108,9 +108,9 @@ namespace ApexDrive
 
         public void Pause(bool on)
         {
-            paused = on; Time.timeScale = on ? 0 : 1; AudioListener.pause = on; if (hudCanvas) { if (on) { menuCanvas.gameObject.SetActive(true); menus.Open("Pause"); input.Free(); } else if (stage != Stage.Menu && stage != Stage.Over) menuCanvas.gameObject.SetActive(false); }
+            paused = on; Time.timeScale = on && !OnlineRace ? 0 : 1; AudioListener.pause = on && !OnlineRace; if (hudCanvas) { if (on) { menuCanvas.gameObject.SetActive(true); menus.Open(OnlineRace ? "OnlinePause" : "Pause"); input.Free(); } else if (stage != Stage.Menu && stage != Stage.Over) menuCanvas.gameObject.SetActive(false); }
         }
-        void OnApplicationPause(bool away) { if (away && (stage == Stage.Racing || stage == Stage.Lights) && !paused) Pause(true); if (away) save?.Keep(); }
+        void OnApplicationPause(bool away) { if (away && (stage == Stage.Racing || stage == Stage.Lights) && !paused && !OnlineRace) Pause(true); if (away) save?.Keep(); }
         public void Buzz(int ms) { if (save.vibration) Vibration.Play(ms); }
 
         // --- Every picture ---------------------------------------------------------------------------------------
@@ -122,10 +122,10 @@ namespace ApexDrive
                 if (input.pauseTap) { input.pauseTap = false; Pause(!paused); } if (!paused)
                 {
                     if (input.cameraTap) { input.cameraTap = false; NextView(); } if (input.resetTap) { input.resetTap = false; PutBack(); }
-                    if (me.pilot == null) { var c = input.Read(save, me.Sim, dt); if (thumb != null) { var h = circuit.Heading(me.Sim.s); var q = me.Velocity; c = thumb.Drive(me.Sim, q.x * h.Z - q.z * h.X, dt); } if (stage != Stage.Racing) c.back = false; else if (save.handling == 2) c.steer = help.Steer(me.Sim, c.steer, HelpShare[Mathf.Clamp(save.steerHelp, 0, 2)]); float need = stage == Stage.Racing ? BrakeHelp.Need(me.Sim, 1) : 0; brakeHint = c.brake > .05f ? 0 : Mathf.Clamp01(need * 6); if (save.brakeHelp > 0 && stage == Stage.Racing) { need = BrakeHelp.Need(me.Sim, save.brakeHelp > 1 ? .96f : BrakeHelp.Little); if (need > .02f) { if (need > .3f) input.BoostOff(); c.brake = Mathf.Max(c.brake, need); c.throttle *= 1 - Mathf.Clamp01(need * 5); } } Flap(ref c); me.controls = c; }
+                    if (me.pilot == null) { var c = input.Read(save, me.Sim, dt); if (thumb != null) { var h = circuit.Heading(me.Sim.s); var q = me.Velocity; c = thumb.Drive(me.Sim, q.x * h.Z - q.z * h.X, dt); } if (stage != Stage.Racing) c.back = false; else if (Handling == 2) c.steer = help.Steer(me.Sim, c.steer, HelpShare[Mathf.Clamp(save.steerHelp, 0, 2)]); float need = stage == Stage.Racing ? BrakeHelp.Need(me.Sim, 1) : 0; brakeHint = c.brake > .05f ? 0 : Mathf.Clamp01(need * 6); if (save.brakeHelp > 0 && stage == Stage.Racing) { need = BrakeHelp.Need(me.Sim, save.brakeHelp > 1 ? .96f : BrakeHelp.Little); if (need > .02f) { if (need > .3f) input.BoostOff(); c.brake = Mathf.Max(c.brake, need); c.throttle *= 1 - Mathf.Clamp01(need * 5); } } Flap(ref c); me.controls = c; }
                 }
             }
-            rig.peek = input.look; if (stage == Stage.Racing && !paused) { Racing(dt); if (stage == Stage.Racing) rewards.Step(this, dt); Feel(dt); if (mode == Mode.TimeAttack) ghost.Drive(me); }
+            if (paused && OnlineRace && me.pilot == null) me.controls = default; rig.peek = input.look; if (stage == Stage.Racing && (!paused || OnlineRace)) { Racing(dt); if (stage == Stage.Racing) rewards.Step(this, dt); Feel(dt); if (mode == Mode.TimeAttack) ghost.Drive(me); }
             var s = me.Sim; driven += s.forward * dt; float inside = Tunnel(s); light_.Clocks(dt, driven, s.speed, save.blur && !rig.show && rig.view != View.Cockpit ? .034f : 0); light_.CarSees(me.transform.forward, driven, inside); if (Look(me)) Look(me).hall = inside; if (me.hit > 1.2f) { rig.Hit(me.hit); if (me.hit > 3) Buzz((int)Mathf.Min(90, 20 + me.hit * 5)); }
         }
         // What the hands feel: kerbs, gears, tyres that let go.
@@ -169,11 +169,11 @@ namespace ApexDrive
             if (c == me && stage == Stage.Racing)
             {
                 if (mode == Mode.TimeAttack) ghost.Lap(me.lap > 1 && (save.best[save.weather] <= 0 || t < save.best[save.weather]), save.weather);
-                bool record = save.best[save.weather] <= 0 || t < save.best[save.weather]; if (record) { save.best[save.weather] = t; save.Keep(); } if (me.bestLap == t) { System.Array.Copy(pace, best, 256); hasBest = true; } System.Array.Clear(pace, 0, 256); if (mode == Mode.TimeAttack && me.lap == 1) { me.bestLap = 0; hasBest = false; }
+                bool record = Handling == save.handling && (save.best[save.weather] <= 0 || t < save.best[save.weather]); if (record) { save.best[save.weather] = t; save.Keep(); } if (me.bestLap == t) { System.Array.Copy(pace, best, 256); hasBest = true; } System.Array.Clear(pace, 0, 256); if (mode == Mode.TimeAttack && me.lap == 1) { me.bestLap = 0; hasBest = false; }
                 if (mode == Mode.TimeAttack) { hud.Say(Ui.Clock(t), record ? "NEW BEST LAP" : "BEST " + Ui.Clock(save.best[save.weather]), 3, false, record ? Ui.Violet : Ui.Text); sounds.Play(record ? "win_0" : "checkpoint_0", .6f); if (record) save.credits += 150; }
                 else if (me.lap <= laps) { hud.Say(me.lap == laps ? "LAST LAP" : "LAP " + me.lap, Ui.Clock(t), 2.2f, false, record ? Ui.Violet : Ui.Text); sounds.Play("checkpoint_0", .7f); }
             }
-            if (mode == Mode.Race && c.lap > laps && !c.finished) { c.finished = true; if (c == me) StartCoroutine(Finish()); }
+            if (mode == Mode.Race && c.lap > laps && !c.finished) { c.finished = true; if (c == me) StartCoroutine(OnlineRace ? FinishOnline() : Finish()); }
         }
 
         IEnumerator Finish()

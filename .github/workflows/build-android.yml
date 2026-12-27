@@ -53,6 +53,21 @@ jobs:
         if: steps.todo.outputs.pictures == 'yes'
         run: sudo apt-get install -y -q xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers > /dev/null
 
+      - name: .NET for the race server
+        if: steps.todo.outputs.pictures == 'yes'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # The pictures also show a race against other people: a server with some make-believe phones, see Editor/OnlineTest.cs
+      - name: Race server beside the game
+        if: steps.todo.outputs.pictures == 'yes'
+        continue-on-error: true
+        run: |
+          mkdir -p ci-out
+          dotnet publish Server/ApexServer.csproj -c Release -o "$RUNNER_TEMP/stage" -v q
+          nohup "$RUNNER_TEMP/stage/apex-server" stage 7801 7802 7 > ci-out/server.log 2>&1 &
+
       - name: Pictures and test drives
         if: steps.todo.outputs.pictures == 'yes'
         continue-on-error: true

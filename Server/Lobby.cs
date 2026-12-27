@@ -10,7 +10,7 @@ using LiteNetLib.Utils;
 namespace ApexDrive.Server;
 
 /// <summary>ms since the start. Tests let it run faster.</summary>
-public static class Clock { static readonly Stopwatch watch = Stopwatch.StartNew(); public static double Now => watch.Elapsed.TotalMilliseconds * NetClient.Pace; }
+public static class Clock { static readonly Stopwatch watch = Stopwatch.StartNew(); public static double Now => NetClient.Source != null ? NetClient.Source() : watch.Elapsed.TotalMilliseconds * NetClient.Pace; }
 
 public sealed class Player
 {

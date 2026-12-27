@@ -18,7 +18,9 @@ namespace ApexDrive.Net
     {
         /// <summary>One clock for tests that run faster than life.</summary>
         public static double Pace = 1;
-        static readonly Stopwatch watch = Stopwatch.StartNew(); static double Now => watch.Elapsed.TotalMilliseconds * Pace;
+        static readonly Stopwatch watch = Stopwatch.StartNew(); static double Now => Source != null ? Source() : watch.Elapsed.TotalMilliseconds * Pace;
+        /// <summary>Another clock, in ms, for tests that cannot keep up with life.</summary>
+        public static Func<double> Source;
 
         public Link link { get; private set; } public Refusal refused { get; private set; } public string trouble { get; private set; } = "";
         public ushort id { get; private set; } public ushort rating { get; private set; } public int races { get; private set; } public int wins { get; private set; } public int crowd { get; private set; }
@@ -134,6 +136,8 @@ namespace ApexDrive.Net
             double now = Now, trip = now - sent; if (trip < 0 || trip > 5000 * Pace) return; ping = (int)Math.Round(ping == 0 ? trip / Pace : ping * .7 + trip / Pace * .3); double says = there + trip * .5 - now; bestTrip = Math.Min(bestTrip * 1.02 + .1, 1e9); samples++;
             if (samples == 1 || trip <= bestTrip) { bestTrip = Math.Min(bestTrip, trip); double off = says - offset; offset += samples <= 8 || Math.Abs(off) > 150 * Pace ? off : off * .35; } else if (trip < bestTrip * 1.5) offset += (says - offset) * .06;
         }
+        /// <summary>The clock of a phone stands still while it sleeps: asks the server for the time again.</summary>
+        public void Resync() { samples = 0; bestTrip = 1e9; nextTime = 0; }
         public NetStatistics Traffic => net?.Statistics;
     }
 }
