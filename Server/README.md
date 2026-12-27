@@ -1,0 +1,77 @@
+# The race server
+
+Runs the online races: rooms, QUICK RACE, computers for the empty places, laps, places and points. It is one small
+program for Linux. A free machine of Oracle (Ampere A1, 2 cores, 12 GB) carries far more people than it will meet at first:
+a race of ten takes 1 to 2 % of one core of that kind, and a person in it about 9 KB a second.
+
+## Put it on an Oracle machine
+
+**1. The machine.** In the [Oracle console](https://cloud.oracle.com/compute/instances): *Create instance*, image
+**Ubuntu 24.04** (Oracle Linux works too), shape **VM.Standard.A1.Flex**, with a public IPv4 address. Keep the SSH key it offers.
+Under *Advanced options > Management > cloud-init script* you can paste this at once; then step 2 is done as well:
+
+```
+#!/bin/bash
+curl -fsSL https://github.com/nitesh9939087/ApexDrive-Unity/releases/download/server/install.sh | bash
+```
+
+**2. The server.** On a machine that you already have, sign in with SSH and run
+
+```
+curl -fsSL https://github.com/nitesh9939087/ApexDrive-Unity/releases/download/server/install.sh | sudo bash
+```
+
+It fetches the program, starts it, lets it start with the machine, and opens UDP port 7777 in the machine's own firewall.
+The same command again brings a newer version. Drivers, points and best laps stay in `/var/lib/apex-server`.
+
+**3. The door of the cloud.** Oracle has a second firewall, and only you can open it:
+[Virtual cloud networks](https://cloud.oracle.com/networking/vcns) > your network > *Security lists* (or the *Security* tab) >
+*Default Security List* > **Add ingress rules**: source `0.0.0.0/0`, IP protocol **UDP**, destination port **7777**.
+Not TCP: with TCP nothing arrives.
+
+**4. The address.** Write the public IP of the machine as one line into `Assets/ApexDrive/Resources/server.txt` and build the game.
+To try it without a new build, type it on the page ONLINE of the game, at SERVER.
+
+### Does it answer?
+
+```
+/opt/apex-server/apex-server ping 127.0.0.1        # on the machine
+apex-server ping THE.PUBLIC.IP                     # from another computer
+sudo journalctl -u apex-server -f                  # what it is doing
+```
+
+The first answers and the second does not: step 3 is missing. An empty room feels lonely? `apex-server robots 5 THE.PUBLIC.IP`
+lets five make-believe phones drive in QUICK RACE.
+
+### Good to know
+
+* Oracle may take back free machines that stand idle for a week (processor, network and memory all below 20 %,
+  [their rules](https://docs.oracle.com/en-us/iaas/Content/FreeTier/resourceref.htm)). Keep a copy of
+  `/var/lib/apex-server/drivers.json`: with it and the command above, a new machine is ready in minutes.
+* Another port: `curl … | sudo APEX_PORT=9000 bash`, and `IP:9000` as the address.
+* Away with it: `sudo bash install.sh remove`.
+
+## How it works
+
+| | |
+|---|---|
+| Own car | driven on the phone, so that it answers at once; 20 times a second the phone tells where it is |
+| Cars of the others | shown where they are *now*, guessed from the last news (`Net/CarState.cs`, `Follower`) |
+| Server | hands on all cars, drives the computers with the physics of the game, takes laps and places from the times that the phones send, and throws out what a car cannot do |
+| Hole in the network | after 2.5 s a computer takes the wheel; when the phone is back, it gets its car where the computer has brought it |
+| QUICK RACE | an open room: starts by itself after 20 s at most, filled up to 8 cars, counts for points |
+| ROOM | five digits for friends; the host chooses laps, sky, cars and computers and starts |
+| Who is who | each phone makes up a secret once; the server keeps only its fingerprint, the name, points and best laps |
+
+`Net/` and `Core/` are the same files in the game and in the server. When `Wire.cs` changes what is sent, raise `Wire.Version`:
+old games are then told to update. A new circuit does that by itself.
+
+## Working on it
+
+```
+dotnet test Server/Tests          # half a minute: whole races, also over a bad line with lost packets
+dotnet run --project Server       # a server on this computer
+dotnet run --project Server -- robots 3 127.0.0.1
+```
+
+GitHub builds and tests it with each push (`.github/workflows/race-server.yml`) and puts it under *Releases*, tag `server`.

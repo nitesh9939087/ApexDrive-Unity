@@ -19,7 +19,7 @@ public sealed class Account
 /// <summary>Drivers, points and best laps in one file. It is written beside the old one and then takes its place, so that a crash never leaves half a file.</summary>
 public sealed class Store
 {
-    readonly string file; readonly Dictionary<string, Account> all = new(); bool dirty; Task writing = Task.CompletedTask; readonly List<Account>[] boards = new List<Account>[Wire.Skies];
+    readonly string file; long next; readonly Dictionary<string, Account> all = new(); bool dirty; Task writing = Task.CompletedTask; readonly List<Account>[] boards = new List<Account>[Wire.Skies];
     public int Count => all.Count;
 
     public Store(string folder)
@@ -42,10 +42,10 @@ public sealed class Store
         for (int i = 0; i < s.Count && i < 10; i++) rows.Add(Row(i)); int at = s.IndexOf(me); if (at >= 10) rows.Add(Row(at)); return rows;
     }
 
-    /// <summary>Writes in the background, at most one file at a time.</summary>
+    /// <summary>Writes in the background, at most one file at a time and not more often than each five seconds. Who has never driven to the end is not worth a line.</summary>
     public void Keep(bool wait = false)
     {
-        if (file == null || !dirty && !wait) return; if (!writing.IsCompleted) { if (!wait) return; writing.Wait(); } if (!dirty) return; dirty = false; var json = JsonSerializer.SerializeToUtf8Bytes(all.Values.ToList()); writing = Task.Run(() => { try { File.WriteAllBytes(file + ".new", json); File.Move(file + ".new", file, true); } catch (Exception e) { dirty = true; Log.Say("Could not write " + file + ": " + e.Message); } }); if (wait) writing.Wait();
+        if (file == null || !wait && (!dirty || Environment.TickCount64 < next)) return; if (!writing.IsCompleted) { if (!wait) return; writing.Wait(); } if (!dirty) return; dirty = false; next = Environment.TickCount64 + 5000; var json = JsonSerializer.SerializeToUtf8Bytes(all.Values.Where(a => a.Races > 0 || a.Best.Any(b => b > 0)).ToList()); writing = Task.Run(() => { try { File.WriteAllBytes(file + ".new", json); File.Move(file + ".new", file, true); } catch (Exception e) { dirty = true; Log.Say("Could not write " + file + ": " + e.Message); } }); if (wait) writing.Wait();
     }
 }
 

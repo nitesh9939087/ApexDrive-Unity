@@ -95,3 +95,13 @@ public class SafetyTests(ITestOutputHelper say)
         using var w = new World(); var a = w.Phone("ANNA"); using var u = new System.Net.Sockets.UdpClient(); var dice = new Random(1); for (int i = 0; i < 3000; i++) { var b = new byte[dice.Next(1, 300)]; dice.NextBytes(b); u.Send(b, b.Length, "127.0.0.1", w.lobby.Port); } w.Run(.5); Assert.Equal(Link.On, a.net.link); a.net.Create(Some.Short); w.Until(() => a.net.room != null, 3, "still works");
     }
 }
+
+public class StoreTests
+{
+    [Fact]
+    public void Drivers_with_a_race_are_kept_and_visitors_are_not()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "apex-" + Guid.NewGuid().ToString("N")); var s = new Store(folder); s.Get("AA", "VISITOR"); var d = s.Get("BB", "DRIVER"); d.Races = 1; s.Lap(d, 2, 81000); s.Changed(); s.Keep(true);
+        var again = new Store(folder); Assert.Equal(1, again.Count); Assert.Equal(81000, again.Get("BB", "DRIVER").Best[2]); Directory.Delete(folder, true);
+    }
+}

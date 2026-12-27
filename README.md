@@ -1,6 +1,6 @@
 # Apex Drive
 
-A Grand Prix racing game for Android, made with Unity 6.3 LTS and the Universal Render Pipeline: one formula car, eleven rivals, a 4.8 km street circuit between the sea and the town, five skies, race and time attack.
+A Grand Prix racing game for Android, made with Unity 6.3 LTS and the Universal Render Pipeline: one formula car, eleven rivals, a 4.8 km street circuit between the sea and the town, five skies, race, time attack, and races against other people online.
 
 ## Get the APK
 
@@ -32,6 +32,12 @@ Unity **6000.3.31f1** with Android Build Support. Open the folder, wait for the 
 
 The car is yours alone: it does not steer or follow the road by itself, and with gas alone it ends in the first wall. It has weight: who brakes or gives gas has less grip left for the bend, so brake before the bend, turn, then give gas. HELP WITH BRAKING stands on LITTLE: it only brakes when the car is much too fast for the bend, and who brakes himself is quicker; OFF takes it away. HELP WITH STEERING keeps a thumb that holds the wheel at its end for too long from throwing the car into the wall on that side; it never turns the wheel. A touch of a wall costs little, a hard hit most of the speed. BOOST gives a few seconds of full power for one tap. Overtaking, fast corners, the slipstream and slides fill it. DRIFT throws the rear out much further and saves a hairpin that was taken too fast. The line on the road is green where full power is fine and red where it is time to brake; the brake pedal lights up as well. A car that stands against a wall comes off it when the wheel is turned; one that points the wrong way is put back on the road after two seconds. In time attack your best lap drives along as a car of light. DRS opens by itself behind the green lines on the ground when another car is close ahead. Buttons or tilt instead of the wheel, how much the steering helps, gas and brake by themselves, easy or pro handling, graphics, 30 or 60 pictures a second, a meter for them and sounds are in Settings. The game finds out how fine a picture the phone can draw at that speed and keeps to it.
 
+## Online
+
+ONLINE on the first page races against other people. **QUICK RACE** joins whoever is there; the race starts by itself after 20 seconds at most, and computers take the empty places. **MAKE A ROOM** gives five digits for friends, who type them at **JOIN A ROOM**; the host chooses laps, sky, number of cars and computers. Everybody drives the same car with ARCADE handling. Quick races count for points and a rank, and each sky has a table of the best laps. When the network breaks off, a computer drives the car until its driver is back.
+
+It needs one server that everybody meets on. A free machine of Oracle is enough, and one command puts it there: see [Server/README.md](Server/README.md). Its address stands in `Assets/ApexDrive/Resources/server.txt`; the page ONLINE takes another one.
+
 ## How the car works
 
 Nothing is faked with animation: Unity's `Rigidbody` carries the car, and 100 times a second `CarSim` works out what the ground, the engine and the air do to it.
@@ -53,6 +59,8 @@ Weight, springs, grip and power stand in `Assets/ApexDrive/Scripts/Core/CarSpec.
 |---|---|
 | `Assets/ApexDrive/Scripts/Core` | circuit, car physics, computer drivers; plain C# without Unity |
 | `Assets/ApexDrive/Scripts` | the game: world, cars, race, sounds, screens |
+| `Assets/ApexDrive/Scripts/Net` | what phones and server say to each other; plain C#, the same files in both |
+| `Server` | the race server, its tests, and how to put it on a machine |
 | `Assets/ApexDrive/Shaders` | light, paint, road, sea, sky, film look |
 | `Assets/ApexDrive/World`, `Textures`, `Audio` | shapes, pictures, sounds |
 | `Assets/ApexDrive/Editor` | import rules, builder of the scene, what GitHub runs |
@@ -68,6 +76,7 @@ Libraries:
 - [Pacejka Physics](https://github.com/parozu/Pacejka-Physics) by Pablo Rodríguez Zuriaga (parozu), MIT licence
 - [Arcade Car Physics](https://github.com/SergeyMakeev/ArcadeCarPhysics) by Sergey Makeev, MIT licence (`Licences/ArcadeCarPhysics.txt`): the handbrake, the car in the air and the wheels that turn less at speed, ported in `ArcadeDrive.cs`
 - [Vehicle Noise Synthesizer](https://github.com/ATG-Simulator/VehicleNoiseSynthesizer) by ATG Simulator, MIT licence
+- [LiteNetLib](https://github.com/RevenantX/LiteNetLib) by Ruslan Pyrch, MIT licence (`Licences/LiteNetLib.txt`): carries the news of the online races
 
 These have to be named wherever the game is published:
 
