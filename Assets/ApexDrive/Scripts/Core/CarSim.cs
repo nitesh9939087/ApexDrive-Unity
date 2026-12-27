@@ -175,7 +175,7 @@ namespace ApexDrive
                 var n = normal[i]; var fw = ahead * cs + right * sn; fw = Vector3.Normalize(fw - n * Vector3.Dot(fw, n)); var rt = Vector3.Cross(n, fw);
                 var at = hub[i] - n * w.radius; var v = velocity + Vector3.Cross(spin, at - com); float vf = Vector3.Dot(v, fw), vr = Vector3.Dot(v, rt);
                 float grip = GripNow * Fade(w.press) * (w.surface == Surface.Kerb ? .93f : w.surface == Surface.Paint ? .9f : w.surface == Surface.Gutter ? .72f : 1f);
-                if (!f) grip *= 1 - .34f * drift;
+                if (!f) grip *= 1 - .24f * drift;
                 float stop = (f || !handbrake ? 0 : 260f) + brake * spec.brakeTorque * (f ? spec.brakeFront / .575f : (1 - spec.brakeFront) / .575f) * 1f, pull = f ? 0 : engine * .5f + (i == 2 ? -hold : hold);
                 if (helpers.antiLock && brake > .02f && vf > 4)
                 {
@@ -251,7 +251,7 @@ namespace ApexDrive
             // A car that turns round is no fun on a phone: from a certain angle on, the nose is pulled back to where the car goes.
             loose = 0; if (helpers.keep > 0 && speed > 4 && forward > -2)
             {
-                float most_ = (.24f + .34f * drift) * (2 - helpers.stability), over = Math.Abs(slide) - most_; if (over > 0) { loose = Math.Min(.8f, over * 3); float back = Math.Sign(slide) * Math.Min(over, .8f) * 30000f - yawRate * 5200f * Math.Min(1, over * 6); torque += up * Math.Clamp(back, -15000f, 15000f) * Math.Min(1, speed / 9); }
+                float most_ = (.20f + .20f * drift) * (2 - helpers.stability), over = Math.Abs(slide) - most_; if (over > 0) { loose = Math.Min(.8f, over * 3); float back = Math.Sign(slide) * Math.Min(over, .8f) * 30000f - yawRate * 5200f * Math.Min(1, over * 6); torque += up * Math.Clamp(back, -15000f, 15000f) * Math.Min(1, speed / 9); }
             }
             calmYaw += (yawRate - calmYaw) * Math.Min(1, dt / .16f); if (forward > 6) torque += up * Math.Clamp((calmYaw - yawRate) * 9000f, -4200f, 4200f);
             if (helpers.stability <= 0 || forward < 6) return; float want = steerAngle / spec.Wheelbase * forward, most = TightestBend(forward) * forward * (1.04f + .5f * drift); want = Math.Clamp(want, -most, most);
