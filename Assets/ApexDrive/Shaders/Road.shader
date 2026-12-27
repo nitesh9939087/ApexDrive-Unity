@@ -65,7 +65,7 @@ Shader "Apex/Road"
             {
                 float2 at = i.road; float side = step(0.0, at.x), ax = abs(at.x); float2 foot = float2(length(float2(ddx(at.x), ddy(at.x))), length(float2(ddx(at.y), ddy(at.y)))) + 1e-4; foot.y += _ApexTime.z * 0.2;
                 // Stones at rest, lines at speed.
-                float2 tile = at / 3.2; float3 g = lerp(SAMPLE_TEXTURE2D(_Grain, sampler_Grain, tile).rgb, SAMPLE_TEXTURE2D(_Streaks, sampler_Streaks, tile).rgb, _ApexTime.w); float3 w = SAMPLE_TEXTURE2D(_Wide, sampler_Wide, float2(at.x / 16.0 + 0.5, at.y / 160.0)).rgb;
+                float2 tile = at / 3.2; float3 g; if (_ApexTime.w < 0.01) g = SAMPLE_TEXTURE2D(_Grain, sampler_Grain, tile).rgb; else if (_ApexTime.w > 0.99) g = SAMPLE_TEXTURE2D(_Streaks, sampler_Streaks, tile).rgb; else g = lerp(SAMPLE_TEXTURE2D(_Grain, sampler_Grain, tile).rgb, SAMPLE_TEXTURE2D(_Streaks, sampler_Streaks, tile).rgb, _ApexTime.w); float3 w = SAMPLE_TEXTURE2D(_Wide, sampler_Wide, float2(at.x / 16.0 + 0.5, at.y / 160.0)).rgb;
                 float luma = dot(g, float3(0.299, 0.587, 0.114)), grain = (luma - 0.5) * 7.5; float2 lean = float2(g.b - luma, g.r - luma) * float2(0.86, 1.09);
                 #if defined(APEX_MARKS)
                 float off = 3.0, braked = 0.0, wall = 8.1, kerbs = 0.0, kerb = 0.0; float2 walls = 8.1;

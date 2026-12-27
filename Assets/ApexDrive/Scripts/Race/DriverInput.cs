@@ -6,7 +6,7 @@ namespace ApexDrive
     /// <summary>What the person wants: round wheel or buttons on the screen, keys, gamepad.</summary>
     public sealed class DriverInput
     {
-        public float wheel, gas, brake; public bool wheelHeld, left, right, boost, flap;       // set by the wheel, pedals and buttons on the screen
+        public float wheel, gas, brake; public bool wheelHeld, left, right, boost, flap, hand; public Vector2 look; public bool looking;       // set by the wheel, pedals and buttons on the screen
         public bool cameraTap, pauseTap, resetTap, startTap; public int shift;
         public float Steer { get; private set; } public bool Touched { get; private set; }
         float tiltBase, still; bool tiltOn; float raw, button;
@@ -19,10 +19,10 @@ namespace ApexDrive
             var c = new Controls(); var k = Keyboard.current; var g = Gamepad.current; float side = 0; bool hand = false; float gas01 = 0, brake01 = 0; boolean(ref c);
             if (k != null)
             {
-                side += (k.rightArrowKey.isPressed || k.dKey.isPressed ? 1 : 0) - (k.leftArrowKey.isPressed || k.aKey.isPressed ? 1 : 0); if (k.upArrowKey.isPressed || k.wKey.isPressed) gas01 = 1; if (k.downArrowKey.isPressed || k.sKey.isPressed) brake01 = 1; c.boost |= k.spaceKey.isPressed || k.leftShiftKey.isPressed; c.flap |= k.fKey.isPressed;
+                side += (k.rightArrowKey.isPressed || k.dKey.isPressed ? 1 : 0) - (k.leftArrowKey.isPressed || k.aKey.isPressed ? 1 : 0); if (k.upArrowKey.isPressed || k.wKey.isPressed) gas01 = 1; if (k.downArrowKey.isPressed || k.sKey.isPressed) brake01 = 1; c.boost |= k.leftShiftKey.isPressed; c.hand |= k.spaceKey.isPressed; c.flap |= k.fKey.isPressed;
                 cameraTap |= k.cKey.wasPressedThisFrame; pauseTap |= k.escapeKey.wasPressedThisFrame || k.pKey.wasPressedThisFrame; resetTap |= k.rKey.wasPressedThisFrame; if (k.eKey.wasPressedThisFrame) shift = 1; if (k.qKey.wasPressedThisFrame) shift = -1;
             }
-            if (g != null) { float x = g.leftStick.x.ReadValue(); if (Mathf.Abs(x) > .06f) { raw = Curve(x); hand = true; } gas01 = Mathf.Max(gas01, g.rightTrigger.ReadValue()); brake01 = Mathf.Max(brake01, g.leftTrigger.ReadValue()); c.boost |= g.buttonSouth.isPressed; c.flap |= g.buttonNorth.isPressed; cameraTap |= g.selectButton.wasPressedThisFrame; pauseTap |= g.startButton.wasPressedThisFrame; if (g.rightShoulder.wasPressedThisFrame) shift = 1; if (g.leftShoulder.wasPressedThisFrame) shift = -1; }
+            if (g != null) { float x = g.leftStick.x.ReadValue(); if (Mathf.Abs(x) > .06f) { raw = Curve(x); hand = true; } gas01 = Mathf.Max(gas01, g.rightTrigger.ReadValue()); brake01 = Mathf.Max(brake01, g.leftTrigger.ReadValue()); c.boost |= g.buttonSouth.isPressed; c.flap |= g.buttonNorth.isPressed; c.hand |= g.buttonEast.isPressed; cameraTap |= g.selectButton.wasPressedThisFrame; pauseTap |= g.startButton.wasPressedThisFrame; if (g.rightShoulder.wasPressedThisFrame) shift = 1; if (g.leftShoulder.wasPressedThisFrame) shift = -1; }
             side += (right ? 1 : 0) - (left ? 1 : 0); side = Mathf.Clamp(side, -1, 1);
             // Buttons turn the wheel step by step, a thumb on the wheel turns it at once.
             if (wheelHeld) { raw = Curve(wheel); hand = true; } else if (!hand) { button = Mathf.MoveTowards(button, side, dt * (side == 0 || side * button < 0 ? 7 : 3.4f)); raw = Mathf.Abs(button) > .001f ? button * (.6f + .4f * Mathf.Abs(button)) : 0; if (s.steering == 2) { raw = Tilt(); hand = true; } } else button = 0;
@@ -30,7 +30,7 @@ namespace ApexDrive
             gas01 = Mathf.Max(gas01, gas); brake01 = Mathf.Max(brake01, brake); c.brake = brake01; c.throttle = s.autoGas && brake01 < .05f ? 1 : gas01; c.shift = shift; shift = 0;
             // The brake held in a standing car rolls it backwards.
             still = brake01 > .2f && gas01 < .05f && sim.forward < .8f ? still + dt : sim.reversing && brake01 > .2f ? still : 0; c.back = still > .3f; return c;
-            void boolean(ref Controls o) { o.boost = boost; o.flap = flap; }
+            void boolean(ref Controls o) { o.boost = boost; o.flap = flap; o.hand = hand; }
         }
 
         float Tilt()
@@ -38,7 +38,7 @@ namespace ApexDrive
             var a = Accelerometer.current; if (a == null) return 0; if (!a.enabled) InputSystem.EnableDevice(a); var v = a.acceleration.ReadValue(); float now = Mathf.Atan2(v.x, Mathf.Sqrt(v.y * v.y + v.z * v.z)) * Mathf.Rad2Deg; if (!tiltOn) { tiltOn = true; tiltBase = Mathf.Clamp(now, -8, 8); } float t = (now - tiltBase) / 26; return Mathf.Clamp(t * (.6f + .4f * Mathf.Abs(t)), -1, 1);
         }
         public void Level() { tiltOn = false; }
-        public void Free() { wheel = gas = brake = still = 0; wheelHeld = left = right = boost = flap = false; raw = button = 0; Steer = 0; cameraTap = pauseTap = resetTap = startTap = false; shift = 0; }
+        public void Free() { wheel = gas = brake = still = 0; wheelHeld = left = right = boost = flap = hand = looking = false; look = Vector2.zero; raw = button = 0; Steer = 0; cameraTap = pauseTap = resetTap = startTap = false; shift = 0; }
     }
 
     /// <summary>Brakes for the person where the bend ahead asks for it, if they want this help.</summary>

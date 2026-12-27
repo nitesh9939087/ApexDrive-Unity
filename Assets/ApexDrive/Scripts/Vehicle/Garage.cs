@@ -26,7 +26,7 @@ namespace ApexDrive
     {
         public int version = Now, credits = 1000, livery, weather, laps = 3, level = 0, cars = 12, quality = -1, view;
         public int[] upgrades = new int[5]; public bool[] owned = { true, true, true, false, false }; public float[] best = new float[5]; public float bestRace; public int wins, races;
-        public bool autoGas = false, autoBrake = false, pro = false, leftHanded = false, vibration = true, racingLine = true, blur = true, km = true; public int steering = 0, steerHelp = 2; public float feel = 1, music = 0, engine = 1, world = 1;
+        public bool autoGas = false, autoBrake = false, pro = false, leftHanded = false, vibration = true, racingLine = true, blur = true, km = true; public bool meter = false; public int frames = 60; public int steering = 0, steerHelp = 2; public float feel = 1, music = 0, engine = 1, world = 1;
 
         const string Key = "apex-drive-save"; const int Now = 2;
         // Since version 2 gas and brake belong to the driver.

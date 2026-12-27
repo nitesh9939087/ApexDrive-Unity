@@ -31,6 +31,8 @@ namespace ApexDrive
             var r = o.GetComponent<ParticleSystemRenderer>(); r.renderMode = mode; r.sharedMaterial = mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.velocityScale = .035f; r.lengthScale = 1; r.sortMode = mode == ParticleSystemRenderMode.Billboard ? ParticleSystemSortMode.OldestInFront : ParticleSystemSortMode.None; r.minParticleSize = 0; r.maxParticleSize = .6f; o.SetActive(true); p.Play(); return p;
         }
 
+        /// <summary>One of each, so that their shaders are ready.</summary>
+        public void Try(Vector3 at) { var e = none; e.position = at; e.startLifetime = .2f; e.startSize = 1; e.startColor = Color.white; foreach (var p in new[] { smoke, sparks, spray, rain }) p.Emit(e, 1); }
         public void Clear() { smoke.Clear(); sparks.Clear(); spray.Clear(); rain.Clear(); System.Array.Clear(mc, 0, mc.Length); marksNew = true; for (int i = 0; i < 4; i++) was[i] = false; }
 
         static Vector3 V(System.Numerics.Vector3 v) => new Vector3(v.X, v.Y, v.Z);

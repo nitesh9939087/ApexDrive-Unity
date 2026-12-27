@@ -64,6 +64,13 @@ jobs:
             -force-glcore -executeMethod ApexDrive.Build.CI.Pictures -logFile ci-out/pictures.log || echo "exit $?" >> ci-out/pictures.log
           tail -n 60 ci-out/pictures.log
 
+      - name: Send the pictures back
+        if: always() && steps.todo.outputs.report == 'yes' && steps.todo.outputs.pictures == 'yes'
+        continue-on-error: true
+        env:
+          TOKEN: ${{ github.token }}
+        run: bash ci/report.sh
+
       - name: APK
         id: apk
         if: steps.todo.outputs.apk == 'yes'
@@ -90,17 +97,11 @@ jobs:
           path: build/Phone/ApexDrive.apk
           retention-days: 1
 
-      - name: Send logs and pictures back
+      - name: Send all logs back
         if: always() && steps.todo.outputs.report == 'yes'
-        run: |
-          mkdir -p ci-out && cd ci-out
-          (cd .. && find Assets Packages ProjectSettings -name '*.meta' -o -path 'Assets/*.asset' -o -path 'Assets/ApexDrive/Made/*' -o -name '*.unity' -o -path 'ProjectSettings/*' -o -name packages-lock.json) | grep -v '/$' | (cd .. && tar czf ci-out/project.tar.gz -T - 2>/dev/null) || true
-          if ls *.wav > /dev/null 2>&1; then sudo apt-get install -y -q ffmpeg > /dev/null 2>&1; for f in *.wav; do ffmpeg -loglevel error -y -i "$f" -b:a 160k "${f%.wav}.mp3" && rm -f "$f"; done; fi
-          [ -d film ] && sudo apt-get install -y -q ffmpeg > /dev/null 2>&1 && for k in $(ls film | cut -d- -f1 | sort -u); do ffmpeg -loglevel error -y -framerate 15 -i film/$k-%04d.jpg -pix_fmt yuv420p -crf 24 film-$k.mp4; done; rm -rf film
-          for f in *.log; do gzip -9 -f "$f"; done
-          git init -q -b ci-out . && git add -A
-          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "Run ${{ github.run_id }} for ${{ github.sha }}"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-out
+        env:
+          TOKEN: ${{ github.token }}
+        run: bash ci/report.sh
 
   # Starts the APK on a make-believe phone and takes pictures of its screen.
   phone:

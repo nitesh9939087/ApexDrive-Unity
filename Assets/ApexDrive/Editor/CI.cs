@@ -91,7 +91,7 @@ namespace ApexDrive.Build
 
         static IEnumerator Tour()
         {
-            Time.captureDeltaTime = 1 / 30f; for (int i = 0; i < 5; i++) yield return null; var g = Game.I; if (!g) { Note("No game"); yield break; } var cam = g.cam; Prepare(g); g.quality.Set(3); UniversalRenderPipeline.asset.renderScale = 1; var plan = File.Exists("ci/pictures.txt") ? File.ReadAllLines("ci/pictures.txt") : Array.Empty<string>(); int n = 0; var eye = new GameObject("Eye", typeof(Camera)).GetComponent<Camera>(); eye.CopyFrom(cam); eye.enabled = false; var ex = eye.gameObject.AddComponent<UniversalAdditionalCameraData>(); ex.renderPostProcessing = false;
+            Time.captureDeltaTime = 1 / 30f; for (int i = 0; i < 5; i++) yield return null; var g = Game.I; if (!g) { Note("No game"); yield break; } while (!g.Ready) yield return null; Note("Ready after " + Time.realtimeSinceStartup.ToString("0.0") + " s"); var cam = g.cam; Prepare(g); g.quality.Set(3, 60); g.quality.enabled = false; UniversalRenderPipeline.asset.renderScale = 1; var plan = File.Exists("ci/pictures.txt") ? File.ReadAllLines("ci/pictures.txt") : Array.Empty<string>(); int n = 0; var eye = new GameObject("Eye", typeof(Camera)).GetComponent<Camera>(); eye.CopyFrom(cam); eye.enabled = false; var ex = eye.gameObject.AddComponent<UniversalAdditionalCameraData>(); ex.renderPostProcessing = false;
             foreach (var raw in plan)
             {
                 var line = raw.Trim(); if (line == "" || line[0] == '#') continue; var w = line.Split(' '); string name = (++n).ToString("00") + "-" + string.Join("-", w).Replace(".", "_").Replace(",", "_"); float F(int i, float d = 0) => i < w.Length && float.TryParse(w[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float v) ? v : d;
@@ -119,6 +119,10 @@ namespace ApexDrive.Build
                     case "film": { int frames = (int)(F(1, 5) * 15); Directory.CreateDirectory(Out + "/film"); for (int i = 0; i < frames; i++) { Shoot(cam, "film/" + n.ToString("00") + "-" + i.ToString("0000"), true, 80); yield return null; yield return null; } break; }
                     case "finish": { float end = Time.time + 400; float next = 0; while (g.stage != Stage.Over && Time.time < end) { if (Time.time > next) { next = Time.time + 15; Report(g); } yield return null; } { var p = Wait(4.2f); while (p.MoveNext()) yield return null; } Report(g); break; }
                     case "record": if (w[1] == "off") TapeOff(); else TapeOn(w[1]); break;
+                    case "hand": g.input.hand = F(1) > 0; break;
+                    case "look": g.input.look = new Vector2(F(1), F(2)); g.input.looking = true; { var p = Wait(.8f); while (p.MoveNext()) yield return null; } break;
+                    // turn: puts the car against the way of the race, to see whether it gets back by itself
+                    case "turn": g.me.pilot = null; person = false; g.me.Body.rotation = Quaternion.Euler(0, F(1, 180), 0) * g.me.Body.rotation; g.me.Velocity = Vector3.zero; g.input.Free(); g.input.gas = 1; break;
                     case "boost": g.input.boost = F(1) > 0; break;
                     case "menuend": g.ToMenu(); yield return null; break;
                     default: Note("What is " + line + "?"); break;

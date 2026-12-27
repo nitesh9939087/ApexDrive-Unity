@@ -10,6 +10,7 @@ namespace ApexDrive
     {
         public static readonly string[] Names = { "CHASE", "FAR", "COCKPIT", "ONBOARD", "NOSE" };
         public Camera cam; public F1Car car; public View view; public bool show;        // show: turn around the standing car
+        public Vector2 peek; Vector2 peeked;   // degrees that the person looks to the side and up
         public float turn = 215, high = 11, away = 7.2f, side; public bool turning = true; public Vector3 look = new Vector3(0, .55f, 0); public float showFov = 36;
         float yaw, slope, back, backV, seenY, hitTime = 9, hitPower, fov = 54, camS, clock, lean, kerb, showTurn, showHigh, showAway; Vector3 showLook; bool fresh = true;
 
@@ -35,20 +36,20 @@ namespace ApexDrive
             float up = Mathf.Atan2(c.Height(c.Wrap(sim.s + 9), 0) - c.Height(c.Wrap(sim.s - 9), 0), 18) * Mathf.Rad2Deg; slope = fresh ? up : Ease(slope, up, 5, dt);
             // The camera is thrown back when the car pulls away and comes close when it brakes.
             float g = Mathf.Clamp(-sim.accelForward * .16f, -.42f, .7f) * -1; backV += ((g - back) * 42 - backV * 9.5f) * dt; back = fresh ? 0 : back + backV * dt; if (fresh) backV = 0;
-            float rough = fast * fast * .0065f + kerb * .017f; var turnQ = Quaternion.Euler(-slope, yaw, 0); var from = t.position; seenY = fresh ? from.y : Ease(seenY, from.y, 22, dt); from.y = seenY;
+            float rough = fast * fast * .0065f + kerb * .017f; peeked = fresh ? Vector2.zero : Vector2.Lerp(peeked, peek, 1 - Mathf.Exp(-14 * dt)); var turnQ = Quaternion.Euler(-slope + peeked.y, yaw + peeked.x, 0); var from = t.position; seenY = fresh ? from.y : Ease(seenY, from.y, 22, dt); from.y = seenY;
             var at = from + turnQ * new Vector3(push * .17f + Mathf.Sin(clock * 71) * rough, shot.x - fast * .16f + push * .12f + Mathf.Sin(clock * 89 + 2) * rough, -(shot.y + fast * .35f + back + sim.drift * .4f));
             // Never inside a wall, never below the road.
             var n = new System.Numerics.Vector3(at.x, at.y, at.z); if (fresh) camS = sim.s; c.Locate(n, ref camS, out float x); float l = -c.WallLeft(camS) + .5f, r = c.WallRight(camS) - .5f, inside = Mathf.Clamp(x, l, r); if (inside != x) { var h = F1Car.V(c.Heading(camS)); at += new Vector3(h.z, 0, -h.x) * (inside - x); } float ground = c.Height(camS, Mathf.Clamp(inside, -9, 9)); at.y = Mathf.Max(at.y, ground + .8f);
-            lean = Ease(lean, Mathf.Clamp(-sim.accelSide * .55f, -2.4f, 2.4f), 5, dt); cam.nearClipPlane = .3f; cam.transform.SetPositionAndRotation(at, Quaternion.Euler(shot.z - slope - fast * .7f, yaw + sim.steerAngle * Mathf.Rad2Deg * .22f, lean + push * .7f)); want = shot.w + fast * fast * 12;
+            lean = Ease(lean, Mathf.Clamp(-sim.accelSide * .55f, -2.4f, 2.4f), 5, dt); cam.nearClipPlane = .3f; cam.transform.SetPositionAndRotation(at, Quaternion.Euler(shot.z - slope - fast * .7f + peeked.y, yaw + peeked.x + sim.steerAngle * Mathf.Rad2Deg * .22f, lean + push * .7f)); want = shot.w + fast * fast * 12;
         }
 
         void On(CarSim sim, Transform t, float v, float fast, float push, float dt, out float want)
         {
-            Vector3 at; float down, steady; cam.nearClipPlane = .06f;
+            Vector3 at; float down, steady; cam.nearClipPlane = .06f; peeked = fresh ? Vector2.zero : Vector2.Lerp(peeked, peek, 1 - Mathf.Exp(-14 * dt));
             if (view == View.Cockpit) { at = PlayerLook.Eye + new Vector3(-Mathf.Clamp(sim.accelSide * .006f, -.03f, .03f), (Mathf.Sin(clock * 83) * .0012f + Mathf.Sin(clock * 57 + 1) * .0011f) * fast + kerb * Mathf.Sin(clock * 96) * .004f, Mathf.Clamp(-sim.accelForward * .012f, -.03f, .06f)); down = 5; want = 60 + fast * fast * 4; steady = .65f; }
             else if (view == View.Onboard) { at = new Vector3(0, 1.17f + push * .03f, -.34f); down = 9; want = 58 + fast * fast * 11; steady = .4f; } else { at = new Vector3(0, .56f + push * .03f, 1.95f); down = 1; want = 60 + fast * fast * 11; steady = .5f; }
             var flat = Quaternion.Euler(-slope, Mathf.Atan2(t.forward.x, t.forward.z) * Mathf.Rad2Deg, 0); float up = Mathf.Atan2(sim.circuit.Height(sim.circuit.Wrap(sim.s + 6), 0) - sim.circuit.Height(sim.circuit.Wrap(sim.s - 6), 0), 12) * Mathf.Rad2Deg; slope = fresh ? up : Ease(slope, up, 7, dt); yaw = t.eulerAngles.y; back = backV = 0; seenY = t.position.y;
-            float into = view == View.Cockpit ? sim.steerAngle * Mathf.Rad2Deg * .5f : sim.steerAngle * Mathf.Rad2Deg * .2f; side = Ease(side, into, 7, dt); cam.transform.SetPositionAndRotation(t.TransformPoint(at), Quaternion.Slerp(t.rotation, flat, steady) * Quaternion.Euler(down, side, push * .8f));
+            float into = view == View.Cockpit ? sim.steerAngle * Mathf.Rad2Deg * .5f : sim.steerAngle * Mathf.Rad2Deg * .2f; side = Ease(side, into, 7, dt); cam.transform.SetPositionAndRotation(t.TransformPoint(at), Quaternion.Slerp(t.rotation, flat, steady) * Quaternion.Euler(down + peeked.y * .5f, side + Mathf.Clamp(peeked.x, -75, 75), push * .8f));
         }
 
         void Around(float dt)

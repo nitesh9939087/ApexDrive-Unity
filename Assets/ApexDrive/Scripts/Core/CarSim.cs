@@ -7,7 +7,7 @@ namespace ApexDrive
     /// <summary>What the driver does. steer -1 (left) to 1, pedals 0 to 1.</summary>
     public struct Controls
     {
-        public float steer, throttle, brake; public bool boost, flap, back; public int shift;   // back: roll backwards
+        public float steer, throttle, brake; public bool boost, flap, back, hand; public int shift;   // back: roll backwards; hand: the handbrake, for a slide
     }
 
     /// <summary>Which helpers are on.</summary>
@@ -48,17 +48,17 @@ namespace ApexDrive
         public float charge = 1f, wet;                            // store of the electric power 0 to 1, water on the road 0 to 1
         public float speed, forward, sideways, yawRate, slide, heading; // metres per second, radians
         public float throttle, brake, steerAngle, engineLoad;
-        public bool boosting, flapOpen, reversing;
+        public bool boosting, flapOpen, reversing, handbrake;
         public float wallHit, wallScrape; public int wallSide;    // of this step: metres per second into the wall, along it
         public float accelForward, accelSide;                     // felt by the driver, in g
         public float slipstream;                                  // 0 to 1, less air behind another car
-        public float gripScale = 1f;
+        public float gripScale = 1f; public bool walls = true;
         public float drift;                                       // 0 to 1: the driver asks the rear to step out
 
         // The answer of a step, for the Rigidbody.
         public Vector3 force, torque;
 
-        public float PressTime = .07f; Vector3 lastVelocity; TireModelParams front, rear; float shiftWait, calmYaw, stunned, wounded;   // stunned: seconds without engine after a hard knock
+        public float PressTime = .07f; Vector3 lastVelocity; TireModelParams front, rear; float shiftWait, calmYaw, stunned, wounded, loose;   // stunned: seconds without engine after a hard knock
 
         public CarSim(CarSpec spec, Circuit circuit)
         {
@@ -123,7 +123,7 @@ namespace ApexDrive
 
             Steer(c, dt); Pedals(c, dt); reversing = c.back && forward < 1.5f; if (reversing) { brake = throttle = 0; }
             // Brake and wheel together let the rear come round a little: the nose bites into the bend.
-            if (helpers.keep > 0) { float ask = forward > 16 ? .42f * Math.Clamp((brake - .3f) * 2.5f, 0, 1) * Math.Clamp((Math.Abs(c.steer) - .45f) * 2.5f, 0, 1) * Math.Clamp(1.9f - Math.Abs(slide) * 9f, 0, 1) : 0; drift += Math.Clamp(ask - drift, -2.6f * dt, 5 * dt); }
+            if (helpers.keep > 0) { float ask = c.hand && forward > 7 ? 1 : forward > 16 ? .42f * Math.Clamp((brake - .3f) * 2.5f, 0, 1) * Math.Clamp((Math.Abs(c.steer) - .45f) * 2.5f, 0, 1) * Math.Clamp(1.9f - Math.Abs(slide) * 9f, 0, 1) : 0; drift += Math.Clamp(ask - drift, -3.4f * dt, 6 * dt); handbrake = c.hand && forward > 1; }
 
             // --- Springs. Both sides of an axle hold each other through the roll bar.
             Span<Vector3> hub = stackalloc Vector3[4], normal = stackalloc Vector3[4];
@@ -154,7 +154,7 @@ namespace ApexDrive
             for (int i = 0; i < 4; i++) { ref var w = ref wheels[i]; w.press = w.grounded ? w.press + (w.load - w.press) * Math.Min(1, dt / PressTime) : w.press * (1 - Math.Min(1, dt / PressTime) * .5f); }
 
             // --- Engine and gearbox. The two rear wheels share one shaft, with a differential.
-            float omega = Math.Max(0, (wheels[2].tyre.omega + wheels[3].tyre.omega) * .5f); if (stunned > 0) stunned -= dt; else wounded = 0; float gas = stunned > 0 ? 0 : throttle; var e = spec.engine; int before = drive.gear;
+            float omega = Math.Max(0, (wheels[2].tyre.omega + wheels[3].tyre.omega) * .5f); if (stunned > 0) stunned -= dt; else wounded = 0; float gas = stunned > 0 ? 0 : throttle * (1 - loose); var e = spec.engine; int before = drive.gear;
             if (c.shift != 0 && !helpers.automatic && drive.shiftTimer <= 0) { drive.gear = Math.Clamp(drive.gear + c.shift, 1, 8); drive.shiftTimer = spec.gearbox.shiftTime; }
             if (shiftWait > 0) shiftWait -= dt;
             // Two gears down in one bend, but not at once.
@@ -176,7 +176,7 @@ namespace ApexDrive
                 var at = hub[i] - n * w.radius; var v = velocity + Vector3.Cross(spin, at - com); float vf = Vector3.Dot(v, fw), vr = Vector3.Dot(v, rt);
                 float grip = GripNow * Fade(w.press) * (w.surface == Surface.Kerb ? .93f : w.surface == Surface.Paint ? .9f : w.surface == Surface.Gutter ? .72f : 1f);
                 if (!f) grip *= 1 - .34f * drift;
-                float stop = brake * spec.brakeTorque * (f ? spec.brakeFront / .575f : (1 - spec.brakeFront) / .575f) * 1f, pull = f ? 0 : engine * .5f + (i == 2 ? -hold : hold);
+                float stop = (f || !handbrake ? 0 : 260f) + brake * spec.brakeTorque * (f ? spec.brakeFront / .575f : (1 - spec.brakeFront) / .575f) * 1f, pull = f ? 0 : engine * .5f + (i == 2 ? -hold : hold);
                 if (helpers.antiLock && brake > .02f && vf > 4)
                 {
                     float k = (w.tyre.omega * w.radius - vf) / vf; if (k < -.085f) stop *= Math.Clamp(1 - (-.085f - k) * 14f, .05f, 1f);
@@ -248,6 +248,11 @@ namespace ApexDrive
         void Steady(Vector3 right, Vector3 up, Vector3 spin, float dt)
         {
             // Long cars with stiff tyres swing about their course when the wheel is turned at once: this takes the swing out.
+            // A car that turns round is no fun on a phone: from a certain angle on, the nose is pulled back to where the car goes.
+            loose = 0; if (helpers.keep > 0 && speed > 4 && forward > -2)
+            {
+                float most_ = (.24f + .34f * drift) * (2 - helpers.stability), over = Math.Abs(slide) - most_; if (over > 0) { loose = Math.Min(.8f, over * 3); float back = Math.Sign(slide) * Math.Min(over, .8f) * 30000f - yawRate * 5200f * Math.Min(1, over * 6); torque += up * Math.Clamp(back, -15000f, 15000f) * Math.Min(1, speed / 9); }
+            }
             calmYaw += (yawRate - calmYaw) * Math.Min(1, dt / .16f); if (forward > 6) torque += up * Math.Clamp((calmYaw - yawRate) * 9000f, -4200f, 4200f);
             if (helpers.stability <= 0 || forward < 6) return; float want = steerAngle / spec.Wheelbase * forward, most = TightestBend(forward) * forward * (1.04f + .5f * drift); want = Math.Clamp(want, -most, most);
             float off = want - yawRate; bool spinning = Math.Abs(yawRate) > Math.Abs(want) || want * yawRate < 0; float strength = (spinning ? 5200f : 2100f) * (1 - .7f * drift);
@@ -257,7 +262,7 @@ namespace ApexDrive
         // Walls stand along the road. A car that touches one slides along it and loses speed.
         void Walls(Vector3 position, Vector3 com, Vector3 right, Vector3 ahead, Vector3 velocity, Vector3 spin, float dt)
         {
-            wallHit = wallScrape = 0; if (Math.Abs(x) < Math.Min(circuit.WallLeft(s), circuit.WallRight(s)) - 3.4f) return;
+            wallHit = wallScrape = 0; if (!walls || Math.Abs(x) < Math.Min(circuit.WallLeft(s), circuit.WallRight(s)) - 3.4f) return;
             for (int i = 0; i < 4; i++)
             {
                 var p = position + right * ((i & 1) == 0 ? -spec.halfWidth : spec.halfWidth) + ahead * (i < 2 ? spec.noseZ : spec.tailZ); float ps = s; circuit.Locate(p, ref ps, out float px);

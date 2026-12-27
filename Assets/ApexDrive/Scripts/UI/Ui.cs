@@ -17,7 +17,9 @@ namespace ApexDrive
         }
         public static RectTransform Fill(Transform to, string name, float l = 0, float b = 0, float r = 0, float t = 0) { var o = Box(to, name, Vector2.zero, new Vector2(.5f, .5f), 0, 0, 0, 0); o.anchorMax = Vector2.one; o.offsetMin = new Vector2(l, b); o.offsetMax = new Vector2(-r, -t); return o; }
 
-        public static Shape Panel(RectTransform on, Color c, float round = 10, float lean = 0, float edge = 0, bool touch = false) { var s = on.gameObject.AddComponent<Shape>(); s.color = c; s.round = round; s.lean = lean; s.edge = edge; s.raycastTarget = touch; return s; }
+        public static Shape Panel(RectTransform on, Color c, float round = 10, float lean = 0, float edge = 0, bool touch = false) { var s = on.gameObject.AddComponent<Shape>(); s.color = c; s.round = round; s.lean = lean; s.edge = edge; s.raycastTarget = touch; if (c.a <= 0) s.canvasRenderer.cullTransparentMesh = true; return s; }
+        /// <summary>A part that changes often gets a canvas of its own: then the rest need not be put together again for each picture.</summary>
+        public static void Alone(RectTransform on, bool touch = false) { on.gameObject.AddComponent<Canvas>(); if (touch) on.gameObject.AddComponent<GraphicRaycaster>(); }
         public static Shape Ring(RectTransform on, Color c, float thick, float from = 0, float to = 1) { var s = on.gameObject.AddComponent<Shape>(); s.kind = Shape.Kind.Ring; s.color = c; s.thick = thick; s.from = from; s.to = to; s.raycastTarget = false; return s; }
 
         public enum Face { Text, Bold, Title }
@@ -59,7 +61,7 @@ namespace ApexDrive
     {
         public DriverInput input; public RectTransform wheel; public float range = 128;  // in units of the canvas from the middle to full lock
         int finger = int.MinValue; float start, value, angle, spin; Canvas canvas;
-        void Awake() => canvas = GetComponentInParent<Canvas>();
+        void Awake() => canvas = GetComponentInParent<Canvas>().rootCanvas;
         float X(PointerEventData e) => e.position.x / (canvas ? canvas.scaleFactor : 1);
         public void OnInitializePotentialDrag(PointerEventData e) => e.useDragThreshold = false;
         public void OnPointerDown(PointerEventData e) { if (finger != int.MinValue) return; finger = e.pointerId; start = X(e); value = 0; input.wheelHeld = true; input.wheel = 0; }
@@ -73,6 +75,18 @@ namespace ApexDrive
             const float Lock = 110; float dt = Mathf.Min(.033f, Time.unscaledDeltaTime); if (finger != int.MinValue) { angle = DriverInput.Curve(value) * Lock; spin = 0; } else if (Mathf.Abs(input.Steer) > .02f && input.Touched) { angle = Mathf.Lerp(angle, input.Steer * Lock, 1 - Mathf.Exp(-30 * dt)); spin = 0; } else { spin += (-angle * 210 - spin * 19) * dt; angle += spin * dt; if (Mathf.Abs(angle) < .3f && Mathf.Abs(spin) < 9) angle = spin = 0; }
             wheel.localRotation = Quaternion.Euler(0, 0, -angle);
         }
+    }
+
+    /// <summary>The free part of the screen: a finger on it turns the camera around the car.</summary>
+    public sealed class LookPad : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IDragHandler
+    {
+        public DriverInput input; int finger = int.MinValue; float rest;
+        public void OnPointerDown(PointerEventData e) { if (finger != int.MinValue) return; finger = e.pointerId; }
+        public void OnDrag(PointerEventData e) { if (e.pointerId != finger) return; float k = 1f / Mathf.Max(1, Screen.height); input.looking = true; rest = .7f; input.look = new Vector2(Mathf.Clamp(input.look.x + e.delta.x * k * 230, -180, 180), Mathf.Clamp(input.look.y - e.delta.y * k * 80, -9, 38)); }
+        public void OnPointerUp(PointerEventData e) { if (e.pointerId == finger) finger = int.MinValue; }
+        void OnDisable() { finger = int.MinValue; if (input != null) { input.look = Vector2.zero; input.looking = false; } }
+        // Let go, and it comes back behind the car.
+        void Update() { if (finger != int.MinValue || !input.looking) return; rest -= Time.unscaledDeltaTime; if (rest > 0) return; input.look *= Mathf.Exp(-5 * Time.unscaledDeltaTime); if (input.look.sqrMagnitude < .05f) { input.look = Vector2.zero; input.looking = false; } }
     }
 
     /// <summary>Gas and brake for a thumb: near the lower edge a little, from the middle on all of it. A thumb may slide from one to the other.</summary>

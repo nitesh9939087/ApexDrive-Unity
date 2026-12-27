@@ -11,20 +11,34 @@ thumb GAS .1 up
 thumb BRAKE .7 down
 shot
 thumb BRAKE .7 up
-thumb ERS .5 down
-thumb ERS .5 up
-thumb Touch .4 down
-thumb Touch .4 up
+thumb DRIFT .5 down
+thumb DRIFT .5 up
 person .92 .2
 to 300
 to 560
 shot
 to 745
 shot
-to 1500
+to 1200
+look 110 6
 shot
+look 0 0
+turn 180
+wait 1
+shot
+wait 2.5
+shot
+person .92 .2
 to 2400
 shot
+to 3200
+steer .7 1 0
+hand 1
+wait .6
+shot
+film 2
+hand 0
+person .92 .2
 finish
 person 0
 attack .985
@@ -42,9 +56,6 @@ to 900
 shot
 to 180
 wait 2
-to 900
-steer .55 1 0
-film 2
 person 0
 sky 4
 race .9 0 12 1

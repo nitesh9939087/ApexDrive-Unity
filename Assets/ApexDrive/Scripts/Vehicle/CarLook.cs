@@ -94,16 +94,16 @@ namespace ApexDrive
     {
         static readonly Color[] Helmets = { new Color(1, .32f, .05f), new Color(.95f, .95f, .95f), new Color(.98f, .80f, .10f), new Color(.10f, .12f, .16f), new Color(.90f, .92f, .95f), new Color(.95f, .45f, .08f), new Color(.95f, .95f, .90f), new Color(.12f, .22f, .60f), new Color(.95f, .85f, .10f), new Color(.85f, .62f, .20f), new Color(.16f, .17f, .20f) };
         static readonly int SkinAt = Shader.PropertyToID("_SkinAt"), Motion = Shader.PropertyToID("_Motion"), Helmet = Shader.PropertyToID("_Helmet");
-        Material mine; Transform shade; MeshRenderer near, mid, far; float turned, clock; int level = -1; GameAssets a; int team, tyres; bool fast;
+        Material mine; Transform shade; MeshRenderer near, mid, far, cast; float turned, clock; int level = -1; GameAssets a; int team, tyres; bool fast;
 
         public override void Build(GameAssets assets, F1Car c, int t)
         {
-            a = assets; car = c; team = t % 10; tyres = c.number % 3; mine = new Material(a.rival) { name = "Rival " + t }; var on = UnityEngine.Rendering.ShadowCastingMode.On; hull = new GameObject("Hull").transform; hull.SetParent(transform, false); hull.localPosition = new Vector3(0, 0, .14f);
-            near = Part(hull, "Near", a.rivals[0], mine, on).GetComponent<MeshRenderer>(); mid = Part(hull, "Middle", a.rivals[1], mine, on).GetComponent<MeshRenderer>(); far = Part(hull, "Far", a.rivals[2], mine, on).GetComponent<MeshRenderer>(); mine.SetColor(Helmet, Helmets[team]); shade = Shade(transform, a.shade, 2.35f, 5.8f, .78f); Level(0);
+            a = assets; car = c; team = t % 10; tyres = c.number % 3; mine = new Material(a.rival) { name = "Rival " + t }; hull = new GameObject("Hull").transform; hull.SetParent(transform, false); hull.localPosition = new Vector3(0, 0, .14f);
+            var off = UnityEngine.Rendering.ShadowCastingMode.Off; near = Part(hull, "Near", a.rivals[0], mine, off).GetComponent<MeshRenderer>(); mid = Part(hull, "Middle", a.rivals[1], mine, off).GetComponent<MeshRenderer>(); far = Part(hull, "Far", a.rivals[2], mine, off).GetComponent<MeshRenderer>(); cast = Part(hull, "Shadow", a.rivals[1], mine, UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly).GetComponent<MeshRenderer>(); mine.SetColor(Helmet, Helmets[team]); shade = Shade(transform, a.shade, 2.35f, 5.8f, .78f); Level(0);
         }
         void OnDestroy() { if (mine) Destroy(mine); }
 
-        void Level(int l) { if (l == level) return; level = l; near.enabled = l == 0; mid.enabled = l == 1; far.enabled = l == 2; Skin(); }
+        void Level(int l) { if (l == level) return; level = l; near.enabled = l == 0; mid.enabled = l == 1; far.enabled = l == 2; cast.enabled = l < 2; Skin(); }
         void Skin()
         {
             // Three sizes of paint in one picture, counted from its upper edge.
