@@ -44,7 +44,7 @@ Downtown San Francisco, 1.7 by 1.7 km, with its real streets, 822 houses, traffi
 
 The other cars follow the lanes of the map, stop at red lights, and slide away when they are hit. People walk on the pavements and step aside in time.
 
-Houses near by have deep windows, those further away are the same houses flat, with the same pictures. Lamps, trees, meters and traffic are drawn many at once. `Tools/sanfrancisco` turns the original scene into the files of the game: `load.py` (the scene), `lanes.py`, `houses.py`, `streets.py`, `things.py`, `citynum.py`, `sea.py`, in this order.
+Houses near by have deep windows, those further away are the same houses flat, with the same pictures, and what stands behind a house is not drawn at all. Lamps, trees, meters and traffic are drawn many at once. `Tools/sanfrancisco` turns the original scene into the files of the game: `load.py` (the scene), `lanes.py`, `houses.py`, `streets.py`, `things.py`, `citynum.py`, `sea.py`, in this order.
 
 ## How the car works
 
