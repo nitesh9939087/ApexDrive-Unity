@@ -15,14 +15,16 @@ namespace ApexDrive
     {
         public Game g; public readonly NetClient net = new NetClient(); public readonly Dictionary<byte, NetCar> others = new Dictionary<byte, NetCar>();
         /// <summary>The race on the screen is one with other people.</summary>
-        public bool racing; public RaceInfo race { get; private set; } public string note = ""; public Action Fresh; public readonly List<(ushort who, byte phrase, float until)> words = new List<(ushort, byte, float)>();
+        public bool racing;
+        /// <summary>A race has been called and the picture is just going dark for it.</summary>
+        public bool called; public RaceInfo race { get; private set; } public string note = ""; public Action Fresh; public readonly List<(ushort who, byte phrase, float until)> words = new List<(ushort, byte, float)>();
         double lag; bool lagGood, askPlace; float nextSend, away; int homeSky = -1; DateTime left; uint mark; bool rewarded; public int reward { get; private set; }
 
         public static Online Make(Game g)
         {
             var o = new GameObject("Online").AddComponent<Online>(); o.g = g; o.mark = Wire.Mark(g.assets.circuit.bytes); NameTags.Make(g); var n = o.net;
             n.Changed += () => { if (n.link == Link.Off && o.racing) o.Broken(); o.Fresh?.Invoke(); }; n.RoomChanged += r => { if (r == null && o.racing) o.Broken(); o.Fresh?.Invoke(); }; n.Refused += why => { o.note = Why(why); o.Fresh?.Invoke(); };
-            n.RaceStarts += r => { o.race = r; o.note = ""; o.reward = 0; o.rewarded = false; o.others.Clear(); g.BeginOnline(r); }; n.CarMoved += o.Moved; n.Resumed += o.PutWhere; n.CarFinished += o.Through; n.ResultReady += o.Results; n.Said += (who, p) => { o.words.RemoveAll(w => w.who == who); o.words.Add((who, p, Time.unscaledTime + 4)); g.sounds.Play("pop_0", .4f); o.Fresh?.Invoke(); }; return o;
+            n.RaceStarts += r => { o.race = r; o.note = ""; o.reward = 0; o.rewarded = false; o.others.Clear(); o.called = true; o.Fresh?.Invoke(); g.BeginOnline(r); }; n.CarMoved += o.Moved; n.Resumed += o.PutWhere; n.CarFinished += o.Through; n.ResultReady += o.Results; n.Said += (who, p) => { o.words.RemoveAll(w => w.who == who); o.words.Add((who, p, Time.unscaledTime + 4)); g.sounds.Play("pop_0", .4f); o.Fresh?.Invoke(); }; return o;
         }
 
         // --- Who one is ------------------------------------------------------------------------------------------
@@ -39,7 +41,7 @@ namespace ApexDrive
         public void Connect() { if (net.link != Link.Off || Address == "") return; note = ""; net.Connect(Address, Token(), Who, mark); }
         /// <summary>Which page the menu opens with when a race is left.</summary>
         public string Page => net.room != null ? "Lobby" : wanted ? "Online" : "Home"; public bool wanted;
-        public void Leave() { net.Leave(); racing = false; }
+        public void Leave() { net.Leave(); racing = called = false; }
         /// <summary>The race is no longer on the screen. Who has not driven it to the end leaves the room; the others wait there for the next one.</summary>
         public void Off() { if (!racing) return; racing = false; others.Clear(); Home(); if (net.room != null && net.room.phase == Phase.Racing && !g.me.finished) net.Leave(); }
         void Broken() { note = net.trouble != "" ? net.trouble.ToUpperInvariant() : note; racing = false; others.Clear(); Home(); g.ToMenu(); }
@@ -62,7 +64,7 @@ namespace ApexDrive
         }
 
         // --- News ------------------------------------------------------------------------------------------------
-        public void Begin() { racing = true; lagGood = false; nextSend = 0; away = 0; askPlace = false; if (homeSky < 0) homeSky = g.save.weather; others.Clear(); }
+        public void Begin() { racing = true; called = false; lagGood = false; nextSend = 0; away = 0; askPlace = false; if (homeSky < 0) homeSky = g.save.weather; others.Clear(); }
         public void AskPlace() => askPlace = true;
         void Moved(CarNews n) { if (racing && others.TryGetValue(n.car, out var c)) c.News(n, Now); }
         void PutWhere(CarState s, int laps)
