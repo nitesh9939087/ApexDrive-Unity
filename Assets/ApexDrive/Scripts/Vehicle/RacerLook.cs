@@ -17,8 +17,6 @@ namespace ApexDrive
         public static readonly int[] New = { 0, 6, 4, 3, 2, 0, 1, 1 };
         static readonly int PaintId = Shader.PropertyToID("_Paint"), SecondId = Shader.PropertyToID("_Second");
         public static void Put(Material m, int i) { i = Mathf.Clamp(i, 0, First.Length - 1); m.SetVector(PaintId, First[i]); m.SetVector(SecondId, Second[i]); }
-        /// <summary>Whether the material still wears this paint. The very first car can lose it when its shader is only being made ready.</summary>
-        public static bool Worn(Material m, int i) => m.GetVector(PaintId) == First[Mathf.Clamp(i, 0, First.Length - 1)];
         /// <summary>As it is seen on the screen, for the buttons.</summary>
         public static Color Seen(Vector4 v) => new Color(Mathf.LinearToGammaSpace(v.x), Mathf.LinearToGammaSpace(v.y), Mathf.LinearToGammaSpace(v.z));
     }
@@ -27,7 +25,7 @@ namespace ApexDrive
     public sealed class RacerLook : CarLook
     {
         public static readonly int Front = Shader.PropertyToID("_Front"), Rear = Shader.PropertyToID("_Rear"), Rim = Shader.PropertyToID("_Rim"), Motion = Shader.PropertyToID("_Motion"), Alone = Shader.PropertyToID("_Alone");
-        readonly Transform[] hubs = new Transform[4], wheels = new Transform[4]; readonly float[] turned = new float[4], sag = new float[4]; Material coat, front, rear; Transform shade; CarModel model; int paint, again; float sway, swayV, nod, nodV, lamp;
+        readonly Transform[] hubs = new Transform[4], wheels = new Transform[4]; readonly float[] turned = new float[4], sag = new float[4]; Material coat, front, rear; Transform shade; CarModel model; float sway, swayV, nod, nodV, lamp;
 
         public override Vector3 Eye => new Vector3(0, model.eyeY, model.eyeZ);
         public override Vector3 Roof => new Vector3(0, model.roof + .13f, -.30f);
@@ -35,7 +33,8 @@ namespace ApexDrive
 
         public override void Build(GameAssets a, F1Car c, int s)
         {
-            car = c; model = Cars.Of(c.model); var shape = a.racers[c.model - 1]; hull = new GameObject("Hull").transform; hull.SetParent(transform, false); var on = UnityEngine.Rendering.ShadowCastingMode.On; coat = new Material(a.racer) { name = "Coat" }; front = new Material(a.racer) { name = "Wheel" }; rear = new Material(a.racer) { name = "Wheel" };
+            car = c; model = Cars.Of(c.model); var shape = a.racers[c.model - 1]; a.racer.SetPass(0);   // the shader has to be there first: else the first picture of the first car wears the colours that stand in the shader
+            hull = new GameObject("Hull").transform; hull.SetParent(transform, false); var on = UnityEngine.Rendering.ShadowCastingMode.On; coat = new Material(a.racer) { name = "Coat" }; front = new Material(a.racer) { name = "Wheel" }; rear = new Material(a.racer) { name = "Wheel" };
             Part(hull, "Body", shape.body, coat, on);
             for (int i = 0; i < 4; i++)
             {
@@ -51,11 +50,10 @@ namespace ApexDrive
         // The outer side of the wheels in the file looks to the right.
         static Quaternion Side(int i) => Quaternion.Euler(0, (i & 1) == 1 ? 0 : 180, 0);
 
-        public override void Paint(int s) { paint = s; Shapes(coat, model); Wheel(front, model.radiusFront, model.rim); Wheel(rear, model.radiusRear, model.rim); Coats.Put(coat, s); Coats.Put(front, s); Coats.Put(rear, s); }
+        public override void Paint(int s) { Shapes(coat, model); Wheel(front, model.radiusFront, model.rim); Wheel(rear, model.radiusRear, model.rim); Coats.Put(coat, s); Coats.Put(front, s); Coats.Put(rear, s); }
 
         void LateUpdate()
         {
-            if (again < 20 && !(Coats.Worn(coat, paint) && Coats.Worn(front, paint))) { again++; Debug.Log("The paint was lost, once more"); Paint(paint); }
             if (car == null || car.Sim == null) return; var sim = car.Sim; float dt = Time.deltaTime, v = car.KmH;
             for (int i = 0; i < 4; i++)
             {

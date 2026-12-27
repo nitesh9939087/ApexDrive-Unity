@@ -80,11 +80,22 @@ def coupe(q):
     if q['mat'] == 'paint': c = tint(q); red = c[:, 0] > c[:, 1:].max(1) + .15; light = c.max(1); return np.where(red, 'paint', np.where(light > .62, 'white', np.where(light > .4, 'front', 'gloss')))
     if q['mat'] == 'wheel-brake-disc': c = tint(q); red = c[:, 0] > c[:, 1:].max(1) + .15; return np.where(red, 'brake', np.where(np.abs(c[:, 2] - c[:, 0]) < .04, 'disc', 'silver'))
     return by([('interior', None), ('media', None), ('mechanics', 'steel'), ('Glass_-_Red', 'rear'), ('Glass_-_Clear', 'front'), ('Glass_ext', 'glass'), ('mirror', 'chrome'), ('tire', 'tyre'), ('front-grille', 'matt'), ('black-metal', 'black'), ('Rubber', 'matt'), ('wiper', None)])(q)
+def cut(q, axis, at, which):
+    """Cuts triangles along a plane, so that a colour ends in a clean line there."""
+    c = q['v'][q['t']]; d = c[:, :, axis] - at; far = (d > 1e-5).any(1) & (d < -1e-5).any(1) & which(c); v, n, t = [q['v']], [q['n']], [q['t'][~far]]; m = len(q['v'])
+    for i in np.where(far)[0]:
+        s = d[i] > 0; j = int(np.argmax(s if s.sum() == 1 else ~s)); a, b, e = q['t'][i][[j, (j + 1) % 3, (j + 2) % 3]]; da, db, de = d[i][[j, (j + 1) % 3, (j + 2) % 3]]; f, g = da / (da - db), da / (da - de)
+        for k, to in ((q['v'], v), (q['n'], n)): to.append(np.stack([k[a] + (k[b] - k[a]) * f, k[a] + (k[e] - k[a]) * g]).astype(k.dtype))
+        t.append(np.array([[a, m, m + 1], [m, b, e], [m, e, m + 1]], q['t'].dtype)); m += 2
+    q.update(v=np.concatenate(v), n=np.concatenate(n), t=np.concatenate(t), c=None)
 def vanguard(q): return by([('paint', 'paint'), ('CarGlass', 'glass'), ('Shiny_Metal.001', 'chrome'), ('Shiny_Metal', 'chrome'), ('Metallic_White', 'second'), ('Palubovka', 'matt'), ('Interier', None), ('Wood', None), ('Mirror', 'chrome'), ('material_0', None), ('Yellow_E', 'front'), ('White_E', 'front'), ('Red_E', 'rear')])(q)
 def proto(q):
     if q['name'].startswith('/far'): return None
-    # Its fin and the ends of its wing wear the second colour.
-    if q['mat'] == 'body': c = q['v'][q['t']].mean(1); return np.where((np.abs(c[:, 0]) < .05) & (c[:, 1] > .62) | (np.abs(c[:, 0]) > .80) & (c[:, 2] < -2.0), 'second', 'paint')
+    # Its fin, a band over the roof and the ends of its wing wear the second colour.
+    if q['mat'] == 'body':
+        for x in (-.1, .1): cut(q, 0, x, lambda c: (c[:, :, 1].min(1) > .7) & (c[:, :, 2].min(1) > -.34))
+        cut(q, 2, -1.91, lambda c: np.abs(c[:, :, 0]).min(1) > .90); c = q['v'][q['t']]; m = c.mean(1); x = np.abs(c[:, :, 0])
+        return np.where((x.max(1) < .012) & (m[:, 1] > .3) | (x.max(1) < .101) & (c[:, :, 1].min(1) > .7) & (c[:, :, 2].min(1) > -.34) | (x.min(1) > .90) & (c[:, :, 2].max(1) < -1.90), 'second', 'paint')
     if q['c'] is not None: c = q['c'][q['t']].mean(1).max(1); return np.where(c < .12, 'tyre', np.where(c < .3, 'rim', 'silver'))
     return by([('light', 'front'), ('body', 'paint'), ('glass', 'glass'), ('dark', 'carbon'), ('taillight', 'rear')])(q)
 
