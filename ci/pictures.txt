@@ -1,15 +1,15 @@
 # What GitHub looks at, see Editor/CI.cs
 menu Home
-menu Season
 season 0 1
 wait 3.4
 shot
 person 99 .27 0 1
 finish
-film 14
+shot
 points
-points 1
-season 1
-person 99 .2 0 1
+season 0 1
+wait 2
+shot
+person .97 .2 0 0
 finish
 points
