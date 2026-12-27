@@ -1,65 +1,26 @@
 # What GitHub looks at, see Editor/CI.cs
-menu Garage
 menu Settings
-race 0 0 12 2
-shot
+race 0 0 12 1
 wait 8.6
-thumb GAS .8 down
-thumb GAS .8 up
-thumb GAS .1 down
-thumb GAS .1 up
-thumb BRAKE .7 down
-shot
-thumb BRAKE .7 up
 thumb DRIFT .5 down
 thumb DRIFT .5 up
-person .92 .2
-to 300
-to 560
-shot
-to 745
-shot
+thumb ERS .5 down
+thumb ERS .5 up
+record race
+person .92 .2 1
+to 775
+film 3
 to 1200
-look 110 6
-shot
-look 0 0
 turn 180
 wait 1
+wait 1.2
 shot
-wait 2.5
+wait 1
 shot
-person .92 .2
-to 2400
-shot
-to 3200
-steer .7 1 0
-hand 1
-wait .6
-shot
-film 2
-hand 0
+person .92 .2 1
+to 2385
+film 3
 person .92 .2
 finish
-person 0
-attack .985
-to 190
-to 210
-to 180
-wait 2
-attack 0
-person .97 .2
-to 190
-to 210
-to 420
-shot
-to 900
-shot
-to 180
-wait 2
-person 0
-sky 4
-race .9 0 12 1
-wait 26
-shot
-wait 5
+record off
 shot

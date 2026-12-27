@@ -18,7 +18,7 @@ namespace ApexDrive
         public static Game I { get; private set; }
         public Save save { get; private set; } public Circuit circuit { get; private set; } public F1Car me { get; private set; } public Stage stage { get; private set; } public Mode mode { get; private set; } public bool paused { get; private set; } public int laps { get; private set; }
         public readonly List<F1Car> order = new List<F1Car>(); public readonly DriverInput input = new DriverInput(); public CameraRig rig { get; private set; } public Sounds sounds { get; private set; } public Quality quality { get; private set; } public Effects effects { get; private set; } public Hud hud { get; private set; } public Menus menus { get; private set; }
-        EngineVoice engine; RivalVoices voices; float stuck, wrong, fade = 1, fadeTo = 0, driven, drsWait; Image black; bool drs, showNew; public float delta { get; private set; } public bool drsOpen => me && me.Sim.flapOpen; public bool drsReady => drs; public int lights { get; private set; } public string mapDrive; public Canvas hudCanvas, menuCanvas, coverCanvas;
+        EngineVoice engine; RivalVoices voices; float lost, wrong, fade = 1, fadeTo = 0, driven, drsWait; Image black; bool drs, showNew; public float delta { get; private set; } public bool drsOpen => me && me.Sim.flapOpen; public bool drsReady => drs; public int lights { get; private set; } public string mapDrive; public Canvas hudCanvas, menuCanvas, coverCanvas;
         readonly WheelHelp help = new WheelHelp(); static readonly float[] HelpShare = { 0, .5f, 1 }; public float brakeHint { get; private set; } readonly float[] pace = new float[256], best = new float[256]; bool hasBest;
 
         static readonly string[] Drivers = { "VARMA", "MOREAU", "OKADA", "BRANDT", "SILVA", "NOVAK", "LINDQVIST", "COSTA", "PETROV", "TANAKA", "KELLER", "ADEYEMI", "OZTURK", "MCKAY", "REYES" };
@@ -86,7 +86,7 @@ namespace ApexDrive
         /// <summary>Puts all cars on their places.</summary>
         public void Set(Mode m)
         {
-            Pause(false); mode = m; laps = m == Mode.Race ? save.laps : 0; ClearRivals(); MakeMine(); stage = Stage.Lights; lights = light_.startLights = 0; light_.yellow = false; hasBest = false; delta = 0; stuck = wrong = 0; drs = false; int n = m == Mode.Race ? Mathf.Clamp(save.cars, 2, 14) : 1, mine = m == Mode.Race ? Mathf.Clamp(n * 2 / 3, 0, n - 1) : 0; order.Clear();
+            Pause(false); mode = m; laps = m == Mode.Race ? save.laps : 0; ClearRivals(); MakeMine(); stage = Stage.Lights; lights = light_.startLights = 0; light_.yellow = false; hasBest = false; delta = 0; lost = wrong = 0; drs = false; int n = m == Mode.Race ? Mathf.Clamp(save.cars, 2, 14) : 1, mine = m == Mode.Race ? Mathf.Clamp(n * 2 / 3, 0, n - 1) : 0; order.Clear();
             if (m == Mode.Race) for (int p = 0, r = 0; p < n; p++)
             {
                 int slot = 21 - p; float s = 20 + slot * 8 - 2.75f, x = slot % 2 == 1 ? 2 : -2; if (p == mine) { me.go = false; me.Place(s, x); me.StartRace(); order.Add(me); continue; }
@@ -158,9 +158,9 @@ namespace ApexDrive
             // Time against the best lap.
             int cell = Mathf.Clamp((int)(circuit.Ahead0(F1Car.Line, me.Sim.s) / circuit.Length * 256), 0, 255); pace[cell] = me.lapTime; if (hasBest && best[cell] > 0) delta = me.lapTime - best[cell];
             // Turned around or stuck.
-            float along = Vector3.Dot(me.transform.forward, F1Car.V(circuit.Heading(me.Sim.s))); bool over = me.transform.up.y < .35f; wrong = along < -.25f && !me.Sim.reversing ? wrong + dt : 0; stuck = over || me.KmH < 7 && me.controls.throttle > .2f && me.raceTime > 3 ? stuck + dt : 0; if (wrong > .7f) hud.Say("WRONG WAY", "Turning you round", .3f, true); if (stuck > 1.6f || wrong > 2.2f || me.transform.position.y < -20) PutBack();
+            float along = Vector3.Dot(me.transform.forward, F1Car.V(circuit.Heading(me.Sim.s))); bool over = me.transform.up.y < .35f; bool away = along < -.25f && !me.Sim.reversing, still = over || me.raceTime > 3 && me.controls.throttle > .2f && (me.KmH < 7 || me.KmH < 45 && along < .35f); wrong = away ? wrong + dt : 0; lost = away || still ? lost + dt : Mathf.Max(0, lost - dt * 1.5f); if (wrong > .7f) hud.Say("WRONG WAY", "Turning you round", .3f, true); if (lost > 1.9f || me.transform.position.y < -20) PutBack();
         }
-        public void PutBack() { if (stage != Stage.Racing || me.finished) return; stuck = wrong = 0; float s = me.Sim.s; for (int i = 0; i < 8; i++) { bool free = true; foreach (var o in F1Car.Sims) if (o != me.Sim && Mathf.Abs(circuit.Ahead(s, o.s)) < 9) free = false; if (free) break; s = circuit.Wrap(s - 6); } fade = 1; fadeTo = 0; me.Place(s, circuit.Line(s), 20); rig.Fresh(); }
+        public void PutBack() { if (stage != Stage.Racing || me.finished) return; lost = wrong = 0; float s = me.Sim.s; for (int i = 0; i < 8; i++) { bool free = true; foreach (var o in F1Car.Sims) if (o != me.Sim && Mathf.Abs(circuit.Ahead(s, o.s)) < 9) free = false; if (free) break; s = circuit.Wrap(s - 6); } fade = 1; fadeTo = 0; me.Place(s, circuit.Line(s), 20); rig.Fresh(); }
 
         void LapDone(F1Car c, float t)
         {
