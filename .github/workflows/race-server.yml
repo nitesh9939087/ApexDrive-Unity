@@ -1,0 +1,88 @@
+name: Race server
+
+# Tests the server for races against other people and puts it, ready to run, under "Releases" (tag "server").
+# Server/install.sh fetches it from there.
+on:
+  push:
+    paths:
+      - Server/**
+      - Assets/ApexDrive/Scripts/Core/**
+      - Assets/ApexDrive/Scripts/Net/**
+      - Assets/ApexDrive/World/circuit.bytes
+      - .github/workflows/race-server.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: race-server-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.kind }}
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        include:
+          - { kind: linux-x64, on: ubuntu-latest }
+          - { kind: linux-arm64, on: ubuntu-24.04-arm }   # what the free machines of Oracle are
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Tests
+        run: dotnet test Server/Tests/ApexServer.Tests.csproj -c Release
+
+      - name: One file that needs nothing else
+        run: |
+          dotnet publish Server/ApexServer.csproj -c Release -r ${{ matrix.kind }} --self-contained -o out \
+            -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none
+          ls -l out
+          mkdir -p pack && tar czf pack/apex-server-${{ matrix.kind }}.tar.gz -C out apex-server -C .. Licences/LiteNetLib.txt
+          (cd pack && sha256sum *.tar.gz > SHA256SUMS && cat SHA256SUMS)
+
+      - name: Install it here the way it is done on Oracle, twice, and race
+        run: |
+          sudo iptables -A INPUT -p udp -m udp --dport 7000:7999 ! -i lo -j REJECT
+          sudo APEX_FROM="file://$PWD/pack" bash Server/install.sh
+          timeout 60 /opt/apex-server/apex-server robots 10 127.0.0.1 || true
+          sudo systemctl show apex-server -p MemoryCurrent -p CPUUsageNSec
+          sudo APEX_FROM="file://$PWD/pack" bash Server/install.sh
+          sudo ls -l /var/lib/apex-server
+          sudo iptables -S INPUT | head -5
+          sudo journalctl -u apex-server --no-pager | tail -30
+          systemctl is-active apex-server
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-${{ matrix.kind }}
+          path: pack/apex-server-${{ matrix.kind }}.tar.gz
+
+  release:
+    name: Put it under Releases
+    needs: build
+    # The second branch is the one the server was written on; it can go once that is merged.
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude/project-thread-dtu4hm'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: pack
+          merge-multiple: true
+      - name: Release "server"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp Server/install.sh pack/ && cd pack && sha256sum *.tar.gz > SHA256SUMS && cat SHA256SUMS
+          gh release view server > /dev/null 2>&1 || gh release create server --prerelease --target "$GITHUB_SHA" --title "Race server" \
+            --notes "The server for online races. How to put it on a machine: Server/README.md in the repository."
+          gh release upload server --clobber ./*
