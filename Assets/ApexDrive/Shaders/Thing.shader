@@ -6,6 +6,8 @@ Shader "Apex/Thing"
     {
         [NoScaleOffset] _Main ("Picture of the cars, alpha is paint", 2D) = "white" {}
         _Paint ("Paint", Vector) = (1, 1, 1, 1)
+        _OwnPaint ("Paint of the player's car", Vector) = (1, 1, 1, 1)
+        _OwnState ("State of the player's car", Vector) = (0, 0, 0, 0)
         _State ("Front lamps, rear lamps, turn of the wheels, traffic light", Vector) = (0, 0, 0, 0)
     }
     SubShader
@@ -23,14 +25,23 @@ Shader "Apex/Thing"
             UNITY_DEFINE_INSTANCED_PROP(float4, _Paint)
             UNITY_DEFINE_INSTANCED_PROP(float4, _State)
         UNITY_INSTANCING_BUFFER_END(Things)
+        // The player's car is one of a kind and says its own colour.
+        float4 _OwnPaint, _OwnState;
+        #if defined(_ONE)
+            #define THING_PAINT _OwnPaint
+            #define THING_STATE _OwnState
+        #else
+            #define THING_PAINT UNITY_ACCESS_INSTANCED_PROP(Things, _Paint)
+            #define THING_STATE UNITY_ACCESS_INSTANCED_PROP(Things, _State)
+        #endif
         void Placed(In v, out float3 p, out float3 n, out float kind)
         {
             p = v.at.xyz; n = v.n.xyz; kind = floor(v.look.w * 16.0 + 0.5);
         #if defined(_PEOPLE)
-            p += v.glide.xyz * UNITY_ACCESS_INSTANCED_PROP(Things, _State).w;
+            p += v.glide.xyz * THING_STATE.w;
         #else
             if (kind < 14.5) return;
-            float s, c; sincos(UNITY_ACCESS_INSTANCED_PROP(Things, _State).z, s, c); float2 q = p.yz - v.hub; p.yz = v.hub + float2(q.x * c - q.y * s, q.x * s + q.y * c); n.yz = float2(n.y * c - n.z * s, n.y * s + n.z * c);
+            float s, c; sincos(THING_STATE.z, s, c); float2 q = p.yz - v.hub; p.yz = v.hub + float2(q.x * c - q.y * s, q.x * s + q.y * c); n.yz = float2(n.y * c - n.z * s, n.y * s + n.z * c);
         #endif
         }
         ENDHLSL
@@ -41,16 +52,16 @@ Shader "Apex/Thing"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_instancing
-            #pragma shader_feature_local_vertex _ _PEOPLE
+            #pragma shader_feature_local_vertex _ _PEOPLE _ONE
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             struct Mid { float4 clip : SV_POSITION; float4 uv : TEXCOORD0; float4 n : TEXCOORD1; float3 world : TEXCOORD2; float4 dye : TEXCOORD3; float4 look : TEXCOORD4; float3 paint : TEXCOORD5; float3 glow : TEXCOORD6; float4 air : TEXCOORD7; };
             Mid vert(In v)
             {
                 Mid o; UNITY_SETUP_INSTANCE_ID(v); float3 p, n; float kind; Placed(v, p, n, kind); o.world = TransformObjectToWorld(p); o.clip = TransformWorldToHClip(o.world); o.n = float4(TransformObjectToWorldNormal(n), v.n.w); o.uv = float4(v.uv, 0, 0); o.dye = float4(v.colour.rgb * v.colour.rgb, v.colour.a); o.look = v.look; o.air = ApexFogAt(o.world);
-                float4 state = UNITY_ACCESS_INSTANCED_PROP(Things, _State); o.paint = UNITY_ACCESS_INSTANCED_PROP(Things, _Paint).rgb; o.glow = 0.0;
+                float4 state = THING_STATE; o.paint = THING_PAINT.rgb; o.glow = 0.0;
             #if defined(_PEOPLE)
                 // Trousers, skin and hair of this one.
-                float own = UNITY_ACCESS_INSTANCED_PROP(Things, _Paint).a, tone = saturate(floor(own) * 0.25), hair = frac(own); if (kind > 7.5 && kind < 8.5) o.dye.rgb *= state.xyz; else if (kind > 8.5 && kind < 9.5) o.dye.rgb *= lerp(float3(0.56, 0.34, 0.22), float3(0.12, 0.058, 0.034), tone); else if (kind > 9.5 && kind < 10.5) o.dye.rgb *= hair < 0.6 ? float3(0.020, 0.014, 0.011) : hair < 0.85 ? float3(0.075, 0.040, 0.020) : float3(0.26, 0.24, 0.22);
+                float own = THING_PAINT.a, tone = saturate(floor(own) * 0.25), hair = frac(own); if (kind > 7.5 && kind < 8.5) o.dye.rgb *= state.xyz; else if (kind > 8.5 && kind < 9.5) o.dye.rgb *= lerp(float3(0.56, 0.34, 0.22), float3(0.12, 0.058, 0.034), tone); else if (kind > 9.5 && kind < 10.5) o.dye.rgb *= hair < 0.6 ? float3(0.020, 0.014, 0.011) : hair < 0.85 ? float3(0.075, 0.040, 0.020) : float3(0.26, 0.24, 0.22);
             #else
                 if (kind > 0.5 && kind < 7.5)
                 {
@@ -86,7 +97,7 @@ Shader "Apex/Thing"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_instancing
-            #pragma shader_feature_local_vertex _ _PEOPLE
+            #pragma shader_feature_local_vertex _ _PEOPLE _ONE
             float4 vert(In v) : SV_POSITION { UNITY_SETUP_INSTANCE_ID(v); float3 p, n; float k; Placed(v, p, n, k); return ApexShadowPlace(TransformObjectToWorld(p), TransformObjectToWorldNormal(n)); }
             half4 frag() : SV_Target { return 0; }
             ENDHLSL
@@ -98,7 +109,7 @@ Shader "Apex/Thing"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_instancing
-            #pragma shader_feature_local_vertex _ _PEOPLE
+            #pragma shader_feature_local_vertex _ _PEOPLE _ONE
             float4 vert(In v) : SV_POSITION { UNITY_SETUP_INSTANCE_ID(v); float3 p, n; float k; Placed(v, p, n, k); return TransformObjectToHClip(p); }
             half4 frag() : SV_Target { return 0; }
             ENDHLSL

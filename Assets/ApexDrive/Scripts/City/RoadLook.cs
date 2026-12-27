@@ -8,12 +8,12 @@ namespace ApexDrive
     {
         public static readonly string[] Names = { "RED", "BLUE", "WHITE", "BLACK", "ORANGE", "GREEN" };
         static readonly Color[] Paints = { new Color(.52f, .012f, .01f), new Color(.012f, .06f, .30f), new Color(.78f, .78f, .76f), new Color(.012f, .012f, .014f), new Color(.74f, .19f, .01f), new Color(.02f, .17f, .07f) };
-        static readonly int Paint_ = Shader.PropertyToID("_Paint"), State = Shader.PropertyToID("_State");
+        static readonly int Paint_ = Shader.PropertyToID("_OwnPaint"), State = Shader.PropertyToID("_OwnState");
         readonly Transform[] hubs = new Transform[4], wheels = new Transform[4]; readonly float[] turned = new float[4], sag = new float[4]; Material mine; Transform shade; public bool lamps; float brake; public Vector3 Lamp => transform.TransformPoint(new Vector3(0, .66f, 2.2f));
 
         public override void Build(GameAssets a, F1Car c, int skin)
         {
-            car = c; mine = new Material(a.thing) { name = "Road car", enableInstancing = false }; hull = new GameObject("Hull").transform; hull.SetParent(transform, false); Part(hull, "Body", a.roadBody, mine, ShadowCastingMode.Off); Part(hull, "Shadow", a.roadBodyFar, mine, ShadowCastingMode.ShadowsOnly);
+            car = c; mine = new Material(a.roadCar) { name = "Road car", enableInstancing = false }; hull = new GameObject("Hull").transform; hull.SetParent(transform, false); Part(hull, "Body", a.roadBody, mine, ShadowCastingMode.Off); Part(hull, "Shadow", a.roadBodyFar, mine, ShadowCastingMode.ShadowsOnly);
             for (int i = 0; i < 4; i++) { hubs[i] = new GameObject("Hub " + i).transform; hubs[i].SetParent(transform, false); wheels[i] = Part(hubs[i], "Wheel", a.roadWheel, mine, ShadowCastingMode.On); } shade = Shade(transform, a.shade, 2.5f, 5.0f, .82f); Paint(skin);
         }
         public void Paint(int i) => mine.SetVector(Paint_, Paints[Mathf.Clamp(i, 0, Paints.Length - 1)]);

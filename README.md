@@ -46,8 +46,9 @@ Nothing is faked with animation: Unity's `Rigidbody` carries the car, and 100 ti
 - **Suspension:** spring, bump and rebound damping, anti-roll bars and the spring of the tyre itself.
 - **Drive:** torque curve up to 13,200 rpm, eight gears, clutch, limited slip, electric motor with a battery that fills up under braking.
 - **Air:** downforce and drag with speed, slipstream, a flap that opens.
-- **Steering for a thumb:** `WheelHelp` turns the wheel on the screen into a way across the road and straightens the car when the thumb lets go. Half a turn gives half the bend that the tyres can do, at any speed.
-- **Others:** the rivals sit in the same car with the same physics and only have steering, gas and brake.
+- **EASY handling (the default):** `EasyDrive` works out what the tyres do to the side for the player's car. On the circuit the wheel says how fast the car goes to the side of the road, and the road itself is followed; in the city it says how fast the car turns. The nose turns first, the car follows, it never spins, and a wall turns it along instead of stopping it. Gas and brake stay with the player: too fast for a bend means wide.
+- **REAL and PRO handling:** all forces from the tyre model. `WheelHelp` turns the wheel on the screen into a way across the road (REAL), or nothing helps (PRO). To choose in SETTINGS.
+- **Others:** the rivals sit in the same car with the full tyre model and only have steering, gas and brake.
 
 Weight, springs, grip and power stand in `Assets/ApexDrive/Scripts/Core/CarSpec.cs`.
 

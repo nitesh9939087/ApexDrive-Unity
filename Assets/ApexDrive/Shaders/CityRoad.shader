@@ -65,7 +65,7 @@ Shader "Apex/CityRoad"
                 }
                 float cover = max(white, yellow) * worn; float3 paint = lerp(float3(0.62, 0.62, 0.59), float3(0.58, 0.36, 0.045), step(white, yellow)); c = lerp(c, paint * (1.0 + grain * 0.05), cover); rough = lerp(rough, 0.55, cover * 0.7); lean *= 1.0 - cover * 0.5;
 
-                float wet = _ApexMood.z, open_ = i.shade; float3 sky = (_ApexHemiHigh.rgb + ApexRound(float3(0, 1, 0)) * PI) * open_, V = normalize(_WorldSpaceCameraPos - i.world), base = normalize(i.n); float3 N = normalize(base + float3(lean.x, 0, lean.y) * 0.8); float ny = max(dot(N, V), 0.02), pool = 0.0, film = 0.0;
+                float wet = _ApexMood.z, open_ = i.shade; float3 sky = (_ApexHemiHigh.rgb + ApexRound(float3(0, 1, 0)) * PI) * open_; sky = lerp(dot(sky, float3(0.30, 0.56, 0.14)) * float3(1.05, 1.0, 0.93), sky, 0.42 + 0.3 * wet); float3 V = normalize(_WorldSpaceCameraPos - i.world), base = normalize(i.n); float3 N = normalize(base + float3(lean.x, 0, lean.y) * 0.8); float ny = max(dot(N, V), 0.02), pool = 0.0, film = 0.0;
                 if (wet > 0.01)
                 {
                     float low = w.b * 0.8 + 0.12 - 0.14 * track - 0.34 * smoothstep(half_ - 2.6, half_ - 0.3, ax) * along, level = wet * 0.4 - 0.12; pool = 1.0 - smoothstep(level - 0.05, level + 0.05, low); film = wet * (0.62 + 0.38 * (1.0 - smoothstep(level, level + 0.45, low)));
