@@ -47,7 +47,7 @@ namespace ApexDrive
 
         public DrivetrainState drive;
         public float s, x;                                        // place on the circuit
-        public float charge = 1f, wet;                            // store of the electric power 0 to 1, water on the road 0 to 1
+        public float charge = 1f, wet, shove;                            // store of the electric power 0 to 1, water on the road 0 to 1
         public float speed, forward, sideways, yawRate, slide, heading; // metres per second, radians
         public float throttle, brake, steerAngle, engineLoad;
         public bool boosting, flapOpen, reversing, handbrake;

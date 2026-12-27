@@ -188,10 +188,10 @@ def far(S, want, weight):
     votes = np.stack([K[who[tree.query(sum(c[:, j] * a[j] for j in range(3)))[1]]] for a in ((1 / 3, 1 / 3, 1 / 3), (.6, .2, .2), (.2, .6, .2), (.2, .2, .6), (.46, .46, .08), (.08, .46, .46), (.46, .08, .46))], 1); k = np.array([np.bincount(r).argmax() for r in votes]); k = np.where(tree.query(c.mean(1))[0] > .04, ID['matt'], k); c, m, _ = rounded(v, t, 48); return c, m, np.repeat(k, 3)
 
 def write(f, name, P, N, K, A, kind=None, grow=.03):
-    """Joins equal corners. kind: replaces the kind, for the wheels of the others."""
+    """Joins equal corners. kind: replaces the kind, for the wheels of the others. The shader turns the light round on the back of a triangle, so the corners go clockwise here."""
     C = TABLE[K]; own = C[:, 7] if kind is None else np.where(kind > 0, kind, C[:, 7]); col = np.c_[np.sqrt(C[:, :3]), C[:, 3]]; look = np.c_[C[:, 4], C[:, 5], C[:, 6], own / 16]
     row = np.concatenate([np.round(P * 8192), np.round(N * 63), np.round(A * 63)[:, None], np.round(col * 255), np.round(look * 255)], 1); _, one_, inv = np.unique(row, axis=0, return_index=True, return_inverse=True); t = inv.reshape(-1, 3); t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]
-    idx = np.zeros(t.size, np.uint32); mo.optimize_vertex_cache(idx, t.astype(np.uint32).ravel(), vertex_count=len(one_)); f.mesh(name, [('Position', 'f4', P[one_]), ('Normal', 's1', np.c_[N, A][one_]), ('Color', 'u1', col[one_]), ('TexCoord0', 'u1', look[one_])], idx.reshape(-1, 3), grow); print(f'  {name:18s} {len(t):6d} triangles {len(one_):6d} points', flush=True)
+    idx = np.zeros(t.size, np.uint32); mo.optimize_vertex_cache(idx, t.astype(np.uint32).ravel(), vertex_count=len(one_)); f.mesh(name, [('Position', 'f4', P[one_]), ('Normal', 's1', np.c_[N, A][one_]), ('Color', 'u1', col[one_]), ('TexCoord0', 'u1', look[one_])], idx.reshape(-1, 3)[:, ::-1], grow); print(f'  {name:18s} {len(t):6d} triangles {len(one_):6d} points', flush=True)
 
 def turned(P): return P * [-1, 1, -1]      # half a turn around the upright axis
 

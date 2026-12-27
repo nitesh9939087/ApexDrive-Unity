@@ -13,7 +13,7 @@ namespace ApexDrive
     {
         float slipFlight, slipHand, kicked, hands; public bool airborne { get; private set; }
         public bool Arcade => helpers.arcade > 0;
-        void ArcadeFresh() { slipFlight = slipHand = kicked = hands = held = 0; airborne = noseIn = false; pinned = freeing = 0; }
+        void ArcadeFresh() { slipFlight = slipHand = kicked = hands = held = 0; airborne = noseIn = false; pinned = freeing = shove = 0; }
 
         // His smoother step of how much of the handbrake still acts.
         float HandLeft() { float x = Math.Clamp(slipHand / spec.arcHandTime, 0, 1); return x * x * x * (x * (x * 6 - 15) + 10); }
@@ -109,6 +109,8 @@ namespace ApexDrive
             }
             // The boost pushes the whole car, at any speed but the very highest.
             if (boosting) force += ahead * (spec.mass * spec.arcBoost * down * .25f * Math.Clamp((spec.arcBoostTop - v) / 12, 0, 1));
+            // Off the grid at the right moment: a push that fades away.
+            if (shove > 0) { if (gas > .3f) force += ahead * (spec.mass * shove * down * .25f); shove = Math.Max(0, shove - dt * 2.4f); }
             load += (used - load) * Math.Min(1, dt * 20); float on = down * .25f; var low = com - up * (spec.massY * .5f);
             // A wide slide takes speed away.
             if (left > 0 && speed > 6) force -= way * (spec.mass * spec.arcScrub * Math.Min(1, Math.Abs(slide) * 1.8f) * left * on);
