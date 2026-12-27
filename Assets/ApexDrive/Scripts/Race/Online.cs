@@ -147,7 +147,7 @@ namespace ApexDrive
         {
             Pause(false); Racing(0); int p = me.place; bool done = me.finished, won = done && p == 1; me.finished = true; me.pilot = new Pilot(99) { skill = .8f }; me.Sim.helpers = Helpers.Easy; stage = Stage.Over; Look(me)?.Inside(false);
             hud.Say(won ? "WINNER" : done ? Ui.Place(p) : "TIME IS UP", won ? "What a race" : null, 3, false, won ? Ui.Accent : Ui.Text); sounds.Play(won ? "win_0" : "over_0", .9f); sounds.crowd = won ? 1 : .6f; if (won) sounds.Play("cheer_0", .8f); Buzz(80); input.Free(); Look(me)?.Close(true); rig.Finish(); yield return new WaitForSeconds(3.4f); if (!OnlineRace) yield break;
-            hudCanvas.gameObject.SetActive(false); rig.show = true; rig.turning = true; rig.turn = 200; rig.high = 9; rig.away = 9; rig.showFov = 42; rig.side = 0; rig.look = new Vector3(0, .5f, 0); effects.racing = false; menuCanvas.gameObject.SetActive(true); menus.Open("OnlineResult"); AudioDuck(.5f);
+            hudCanvas.gameObject.SetActive(false); rig.show = true; rig.turning = false; rig.sway = 16; rig.turn = 186; rig.high = 15; rig.away = 9; rig.showFov = 42; rig.side = 0; rig.look = new Vector3(0, .5f, 0); effects.racing = false; menuCanvas.gameObject.SetActive(true); menus.Open("OnlineResult"); AudioDuck(.5f);
         }
     }
 }
