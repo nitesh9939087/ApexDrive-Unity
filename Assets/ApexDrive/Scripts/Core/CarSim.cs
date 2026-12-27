@@ -40,7 +40,7 @@ namespace ApexDrive
         }
 
         public readonly Wheel[] wheels = new Wheel[4];           // front left, front right, rear left, rear right
-        public readonly CarSpec spec; public readonly Circuit circuit;
+        public readonly CarSpec spec; public readonly Circuit circuit; public City city;      // city: drives there instead of on the circuit
         public Helpers helpers = Helpers.Easy;
 
         public DrivetrainState drive;
@@ -99,6 +99,12 @@ namespace ApexDrive
             if (speed > 5) { drive.gear = 8; while (drive.gear > 1 && Rpm(speed, drive.gear) < 9500) drive.gear--; drive.clutch = ClutchState.Locked; drive.engineRpm = Rpm(speed, drive.gear); }
         }
 
+        /// <summary>Puts the car somewhere in the city, looking along turn (0 is north).</summary>
+        public void Put(float px, float pz, float turn, out Vector3 position, out Quaternion rotation, float speed = 0)
+        {
+            Place(300, 0, out _, out _, speed); city.Ground(px, pz, out float y, out var up, out _); position = new Vector3(px, y, pz); var h = new Vector3(MathF.Sin(turn), 0, MathF.Cos(turn)); var right = Vector3.Normalize(Vector3.Cross(up, h)); h = Vector3.Cross(right, up); rotation = Look(right, up, h); lastVelocity = h * speed; heading = turn;
+        }
+
         float Rpm(float speed, int gear) => speed / spec.radiusRear * Transmission.TotalRatio(spec.gearbox, gear) * Transmission.RadPerSecToRpm;
 
         static Quaternion Look(Vector3 r, Vector3 u, Vector3 f) => Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(new Matrix4x4(r.X, r.Y, r.Z, 0, u.X, u.Y, u.Z, 0, f.X, f.Y, f.Z, 0, 0, 0, 0, 1)));
@@ -115,7 +121,7 @@ namespace ApexDrive
         {
             Vector3 right = Vector3.Transform(Vector3.UnitX, rotation), up = Vector3.Transform(Vector3.UnitY, rotation), ahead = Vector3.Transform(Vector3.UnitZ, rotation);
             Vector3 com = position + up * spec.massY + ahead * spec.massZ; force = torque = Vector3.Zero;
-            circuit.Locate(position, ref s, out x);
+            if (city == null) circuit.Locate(position, ref s, out x);
             speed = velocity.Length(); forward = Vector3.Dot(velocity, ahead); sideways = Vector3.Dot(velocity, right); yawRate = Vector3.Dot(spin, up);
             heading = MathF.Atan2(ahead.X, ahead.Z);
             slide = Math.Abs(forward) > 3 ? MathF.Atan2(sideways, Math.Abs(forward)) : 0;
@@ -133,7 +139,7 @@ namespace ApexDrive
                 // The spring is pressed by its sag when the car stands: then the wheel touches the ground.
                 float sag = f ? spec.sagFront : spec.sagRear, rest = 1900f / ty.stiffness;
                 hub[i] = position + right * w.mount.X + ahead * w.mount.Z + up * (w.radius - sag - rest - spec.ride);
-                circuit.Locate(hub[i], ref w.s, out w.x); circuit.Ground(w.s, w.x, out float ground, out normal[i]); w.surface = circuit.On(w.s, w.x);
+                float ground; if (city != null) city.Ground(hub[i].X, hub[i].Z, out ground, out normal[i], out w.surface); else { circuit.Locate(hub[i], ref w.s, out w.x); circuit.Ground(w.s, w.x, out ground, out normal[i]); w.surface = circuit.On(w.s, w.x); }
                 float cos = Math.Max(.4f, Vector3.Dot(up, normal[i])), high = (hub[i].Y - ground) * normal[i].Y;
                 float pen = w.radius - high - w.spring.compression * cos, rate = -Vector3.Dot(velocity + Vector3.Cross(spin, hub[i] - com), normal[i]);
                 var o = Suspension.Step(ref w.spring, sp, ty, dt, pen > 0, pen, rate, cos, 0); w.load = o.Fz; w.grounded = o.Fz > 0; w.height = w.spring.compression;
@@ -268,7 +274,7 @@ namespace ApexDrive
         // Walls stand along the road. A car that touches one slides along it and loses speed.
         void Walls(Vector3 position, Vector3 com, Vector3 right, Vector3 ahead, Vector3 velocity, Vector3 spin, float dt)
         {
-            wallHit = wallScrape = 0; if (!walls || Math.Abs(x) < Math.Min(circuit.WallLeft(s), circuit.WallRight(s)) - 3.4f) return;
+            wallHit = wallScrape = 0; if (city != null) { if (walls) Houses(position, com, right, ahead, velocity, spin, dt); return; } if (!walls || Math.Abs(x) < Math.Min(circuit.WallLeft(s), circuit.WallRight(s)) - 3.4f) return;
             for (int i = 0; i < 4; i++)
             {
                 var p = position + right * ((i & 1) == 0 ? -spec.halfWidth : spec.halfWidth) + ahead * (i < 2 ? spec.noseZ : spec.tailZ); float ps = s; circuit.Locate(p, ref ps, out float px);
@@ -280,6 +286,19 @@ namespace ApexDrive
                 float rub = helpers.keep > 0 ? push * (.45f + 1.9f * Math.Clamp((into - 4) / 22, 0, 1)) + spec.mass * 14 : push * .17f; var f = inward * push; force += f - h * (Math.Sign(along) * Math.Min(rub, Math.Abs(along) * share / dt * .3f));
                 float yaw = arm.Z * f.X - arm.X * f.Z; torque += new Vector3(0, yaw * .8f, 0);
                 if (helpers.keep > 0 && into > 6) { stunned = Math.Max(stunned, Math.Min(1.1f, into * .045f)); wounded = Math.Max(wounded, Math.Clamp((into - 9) / 20, 0, 1)); } if (into > wallHit) { wallHit = into; wallSide = r ? 1 : -1; } wallScrape = Math.Max(wallScrape, Math.Abs(along));
+            }
+        }
+
+        // Houses, lamp posts, trees and the railing at the sea.
+        void Houses(Vector3 position, Vector3 com, Vector3 right, Vector3 ahead, Vector3 velocity, Vector3 spin, float dt)
+        {
+            Span<Vector3> at = stackalloc Vector3[8], way = stackalloc Vector3[8]; Span<float> deep = stackalloc float[8]; int n = city.Touch(position, right, ahead, spec.halfWidth, spec.noseZ, spec.tailZ, at, way, deep);
+            for (int i = 0; i < n; i++)
+            {
+                var arm = at[i] - com; arm.Y = 0; var v = velocity + Vector3.Cross(spin, arm); var w = way[i]; var h = new Vector3(w.Z, 0, -w.X); float into = -Vector3.Dot(v, w), along = Vector3.Dot(v, h), ry = arm.Z * w.X - arm.X * w.Z, share = 1 / (1 / spec.mass + ry * ry / spec.inertiaYaw) / Math.Max(1, n * .6f);
+                float push = Math.Clamp(into * share * 1.12f / dt * .55f + Math.Min(deep[i], .4f) * share * 260f, 0, spec.mass * 520f); if (push <= 0) continue;
+                float rub = push * .22f + spec.mass * 1.5f; var f = w * push; force += f - h * (Math.Sign(along) * Math.Min(rub, Math.Abs(along) * share / dt * .3f)); torque += new Vector3(0, (arm.Z * f.X - arm.X * f.Z) * .8f, 0);
+                if (into > 8) stunned = Math.Max(stunned, Math.Min(.7f, into * .02f)); if (into > wallHit) { wallHit = into; wallSide = Vector3.Dot(arm, right) > 0 ? 1 : -1; } wallScrape = Math.Max(wallScrape, Math.Abs(along));
             }
         }
 

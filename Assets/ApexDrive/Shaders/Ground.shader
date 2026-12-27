@@ -11,7 +11,7 @@ Shader "Apex/Ground"
         CBUFFER_START(UnityPerMaterial)
             float4 _Spare;
         CBUFFER_END
-        struct In { float4 at : POSITION; float3 n : NORMAL; float4 colour : COLOR; float2 uv : TEXCOORD0; float4 own : TEXCOORD1; };
+        struct In { float4 at : POSITION; float4 n : NORMAL; float4 colour : COLOR; float2 uv : TEXCOORD0; };   // n.w: light of the lamps in the city
         static const float2 SIZES[8] = { float2(0.33333, 0.33333), float2(0.26667, 0.26667), float2(0.20833, 0.20833), float2(0.25, 0.16), float2(0.2, 0.13333), float2(0.078125, 0.053333), float2(0.033333, 0.023333), float2(0.25, 0.25) };
         ENDHLSL
         Pass
@@ -22,10 +22,10 @@ Shader "Apex/Ground"
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
-            struct Mid { float4 clip : SV_POSITION; float4 uv : TEXCOORD0; float2 shade : TEXCOORD1; float3 n : TEXCOORD2; float3 world : TEXCOORD3; float flood : TEXCOORD4; float4 air : TEXCOORD5; };
+            struct Mid { float4 clip : SV_POSITION; float4 uv : TEXCOORD0; float2 shade : TEXCOORD1; float4 n : TEXCOORD2; float3 world : TEXCOORD3; float flood : TEXCOORD4; float4 air : TEXCOORD5; };
             Mid vert(In v)
             {
-                Mid o; o.world = TransformObjectToWorld(v.at.xyz); o.clip = TransformWorldToHClip(o.world); o.n = TransformObjectToWorldNormal(v.n); o.uv = float4(v.uv, v.colour.ba * 15.0); o.shade = float2(v.colour.r / 0.7, v.colour.g);
+                Mid o; o.world = TransformObjectToWorld(v.at.xyz); o.clip = TransformWorldToHClip(o.world); o.n = float4(TransformObjectToWorldNormal(v.n.xyz), max(0.0, v.n.w)); o.uv = float4(v.uv, v.colour.ba * 15.0); o.shade = float2(v.colour.r / 0.7, v.colour.g);
                 o.flood = ApexFlood(ApexSpot(o.world), o.world.y); o.air = ApexFogAt(o.world); return o;
             }
             half4 frag(Mid i) : SV_Target
@@ -38,7 +38,7 @@ Shader "Apex/Ground"
                 if (a == 4) c *= 0.94 + 0.12 * smoothstep(-0.12, 0.12, sin((i.uv.x + i.uv.y * 0.5) * 0.5236)); if (a == 5) c *= float3(0.62, 0.60, 0.60);
                 // Damp and dark where waves reach, and in the rain.
                 float damp = 1.0 - smoothstep(0.06, 0.55, i.world.y + 1.6 + (one.g - 0.3) * 0.5); c *= lerp(1.0, float3(0.5, 0.52, 0.5), max(damp, 0.55 * _ApexMood.z)); c *= i.shade.x;
-                float3 n = normalize(i.n); float3 light = ApexMatt(c, n, ApexShadow(i.world), i.flood) + c * _ApexBounce.rgb * (1.0 - max(0.0, n.y));
+                float3 n = normalize(i.n.xyz); float3 light = ApexMatt(c, n, ApexShadow(i.world), i.flood) + c * _ApexBounce.rgb * (1.0 - max(0.0, n.y)) + c * (_ApexCity.rgb * i.n.w + ApexBeam(i.world, n));
                 return half4(ApexThrough(light, i.air), 1);
             }
             ENDHLSL
@@ -49,7 +49,7 @@ Shader "Apex/Ground"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            float4 vert(In v) : SV_POSITION { return ApexShadowPlace(TransformObjectToWorld(v.at.xyz), TransformObjectToWorldNormal(v.n)); }
+            float4 vert(In v) : SV_POSITION { return ApexShadowPlace(TransformObjectToWorld(v.at.xyz), TransformObjectToWorldNormal(v.n.xyz)); }
             half4 frag() : SV_Target { return 0; }
             ENDHLSL
         }
