@@ -10,6 +10,9 @@ finish 0
 film 5
 wait 1
 shot
+race 0 0 2 1
+person 99 .27 0 1
+finish 0
 race 0 1 12 1
 person .97 .2 0
 finish 0
