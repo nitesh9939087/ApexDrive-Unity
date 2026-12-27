@@ -8,7 +8,7 @@ namespace ApexDrive
     public sealed class Quality : MonoBehaviour
     {
         public static readonly string[] Names = { "LOW", "MEDIUM", "HIGH", "ULTRA" };
-        public WorldView view; public CityView city; public Effects effects; public bool measure; public int Now { get; private set; } = -1; public float Scale { get; private set; } = 1; public int Frames { get; private set; } = 60;
+        public WorldView view; public Effects effects; public bool measure; public int Now { get; private set; } = -1; public float Scale { get; private set; } = 1; public int Frames { get; private set; } = 60;
         /// <summary>For the meter on the screen: pictures a second, milliseconds of the processor and of the graphics chip.</summary>
         public float Fps { get; private set; } public float Chip { get; private set; } public float Work { get; private set; }
         float top = 1, low = .6f, most = 1, sum, longest, calm, rest, raisedAt = -99, cut = 1, chipSum, workSum; int n, chipN, raises; UniversalRenderPipelineAsset urp; readonly FrameTiming[] timing = new FrameTiming[1]; static readonly int Sharp = Shader.PropertyToID("_ApexSharp");
@@ -30,7 +30,7 @@ namespace ApexDrive
             Size(Mathf.Clamp(PlayerPrefs.GetFloat(Key, top), low, top)); urp.msaaSampleCount = q == 0 ? 2 : 4; urp.shadowDistance = q == 0 ? 50 : q == 1 ? 75 : q == 2 ? 105 : 150; urp.shadowCascadeCount = q < 3 ? 2 : 3; if (q < 3) urp.cascade2Split = q < 2 ? .22f : .2f; urp.mainLightShadowmapResolution = q == 0 ? 1024 : q == 3 ? 4096 : 2048;
             FilmFeature.Glow = q > 0; Reach(); if (effects) effects.amount = q == 0 ? .5f : q == 1 ? .8f : 1; QualitySettings.globalTextureMipmapLimit = q == 0 && SystemInfo.systemMemorySize < 3500 ? 1 : 0; Again(1.5f);
         }
-        void Reach() { float r = (Now == 0 ? .6f : Now == 1 ? .8f : Now == 2 ? 1 : 1.3f) * cut; if (view) view.reach = r; if (city) city.reach = r; }
+        void Reach() { if (view) view.reach = (Now == 0 ? .6f : Now == 1 ? .8f : Now == 2 ? 1 : 1.3f) * cut; }
         void Size(float s) { Scale = Mathf.Round(s * 100) / 100; if (urp) urp.renderScale = Scale; Shader.SetGlobalFloat(Sharp, Mathf.Clamp01((.95f - Scale) * 2.2f) * .55f); }
         void Again(float wait) { sum = longest = chipSum = workSum = 0; n = chipN = 0; rest = wait; }
         /// <summary>Remembers the size for the next race.</summary>

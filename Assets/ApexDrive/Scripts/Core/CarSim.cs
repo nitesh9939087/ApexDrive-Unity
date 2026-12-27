@@ -18,7 +18,7 @@ namespace ApexDrive
         public static Helpers Easy => new Helpers { traction = true, antiLock = true, automatic = true, stability = 1f, steering = 1f };
         public static Helpers Mine => new Helpers { traction = true, antiLock = true, automatic = true, stability = 1f, steering = 1f, keep = 1f, even = 1f };
         public static Helpers Thumbs => new Helpers { traction = true, antiLock = true, automatic = true, stability = 1f, steering = 1f, keep = 1f, even = 1f, easy = 1f };
-        public static Helpers Arcade => new Helpers { traction = true, antiLock = true, automatic = true, stability = 1f, steering = 1f, keep = 1f, even = 1f, arcade = 1f };
+        public static Helpers Arcade => new Helpers { traction = true, antiLock = true, automatic = true, stability = 1f, arcade = 1f };
         public static Helpers Pro => new Helpers { traction = false, antiLock = true, automatic = true, stability = .25f, steering = .5f };
     }
 
@@ -42,7 +42,7 @@ namespace ApexDrive
         }
 
         public readonly Wheel[] wheels = new Wheel[4];           // front left, front right, rear left, rear right
-        public readonly CarSpec spec; public readonly Circuit circuit; public City city;      // city: drives there instead of on the circuit
+        public readonly CarSpec spec; public readonly Circuit circuit;
         public Helpers helpers = Helpers.Easy;
 
         public DrivetrainState drive;
@@ -60,7 +60,7 @@ namespace ApexDrive
         // The answer of a step, for the Rigidbody.
         public Vector3 force, torque;
 
-        public float PressTime = .07f; Vector3 lastVelocity, position0; TireModelParams front, rear; float shiftWait, calmYaw, stunned, wounded, loose, steerWant;   // stunned: seconds without engine after a hard knock
+        public float PressTime = .07f; Vector3 lastVelocity; TireModelParams front, rear; float shiftWait, calmYaw, stunned, wounded, loose, steerWant;   // stunned: seconds without engine after a hard knock
 
         public CarSim(CarSpec spec, Circuit circuit)
         {
@@ -101,12 +101,6 @@ namespace ApexDrive
             if (speed > 5) { drive.gear = spec.gearbox.gears.Length; while (drive.gear > 1 && Rpm(speed, drive.gear) < spec.downshift * 1.14f) drive.gear--; drive.clutch = ClutchState.Locked; drive.engineRpm = Rpm(speed, drive.gear); }
         }
 
-        /// <summary>Puts the car somewhere in the city, looking along turn (0 is north).</summary>
-        public void Put(float px, float pz, float turn, out Vector3 position, out Quaternion rotation, float speed = 0)
-        {
-            Place(300, 0, out _, out _, speed); city.Ground(px, pz, out float y, out var up, out _); position = new Vector3(px, y, pz); var h = new Vector3(MathF.Sin(turn), 0, MathF.Cos(turn)); var right = Vector3.Normalize(Vector3.Cross(up, h)); h = Vector3.Cross(right, up); rotation = Look(right, up, h); lastVelocity = h * speed; heading = turn;
-        }
-
         float Rpm(float speed, int gear) => speed / spec.radiusRear * Transmission.TotalRatio(spec.gearbox, gear) * Transmission.RadPerSecToRpm;
 
         static Quaternion Look(Vector3 r, Vector3 u, Vector3 f) => Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(new Matrix4x4(r.X, r.Y, r.Z, 0, u.X, u.Y, u.Z, 0, f.X, f.Y, f.Z, 0, 0, 0, 0, 1)));
@@ -117,17 +111,19 @@ namespace ApexDrive
             float g = 9.81f + spec.down * spec.aero * v * v / spec.mass; return Math.Min(spec.tightest, GripNow * spec.gripFront * .93f * g / Math.Max(v * v, 9f));
         }
         /// <summary>The bend that a full turn of the wheel gives at this speed, 1/metres.</summary>
-        public float FullBend(float v) { if (Arcade) { v = Math.Max(Math.Abs(v), 1); return MathF.Tan(ArcadeLock(v)) / spec.Wheelbase; } if (helpers.easy <= 0) return TightestBend(v); v = Math.Max(v, 3); return Math.Min(1 / spec.easyRound, EasyGrip(v) * .95f / (v * v)); }
+        public float FullBend(float v) { if (Arcade) { v = Math.Max(Math.Abs(v), 1); return Math.Min(MathF.Tan(spec.mechanicalLock) / spec.Wheelbase, ArcadeGrip(v) * .95f / (v * v)); } if (helpers.easy <= 0) return TightestBend(v); v = Math.Max(v, 3); return Math.Min(1 / spec.easyRound, EasyGrip(v) * .95f / (v * v)); }
         /// <summary>How fast this car can be at a place of the circuit when it wants to stay on the road.</summary>
-        public float Allowed(float at) { float v = circuit.LineSpeed(at) * MathF.Sqrt(Math.Max(.4f, 1 - .27f * wet)); return Arcade ? v * Mix(1.70f, 1.34f, Math.Clamp((v - 22) / 48, 0, 1)) : helpers.easy <= 0 ? v : v * Mix(1.42f, 1.12f, Math.Clamp((v - 22) / 48, 0, 1)); }
+        public float Allowed(float at) { if (Arcade) return ArcadePace(at); float v = circuit.LineSpeed(at) * MathF.Sqrt(Math.Max(.4f, 1 - .27f * wet)); return helpers.easy <= 0 ? v : v * Mix(1.42f, 1.12f, Math.Clamp((v - 22) / 48, 0, 1)); }
+        /// <summary>The engine is away for a moment after a hard knock.</summary>
+        public bool Stunned => stunned > 0;
         float GripNow => gripScale * (1 - .27f * wet);
 
         /// <summary>One step. position: middle of the car on the ground.</summary>
         public void Step(Controls c, Vector3 position, Quaternion rotation, Vector3 velocity, Vector3 spin, float dt)
         {
             Vector3 right = Vector3.Transform(Vector3.UnitX, rotation), up = Vector3.Transform(Vector3.UnitY, rotation), ahead = Vector3.Transform(Vector3.UnitZ, rotation);
-            Vector3 com = position + up * spec.massY + ahead * spec.massZ; force = torque = Vector3.Zero; position0 = position;
-            if (city == null) circuit.Locate(position, ref s, out x);
+            Vector3 com = position + up * spec.massY + ahead * spec.massZ; force = torque = Vector3.Zero;
+            circuit.Locate(position, ref s, out x);
             speed = velocity.Length(); forward = Vector3.Dot(velocity, ahead); sideways = Vector3.Dot(velocity, right); yawRate = Vector3.Dot(spin, up);
             heading = MathF.Atan2(ahead.X, ahead.Z);
             slide = Math.Abs(forward) > 3 ? MathF.Atan2(sideways, Math.Abs(forward)) : 0;
@@ -135,7 +131,7 @@ namespace ApexDrive
 
             easy = helpers.easy <= 0 ? 0 : Math.Clamp((forward - 1.5f) / 3.5f, 0, 1); if (Arcade) { ArcadeSteer(c, dt); Pedals(c, dt); } else { Steer(c, dt); Pedals(c, dt); } reversing = c.back && forward < 1.5f; if (reversing) { brake = throttle = 0; }
             // Brake and wheel together let the rear come round a little: the nose bites into the bend.
-            if (helpers.keep > 0 && !Arcade) { float ask = c.hand && forward > 7 ? 1 : forward > 16 ? .42f * Math.Clamp((brake - .3f) * 2.5f, 0, 1) * Math.Clamp((Math.Abs(c.steer) - .45f) * 2.5f, 0, 1) * Math.Clamp(1.9f - Math.Abs(slide) * 9f, 0, 1) : 0; drift += Math.Clamp(ask - drift, -3.4f * dt, 6 * dt); handbrake = c.hand && forward > 1; }
+            if (helpers.keep > 0) { float ask = c.hand && forward > 7 ? 1 : forward > 16 ? .42f * Math.Clamp((brake - .3f) * 2.5f, 0, 1) * Math.Clamp((Math.Abs(c.steer) - .45f) * 2.5f, 0, 1) * Math.Clamp(1.9f - Math.Abs(slide) * 9f, 0, 1) : 0; drift += Math.Clamp(ask - drift, -3.4f * dt, 6 * dt); handbrake = c.hand && forward > 1; }
 
             // --- Springs. Both sides of an axle hold each other through the roll bar.
             Span<Vector3> hub = stackalloc Vector3[4], normal = stackalloc Vector3[4];
@@ -145,7 +141,7 @@ namespace ApexDrive
                 // The spring is pressed by its sag when the car stands: then the wheel touches the ground.
                 float sag = f ? spec.sagFront : spec.sagRear, rest = spec.mass * 2.375f / ty.stiffness;
                 hub[i] = position + right * w.mount.X + ahead * w.mount.Z + up * (w.radius - sag - rest - spec.ride);
-                float ground; if (city != null) city.Ground(hub[i].X, hub[i].Z, out ground, out normal[i], out w.surface); else { circuit.Locate(hub[i], ref w.s, out w.x); circuit.Ground(w.s, w.x, out ground, out normal[i]); w.surface = circuit.On(w.s, w.x); }
+                circuit.Locate(hub[i], ref w.s, out w.x); circuit.Ground(w.s, w.x, out float ground, out normal[i]); w.surface = circuit.On(w.s, w.x);
                 float cos = Math.Max(.4f, Vector3.Dot(up, normal[i])), high = (hub[i].Y - ground) * normal[i].Y;
                 float pen = w.radius - high - w.spring.compression * cos, rate = -Vector3.Dot(velocity + Vector3.Cross(spin, hub[i] - com), normal[i]);
                 var o = Suspension.Step(ref w.spring, sp, ty, dt, pen > 0, pen, rate, cos, 0); w.load = o.Fz; w.grounded = o.Fz > 0; w.height = w.spring.compression;
@@ -220,17 +216,17 @@ namespace ApexDrive
             AddAt(ahead * -dr, com + up * .1f, com); force += right * -(sideways * Math.Abs(sideways) * 1.6f);
 
             // The speed belongs to the driver: a car with gas does not get slower because its wheels are turned. Going wide is the price of too much of it.
-            if (helpers.keep > 0 && gas > .05f && brake < .03f && speed > 6 && !(Arcade && airborne))
+            if (helpers.keep > 0 && gas > .05f && brake < .03f && speed > 6)
             {
                 var way = velocity / speed; way.Y = 0; float net = Vector3.Dot(force, way), bent = Math.Clamp(Math.Abs(accelSide) * 1.6f - .15f, 0, 1);
-                if (net < 0) force -= way * (net * bent * helpers.keep * Math.Min(1, gas * 1.1f) * (Arcade ? slipHand > 0 ? .72f : 1 : Math.Clamp(1.6f - Math.Abs(slide) * 2.2f, 0, 1)));
+                if (net < 0) force -= way * (net * bent * helpers.keep * Math.Min(1, gas * 1.1f) * Math.Clamp(1.6f - Math.Abs(slide) * 2.2f, 0, 1));
             }
 
             if (wounded > 0) force -= new Vector3(velocity.X, 0, velocity.Z) * (spec.mass * 2.2f * wounded);
 
-            if (Arcade) { noseIn = false; if (city == null) ArcadeWalls(com, position, right, ahead, velocity, dt); else Walls(position, com, right, ahead, velocity, spin, dt); if (walls) Unpin(position, right, ahead, dt); return; }
+            if (Arcade) { noseIn = false; ArcadeWalls(com, position, right, ahead, velocity, dt); if (walls) Unpin(ahead, dt); return; }
             if (easy > 0) EasySide(c, com, up, ahead, velocity, spin, dt); else if (helpers.easy > 0) EasyIdle(up, dt);
-            if (easy < 1) { var t = torque; Steady(right, up, spin, dt); torque = t + (torque - t) * (1 - easy); } if (helpers.easy > 0 && city == null) EasyWalls(position, com, right, ahead, velocity, dt); else Walls(position, com, right, ahead, velocity, spin, dt);
+            if (easy < 1) { var t = torque; Steady(right, up, spin, dt); torque = t + (torque - t) * (1 - easy); } if (helpers.easy > 0) EasyWalls(position, com, right, ahead, velocity, dt); else Walls(position, com, right, ahead, velocity, spin, dt);
         }
 
         float Fade(float load) => Math.Clamp(1 - spec.gripFade * (load / 2400f - 1), .72f, 1.06f);
@@ -285,7 +281,7 @@ namespace ApexDrive
         // Walls stand along the road. A car that touches one slides along it and loses speed.
         void Walls(Vector3 position, Vector3 com, Vector3 right, Vector3 ahead, Vector3 velocity, Vector3 spin, float dt)
         {
-            wallHit = wallScrape = 0; if (city != null) { if (walls) Houses(position, com, right, ahead, velocity, spin, dt); return; } if (!walls || Math.Abs(x) < Math.Min(circuit.WallLeft(s), circuit.WallRight(s)) - 3.4f) return;
+            wallHit = wallScrape = 0; if (!walls || Math.Abs(x) < Math.Min(circuit.WallLeft(s), circuit.WallRight(s)) - 3.4f) return;
             for (int i = 0; i < 4; i++)
             {
                 var p = position + right * ((i & 1) == 0 ? -spec.halfWidth : spec.halfWidth) + ahead * (i < 2 ? spec.noseZ : spec.tailZ); float ps = s; circuit.Locate(p, ref ps, out float px);
@@ -297,21 +293,6 @@ namespace ApexDrive
                 float rub = helpers.keep > 0 ? push * (.45f + 1.9f * Math.Clamp((into - 4) / 22, 0, 1)) + spec.mass * 14 : push * .17f; var f = inward * push; force += f - h * (Math.Sign(along) * Math.Min(rub, Math.Abs(along) * share / dt * .3f));
                 float yaw = arm.Z * f.X - arm.X * f.Z; torque += new Vector3(0, yaw * .8f, 0);
                 if (helpers.keep > 0 && into > 6) { stunned = Math.Max(stunned, Math.Min(1.1f, into * .045f)); wounded = Math.Max(wounded, Math.Clamp((into - 9) / 20, 0, 1)); } if (into > wallHit) { wallHit = into; wallSide = r ? 1 : -1; } wallScrape = Math.Max(wallScrape, Math.Abs(along));
-            }
-        }
-
-        // Houses, lamp posts, trees and the railing at the sea.
-        void Houses(Vector3 position, Vector3 com, Vector3 right, Vector3 ahead, Vector3 velocity, Vector3 spin, float dt)
-        {
-            Span<Vector3> at = stackalloc Vector3[8], way = stackalloc Vector3[8]; Span<float> deep = stackalloc float[8]; int n = city.Touch(position, right, ahead, spec.halfWidth, spec.noseZ, spec.tailZ, at, way, deep);
-            for (int i = 0; i < n; i++)
-            {
-                var arm = at[i] - com; arm.Y = 0; if (Vector3.Dot(way[i], ahead) < -.45f && Vector3.Dot(arm, ahead) > 1) noseIn = true; var v = velocity + Vector3.Cross(spin, arm); var w = way[i]; var h = new Vector3(w.Z, 0, -w.X); float into = -Vector3.Dot(v, w), along = Vector3.Dot(v, h), ry = arm.Z * w.X - arm.X * w.Z, share = 1 / (1 / spec.mass + ry * ry / spec.inertiaYaw) / Math.Max(1, n * .6f);
-                float push = Math.Clamp(into * share * 1.12f / dt * .55f + Math.Min(deep[i], .4f) * share * 260f, 0, spec.mass * 520f); if (push <= 0) continue;
-                float rub = push * (helpers.easy > 0 || Arcade ? .07f : .22f) + spec.mass * 1.5f; var f = w * push; force += f - h * (Math.Sign(along) * Math.Min(rub, Math.Abs(along) * share / dt * .3f)); torque += new Vector3(0, (arm.Z * f.X - arm.X * f.Z) * .8f, 0);
-                // Who comes slantwise is turned along the wall.
-                if ((helpers.easy > 0 || Arcade) && Math.Abs(along) > 2) { float turn = Turned(MathF.Atan2(h.X * Math.Sign(along), h.Z * Math.Sign(along)) - heading); if (Math.Abs(turn) < 1.1f && forward > 0) torque += new Vector3(0, spec.inertiaYaw * Math.Clamp(turn * 26 - yawRate * 6, -22, 22) / n, 0); }
-                else if (into > 8) stunned = Math.Max(stunned, Math.Min(.7f, into * .02f)); if (into > wallHit) { wallHit = into; wallSide = Vector3.Dot(arm, right) > 0 ? 1 : -1; } wallScrape = Math.Max(wallScrape, Math.Abs(along));
             }
         }
 

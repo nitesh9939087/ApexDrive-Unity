@@ -13,7 +13,7 @@ namespace ApexDrive
         public Rigidbody Body { get; private set; }
         public Pilot pilot;                         // null: a person drives
         public Controls controls;
-        public bool go = true, street;              // go false: the brakes hold the car; street: a road car
+        public bool go = true;                      // false: the brakes hold the car
         public string driver = "You"; public int number, team;
         public float hit, scrape; public int hitSide; public Vector3 hitAt;  // read and cleared by sound, camera and effects
         public float KmH => Sim == null ? 0 : Mathf.Abs(Sim.forward) * 3.6f;
@@ -26,10 +26,10 @@ namespace ApexDrive
         public int lap; public float lapTime, lastLap, bestLap, raceTime, progress; public bool finished, rolling; public int place;   // rolling: time attack, the clock starts at the line
         float lastS; int beat; static int count; float wait;
 
-        public static F1Car Make(GameAssets assets, Circuit circuit, CarSpec spec, int team, string driver, bool mine, int skin = 0, City city = null, bool street = false)
+        public static F1Car Make(GameAssets assets, Circuit circuit, CarSpec spec, int team, string driver, bool mine, int skin = 0)
         {
-            var o = new GameObject(mine ? "Player" : "Rival " + driver); o.SetActive(false); var c = o.AddComponent<F1Car>(); c.Setup(circuit, spec); c.Sim.city = city; c.street = street; c.driver = driver; c.team = team; c.number = count++;
-            c.Look = street ? (CarLook)o.AddComponent<RoadLook>() : mine ? (CarLook)o.AddComponent<PlayerLook>() : o.AddComponent<RivalLook>(); c.Look.Build(assets, c, mine ? skin : team); o.SetActive(true); return c;
+            var o = new GameObject(mine ? "Player" : "Rival " + driver); o.SetActive(false); var c = o.AddComponent<F1Car>(); c.Setup(circuit, spec); c.driver = driver; c.team = team; c.number = count++;
+            c.Look = mine ? (CarLook)o.AddComponent<PlayerLook>() : o.AddComponent<RivalLook>(); c.Look.Build(assets, c, mine ? skin : team); o.SetActive(true); return c;
         }
 
         void Setup(Circuit circuit, CarSpec spec)
@@ -77,12 +77,6 @@ namespace ApexDrive
         public void Place(float s, float x, float speed = 0)
         {
             Sim.Place(s, x, out var p, out var q, speed); var rot = new Quaternion(q.X, q.Y, q.Z, q.W); transform.SetPositionAndRotation(V(p), rot); Body.position = V(p); Body.rotation = rot; Velocity = rot * Vector3.forward * speed; Body.angularVelocity = Vector3.zero; lastS = Sim.s; hit = scrape = 0; pilot?.Free();
-        }
-
-        /// <summary>Puts the car down in the city.</summary>
-        public void Put(float x, float z, float turn, float speed = 0)
-        {
-            Sim.Put(x, z, turn, out var p, out var q, speed); var rot = new Quaternion(q.X, q.Y, q.Z, q.W); transform.SetPositionAndRotation(V(p), rot); Body.position = V(p); Body.rotation = rot; Velocity = rot * Vector3.forward * speed; Body.angularVelocity = Vector3.zero; lastS = Sim.s; hit = scrape = 0;
         }
 
         public void StartRace() { lap = 0; lapTime = lastLap = bestLap = raceTime = 0; place = 0; finished = false; lastS = Sim.s; progress = Sim.circuit.Ahead(Line, Sim.s); wait = 0; }

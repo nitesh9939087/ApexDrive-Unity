@@ -23,8 +23,6 @@ float4 _ApexBounce;         // sunlight that comes back from the ground
 float4 _ApexLane;           // where the map of the circuit lies: corner, 1/size
 float4 _ApexDenLamps, _ApexDenSky, _ApexDenSun; // light in the tunnel; last w: how flat the sun falls in
 float4 _ApexTime;           // seconds, metres driven, speed 0 to 1
-float4 _ApexCity;           // light of the street lamps in the free city; w: 1 there, 0 on the circuit
-float4 _ApexBeamAt, _ApexBeamWay; // headlamps of the player's road car: place, strength; way
 
 TEXTURECUBE(_ApexSky);      SAMPLER(sampler_ApexSky);
 TEXTURE2D(_ApexLaneMap);    SAMPLER(sampler_ApexLaneMap);
@@ -93,13 +91,6 @@ float3 ApexMatt(float3 colour, float3 n, float shadow, float flood)
     float3 light = lerp(_ApexHemiLow.rgb, _ApexHemiHigh.rgb, n.y * 0.5 + 0.5) * (0.35 + 0.65 * flood) + ApexRound(n) * (PI * flood);
     light += _ApexSun.rgb * (saturate(dot(n, _ApexSunWay.xyz)) * shadow * flood);
     return colour * light * INV_PI + ApexRound(n) * (0.02 * flood);
-}
-
-// The headlamps of the player on a surface.
-float3 ApexBeam(float3 world, float3 n)
-{
-    if (_ApexBeamAt.w <= 0.0) return 0.0; float3 d = world - _ApexBeamAt.xyz; float away = length(d); d /= max(away, 0.01); float side = dot(d, _ApexBeamWay.xyz);
-    float cone = smoothstep(0.72, 0.96, side) * 0.55 + smoothstep(0.93, 0.995, side) * 0.9; return float3(1.0, 0.95, 0.84) * (_ApexBeamAt.w * cone * (0.16 + 0.84 * saturate(-dot(n, d))) * smoothstep(0.2, 3.0, away) / (1.0 + away * away * 0.0035));
 }
 
 float ApexFifth(float x) { float s = x * x; return s * s * x; }

@@ -47,7 +47,7 @@ namespace ApexDrive
         /// <summary>0 no need, above 0 how hard.</summary>
         public static float Need(CarSim sim, float pace = .96f)
         {
-            float v = sim.forward; if (v < 14) return 0; var c = sim.circuit; pace *= Mathf.Sqrt(sim.spec.gripFront / 1.74f); float allow = Mathf.Min(sim.Allowed(c.Wrap(sim.s + v * .05f)), sim.Allowed(c.Wrap(sim.s + v * .17f))) * pace * (1 - .008f * Mathf.Min(6, Mathf.Abs(sim.x - c.Line(sim.s)))); return Mathf.Clamp01((v - allow) * .2f);
+            float v = sim.forward; if (v < 14) return 0; var c = sim.circuit; if (!sim.Arcade) pace *= Mathf.Sqrt(sim.spec.gripFront / 1.74f); float allow = Mathf.Min(sim.Allowed(c.Wrap(sim.s + v * .05f)), sim.Allowed(c.Wrap(sim.s + v * .17f))) * pace * (1 - .008f * Mathf.Min(6, Mathf.Abs(sim.x - c.Line(sim.s)))); return Mathf.Clamp01((v - allow) * .2f);
         }
     }
 }

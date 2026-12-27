@@ -28,7 +28,7 @@ namespace ApexDrive
         static readonly Vector3[] Pivots = { Vector3.zero, new Vector3(0, 1.048f, -2.366f), new Vector3(-.7769f, .3123f, 1.4162f), new Vector3(.7769f, .3123f, 1.4162f), new Vector3(0, .625f, -.075f), new Vector3(0, .595f, .43f) };
         public static readonly Vector3 Eye = new Vector3(0, .765f, .06f);
         readonly Matrix4x4[] bones = new Matrix4x4[6]; readonly Transform[] hubs = new Transform[4], wheels = new Transform[4]; readonly float[] turned = new float[4], sag = new float[4];
-        MeshFilter[] shapes; MeshRenderer[] coats; GameAssets a; Transform shade; bool close, wantClose; float flap, heat, clock, look, tilt; public float hall; MaterialPropertyBlock block; Texture2D skin; Color band = Color.white; GameObject bodyPart, glassPart;
+        MeshFilter[] shapes; MeshRenderer[] coats; GameAssets a; Transform shade; bool close, wantClose; float flap, heat, clock, look, tilt, sway, swayV, nod, nodV; public float hall; MaterialPropertyBlock block; Texture2D skin; Color band = Color.white; GameObject bodyPart, glassPart;
         static readonly Color[] Bands = { new Color(1, .8f, .05f), new Color(.9f, .03f, .03f), new Color(.9f, .03f, .03f), new Color(1, .8f, .05f), new Color(.95f, .95f, .95f) };
 
         public override void Build(GameAssets assets, F1Car c, int s)
@@ -56,6 +56,8 @@ namespace ApexDrive
                 ref var w = ref sim.wheels[i]; bool f = i < 2, r = (i & 1) == 1; float rest = f ? sim.spec.sagFront : sim.spec.sagRear; sag[i] = Mathf.Lerp(sag[i], w.spring.compression - rest * .42f, 1 - Mathf.Exp(-dt * 40)); turned[i] = Mathf.Repeat(turned[i] + w.tyre.omega * Mathf.Rad2Deg * dt, 360);
                 hubs[i].localPosition = new Vector3(w.mount.X, w.radius - .012f + Mathf.Clamp(sag[i], -.05f, .09f), w.mount.Z); hubs[i].localRotation = Quaternion.Euler(0, f ? sim.steerAngle * Mathf.Rad2Deg : 0, (f ? 3.5f : 1.7f) * (r ? 1 : -1)); wheels[i].localRotation = Quaternion.Euler(turned[i], 0, 0) * Quaternion.Euler(0, r ? 180 : 0, 0);
             }
+            // The body sways on its springs: outwards in a bend, nose down under the brakes. The eye sees the weight there.
+            if (dt > 0) { float step = Mathf.Min(dt, .03f), share = inside ? .4f : 1, wantRoll = sim.Arcade ? Mathf.Clamp(sim.accelSide * 1.25f, -2.6f, 2.6f) * share : 0, wantPitch = sim.Arcade ? Mathf.Clamp(-sim.accelForward * .62f, -.9f, 1.3f) * share : 0; swayV += ((wantRoll - sway) * 150 - swayV * 13) * step; sway += swayV * step; nodV += ((wantPitch - nod) * 170 - nodV * 14) * step; nod += nodV * step; hull.localRotation = Quaternion.Euler(nod, 0, sway); hull.localPosition = new Vector3(0, Mathf.Abs(nod) * .012f + Mathf.Abs(sway) * .004f, 0); }
             float turn = sim.steerAngle * Mathf.Rad2Deg; flap = Mathf.MoveTowards(flap, sim.flapOpen ? 1 : 0, dt * (sim.flapOpen ? 6 : 9)); look = Mathf.Lerp(look, sim.steerAngle * 1.3f * Mathf.Rad2Deg, 1 - Mathf.Exp(-7 * dt)); tilt = Mathf.Lerp(tilt, Mathf.Clamp(-sim.accelSide * 2.2f, -9, 9), 1 - Mathf.Exp(-7 * dt)); float fast = Mathf.Clamp01((v - 190) / 150);
             bones[0] = Matrix4x4.identity; Bone(1, Quaternion.Euler(-41 * flap, 0, 0)); Bone(2, Quaternion.Euler(0, turn, 0)); Bone(3, Quaternion.Euler(0, turn, 0)); Bone(4, Quaternion.Euler(-Mathf.Clamp(sim.accelForward * 1.3f, -6, 4) + Mathf.Sin(clock * 83) * .25f * fast, look, tilt)); Bone(5, Quaternion.Euler(0, 0, -turn * 5.2f)); if (inside) bones[4] = Matrix4x4.Scale(Vector3.zero); WorldLight.CarBones(bones); if (inside && screen) screen.Show(car, bones[5]);
             bool hard = sim.brake > .3f && v > 90; heat = Mathf.Lerp(heat, hard ? 1 : 0, 1 - Mathf.Exp(-(hard ? 2.6f : .75f) * dt)); bool loads = (sim.brake > .1f || sim.throttle < .1f) && v > 40; bool rain = sim.wet > .5f;
@@ -65,7 +67,7 @@ namespace ApexDrive
 
         public static void Ground(CarSim sim, Transform shade, Transform car)
         {
-            var p = car.position; float y; System.Numerics.Vector3 n; if (sim.city != null) sim.city.Ground(p.x, p.z, out y, out n, out _); else sim.circuit.Ground(sim.s, sim.x, out y, out n); var up = F1Car.V(n); shade.SetPositionAndRotation(new Vector3(p.x, y + .012f, p.z), Quaternion.LookRotation(Vector3.ProjectOnPlane(car.forward, up).normalized, up));
+            sim.circuit.Ground(sim.s, sim.x, out float y, out var n); var p = car.position; var up = F1Car.V(n); shade.SetPositionAndRotation(new Vector3(p.x, y + .012f, p.z), Quaternion.LookRotation(Vector3.ProjectOnPlane(car.forward, up).normalized, up));
         }
 
         /// <summary>The driver sees his own hands, not his own helmet.</summary>
