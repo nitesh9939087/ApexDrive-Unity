@@ -168,6 +168,8 @@ namespace ApexDrive
             drsWait -= Time.deltaTime; if (drs && (c.brake > .05f || Mathf.Abs(circuit.LineBend(circuit.Wrap(s + me.Sim.forward * .5f))) > .006f)) drs = false; c.flap = drs;
         }
 
+        /// <summary>The time for the whole race. Who is still on the way gets what follows from the distance that is left.</summary>
+        public float Total(F1Car c) => c.finished ? c.raceTime : c.raceTime + Mathf.Max(0, laps * circuit.Length - c.progress) / Mathf.Clamp(c.KmH / 3.6f, 45, 80);
         static bool Before(F1Car a, F1Car b) => a.finished != b.finished ? a.finished : a.finished ? a.raceTime < b.raceTime : a.progress > b.progress;
         void Racing(float dt)
         {
