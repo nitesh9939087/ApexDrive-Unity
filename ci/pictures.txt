@@ -1,8 +1,34 @@
-# Is the car on the first screen lit?
+# What GitHub looks at, see Editor/CI.cs
 menu Home
-menu Home
-wait 2
-menu Home
-menu Garage
-menu Settings
-menu Home
+menu Setup
+sky 0
+race 0 0 12 1
+wait 8.6
+novice 1.5
+to 1420
+film 3
+shot
+to 2370
+shot
+to 3470
+film 3
+to 4500
+shot
+novice 0
+menuend
+free 22 0 240 -470 0 0
+wait 3
+shot
+film 4
+wait 5
+shot
+stand 236 -500 1.7 25 -2
+sky 3
+wait 1
+shot
+free 0 1 240 -300 0 0
+wait 1
+shot
+free 20 0 240 -100 0 4
+wait 5
+shot

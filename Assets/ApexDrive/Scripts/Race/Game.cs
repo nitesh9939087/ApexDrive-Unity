@@ -62,7 +62,7 @@ namespace ApexDrive
             {
                 float s = 30 + circuit.Length * i / Stops; Look(me)?.Close(i % 4 == 3); me.Place(s + 8, -2); other.Place(s + (i % 3 == 0 ? 14 : i % 3 == 1 ? 60 : 150), 2); var p = circuit.Point(circuit.Wrap(s), 0); var h = circuit.Heading(circuit.Wrap(s)); var at = new Vector3(p.X, circuit.Height(circuit.Wrap(s), 0) + 2.3f, p.Z); cam.fieldOfView = 60; cam.transform.SetPositionAndRotation(at, Quaternion.LookRotation(new Vector3(h.X, -.05f, h.Z))); view.All(at); effects.Try(at + new Vector3(h.X, 0, h.Z) * 9); full.sizeDelta = new Vector2(320f * (i + 1) / Stops, 5); yield return null;
             }
-            other.gameObject.SetActive(false); Destroy(other.gameObject); effects.Clear(); Destroy(word.gameObject); Destroy(line.gameObject); rig.enabled = true; AudioListener.volume = loud; Ready = true; ToMenu();
+            other.gameObject.SetActive(false); Destroy(other.gameObject); effects.Clear(); Destroy(word.gameObject); Destroy(line.gameObject); rig.enabled = true; AudioListener.volume = loud; Ready = true; Sky(save.weather); ToMenu();
         }
 
         // --- Menu -----------------------------------------------------------------------------------------------
