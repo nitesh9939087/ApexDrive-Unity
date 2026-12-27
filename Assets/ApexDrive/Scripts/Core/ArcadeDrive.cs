@@ -30,7 +30,7 @@ namespace ApexDrive
         {
             float v = Math.Abs(forward), most = ArcadeLock(forward), want = Math.Clamp(c.steer, -1, 1); steerWant = want; want *= most;
             // On the circuit the road itself is worth a part of the bend, so that a phone's small wheel is enough.
-            if (city == null && v > 8) { var h = circuit.Heading(s); float off = Turned(heading - MathF.Atan2(h.X, h.Z)); if (Math.Abs(off) < .7f) { float share = helpers.arcade * .5f * Math.Clamp(1 - Math.Abs(off) * 1.2f, 0, 1); want += MathF.Atan(spec.Wheelbase * circuit.Bend(circuit.Wrap(s + v * .06f))) * share - Math.Clamp(off * .22f, -.05f, .05f) * (1 - Math.Abs(steerWant)); want = Math.Clamp(want, -most, most); } }
+            if (city == null && v > 8) { var h = circuit.Heading(s); float off = Turned(heading - MathF.Atan2(h.X, h.Z)); if (Math.Abs(off) < .7f) { float share = helpers.arcade * .5f * Math.Clamp(1 - Math.Abs(off) * 1.2f, 0, 1); want += MathF.Atan(spec.Wheelbase * circuit.Bend(circuit.Wrap(s + v * .06f))) * share - Math.Clamp(off * .6f, -.09f, .09f) * (1 - Math.Abs(steerWant)); want = Math.Clamp(want, -most, most); } }
             else if (city != null && Math.Abs(steerWant) < .04f && v > 9 && slipHand <= 0) { city.Lane(position0.X, position0.Z, heading, out _, out float along); float e = Turned(along - heading); if (Math.Abs(e) < .14f) want += Math.Clamp(e * .5f, -.02f, .02f); }
             // He who slides holds against it a little by himself.
             if (v > 7 && slipHand > 0) want += Math.Clamp(slide, -.5f, .5f) * .55f * HandLeft();

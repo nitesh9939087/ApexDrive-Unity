@@ -39,20 +39,20 @@ Shader "Apex/Block"
             #pragma multi_compile_instancing
             #pragma shader_feature_local _ _HOUSE _LEAVES
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
-            struct Mid { float4 clip : SV_POSITION; float4 uv : TEXCOORD0; float4 n : TEXCOORD1; float3 world : TEXCOORD2; float4 tint : TEXCOORD3; float4 sky : TEXCOORD4; float4 air : TEXCOORD5; };
+            struct Mid { float4 clip : SV_POSITION; float4 uv : TEXCOORD0; float4 n : TEXCOORD1; float3 world : TEXCOORD2; float4 tint : TEXCOORD3; float3 sky : TEXCOORD4; float4 air : TEXCOORD5; nointerpolation float own : TEXCOORD6; };
             Mid vert(In v)
             {
                 Mid o; UNITY_SETUP_INSTANCE_ID(v); o.world = TransformObjectToWorld(v.at.xyz); float layer = floor(v.colour.a * 255.0 + 0.5); o.n = float4(TransformObjectToWorldNormal(v.n.xyz), v.n.w); o.uv = float4(v.uv * _Uv.x + _Uv.y, layer, 0);
             #if defined(_LEAVES)
                 o.world = Blown(v.at.xyz, o.world, layer);
             #endif
-                o.clip = TransformWorldToHClip(o.world); float2 place = Placed(o.world, o.n.xyz); float y = o.world.y; o.tint = float4(v.colour.rgb * v.colour.rgb, place.r * exp(-max(0.0, y - 4.5) * 0.16)); o.uv.w = lerp(place.g, 1.0, smoothstep(0.0, 42.0, y));
+                o.clip = TransformWorldToHClip(o.world); float2 place = Placed(o.world, o.n.xyz); float y = o.world.y; o.tint = float4(v.colour.rgb * v.colour.rgb, place.r * exp(-max(0.0, y - 4.5) * 0.16)); o.uv.w = lerp(place.g, 1.0, smoothstep(0.0, 42.0, y)) * 0.56 + 0.44;
             #if defined(_HOUSE)
                 float3 here = float3(UNITY_MATRIX_M._m03, UNITY_MATRIX_M._m13, UNITY_MATRIX_M._m23); float own = frac(dot(here.xz, float2(0.137, 0.211)));
             #else
                 float own = 0.0;
             #endif
-                o.sky = float4(ApexRound(o.n.xyz) + lerp(_ApexHemiLow.rgb, _ApexHemiHigh.rgb, o.n.y * 0.5 + 0.5) * INV_PI + _ApexSun.rgb * (INV_PI * max(0.0, _ApexSunWay.y) * (0.13 - 0.13 * o.n.y)), own); o.air = ApexFogAt(o.world); return o;
+                o.own = own; o.sky = ApexRound(o.n.xyz) + lerp(_ApexHemiLow.rgb, _ApexHemiHigh.rgb, o.n.y * 0.5 + 0.5) * INV_PI + _ApexSun.rgb * (INV_PI * max(0.0, _ApexSunWay.y) * (0.19 - 0.15 * o.n.y)); o.air = ApexFogAt(o.world); return o;
             }
             half4 frag(Mid i, float side : VFACE) : SV_Target
             {
@@ -73,24 +73,27 @@ Shader "Apex/Block"
             #endif
                 float shadow = 0.0, nl = dot(n, _ApexSunWay.xyz);
             #if defined(_LEAVES)
-                float through = saturate(-dot(flat_, _ApexSunWay.xyz) * 0.5 + 0.2) * step(0.5, layer); nl = saturate(nl * 0.75 + 0.25); open *= i.n.w;
+                float through = saturate(-dot(flat_, _ApexSunWay.xyz) * 0.5 + 0.2) * step(0.5, layer); nl = saturate(nl * 0.75 + 0.25); open *= 0.45 + 0.55 * i.n.w; tone = lerp(dot(tone, float3(0.30, 0.56, 0.14)), tone, 0.78) * float3(1.04, 0.90, 0.95);
                 if (_ApexSun.r > 0.0) shadow = ApexShadow(i.world); float3 sun = _ApexSun.rgb * (INV_PI * shadow * i.n.w * (nl + through * 0.6));
             #else
                 nl = saturate(nl); if (nl > 0.0 && _ApexSun.r > 0.0) shadow = ApexShadow(i.world); float3 sun = _ApexSun.rgb * (INV_PI * nl * shadow);
             #endif
                 float bent = 1.0 + dot(n - flat_, float3(0, 0.6, 0)); float3 lamps = _ApexCity.rgb * (INV_PI * 1.5 * i.tint.a);
-                float3 c = tone * _Rooms.z * (i.sky.rgb * (open * bent) + sun + lamps + ApexBeam(i.world, n) * INV_PI);
+                float3 c = tone * _Rooms.z * (i.sky * (open * bent) + sun + lamps + ApexBeam(i.world, n) * INV_PI);
             #if defined(_HOUSE)
                 if (glass > 0.02)
                 {
                     // Panes: each a little askew, high up the sky in them, low down the other side of the street.
-                    float2 pane = floor(uv * float2(6.0, 4.0)); float skew = frac(sin(dot(pane, float2(12.9898, 78.233)) + i.sky.w * 43.0) * 43758.5); float3 R = reflect(-V, normalize(flat_ + float3(skew - 0.5, 0, frac(skew * 7.3) - 0.5) * 0.05)); R.y = abs(R.y) + 0.02; float slant = 1.0 - saturate(dot(V, flat_)); slant *= slant; float over = smoothstep(0.02, 0.4, R.y + i.world.y * 0.012);
+                    float2 pane = floor(uv * float2(6.0, 4.0)); float skew = frac(sin(dot(pane, float2(12.9898, 78.233)) + i.own * 43.0) * 43758.5); float3 R = reflect(-V, normalize(flat_ + float3(skew - 0.5, 0, frac(skew * 7.3) - 0.5) * 0.05)); R.y = abs(R.y) + 0.02; float slant = 1.0 - saturate(dot(V, flat_)); slant *= slant; float over = smoothstep(0.02, 0.4, R.y + i.world.y * 0.012);
                     c = lerp(c, min(ApexSkyAt(R, 0.10), 2.5) * lerp(0.22, 1.0, over) * lerp(0.6, 1.0, open), glass * lerp(0.34, 0.95, slant * slant)); if (nl > 0.0) { float3 H = normalize(V + _ApexSunWay.xyz); float g = saturate(dot(flat_, H)); g *= g; g *= g; g *= g; g *= g; g *= g; g *= g; c += _ApexSun.rgb * (g * g * shadow * glass * 1.6); }
                     if (_Rooms.x > 0.0)
                     {
                         // Rooms at night: a window is one room, a wall of glass has many. Far away their mean.
-                        float2 cell = i.n.w > 0.5 ? floor(uv) : floor(uv * float2(5.0, 4.0)); float dice = frac(sin(dot(cell, float2(39.35, 11.13)) + i.sky.w * 97.0 + floor(i.world.y / 3.6) * 7.31 * step(0.5, i.n.w) + floor(dot(i.world.xz, float2(0.31, 0.27))) * step(0.5, i.n.w)) * 43758.5453), low = 1.0 - smoothstep(4.0, 6.0, i.world.y), share = lerp(_Rooms.y, 0.75, low), far = smoothstep(120.0, 420.0, i.air.w) * (1.0 - step(0.5, i.n.w)), on = lerp(step(1.0 - share, dice), share * 0.8, far);
-                        float3 warm = lerp(float3(1.0, 0.62, 0.30), float3(0.75, 0.86, 1.0), step(0.72, frac(dice * 53.0))); c += warm * (dot(pic.rgb, float3(0.3, 0.5, 0.2)) * 1.5 + 0.12) * (glass * on * _Rooms.x * (0.35 + 0.65 * frac(dice * 17.0)) * (1.0 - 0.45 * slant));
+                        // Each window has a number of its own in n.w.
+                        float window = step(0.5, i.n.w); float2 many = uv * float2(5.0, 4.0), cell = window > 0.5 ? float2(floor(i.n.w * 127.0 + 0.5), 3.0) : floor(many), in_ = frac(many); float dice = frac(sin(dot(cell, float2(39.35, 11.13)) + i.own * 97.0) * 43758.5453), low = 1.0 - smoothstep(4.0, 6.0, i.world.y), share = lerp(_Rooms.y, min(0.8, _Rooms.y * 1.7), low), far = smoothstep(120.0, 420.0, i.air.w) * (1.0 - window), on = lerp(step(1.0 - share, dice), share * 0.8, far);
+                        // Behind a wall of glass one sees the lamps at the ceiling and the dark floor.
+                        float room = lerp(lerp(0.10 + 0.55 * in_.y * in_.y * in_.y + 0.25 * step(0.86, in_.y) * step(abs(frac(in_.x * 3.0) - 0.5), 0.3), 0.3, max(far, smoothstep(40.0, 120.0, i.air.w))), 1.0, window);
+                        float3 warm = lerp(float3(1.0, 0.62, 0.30), float3(0.75, 0.86, 1.0), step(0.72, frac(dice * 53.0))); c += warm * (dot(pic.rgb, float3(0.3, 0.5, 0.2)) * 1.5 + 0.12) * (glass * on * room * _Rooms.x * (0.35 + 0.65 * frac(dice * 17.0)) * (1.0 - 0.45 * slant));
                     }
                 }
             #endif

@@ -58,7 +58,7 @@ Shader "Apex/Thing"
             Mid vert(In v)
             {
                 Mid o; UNITY_SETUP_INSTANCE_ID(v); float3 p, n; float kind; Placed(v, p, n, kind); o.world = TransformObjectToWorld(p); o.clip = TransformWorldToHClip(o.world); o.n = float4(TransformObjectToWorldNormal(n), v.n.w); o.uv = float4(v.uv, 0, 0); o.dye = float4(v.colour.rgb * v.colour.rgb, v.colour.a); o.look = v.look; o.air = ApexFogAt(o.world);
-                float4 state = THING_STATE; o.paint = THING_PAINT.rgb; o.glow = 0.0;
+                float4 state = THING_STATE; o.paint = THING_PAINT.rgb; o.glow = 0.0; o.uv.z = THING_PAINT.a > 1.5 ? p.z + 0.19 : 0.0;
             #if defined(_PEOPLE)
                 // Trousers, skin and hair of this one.
                 float own = THING_PAINT.a, tone = saturate(floor(own) * 0.25), hair = frac(own); if (kind > 7.5 && kind < 8.5) o.dye.rgb *= state.xyz; else if (kind > 8.5 && kind < 9.5) o.dye.rgb *= lerp(float3(0.56, 0.34, 0.22), float3(0.12, 0.058, 0.034), tone); else if (kind > 9.5 && kind < 10.5) o.dye.rgb *= hair < 0.6 ? float3(0.020, 0.014, 0.011) : hair < 0.85 ? float3(0.075, 0.040, 0.020) : float3(0.26, 0.24, 0.22);
@@ -73,7 +73,7 @@ Shader "Apex/Thing"
             }
             half4 frag(Mid i) : SV_Target
             {
-                float4 pic = SAMPLE_TEXTURE2D(_Main, sampler_Main, i.uv.xy); float share = i.look.z * pic.a; float3 base = i.dye.rgb * pic.rgb * lerp(1.0, i.paint, share); float metal = i.look.x, rough = i.dye.a, open = i.n.w, coat = i.look.y;
+                float4 pic = SAMPLE_TEXTURE2D(_Main, sampler_Main, i.uv.xy); float share = i.look.z * pic.a; float3 base = i.dye.rgb * pic.rgb * lerp(1.0, abs(i.uv.z) < 1.01 ? i.paint : 0.018, share); float metal = i.look.x, rough = i.dye.a, open = i.n.w, coat = i.look.y;
                 float3 N = normalize(i.n.xyz), V = normalize(_WorldSpaceCameraPos - i.world); float nv = saturate(dot(N, V)) + 1e-3, nl = dot(N, _ApexSunWay.xyz); float3 F0 = lerp(0.04, base, metal), matt = base * (1.0 - metal);
                 float3 sky = ApexRound(N) * PI + lerp(_ApexHemiLow.rgb, _ApexHemiHigh.rgb, 0.5 * N.y + 0.5), lit = matt * INV_PI * open * (sky + _ApexCity.rgb * (0.30 + 0.30 * saturate(N.y)) + ApexBeam(i.world, N)), shine = 0.0;
                 float3 R = reflect(-V, N); float edge = ApexFifth(1.0 - nv);

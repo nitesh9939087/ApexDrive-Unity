@@ -23,7 +23,7 @@ namespace ApexDrive
         }
         // One kind of thing: all its places, and those near by.
         sealed class Kind { public string name; public Heap heap; public float far, high; public bool cast; public Vector3[] spot; public Matrix4x4[] at; public float[] own, size; public bool[] gone; public bool plain; public Heap other; public float swap; public int code = -1; public readonly List<int> near = new List<int>(256); }
-        readonly List<Kind> kinds = new List<Kind>(); Kind[] byKind; Heap shade; Heap[] cars, plain, dark; Heap[,] walk, run; Heap[] wait; readonly Plane[] sides = new Plane[6]; int turn, kindTurn; Vector3 lastLook = Vector3.one * 1e9f; List<int> standing = new List<int>(); Vector3 lastStand = Vector3.one * 1e9f; City.Thing[] parked; Matrix4x4[] parkedAt; float shown;
+        readonly List<Kind> kinds = new List<Kind>(); Kind[] byKind; Heap shade; Heap[] cars, plain, dark; Heap bar; Heap[,] walk, run; Heap[] wait; readonly Plane[] sides = new Plane[6]; int turn, kindTurn; Vector3 lastLook = Vector3.one * 1e9f; List<int> standing = new List<int>(); Vector3 lastStand = Vector3.one * 1e9f; City.Thing[] parked; Matrix4x4[] parkedAt; float shown;
 
         static readonly int Paint = Shader.PropertyToID("_Paint"), State = Shader.PropertyToID("_State");
         /// <summary>Paints of the traffic, as light.</summary>
@@ -42,8 +42,20 @@ namespace ApexDrive
             }
             Put("lamp", 210, true, 96, 7); Put("lamp2", 260, true, 160, 9); Put("light", 230, true, 96, 6.5f); Put("meter", 85, false, 96, 1.4f); Put("mailbox", 120, true, 80, 1.6f); Put("news", 72, false, 40, 1.5f); Put("bin", 72, false, 40, 1.4f); Put("hydrant", 70, false, 40, .8f); Put("cone", 90, false, 80, .6f); Put("fence", 120, false, 120, 1.4f); Put("pillar", 170, true, 48, 5); Put("barrier", 110, false, 16, 1.1f); Put("chair", 60, false, 48, 1.3f); Put("table", 70, false, 24, 1); Put("table2", 70, false, 24, 1); Put("john", 150, false, 8, 2.3f); Put("ramp", 280, true, 16, 2); Put("tree", 330, false, 40, 9);
             cars = new Heap[assets.traffic.Length]; plain = new Heap[cars.Length]; dark = new Heap[cars.Length]; for (int i = 0; i < cars.Length; i++) { cars[i] = new Heap(assets.traffic[i], 24, false); plain[i] = new Heap(assets.trafficFar[i], 40, false); dark[i] = new Heap(assets.trafficFar[i], 24, true) { shadow = ShadowCastingMode.ShadowsOnly }; }
+            bar = new Heap(LightBar(), 8, false, assets.thing);
             Mesh Body(string name) => System.Array.Find(assets.people, m => m.name == name); walk = new Heap[2, 8]; run = new Heap[2, 6]; wait = new Heap[2]; for (int s = 0; s < 2; s++) { string who = s == 1 ? "f" : "m"; for (int k = 0; k < 8; k++) walk[s, k] = new Heap(Body(who + "walk " + k), 48, true); for (int k = 0; k < 6; k++) run[s, k] = new Heap(Body(who + "run " + k), 48, true); wait[s] = new Heap(Body(who + "idle 0"), 48, true); }
             parked = c.Things["parked"]; parkedAt = new Matrix4x4[parked.Length]; for (int i = 0; i < parked.Length; i++) { ref var t = ref parked[i]; var q = Quaternion.Euler(0, t.turn * Mathf.Rad2Deg, 0); float s = Mathf.Sin(t.turn), z = Mathf.Cos(t.turn); float up = c.Height(t.at.X + s * 1.3f, t.at.Z + z * 1.3f) - c.Height(t.at.X - s * 1.3f, t.at.Z - z * 1.3f); parkedAt[i] = Matrix4x4.TRS(F1Car.V(t.at), q * Quaternion.Euler(-Mathf.Atan2(up, 2.6f) * Mathf.Rad2Deg, 0, 0), Vector3.one); }
+        }
+
+        // White doors on a black car: the shader reads it from the 2.
+        static readonly Vector4 Patrol = new Vector4(.82f, .82f, .80f, 2);
+        // Red on the left, blue on the right; each lamp shines in its turn.
+        static Mesh LightBar()
+        {
+            var v = new System.Collections.Generic.List<Vector3>(); var n = new System.Collections.Generic.List<Vector3>(); var c = new System.Collections.Generic.List<Color>(); var look = new System.Collections.Generic.List<Vector4>(); var uv = new System.Collections.Generic.List<Vector2>(); var t = new System.Collections.Generic.List<int>();
+            void Box(Vector3 mid, Vector3 size, Color tone, float kind) { for (int f = 0; f < 6; f++) { var d = f < 2 ? Vector3.right : f < 4 ? Vector3.up : Vector3.forward; if ((f & 1) == 1) d = -d; var a = f < 2 ? Vector3.up : f < 4 ? Vector3.forward : Vector3.right; var b = Vector3.Cross(d, a); int q = v.Count; for (int k = 0; k < 4; k++) { var w = d + a * (k == 0 || k == 3 ? -1 : 1) + b * (k < 2 ? -1 : 1); v.Add(mid + Vector3.Scale(w, size) * .5f); n.Add(d); c.Add(tone); look.Add(new Vector4(0, .5f, 0, kind / 16)); uv.Add(new Vector2(.97f, .03f)); } t.AddRange(new[] { q, q + 1, q + 2, q, q + 2, q + 3 }); } }
+            const float y = 1.53f, z = -.42f; Box(new Vector3(-.33f, y, z), new Vector3(.44f, .13f, .24f), new Color(1, .12f, .10f, .2f), 4); Box(new Vector3(.33f, y, z), new Vector3(.44f, .13f, .24f), new Color(.12f, .30f, 1, .2f), 5); Box(new Vector3(0, y - .01f, z), new Vector3(.22f, .11f, .22f), new Color(.25f, .25f, .26f, .4f), 0); Box(new Vector3(0, y - .08f, z), new Vector3(1.12f, .04f, .18f), new Color(.2f, .2f, .2f, .6f), 0);
+            var m = new Mesh { name = "Light bar" }; m.SetVertices(v); m.SetNormals(n); m.SetColors(c); m.SetUVs(0, uv); m.SetUVs(1, look); m.SetUVs(2, uv); m.SetTriangles(t, 0); m.RecalculateBounds(); return m;
         }
 
         /// <summary>Everything at once, for the first picture at a place.</summary>
@@ -85,10 +97,10 @@ namespace ApexDrive
             foreach (int i in standing) { if (traffic.gone[i]) continue; ref var t = ref parked[i]; var s = F1Car.V(t.at); Car(Traffic.ModelOf(t.own, cars.Length), Traffic.ToneOf(t.own), s, parkedAt[i], new Vector4(0, .04f, 0, 0)); }
             if (traffic != null)
             {
-                float blink = Mathf.Repeat(traffic.clock * 1.5f, 1) < .5f ? 1 : 0; void One(Traffic.Car c) { var s = F1Car.V(c.at); var m = Matrix4x4.TRS(s, Quaternion.Euler(0, c.heading * Mathf.Rad2Deg, 0) * Quaternion.Euler(-c.pitch * Mathf.Rad2Deg, 0, c.roll * Mathf.Rad2Deg), Vector3.one); bool stand = c.parked && !c.alarm; Car(c.model, c.tone, s, m, new Vector4(night && !stand ? 5 : 0, c.alarm ? blink * 2.4f : (night ? .5f : .05f) + c.brake * 2.6f, c.wheel, (c.alarm || c.blink != 0) ? blink * 2.5f : 0)); }
-                foreach (var c in traffic.cars) if (c.way != Traffic.Way.Off) One(c); foreach (var c in traffic.loose) One(c);
+                float blink = Mathf.Repeat(traffic.clock * 1.5f, 1) < .5f ? 1 : 0; Matrix4x4 One(Traffic.Car c) { var s = F1Car.V(c.at); var m = Matrix4x4.TRS(s, Quaternion.Euler(0, c.heading * Mathf.Rad2Deg, 0) * Quaternion.Euler(-c.pitch * Mathf.Rad2Deg, 0, c.roll * Mathf.Rad2Deg), Vector3.one); bool stand = c.parked && !c.alarm; Car(c.model, c.tone, s, m, new Vector4(night && !stand ? 5 : 0, c.alarm ? blink * 2.4f : (night ? .5f : .05f) + c.brake * 2.6f, c.wheel, (c.alarm || c.blink != 0) ? blink * 2.5f : 0)); return m; }
+                foreach (var c in traffic.cars) if (c.way != Traffic.Way.Off) One(c); foreach (var c in traffic.loose) One(c); bar.n = 0; int flash = (int)(traffic.clock * 9) & 3; foreach (var c in traffic.chase) { var m = One(c); if ((F1Car.V(c.at) - p).sqrMagnitude < carFar * carFar && Seen(F1Car.V(c.at) + Vector3.up, 3)) bar.Add(m, white, new Vector4(0, 0, 0, flash == 0 ? 0 : flash == 2 ? 1 : 9)); } Flush(bar, p);
             }
-            void Car(int model, int tone, Vector3 s, in Matrix4x4 m, Vector4 state) { float d = (s - p).magnitude; if (d > carFar || !Seen(s + Vector3.up * .7f, d < 40 ? 6 : 2.6f)) return; Vector4 paint = Tones[tone % Tones.Length]; (d < fine ? cars : plain)[model].Add(m, paint, state); if (d < 70) dark[model].Add(m, paint, state); }
+            void Car(int model, int tone, Vector3 s, in Matrix4x4 m, Vector4 state) { float d = (s - p).magnitude; if (d > carFar || !Seen(s + Vector3.up * .7f, d < 40 ? 6 : 2.6f)) return; Vector4 paint = tone < 0 ? Patrol : (Vector4)Tones[tone % Tones.Length]; (d < fine ? cars : plain)[model].Add(m, paint, state); if (d < 70) dark[model].Add(m, paint, state); }
             if (people != null && walk != null)
             {
                 float most = 120 * grow * zoom; most *= most; foreach (var h in walk) h.n = 0; foreach (var h in run) h.n = 0; foreach (var h in wait) h.n = 0;

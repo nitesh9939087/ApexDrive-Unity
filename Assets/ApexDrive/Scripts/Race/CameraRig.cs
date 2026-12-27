@@ -15,7 +15,7 @@ namespace ApexDrive
         float camX, camV, yaw, slope, back, backV, seenY, hitTime = 9, hitPower, fov = 54, camS, clock, lean, kerb, showTurn, showHigh, showAway; Vector3 showLook; bool fresh = true;
 
         // height, distance, degrees down, field of view
-        static readonly Vector4[] Shots = { new Vector4(2.3f, 6.5f, 7.2f, 54), new Vector4(3.7f, 9.6f, 10.2f, 54) };
+        static readonly Vector4[] Shots = { new Vector4(2.3f, 6.5f, 7.2f, 54), new Vector4(3.7f, 9.6f, 10.2f, 54) }, Town = { new Vector4(2.0f, 6.0f, 4.6f, 56), new Vector4(3.1f, 9.0f, 8.2f, 56) };
 
         public void Fresh() { fresh = true; }
         public void Hit(float power) { if (power < 1.2f) return; hitTime = 0; hitPower = Mathf.Clamp01(power / 11); }
@@ -32,7 +32,7 @@ namespace ApexDrive
 
         void Behind(CarSim sim, Transform t, float v, float fast, float push, float dt, out float want)
         {
-            var shot = Shots[(int)view]; var c = sim.circuit; var vel = car.Velocity; float head = Mathf.Atan2(t.forward.x, t.forward.z) * Mathf.Rad2Deg, way = vel.sqrMagnitude > 16 && v > 0 ? Mathf.Atan2(vel.x, vel.z) * Mathf.Rad2Deg : head, goal = head + Mathf.Clamp(Mathf.DeltaAngle(head, way), -30, 30) * .4f; float swift = 5.5f + 3 * fast;
+            bool town = sim.city != null; var shot = (town ? Town : Shots)[(int)view]; if (town) fast = Mathf.Clamp01((v * 3.6f - 40) / 150); var c = sim.circuit; var vel = car.Velocity; float head = Mathf.Atan2(t.forward.x, t.forward.z) * Mathf.Rad2Deg, way = vel.sqrMagnitude > 16 && v > 0 ? Mathf.Atan2(vel.x, vel.z) * Mathf.Rad2Deg : head, goal = head + Mathf.Clamp(Mathf.DeltaAngle(head, way), -40, 40) * (sim.Arcade ? .55f : .4f); float swift = sim.Arcade ? 4.6f + 2.6f * fast : 5.5f + 3 * fast;
             // On the circuit the camera looks along the road, and the car moves in the picture: first it, then the eye.
             float beside = 0; if (sim.easy > .1f && sim.city == null) { var way_ = c.Heading(c.Wrap(sim.s + 7 + v * .12f)); float road = Mathf.Atan2(way_.X, way_.Z) * Mathf.Rad2Deg, off = Mathf.DeltaAngle(road, head); if (Mathf.Abs(off) < 55) { goal = road + off * .16f; swift = 9; if (fresh || Mathf.Abs(sim.x - camX) > 3) { camX = sim.x; camV = 0; } camV += (sim.x - camX) * 78 * dt; camV *= Mathf.Exp(-15 * dt); camX += camV * dt; beside = Mathf.Clamp(camX - sim.x, -2.2f, 2.2f); } else camX = sim.x; } else camX = sim.x;
             yaw = fresh ? goal : Mathf.LerpAngle(yaw, goal, 1 - Mathf.Exp(-swift * dt));
@@ -51,7 +51,7 @@ namespace ApexDrive
             {
             var n = new System.Numerics.Vector3(at.x, at.y, at.z); if (fresh) camS = sim.s; c.Locate(n, ref camS, out float x); float l = -c.WallLeft(camS) + .5f, r = c.WallRight(camS) - .5f, inside = Mathf.Clamp(x, l, r); if (inside != x) { var h = F1Car.V(c.Heading(camS)); at += new Vector3(h.z, 0, -h.x) * (inside - x); } float ground = c.Height(camS, Mathf.Clamp(inside, -9, 9)); at.y = Mathf.Max(at.y, ground + .8f);
             }
-            lean = Ease(lean, Mathf.Clamp(-sim.accelSide * .55f, -2.4f, 2.4f), 5, dt); cam.nearClipPlane = .3f; cam.transform.SetPositionAndRotation(at, Quaternion.Euler(shot.z - slope - fast * .7f + peeked.y, yaw + peeked.x + sim.steerAngle * Mathf.Rad2Deg * (sim.easy > .1f ? .10f : .22f), lean + push * .7f)); want = shot.w + fast * fast * 12;
+            lean = Ease(lean, Mathf.Clamp(-sim.accelSide * .55f, -2.4f, 2.4f), 5, dt); cam.nearClipPlane = .3f; cam.transform.SetPositionAndRotation(at, Quaternion.Euler(shot.z - slope - fast * .7f + peeked.y, yaw + peeked.x + sim.steerAngle * Mathf.Rad2Deg * (sim.easy > .1f ? .10f : .22f), lean + push * .7f)); want = shot.w + (town ? fast * (1.6f - .6f * fast) * 15 : fast * fast * 12);
         }
 
         // Degrees by which the road climbs.

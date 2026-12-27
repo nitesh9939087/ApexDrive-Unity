@@ -39,6 +39,7 @@ Downtown San Francisco, 1.7 by 1.7 km, with its real streets, 822 houses, traffi
 - **Runs:** drive into a yellow light. Green gates along the streets, against the clock; each run you make is longer and pays more.
 - **Jumps:** 26 yellow ramps. Metres and time in the air count.
 - **Smash:** cones, meters, letter boxes, tables, lamps and hydrants fly when you hit them. Several in a row count more.
+- **Police:** ram cars or smash too much, and up to three patrol cars come after you. Shake them off for a reward; stand still beside them and you pay. POLICE: OFF before the start keeps them away.
 - **Slides and near misses** give points, points give credits. RESET puts the car back into the nearest lane.
 
 The other cars follow the lanes of the map, stop at red lights, and slide away when they are hit. People walk on the pavements and step aside in time.

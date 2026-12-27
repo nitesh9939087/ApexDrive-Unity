@@ -14,7 +14,7 @@ namespace ApexDrive
         void Broken(int kind, N.Vector3 at, float speed)
         {
             var k = Debris.Kinds[kind]; var p = F1Car.V(at); smashRow = smashTime > 0 ? smashRow + 1 : 1; smashTime = 2.2f; smashSum += k.points * Mathf.Min(8, smashRow); drift += k.points * Mathf.Min(8, smashRow); hud.Say("SMASH " + smashSum, smashRow > 1 ? smashRow + " IN A ROW" : null, 1.2f, true, Ui.Accent);
-            float hard = Mathf.Clamp01(k.mass / 90 * (.3f + speed / 30)); sounds.Play("wall_0", .25f + .55f * hard, k.mass > 90 ? .8f : k.mass > 30 ? 1.1f : 1.5f); rig.Hit(1.2f + hard * 5); Buzz((int)(12 + hard * 40)); effects.Burst(p + Vector3.up * .6f, me.Velocity, kind == 5, k.mass > 20); if (kind == 5) effects.fountain = p;
+            traffic.Crime(.03f + Mathf.Min(.12f, k.mass * .0006f)); float hard = Mathf.Clamp01(k.mass / 90 * (.3f + speed / 30)); sounds.Play("wall_0", .25f + .55f * hard, k.mass > 90 ? .8f : k.mass > 30 ? 1.1f : 1.5f); rig.Hit(1.2f + hard * 5); Buzz((int)(12 + hard * 40)); effects.Burst(p + Vector3.up * .6f, me.Velocity, kind == 5, k.mass > 20); if (kind == 5) effects.fountain = p;
         }
 
         // Light columns: where a run begins, and the next gates of it.

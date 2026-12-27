@@ -14,7 +14,7 @@ namespace ApexDrive
 
         void Town(bool on)
         {
-            if (on && city == null) { city = new City(assets.city.bytes); var sizes = new N.Vector3[assets.traffic.Length]; for (int i = 0; i < sizes.Length; i++) { var b = assets.traffic[i].bounds; sizes[i] = new N.Vector3(Mathf.Min(.86f, b.extents.x - .1f), b.max.z - .1f, b.min.z + .1f); } traffic = new Traffic(city, sizes, 42) { onHit = Bang, onHorn = Horn }; cityView.assets = assets; cityView.debris = debris = new Debris(city) { onBreak = Broken }; rush = new Rush(city); cityView.Begin(city); cityView.traffic = traffic; cityView.people = people = new People(city, 44); Beacons(); }
+            if (on && city == null) { city = new City(assets.city.bytes); var sizes = new N.Vector3[assets.traffic.Length]; for (int i = 0; i < sizes.Length; i++) { var b = assets.traffic[i].bounds; sizes[i] = new N.Vector3(Mathf.Min(.86f, b.extents.x - .1f), b.max.z - .1f, b.min.z + .1f); } traffic = new Traffic(city, sizes, 42) { onHit = Bang, onHorn = Horn, onPolice = Cops, Patroller = 2 }; cityView.assets = assets; cityView.debris = debris = new Debris(city) { onBreak = Broken }; rush = new Rush(city); cityView.Begin(city); cityView.traffic = traffic; cityView.people = people = new People(city, 44); Beacons(); }
             roaming = on; if (cityView) cityView.gameObject.SetActive(on); view.Show(on ? city : null); light_.town = on;
         }
         void Bang(N.Vector3 at, float power) { var p = F1Car.V(at); float d = (p - me.transform.position).magnitude; if (d < 4) { if (power > me.hit) { me.hit = power; me.hitAt = p; me.hitSide = Vector3.Dot(p - me.transform.position, me.transform.right) > 0 ? 1 : -1; } } else if (d < 60) sounds.Play("wall_0", Mathf.Clamp01(power / 12) * (1 - d / 60), .8f); }
@@ -41,7 +41,7 @@ namespace ApexDrive
             Destroy(word.gameObject); Destroy(line.gameObject); rig.enabled = true; rig.Fresh(); AudioListener.volume = loud; cityView.All(me.transform.position);
         }
 
-        void Leave() { if (!roaming) return; Town(false); MakeMine(); Sky(save.weather); }
+        void Leave() { if (!roaming) return; traffic.Peace(); Town(false); MakeMine(); Sky(save.weather); }
 
         Traffic.You You() { var b = me.Body; var s = me.Sim.spec; var f = b.rotation * Vector3.forward; return new Traffic.You { at = V(b.position), velocity = V(me.Velocity), heading = Mathf.Atan2(f.x, f.z), spin = b.angularVelocity.y, mass = s.mass, inertia = s.inertiaYaw, half = me.street ? s.halfWidth : .95f, nose = s.noseZ, tail = s.tailZ }; }
 
@@ -56,7 +56,7 @@ namespace ApexDrive
         {
             var m = me.Sim; var at = me.transform.position; float step = (at - lastAt).magnitude; if (step < 20) metres += step; lastAt = at; top = Mathf.Max(top, me.KmH);
             // On its side, in the water, or pushing against something for long: back to the street.
-            bool over = me.transform.up.y < .35f, still = me.controls.throttle > .3f && me.KmH < 3; lost = over || still ? lost + dt : Mathf.Max(0, lost - dt * 2); if (over && lost > 1.6f || lost > 5 || at.y < -3) { if (at.y < -3) rush.Stop(); PutBack(); } Fun(dt);
+            bool over = me.transform.up.y < .35f, still = me.controls.throttle > .3f && me.KmH < 3; lost = over || still ? lost + dt : Mathf.Max(0, lost - dt * 2); if (over && lost > 1.6f || lost > 5 || at.y < -3) { if (at.y < -3) rush.Stop(); PutBack(); } Fun(dt); Cops(dt);
             // Points for a slide, as long as it lasts.
             float angle = Mathf.Abs(m.slide); if (m.forward > 8 && angle > .22f && me.hit < 2) { driftTime += dt; driftSum += dt * m.speed * Mathf.Min(angle, .8f) * 14; driftRest = .7f; if (driftTime > .6f) hud.Say("DRIFT " + Mathf.RoundToInt(driftSum), null, .4f, true, Ui.Accent); }
             else if (driftRest > 0) { driftRest -= dt; if (me.hit > 2) { driftRest = driftSum = driftTime = 0; } else if (driftRest <= 0) { if (driftTime > .6f) { int won = Mathf.RoundToInt(driftSum); drift += won; int coins = won / 10; save.credits += coins; if (coins > 0) hud.Say("DRIFT " + won, "+" + coins + " credits", 1.4f, false, Ui.Accent); } driftSum = driftTime = 0; } }

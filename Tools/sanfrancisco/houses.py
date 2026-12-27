@@ -80,10 +80,16 @@ def fit(P,U,I):
     import scipy.sparse as sp; from scipy.sparse.csgraph import connected_components as cc
     if np.abs(U).max()<63.9: return U
     m=sp.coo_matrix((np.ones(len(I)*2),(np.r_[I[:,0],I[:,1]],np.r_[I[:,1],I[:,2]])),shape=(len(P),)*2); _,l=cc(m,directed=False); big=np.zeros(l.max()+1); np.maximum.at(big,l,np.abs(U).max(1)); return U*np.minimum(1,63.9/np.maximum(big,1e-6))[l][:,None]
+def number(P,I,g):
+    """Windows get a number, .55 to 1, the same in both versions of a house: the light behind them goes on and off by it."""
+    if not (g>.5).any(): return g
+    import scipy.sparse as sp; from scipy.sparse.csgraph import connected_components as cc
+    # Points at the same place belong together, also where the picture has a seam.
+    _,w=np.unique(P.round(2),axis=0,return_inverse=True); w=w.ravel(); m=sp.coo_matrix((np.ones(len(I)*2),(np.r_[w[I[:,0]],w[I[:,1]]],np.r_[w[I[:,1]],w[I[:,2]]])),shape=(len(P),)*2); _,l=cc(m,directed=False); l=l[w]; n=np.bincount(l,minlength=l.max()+1); c=np.stack([np.bincount(l,P[:,k],minlength=len(n))/np.maximum(n,1) for k in range(3)],1); q=np.round(c/1.2); h=np.sin(q@[12.9898,78.233,37.719])*43758.5453; h-=np.floor(h); return np.where(g>.5,.55+.45*h[l],0)
 def one(j):
     (f,k),ms=KEYS[j]; a=corners(k); b=flat(*a); P=a[0]; lo=P.min(0); size=float((P.max(0)-lo).max()); q=[]
     for p,n,u,at,i in (a,b):
-        u=fit(p,u,i)
+        u=fit(p,u,i); at=at.copy(); at[:,4]=number(p,i,at[:,4])
         v=np.clip((p-lo)/size,0,1); q.append(([('Position','u2',np.c_[v,np.ones(len(v))]),('Normal','s1',np.c_[n/np.maximum(1e-9,np.linalg.norm(n,axis=1,keepdims=True)),at[:,4]]),('Color','u1',np.c_[at[:,1:4]**(1/2.2),at[:,0]/255]),('TexCoord0','u2',u/128+.5)],i.astype(np.int64),float(np.abs(u).max())))
     return j,q,lo,size,ms,os.path.basename(f)[:-4]
 KEYS=sorted(T.items(),key=lambda x:x[0][0])

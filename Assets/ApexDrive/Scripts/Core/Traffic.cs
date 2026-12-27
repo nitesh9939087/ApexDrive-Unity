@@ -8,13 +8,13 @@ namespace ApexDrive
     /// The other cars of the free city: a small number of them, always near the player. They follow the lanes of the map, keep their distance, stop at red
     /// lights and stop signs, turn at crossings, and slide away when they are hit. The cars that stand at the kerb belong here, too.
     /// </summary>
-    public sealed class Traffic
+    public sealed partial class Traffic
     {
-        public enum Way { Off, Lane, Cross, Loose }
+        public enum Way { Off, Lane, Cross, Loose, Chase }
         public sealed class Car
         {
             public Way way; public int model, tone, own; public Vector3 at; public float heading, pitch, roll, speed, wheel, brake, blink, half, nose, tail; public bool parked, alarm; public float along = -99;
-            internal int path, next = -1, turn; internal float t, len, wait, stuck, angry, vx, vz, spin, rest; internal bool stopped; internal Vector2 rear; internal bool fresh;   // its lane, metres along it, the lane after it
+            internal int path, next = -1, turn; internal float t, len, wait, stuck, angry, vx, vz, spin, rest; internal bool stopped; internal Vector2 rear, goal; internal bool fresh, sees; internal float look, steering;   // its lane, metres along it, the lane after it
         }
         public readonly Car[] cars; public readonly List<Car> loose = new List<Car>(); public float clock; readonly City city; readonly Random dice; public readonly bool[] gone; readonly City.Thing[] parked; readonly Dictionary<int, List<int>> stand = new Dictionary<int, List<int>>(); readonly List<int> near = new List<int>(); float look; public int wanted;
         /// <summary>Half lengths and widths of the models.</summary>
@@ -36,7 +36,7 @@ namespace ApexDrive
         public int Light(int junction, int phase) { float t = (clock + junction * 7.7f) % 26; if (phase == 1) t = (t + 13) % 26; return t < 9.8f ? 2 : t < 12f ? 1 : 0; }
 
         // --- Setting out ----------------------------------------------------------------------------------------------------
-        public void Clear() { foreach (var c in cars) c.way = Way.Off; loose.Clear(); Array.Clear(gone, 0, gone.Length); near.Clear(); look = 0; }
+        public void Clear() { foreach (var c in cars) c.way = Way.Off; loose.Clear(); Peace(); Array.Clear(gone, 0, gone.Length); near.Clear(); look = 0; }
         /// <summary>Makes room where the player is put down.</summary>
         public void Free(Vector3 at, float far) { foreach (var c in cars) if (c.way != Way.Off && (c.at - at).LengthSquared() < far * far) c.way = Way.Off; loose.RemoveAll(c => (c.at - at).LengthSquared() < far * far); foreach (int k in Around(at, 1)) if ((parked[k].at - at).LengthSquared() < 25) gone[k] = true; }
 
@@ -47,13 +47,13 @@ namespace ApexDrive
                 float a = Rnd * 6.2832f, r = from + (to - from) * Rnd; int k = city.Nearest(eye.X + MathF.Sin(a) * r, eye.Z + MathF.Cos(a) * r, Rnd * 6.2832f, 3); if (k < 0) continue; ref var s = ref city.Spots[k]; ref var path = ref city.Paths[s.path]; if (path.inside >= 0 || path.next.Length == 0 || path.length < 14) continue;
                 var p = s.at; var off = new Vector3(p.X - eye.X, 0, p.Y - eye.Z); float gap = off.Length(); if (gap < from * .8f || gap < 130 && Vector3.Dot(off, ahead) > gap * .35f) continue;
                 bool free = true; foreach (var o in cars) if (o != c && o.way != Way.Off && (o.at.X - p.X) * (o.at.X - p.X) + (o.at.Z - p.Y) * (o.at.Z - p.Y) < 196) { free = false; break; } if (!free) continue;
-                c.model = dice.Next(sizes.Length); c.tone = dice.Next(Tones); Shape(c); c.speed = 8 + Rnd * 4; c.stuck = c.wait = c.angry = 0; c.parked = c.alarm = false; c.fresh = true; Take(c, s.path, Math.Min(s.t, path.length - 7)); Move(c, 0); return true;
+                c.model = dice.Next(sizes.Length); c.tone = dice.Next(Tones); Shape(c); c.speed = 8 + Rnd * 4; c.stuck = c.wait = c.angry = 0; c.parked = c.alarm = false; c.fresh = true; Enter(c, s.path, Math.Min(s.t, path.length - 7)); Move(c, 0); return true;
             }
             c.way = Way.Off; return false;
         }
         void Shape(Car c) { var s = sizes[c.model]; c.half = s.X; c.nose = s.Y; c.tail = s.Z; }
         // Drives on along this lane and chooses the one after it: mostly straight on.
-        void Take(Car c, int path, float t)
+        void Enter(Car c, int path, float t)
         {
             ref var p = ref city.Paths[path]; c.path = path; c.t = t; c.len = p.length; c.way = p.inside >= 0 ? Way.Cross : Way.Lane; c.turn = p.turn; c.stopped = false; c.wait = 0; c.next = -1; if (p.next.Length == 0) return; float best = -1; foreach (int k in p.next) { float w = (city.Paths[k].turn == 1 ? 1f : .42f) * (.15f + Rnd); if (w > best) { best = w; c.next = k; } }
             int n = p.inside >= 0 ? path : c.next, turn = city.Paths[n].turn; c.blink = turn == 3 ? 1 : turn == 2 ? -1 : 0;
@@ -78,7 +78,7 @@ namespace ApexDrive
         {
             clock += dt; look -= dt; if (look < 0) { look = .22f; near.Clear(); near.AddRange(Around(you.at, 1)); Settle(you.at, eye, ahead); }
             for (int k = 0; k < cars.Length; k++) { var c = cars[k]; if (c.way == Way.Lane || c.way == Way.Cross) Think(c, you, dt); else if (c.way == Way.Loose) Slip(c, dt); }
-            for (int k = loose.Count - 1; k >= 0; k--) Slip(loose[k], dt); you.change = you.push = Vector3.Zero; you.spinChange = 0; Meet(ref you, dt);
+            for (int k = loose.Count - 1; k >= 0; k--) Slip(loose[k], dt); you.change = you.push = Vector3.Zero; you.spinChange = 0; Patrol(ref you, eye, ahead, dt); Meet(ref you, dt);
         }
         List<int> Around(Vector3 p, int r)
         {
@@ -147,7 +147,7 @@ namespace ApexDrive
         const float Base = 2.7f;
         void Move(Car c, float dt)
         {
-            float go = c.speed * dt; c.t += go; int guard = 0; while (c.t >= c.len && guard++ < 4) { if (c.next < 0) { c.way = Way.Off; return; } Take(c, c.next, c.t - c.len); }
+            float go = c.speed * dt; c.t += go; int guard = 0; while (c.t >= c.len && guard++ < 4) { if (c.next < 0) { c.way = Way.Off; return; } Enter(c, c.next, c.t - c.len); }
             // The front follows the lane, the rear is drawn after it: no jerk where two pieces of a lane meet.
             city.At(c.path, c.t, out var p, out var w); if (c.fresh || (c.rear - p).LengthSquared() > 25) { c.fresh = false; c.rear = p - w * Base; } var d = p - c.rear; float l = d.Length(); d = l > .01f ? d / l : w; c.rear = p - d * Base; var m = p - d * (Base * .5f); Lay(c, m.X, m.Y, MathF.Atan2(d.X, d.Y)); c.wheel = (c.wheel + go / .29f) % 6.28318f;
         }
@@ -165,15 +165,19 @@ namespace ApexDrive
             float x = c.at.X + c.vx * dt, z = c.at.Z + c.vz * dt, h = c.heading + c.spin * dt; Lay(c, x, z, h);
             Span<Vector3> at = stackalloc Vector3[8], way = stackalloc Vector3[8]; Span<float> deep = stackalloc float[8]; int n = city.Touch(c.at, new Vector3(k, 0, -s), new Vector3(s, 0, k), c.half, c.nose, c.tail, at, way, deep);
             for (int q = 0; q < n; q++) { float into = -(c.vx * way[q].X + c.vz * way[q].Z); if (into > 0) { c.vx += way[q].X * into * 1.25f; c.vz += way[q].Z * into * 1.25f; c.spin *= .6f; } x += way[q].X * Math.Min(.3f, deep[q]) * .5f; z += way[q].Z * Math.Min(.3f, deep[q]) * .5f; } if (n > 0) Lay(c, x, z, h);
-            // It may take others with it.
-            if (v > 2) foreach (var o in cars) if (o != c && o.way != Way.Off && o.way != Way.Loose && (o.at - c.at).LengthSquared() < 9) { Vector3 d = o.at - c.at; d.Y = 0; d = Vector3.Normalize(d); float into = c.vx * d.X + c.vz * d.Z; if (into < 1.5f) continue; Let(o); o.vx += d.X * into * .6f; o.vz += d.Z * into * .6f; o.spin += (Rnd - .5f) * 2; c.vx -= d.X * into * .6f; c.vz -= d.Z * into * .6f; onHit?.Invoke((o.at + c.at) * .5f, into * .6f); }
+            Take(c);
+        }
+        // It may take others with it.
+        void Take(Car c)
+        {
+            if (c.vx * c.vx + c.vz * c.vz < 4) return; foreach (var o in cars) if (o != c && o.way != Way.Off && o.way != Way.Loose && (o.at - c.at).LengthSquared() < 9) { Vector3 d = o.at - c.at; d.Y = 0; d = Vector3.Normalize(d); float into = c.vx * d.X + c.vz * d.Z; if (into < 1.5f) continue; Let(o); o.vx += d.X * into * .6f; o.vz += d.Z * into * .6f; o.spin += (Rnd - .5f) * 2; c.vx -= d.X * into * .6f; c.vz -= d.Z * into * .6f; onHit?.Invoke((o.at + c.at) * .5f, into * .6f); }
         }
         void Let(Car c) { if (c.way == Way.Loose) return; float v = c.parked ? 0 : c.speed; c.way = Way.Loose; c.alarm = true; c.vx = MathF.Sin(c.heading) * v; c.vz = MathF.Cos(c.heading) * v; c.spin = 0; c.rest = 0; c.brake = 1; c.blink = 0; }
 
         // --- The player's car against all others -----------------------------------------------------------------------------------
         void Meet(ref You you, float dt)
         {
-            foreach (var c in cars) if (c.way != Way.Off) Hit(ref you, c, dt); for (int k = loose.Count - 1; k >= 0; k--) Hit(ref you, loose[k], dt);
+            foreach (var c in cars) if (c.way != Way.Off) Hit(ref you, c, dt); foreach (var c in chase) Hit(ref you, c, dt); for (int k = loose.Count - 1; k >= 0; k--) Hit(ref you, loose[k], dt);
             foreach (int k in near)
             {
                 if (gone[k]) continue; ref var p = ref parked[k]; float dx = p.at.X - you.at.X, dz = p.at.Z - you.at.Z; if (dx * dx + dz * dz > 27) continue; probe.model = ModelOf(p.own, sizes.Length); probe.tone = ToneOf(p.own); probe.at = p.at; probe.heading = p.turn; Shape(probe); probe.way = Way.Lane; probe.parked = true; probe.speed = 0; if (!Overlap(you, probe, out _, out _, out _)) continue;
@@ -196,13 +200,13 @@ namespace ApexDrive
         void Hit(ref You you, Car c, float dt)
         {
             float dx = c.at.X - you.at.X, dz = c.at.Z - you.at.Z; if (dx * dx + dz * dz > 36 || Math.Abs(c.at.Y - you.at.Y) > 2.2f || !Overlap(you, c, out var n, out float deep, out var p)) return;
-            const float M = 1180, I = 1750; if (c.way != Way.Loose) { c.vx = MathF.Sin(c.heading) * (c.parked ? 0 : c.speed); c.vz = MathF.Cos(c.heading) * (c.parked ? 0 : c.speed); c.spin = 0; } var a = p - new Vector2(you.at.X, you.at.Z); var b = p - new Vector2(c.at.X, c.at.Z);
+            const float M = 1180, I = 1750; bool free = c.way == Way.Loose || c.way == Way.Chase; if (!free) { c.vx = MathF.Sin(c.heading) * (c.parked ? 0 : c.speed); c.vz = MathF.Cos(c.heading) * (c.parked ? 0 : c.speed); c.spin = 0; } var a = p - new Vector2(you.at.X, you.at.Z); var b = p - new Vector2(c.at.X, c.at.Z);
             // Turning to the right is positive, seen from above.
             Vector2 At(Vector2 v, float w, Vector2 r) => v + new Vector2(r.Y, -r.X) * w; var va = At(new Vector2(you.velocity.X + you.change.X, you.velocity.Z + you.change.Z), you.spin + you.spinChange, a); var vb = At(new Vector2(c.vx, c.vz), c.spin, b); float into = Vector2.Dot(va - vb, n);
             float ca = a.Y * n.X - a.X * n.Y, cb = b.Y * n.X - b.X * n.Y, share = 1 / (1 / you.mass + 1 / M + ca * ca / you.inertia + cb * cb / I); c.at.X += n.X * deep * .5f; c.at.Z += n.Y * deep * .5f; you.push -= new Vector3(n.X, 0, n.Y) * Math.Min(deep * .35f, .08f); if (into <= .02f) return;
             float push = into * share * 1.18f; var slip = va - vb - n * into; float sl = slip.Length(); var f = sl > .1f ? slip / sl * Math.Min(push * .22f, sl * share * .3f) : Vector2.Zero; var j = n * push + f; you.change -= new Vector3(j.X, 0, j.Y) / you.mass; you.spinChange -= Math.Clamp((a.Y * j.X - a.X * j.Y) / you.inertia, -1.6f, 1.6f) * .7f;
-            if (into > 1.2f || c.way == Way.Loose) { if (c.way != Way.Loose) { bool was = c.parked; Let(c); if (was) c.speed = 0; } c.vx += j.X / M; c.vz += j.Y / M; c.spin += Math.Clamp((b.Y * j.X - b.X * j.Y) / I, -4, 4); c.rest = 0; } else if (!c.parked) c.speed = Math.Max(0, c.speed + (n.X * MathF.Sin(c.heading) + n.Y * MathF.Cos(c.heading)) * push / M);
-            if (into > .8f) onHit?.Invoke(new Vector3(p.X, you.at.Y + .5f, p.Y), into);
+            if (into > 1.2f || free) { if (!free) { bool was = c.parked; Let(c); if (was) c.speed = 0; } c.vx += j.X / M; c.vz += j.Y / M; c.spin += Math.Clamp((b.Y * j.X - b.X * j.Y) / I, -4, 4); c.rest = 0; } else if (!c.parked) c.speed = Math.Max(0, c.speed + (n.X * MathF.Sin(c.heading) + n.Y * MathF.Cos(c.heading)) * push / M);
+            if (into > .8f) onHit?.Invoke(new Vector3(p.X, you.at.Y + .5f, p.Y), into); if (into > 3.5f && you.velocity.Length() > 6) Crime(c.way == Way.Chase ? .10f : c.parked ? .12f : .30f);
         }
     }
 }
