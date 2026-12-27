@@ -99,7 +99,7 @@ public sealed class Lobby
             case FromPhone.Start: p.room?.Start(p); break;
             case FromPhone.Back: { byte which = r.GetByte(); p.room?.Back(p, which); break; }
             case FromPhone.Say: { byte phrase = r.GetByte(); p.room?.Say(p, phrase); break; }
-            case FromPhone.Board: { int sky = Math.Min(r.GetByte(), (byte)(Wire.Skies - 1)); var rows = store.Board(sky, p.account); w.Reset(); w.Put((byte)FromServer.Board); w.Put((byte)sky); w.Put((byte)rows.Count); foreach (var o in rows) o.Write(w); p.Send(w); break; }
+            case FromPhone.Board: { int sky = Math.Min(r.GetByte(), (byte)Wire.ByPoints); var rows = store.Board(sky, p.account); w.Reset(); w.Put((byte)FromServer.Board); w.Put((byte)sky); w.Put((byte)rows.Count); foreach (var o in rows) o.Write(w); p.Send(w); break; }
         }
     }
     void No(Player p, Refusal why) { w.Reset(); w.Put((byte)FromServer.Refused); w.Put((byte)why); p.Send(w); }

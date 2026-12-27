@@ -84,7 +84,7 @@ public class SafetyTests(ITestOutputHelper say)
         var folder = Path.Combine(Path.GetTempPath(), "apex-" + Guid.NewGuid()); var t = Guid.NewGuid().ToByteArray();
         try
         {
-            int rating; using (var w = new World(folder)) { var a = w.Phone("ANNA", 1.1f, null, t); a.net.Quick(); w.Until(() => a.net.resultFinal, 60, "a quick race"); var mine = a.net.result.Single(r => !r.bot); say.WriteLine($"place {a.net.result.IndexOf(mine) + 1} change {mine.change} best {mine.best}"); Assert.NotEqual(0, mine.change); rating = a.net.rating; Assert.Equal(1000 + mine.change, rating); Assert.Equal(1, a.net.races); System.Collections.Generic.List<BoardRow> rows = null; a.net.BoardCame += (_, r) => rows = r; a.net.AskBoard(a.net.race.rules.sky); w.Until(() => rows != null, 3, "board"); Assert.Equal(mine.best, Assert.Single(rows).ms); Assert.True(rows[0].mine); }
+            int rating; using (var w = new World(folder)) { var a = w.Phone("ANNA", 1.1f, null, t); a.net.Quick(); w.Until(() => a.net.resultFinal, 60, "a quick race"); var mine = a.net.result.Single(r => !r.bot); say.WriteLine($"place {a.net.result.IndexOf(mine) + 1} change {mine.change} best {mine.best}"); Assert.NotEqual(0, mine.change); rating = a.net.rating; Assert.Equal(1000 + mine.change, rating); Assert.Equal(1, a.net.races); System.Collections.Generic.List<BoardRow> rows = null; a.net.BoardCame += (_, r) => rows = r; a.net.AskBoard(a.net.race.rules.sky); w.Until(() => rows != null, 3, "board"); Assert.Equal(mine.best, Assert.Single(rows).ms); Assert.True(rows[0].mine); rows = null; a.net.AskBoard(Wire.ByPoints); w.Until(() => rows != null, 3, "the board of points"); Assert.Equal(rating, Assert.Single(rows).rating); }
             using (var w = new World(folder)) { var a = w.Phone("ANNA", 1, null, t); Assert.Equal(rating, a.net.rating); Assert.Equal(1, a.net.races); } Assert.DoesNotContain(Convert.ToHexString(t), File.ReadAllText(Path.Combine(folder, "drivers.json")), StringComparison.OrdinalIgnoreCase);
         }
         finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
@@ -103,5 +103,13 @@ public class StoreTests
     {
         var folder = Path.Combine(Path.GetTempPath(), "apex-" + Guid.NewGuid().ToString("N")); var s = new Store(folder); s.Get("AA", "VISITOR"); var d = s.Get("BB", "DRIVER"); d.Races = 1; s.Lap(d, 2, 81000); s.Changed(); s.Keep(true);
         var again = new Store(folder); Assert.Equal(1, again.Count); Assert.Equal(81000, again.Get("BB", "DRIVER").Best[2]); Directory.Delete(folder, true);
+    }
+
+    [Fact]
+    public void The_board_of_points_follows_the_races()
+    {
+        var s = new Store(null); for (int i = 0; i < 14; i++) { var a = s.Get("K" + i, "D" + i); a.Races = i == 13 ? 0 : 1; a.Rating = 1000 + i; } var last = s.Get("K0", "D0"); s.Changed();
+        var rows = s.Board(Wire.ByPoints, last); Assert.Equal(11, rows.Count); Assert.Equal("D12", rows[0].name); Assert.True(rows[10].mine); Assert.Equal(13, rows[10].place);
+        last.Rating = 2000; last.Wins = 1; s.Changed(); rows = s.Board(Wire.ByPoints, last); Assert.Equal(10, rows.Count); Assert.True(rows[0].mine); Assert.Equal(1, rows[0].ms); Assert.Equal(2000, rows[0].rating);
     }
 }

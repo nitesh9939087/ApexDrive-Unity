@@ -40,6 +40,7 @@ namespace ApexDrive.Build
                 case "room": { var p = Until(() => n.room != null && n.room.phase == Phase.Waiting, 120, "the room after the race"); while (p.MoveNext()) yield return null; } break;
                 // The phone does something else for some seconds: nothing is sent, nothing is heard.
                 case "away": { o.enabled = false; o.SendMessage("OnApplicationPause", true); var was = g.me.Sim.s; { var p = Wait(N(2, 5)); while (p.MoveNext()) yield return null; } var back = typeof(Online).GetField("left", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance); back.SetValue(o, DateTime.UtcNow.AddSeconds(-N(2, 5))); o.enabled = true; o.SendMessage("OnApplicationPause", false); Note("Away at " + was.ToString("0") + ", back at " + g.me.Sim.s.ToString("0")); break; }
+                case "board": g.menus.ShowBoard(N(2, Wire.ByPoints)); break;
                 case "leave": o.Leave(); g.ToMenu(); break;
                 case "how": break;
                 default: Note("Online what? " + w[1]); break;

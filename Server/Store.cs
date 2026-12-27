@@ -19,7 +19,7 @@ public sealed class Account
 /// <summary>Drivers, points and best laps in one file. It is written beside the old one and then takes its place, so that a crash never leaves half a file.</summary>
 public sealed class Store
 {
-    readonly string file; long next; readonly Dictionary<string, Account> all = new(); bool dirty; Task writing = Task.CompletedTask; readonly List<Account>[] boards = new List<Account>[Wire.Skies];
+    readonly string file; long next; readonly Dictionary<string, Account> all = new(); bool dirty; Task writing = Task.CompletedTask; readonly List<Account>[] boards = new List<Account>[Wire.Skies + 1];
     public int Count => all.Count;
 
     public Store(string folder)
@@ -31,14 +31,14 @@ public sealed class Store
 
     public static string KeyOf(ReadOnlySpan<byte> token) => Convert.ToHexString(SHA256.HashData(token)).Substring(0, 24);
     public Account Get(string key, string name) { if (!all.TryGetValue(key, out var a)) all[key] = a = new Account { Key = key }; a.Name = name; a.Seen = DateTime.UtcNow; dirty = true; return a; }
-    public void Changed() => dirty = true;
+    public void Changed() { dirty = true; boards[Wire.ByPoints] = null; }
 
     public void Lap(Account a, int sky, int ms) { if (a.Best[sky] > 0 && a.Best[sky] <= ms) return; a.Best[sky] = ms; dirty = true; boards[sky] = null; }
-    List<Account> Sorted(int sky) => boards[sky] ??= all.Values.Where(a => a.Best[sky] > 0).OrderBy(a => a.Best[sky]).ToList();
-    /// <summary>The ten quickest under this sky, and the one who asks.</summary>
+    List<Account> Sorted(int sky) => boards[sky] ??= sky == Wire.ByPoints ? all.Values.Where(a => a.Races > 0).OrderByDescending(a => a.Rating).ThenByDescending(a => a.Wins).ToList() : all.Values.Where(a => a.Best[sky] > 0).OrderBy(a => a.Best[sky]).ToList();
+    /// <summary>The ten quickest under this sky, or the ten with the most points, and the one who asks.</summary>
     public List<BoardRow> Board(int sky, Account me)
     {
-        var s = Sorted(sky); var rows = new List<BoardRow>(); BoardRow Row(int i) => new BoardRow { name = s[i].Name, ms = s[i].Best[sky], rating = (ushort)s[i].Rating, mine = s[i] == me, place = (ushort)Math.Min(65535, i + 1) };
+        var s = Sorted(sky); var rows = new List<BoardRow>(); BoardRow Row(int i) => new BoardRow { name = s[i].Name, ms = sky == Wire.ByPoints ? s[i].Wins : s[i].Best[sky], rating = (ushort)s[i].Rating, mine = s[i] == me, place = (ushort)Math.Min(65535, i + 1) };
         for (int i = 0; i < s.Count && i < 10; i++) rows.Add(Row(i)); int at = s.IndexOf(me); if (at >= 10) rows.Add(Row(at)); return rows;
     }
 

@@ -35,6 +35,9 @@ shot
 menu Board
 wait 1
 shot
+online board
+wait 1
+shot
 online leave
 car 0
 online quick

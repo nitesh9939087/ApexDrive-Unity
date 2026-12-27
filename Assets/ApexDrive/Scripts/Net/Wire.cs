@@ -10,7 +10,7 @@ namespace ApexDrive.Net
         /// <summary>Goes up when an old game and a new server no longer understand each other.</summary>
         public const ushort Version = 1;
         public const string Hello = "apex-drive";
-        public const int Port = 7777, MostCars = 12, MostPlayers = 12, NameMost = 12, Skies = 5;
+        public const int Port = 7777, MostCars = 12, MostPlayers = 12, NameMost = 12, Skies = 5, ByPoints = Skies;   // ByPoints: the board of all drivers by points, behind those of the skies
         /// <summary>So often a second a phone sends its car, and the server sends all cars.</summary>
         public const int Beat = 20;
         public static readonly int[] Laps = { 1, 2, 3, 5, 8 };
@@ -128,6 +128,7 @@ namespace ApexDrive.Net
         public static ResultRow Read(NetDataReader r) => new ResultRow { car = r.GetByte(), time = r.GetInt(), best = r.GetInt(), change = r.GetShort(), rating = r.GetUShort(), bot = r.GetBool() };
     }
 
+    /// <summary>One line of a board. By laps, ms is the lap; by points, the number of won races.</summary>
     public sealed class BoardRow
     {
         public string name; public int ms; public ushort rating; public bool mine; public ushort place;
