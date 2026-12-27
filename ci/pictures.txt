@@ -1,16 +1,15 @@
 # What GitHub looks at, see Editor/CI.cs
 sky 0
-pick 1
-menu Cars
-pick 7
+pick 5
 menu Cars
 around 325 9 6.4 40
-around 200 9 5 40
+pick 4
+menu Cars
+around 325 9 6.4 40
 car 4
-sky 2
+sky 4
 race .95 1 12 1
-film 5
-wait 8
+film 6
+wait 9
 shot
-around 200 9 6.5 44
 around 330 12 9 50

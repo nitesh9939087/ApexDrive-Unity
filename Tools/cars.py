@@ -71,6 +71,11 @@ def abyss(q):
     return by([('CarPaintSecondary', 'second'), ('Carbon', 'carbon'), ('Glass', 'glass'), ('RedTint', 'rear'), ('TailLight', 'rear'), ('Headlight', 'front'), ('ReverseLight', 'white'), ('Chrome', 'chrome'), ('Mirror', 'chrome'), ('AluminumInterior', None), ('Interior', None), ('SteeringWheel', None), ('Sticker', None), ('Aluminum', 'steel'), ('EngineMetal', 'engine'), ('DarkMetal', 'steel'), ('LightMetal', 'alu'), ('EngineCover', 'black'), ('Radiator', 'matt'), ('Suspension', None), ('RimAccent', 'second'), ('RimMain', 'silver'), ('RimSecondary', 'gloss'), ('TireTread', 'tyre'), ('Black', 'black')])(q)
 def concept(q):
     if any(s in q['name'].rsplit('/', 1)[-1] for s in ('Wiper', 'Interior', 'Steering', 'License')) or 'License' in q['mat']: return None
+    # Its rear lamps hide in a slot below the window. One follows this car for a whole race, so a light strip runs across the tail.
+    if q['name'].endswith('BodyRearPanelsColor1'):
+        back = lambda c: (c[:, :, 2].max(1) < -1.70) & (np.abs(c[:, :, 0]).min(1) < .87)
+        for axis, at in ((1, .690), (1, .716), (1, .756), (1, .782), (0, -.84), (0, .84), (0, -.80), (0, .80)): cut(q, axis, at, back)
+        c = q['v'][q['t']]; m = c.mean(1); inside = lambda x, y0, y1: back(c) & (np.abs(m[:, 0]) < x) & (m[:, 1] > y0) & (m[:, 1] < y1); return np.where(inside(.80, .716, .756), 'rear', np.where(inside(.84, .690, .782), 'gloss', 'paint'))
     return by([('Paint 1', 'paint'), ('Paint 2', 'second'), ('Glass', 'glass'), ('Rim1', 'rim'), ('Rim2', 'silver'), ('Tire', 'tyre'), ('Headlight', 'front'), ('Brakelight', 'rear'), ('Signal', 'turn'), ('Mirror', 'chrome'), ('Mechanical', 'black'), ('Hardware', 'alu'), ('Disc', 'disc'), ('Brake', 'brake')])(q)
 def cheetah(q):
     if q['mat'] == 'Cheetah_Glass' and '/nose' in q['name']: return 'front'
@@ -103,7 +108,7 @@ one = lambda *names: (lambda q: any(n in q['name'] for n in names))
 CARS = {
     'goblin': dict(body=['goblin_chassis', 'goblin_windows'], look=goblin, edges=38, up=.35, scale=.95, wheels=[('goblin_wheel', (.86, .35, 1.30), -1), ('goblin_rear_wheel', (.95, .35, -1.44), -1)]),
     'abyss': dict(body=['tokii_abyss_chassis', 'tokii_abyss_windows'], look=abyss, edges=36, up=.35, scale=.90, wheels=[('tokii_abyss_front_wheel', (.93, .35, 1.43), -1), ('tokii_abyss_rear_wheel', (.98, .35, -1.53), -1)]),
-    'concept': dict(body=['CarConcept'], look=concept, edges=40, scale=.97, wheel=one('/WheelRearR'), other=one('/WheelRearL', '/WheelFront'), brake=one('BrakePad'), front=(.982, None, 1.4835)),
+    'concept': dict(body=['CarConcept'], look=concept, edges=40, safe=('rear', 'gloss'), scale=.97, wheel=one('/WheelRearR'), other=one('/WheelRearL', '/WheelFront'), brake=one('BrakePad'), front=(.982, None, 1.4835)),
     'cheetah': dict(body=['gn_cheetah'], look=cheetah, edges=34, round=[(.837, .3105, 1.1865, .3105), (.88, .3105, -1.2405, .3105)]),
     'coupe': dict(body=['gn_gt-coupe'], look=coupe, edges=40, wheel=one('/wheel.front.R', '/wheel.rear.R'), other=one('/wheel.')),
     'vanguard': dict(body=['gn_vanguard'], look=vanguard, edges=38, round=[(.8485, .3485, 1.43, .3485), (.8485, .3485, -1.469, .3485)]),
@@ -159,8 +164,8 @@ def seen(P, T, look, rays=150, S=1100):
         for s in spots: R = s @ M; x = np.clip(((R[:, 0] - lo[0]) * k).astype(int), 0, S - 1); y = np.clip(((R[:, 1] - lo[1]) * k).astype(int), 0, S - 1); hit |= z[y, x] < R[:, 2] + .004
         side = fn @ d; a += hit & (side < 0); b += hit & (side > 0)          # Unity's corners run clockwise: the normal of the cross product points inwards here
     return a, b
-def under(P, T, K, deep=.012, step=.005, sink=.016):
-    """What lies right below another look, such as carbon below a painted panel: with fewer triangles it would come through. Gives the triangles that are hidden as a whole, and the places of all corners, where hidden ones of the rest are pushed further in."""
+def under(P, T, K, safe=(), deep=.012, step=.005, sink=.016):
+    """What lies right below another look, such as carbon below a painted panel: with fewer triangles it would come through. Gives the triangles that are hidden as a whole, and the places of all corners, where hidden ones of the rest are pushed further in. safe: looks that are never below another one."""
     c = P[T]; fn, _ = faces(P, T); q, who = sampled(P, T, step, seed=2); paint = np.isin(K, [ID['paint'], ID['second']]); looks = [(k, np.where(K[who] == k)[0]) for k in np.unique(K)]; trees = {k: cKDTree(q[i]) for k, i in looks}
     def hidden(p, which, up=1):
         hit = np.zeros(len(p), bool); n = fn[which] * up
@@ -169,7 +174,7 @@ def under(P, T, K, deep=.012, step=.005, sink=.016):
             if not len(mine): continue
             m = n[mine]; d, i = trees[k].query(p[mine] + m * deep * .5, k=24, distance_upper_bound=deep * .5 + step * 2, workers=-1); ok = np.isfinite(d); i = of[np.minimum(i, len(of) - 1)]; g = q[i] - p[mine][:, None]; h = (g * m[:, None]).sum(-1); side = np.linalg.norm(g - h[..., None] * m[:, None], axis=-1); same = (fn[who[i]] * m[:, None]).sum(-1) > .75
             hit[mine] = (ok & same & (side < step * 2.2) & ((h > .0004) | (h > -.0004) & paint[who[i]] & ~paint[which[mine]][:, None])).any(1)
-        return hit
+        return hit & ~np.isin(K[which], [ID[x] for x in safe])
     gone = np.arange(len(T))
     for w in ((1 / 3, 1 / 3, 1 / 3), (.94, .03, .03), (.03, .94, .03), (.03, .03, .94), (.48, .48, .04), (.04, .48, .48), (.48, .04, .48)): gone = gone[hidden(np.einsum('i,nij->nj', w, c[gone]), gone)]
     low = np.zeros(len(T), bool); low[gone] = True; rest = np.repeat(np.where(~low)[0], 3); at = T[~low].ravel(); at_ = np.bincount(at, minlength=len(P)); way = np.zeros_like(P); np.add.at(way, at, fn[rest]); way /= np.maximum(np.linalg.norm(way, axis=1, keepdims=True), 1e-9); P0, P = P, P.copy()
@@ -291,7 +296,7 @@ def make(f, name, src):
     WP, WT = np.concatenate(allP), np.concatenate(allT).astype(np.int64); a, b = seen(WP, WT, None); a, b = a[:len(T)], b[:len(T)]; flip = b > a; T = np.where(flip[:, None], T[:, ::-1], T); many = a + b; keep = many > 1
     # Corners of a turned part need turned directions of their own.
     n0 = len(P); T = np.where(flip[:, None], T + n0, T); P2, N2 = np.r_[P, P], np.r_[N, -N]; fn = -np.cross(P2[T[:, 1]] - P2[T[:, 0]], P2[T[:, 2]] - P2[T[:, 0]]); T, K, many = T[keep], K[keep], many[keep]
-    low, P2 = under(P2, T, K); T, K, many = T[~low], K[~low], many[~low]; print(f'  {low.sum()} triangles lie right under another layer')
+    low, P2 = under(P2, T, K, c.get('safe', ())); T, K, many = T[~low], K[~low], many[~low]; print(f'  {low.sum()} triangles lie right under another layer')
     if 'edges' in c: P2, N2, T = rounded(P2, T, c['edges'])
     lo, hi = P2[np.unique(T)].min(0), P2[np.unique(T)].max(0); print(f'{name}: {full} triangles, seen {len(T)}; size {np.round(hi - lo, 3)}, wheels at {[np.round(h, 3).tolist() for h in hubs]}, radius {np.round(radius, 3)}', flush=True)
     info = dict(half=[round(float(max(-lo[0], hi[0])), 3), round(float(hi[1]), 3), round(float(max(-lo[2], hi[2])), 3)], front=[round(float(v), 4) for v in hubs[0]], rear=[round(float(v), 4) for v in hubs[1]], radius=[round(r, 4) for r in radius])
