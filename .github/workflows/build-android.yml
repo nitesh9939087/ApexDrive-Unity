@@ -124,7 +124,7 @@ jobs:
     needs: build
     if: needs.build.outputs.phone == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     continue-on-error: true
     steps:
       - uses: actions/download-artifact@v4
@@ -137,6 +137,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: src
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Race server for the make-believe phone
+        continue-on-error: true
+        run: dotnet publish src/Server/ApexServer.csproj -c Release -o "$RUNNER_TEMP/server" -v q
       - name: Play
         uses: reactivecircus/android-emulator-runner@v2
         with:
