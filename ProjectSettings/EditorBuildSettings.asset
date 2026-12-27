@@ -4,6 +4,9 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/ApexDrive/ApexDrive.unity
+    guid: 44a2375fc34e028f2a345b61fca565ec
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

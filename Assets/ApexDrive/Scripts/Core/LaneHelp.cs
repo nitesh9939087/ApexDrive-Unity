@@ -20,7 +20,9 @@ namespace ApexDrive
             float reach = Math.Clamp(6 + v * .27f, 9, 30), bend = Math.Clamp(Pilot.SteerTo(me, reach, lane) / me.TightestBend(v), -1, 1);
             // Close to a wall, and still moving towards it, the help gets firm.
             float room = sideSpeed > 0 ? c.WallRight(me.s) - 1.1f - me.x : c.WallLeft(me.s) - 1.1f + me.x, time = Math.Abs(sideSpeed) > .3f ? room / Math.Abs(sideSpeed) : 9, firm = Math.Clamp((.55f - time) * 2.4f, 0, 1) * strength; float most = strength + (1 - strength) * firm;
-            float against = hand * bend < 0 ? 1 - .55f * Math.Abs(hand) * (1 - firm) : 1; return Math.Clamp(hand * (1 - .5f * firm * (hand * sideSpeed > 0 ? 1 : 0)) + bend * most * against, -1, 1);
+                        // It gives only its share of what the bend of the road asks for: without a hand the car runs wide.
+            float road = Math.Clamp(c.LineBend(c.Wrap(me.s + v * .12f)) / me.TightestBend(v), -1, 1), give = Math.Abs(road) * strength + .05f + .12f * firm, help = Math.Clamp(bend * most, -give, give);
+            float against = hand * bend < 0 ? 1 - .55f * Math.Abs(hand) * (1 - firm) : 1; return Math.Clamp(hand * (1 - .5f * firm * (hand * sideSpeed > 0 ? 1 : 0)) + help * against, -1, 1);
         }
     }
 }

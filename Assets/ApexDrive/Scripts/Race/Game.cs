@@ -19,7 +19,7 @@ namespace ApexDrive
         public Save save { get; private set; } public Circuit circuit { get; private set; } public F1Car me { get; private set; } public Stage stage { get; private set; } public Mode mode { get; private set; } public bool paused { get; private set; } public int laps { get; private set; }
         public readonly List<F1Car> order = new List<F1Car>(); public readonly DriverInput input = new DriverInput(); public CameraRig rig { get; private set; } public Sounds sounds { get; private set; } public Quality quality { get; private set; } public Effects effects { get; private set; } public Hud hud { get; private set; } public Menus menus { get; private set; }
         EngineVoice engine; RivalVoices voices; float stuck, wrong, fade = 1, fadeTo = 0, driven, drsWait; Image black; bool drs, showNew; public float delta { get; private set; } public bool drsOpen => me && me.Sim.flapOpen; public bool drsReady => drs; public int lights { get; private set; } public string mapDrive; public Canvas hudCanvas, menuCanvas, coverCanvas;
-        readonly float[] pace = new float[256], best = new float[256]; bool hasBest;
+        readonly LaneHelp lane = new LaneHelp(); readonly float[] pace = new float[256], best = new float[256]; bool hasBest;
 
         static readonly string[] Drivers = { "VARMA", "MOREAU", "OKADA", "BRANDT", "SILVA", "NOVAK", "LINDQVIST", "COSTA", "PETROV", "TANAKA", "KELLER", "ADEYEMI", "OZTURK", "MCKAY", "REYES" };
         public static readonly string[] Levels = { "ROOKIE", "RACER", "EXPERT", "CHAMPION" }; static readonly float[] Skill = { .84f, .895f, .945f, .985f };
@@ -75,7 +75,7 @@ namespace ApexDrive
                 var c = F1Car.Make(assets, circuit, new CarSpec(), r % 10, Drivers[r % Drivers.Length], false); c.pilot = new Pilot(r + 1) { skill = Skill[save.level] * (1.022f - .042f * p / n + Random.Range(-.004f, .004f)), nerve = Random.value }; c.Sim.helpers = Helpers.Easy; c.go = false; c.Place(s, x); c.StartRace(); order.Add(c); r++;
             }
             else { me.go = true; me.Place(circuit.Length - 420, circuit.Line(circuit.Length - 420), 55); me.StartRace(); me.raceTime = 0; order.Add(me); }
-            Sky(save.weather); rig.show = false; rig.view = (View)Mathf.Clamp(save.view, 0, 4); rig.turning = false; rig.Fresh(); ViewSet(); effects.Clear(); effects.line = save.racingLine; effects.racing = true; sounds.racing = true; input.Free(); input.Level(); menuCanvas.gameObject.SetActive(false); hudCanvas.gameObject.SetActive(true); hud.Fresh(); quality.measure = save.quality < 0; AudioDuck(1); driven = 0;
+            for (int i = 0; i < order.Count; i++) order[i].place = i + 1; Sky(save.weather); rig.show = false; rig.view = (View)Mathf.Clamp(save.view, 0, 4); rig.turning = false; rig.Fresh(); ViewSet(); effects.Clear(); effects.line = save.racingLine; effects.racing = true; sounds.racing = true; input.Free(); input.Level(); lane.Fresh(); menuCanvas.gameObject.SetActive(false); hudCanvas.gameObject.SetActive(true); hud.Fresh(); quality.measure = save.quality < 0; AudioDuck(1); driven = 0;
         }
 
         public void Go()
@@ -102,11 +102,11 @@ namespace ApexDrive
                 if (input.pauseTap) { input.pauseTap = false; Pause(!paused); } if (!paused)
                 {
                     if (input.cameraTap) { input.cameraTap = false; NextView(); } if (input.resetTap) { input.resetTap = false; PutBack(); }
-                    if (me.pilot == null) { var c = input.Read(save, me.Sim, dt); if (save.autoBrake && stage == Stage.Racing) { float need = BrakeHelp.Need(me.Sim); if (need > .02f) { c.brake = Mathf.Max(c.brake, need); c.throttle *= 1 - Mathf.Clamp01(need * 5); } } Flap(ref c); me.controls = c; }
+                    if (me.pilot == null) { var c = input.Read(save, me.Sim, dt); if (stage == Stage.Racing) c.steer = lane.Steer(me.Sim, c.steer, save.pro ? 0 : .42f, dt); if (save.autoBrake && stage == Stage.Racing) { float need = BrakeHelp.Need(me.Sim); if (need > .02f) { c.brake = Mathf.Max(c.brake, need); c.throttle *= 1 - Mathf.Clamp01(need * 5); } } Flap(ref c); me.controls = c; }
                 }
             }
             if (stage == Stage.Racing && !paused) Racing(dt);
-            var s = me.Sim; driven += s.forward * dt; float inside = Tunnel(s); light_.Clocks(dt, driven, s.speed, save.blur && rig.view != View.Cockpit ? .05f : 0); light_.CarSees(me.transform.forward, driven, inside); Look(me).hall = inside; if (me.hit > 1.2f) { rig.Hit(me.hit); if (me.hit > 3) Buzz((int)Mathf.Min(90, 20 + me.hit * 5)); }
+            var s = me.Sim; driven += s.forward * dt; float inside = Tunnel(s); light_.Clocks(dt, driven, s.speed, save.blur && !rig.show && rig.view != View.Cockpit ? .05f : 0); light_.CarSees(me.transform.forward, driven, inside); Look(me).hall = inside; if (me.hit > 1.2f) { rig.Hit(me.hit); if (me.hit > 3) Buzz((int)Mathf.Min(90, 20 + me.hit * 5)); }
         }
         void LateUpdate() { showNew = true; }
         void FixedUpdate() { if (showNew) { showNew = false; foreach (var c in F1Car.All) c.hit = 0; } if (stage == Stage.Racing || stage == Stage.Over) Air(); }
@@ -134,7 +134,7 @@ namespace ApexDrive
             // Turned around or stuck.
             float along = Vector3.Dot(me.transform.forward, F1Car.V(circuit.Heading(me.Sim.s))); wrong = along < -.25f && me.KmH > 8 ? wrong + dt : 0; stuck = me.KmH < 6 && me.controls.throttle > .2f && me.raceTime > 3 ? stuck + dt : 0; if (wrong > 1) hud.Say("WRONG WAY", "Tap reset to turn around", .3f, true); if (stuck > 4.5f || wrong > 5 || me.transform.position.y < -20) PutBack();
         }
-        public void PutBack() { if (stage != Stage.Racing || me.finished) return; stuck = wrong = 0; float s = me.Sim.s; for (int i = 0; i < 8; i++) { bool free = true; foreach (var o in F1Car.Sims) if (o != me.Sim && Mathf.Abs(circuit.Ahead(s, o.s)) < 9) free = false; if (free) break; s = circuit.Wrap(s - 6); } me.Place(s, circuit.Line(s), 16); rig.Fresh(); input.Free(); }
+        public void PutBack() { if (stage != Stage.Racing || me.finished) return; stuck = wrong = 0; float s = me.Sim.s; for (int i = 0; i < 8; i++) { bool free = true; foreach (var o in F1Car.Sims) if (o != me.Sim && Mathf.Abs(circuit.Ahead(s, o.s)) < 9) free = false; if (free) break; s = circuit.Wrap(s - 6); } me.Place(s, circuit.Line(s), 16); rig.Fresh(); input.Free(); lane.Fresh(); }
 
         void LapDone(F1Car c, float t)
         {

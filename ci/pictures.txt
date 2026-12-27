@@ -1,43 +1,54 @@
 # What GitHub looks at, see Editor/CI.cs
 menu Home
-menu Garage
-menu Setup
-menu Settings
+place 2620 0
+place 2780 0
+place 2950 0
+place 480 0
+place 1200 0 2.3 -50
+place 3200 0 2.3 70
+sky 3
 place 150 2
-place 700 0
-place 1500 0
-place 2150 0
-place 2900 0
-place 3600 0
-place 4300 0
-place 900 -4 9 40 12 60
-race 0.95 1 12 1
+place 900 0
+place 2000 0
+place 2780 0
+sky 4
+place 900 0
+place 2000 0
+sky 1
+place 900 0
+place 3300 0
+sky 2
+place 2400 0
+place 4500 0
+sky 0
+livery 1
+menu Garage
+livery 2
+menu Garage
+livery 3
+menu Garage
+livery 4
+menu Garage
+livery 0
+attack 0.95
+record attack
+wait 8
 shot
-wait 9
-shot
-around 150 8 6
-to 600
-shot
-to 1500
+to 640
 view 2
 shot
-to 2150
+to 1100
 shot
-view 3
-to 2900
+to 1500
+shot
+to 2700
 shot
 view 0
-to 3600
-shot
-sky 1
-to 4100
-shot
-sky 3
-to 4500
-shot
-sky 4
 wait 3
 shot
-sky 0
-finish
-shot
+record off
+race 0.93 1 12 1
+record race
+wait 6
+film 8
+record off

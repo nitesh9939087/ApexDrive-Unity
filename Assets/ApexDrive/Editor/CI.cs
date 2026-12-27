@@ -36,8 +36,20 @@ namespace ApexDrive.Build
         static int lastFrame = -1;
         static void Step()
         {
-            if (Time.frameCount == lastFrame) return; lastFrame = Time.frameCount; bool more; try { more = run.MoveNext(); } catch (Exception e) { Note("Tour failed: " + e); more = false; failed = true; }
+            if (Time.frameCount == lastFrame) return; lastFrame = Time.frameCount; Tape(); bool more; try { more = run.MoveNext(); } catch (Exception e) { Note("Tour failed: " + e); more = false; failed = true; }
             if (!more) { EditorApplication.update -= Step; Shaders(); Note("Done after " + (Time.realtimeSinceStartup - started).ToString("0") + " s, problems: " + failed); EditorApplication.Exit(0); }
+        }
+
+        // --- Sound: written down as it would come out of the phone --------------------------------------------
+        static readonly List<short> tape = new List<short>(); static bool taping; static string tapeName;
+        static void Tape()
+        {
+            if (!taping) return; int n = AudioRenderer.GetSampleCountForCaptureFrame(), ch = AudioSettings.speakerMode == AudioSpeakerMode.Mono ? 1 : 2; if (n <= 0) return; using var part = new Unity.Collections.NativeArray<float>(n * ch, Unity.Collections.Allocator.Temp); if (!AudioRenderer.Render(part)) return; for (int i = 0; i < n * ch; i++) tape.Add((short)(Mathf.Clamp(part[i], -1, 1) * 32767));
+        }
+        static void TapeOn(string name) { tapeName = name; tape.Clear(); taping = AudioRenderer.Start(); Note("Recording " + name + ": " + taping + ", " + AudioSettings.outputSampleRate + " Hz " + AudioSettings.speakerMode); }
+        static void TapeOff()
+        {
+            if (!taping) return; taping = false; AudioRenderer.Stop(); int rate = AudioSettings.outputSampleRate, ch = AudioSettings.speakerMode == AudioSpeakerMode.Mono ? 1 : 2, size = tape.Count * 2; using var w = new BinaryWriter(File.Create(Out + "/" + tapeName + ".wav")); w.Write(Encoding.ASCII.GetBytes("RIFF")); w.Write(36 + size); w.Write(Encoding.ASCII.GetBytes("WAVEfmt ")); w.Write(16); w.Write((short)1); w.Write((short)ch); w.Write(rate); w.Write(rate * ch * 2); w.Write((short)(ch * 2)); w.Write((short)16); w.Write(Encoding.ASCII.GetBytes("data")); w.Write(size); foreach (var s in tape) w.Write(s); Note("Recorded " + tape.Count / ch / (float)rate + " s"); tape.Clear();
         }
 
         // --- Pictures ----------------------------------------------------------------------------------------
@@ -56,7 +68,7 @@ namespace ApexDrive.Build
         {
             float t = Time.realtimeSinceStartup; cam.targetTexture = world; cam.aspect = W / (float)H; cam.Render(); cam.targetTexture = null; cam.ResetAspect(); var a = Read(world);
             if (ui) { Canvas.ForceUpdateCanvases(); letters.Render(); var b = Read(screen); for (int i = 0; i < a.Length; i++) { var u = b[i]; if (u.a == 0 && u.r == 0 && u.g == 0 && u.b == 0) continue; float k = 1 - u.a / 255f; a[i].r = Mix(light[u.r] + light[a[i].r] * k); a[i].g = Mix(light[u.g] + light[a[i].g] * k); a[i].b = Mix(light[u.b] + light[a[i].b] * k); } }
-            for (int i = 0; i < a.Length; i++) a[i].a = 255; page.SetPixels32(a); page.Apply(false); File.WriteAllBytes(Out + "/" + name + ".jpg", page.EncodeToJPG(quality)); Note("Picture " + name + " " + ((Time.realtimeSinceStartup - t) * 1000).ToString("0") + " ms");
+            for (int i = 0; i < a.Length; i++) a[i].a = 255; page.SetPixels32(a); page.Apply(false); File.WriteAllBytes(Out + "/" + name + ".jpg", page.EncodeToJPG(quality)); if (!name.StartsWith("film")) Note("Picture " + name + " " + ((Time.realtimeSinceStartup - t) * 1000).ToString("0") + " ms, draws " + UnityStats.drawCalls + ", batches " + UnityStats.batches + ", passes " + UnityStats.setPassCalls + ", triangles " + UnityStats.triangles + ", shadows " + UnityStats.shadowCasters);
         }
         static byte Mix(float v) => (byte)(Mathf.LinearToGammaSpace(Mathf.Clamp01(v)) * 255 + .5f);
 
@@ -88,6 +100,8 @@ namespace ApexDrive.Build
                     case "steer": g.me.pilot = null; g.input.wheel = F(1); g.input.wheelHeld = true; break;
                     case "film": { int frames = (int)(F(1, 5) * 15); Directory.CreateDirectory(Out + "/film"); for (int i = 0; i < frames; i++) { Shoot(cam, "film/" + n.ToString("00") + "-" + i.ToString("0000"), true, 80); yield return null; yield return null; } break; }
                     case "finish": { float end = Time.time + 400; float next = 0; while (g.stage != Stage.Over && Time.time < end) { if (Time.time > next) { next = Time.time + 15; Report(g); } yield return null; } { var p = Wait(4.2f); while (p.MoveNext()) yield return null; } Report(g); break; }
+                    case "record": if (w[1] == "off") TapeOff(); else TapeOn(w[1]); break;
+                    case "boost": g.input.boost = F(1) > 0; break;
                     case "menuend": g.ToMenu(); yield return null; break;
                     default: Note("What is " + line + "?"); break;
                 }

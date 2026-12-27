@@ -51,7 +51,11 @@ Shader "Apex/Car"
             struct Mid { float4 clip : SV_POSITION; float3 uv : TEXCOORD0; float3 n : TEXCOORD1; float3 world : TEXCOORD2; float4 own : TEXCOORD3; float4 spot : TEXCOORD4; float3 mine : TEXCOORD5; };
             Mid vert(In v)
             {
-                Mid o; float3 p, n; Moved(v, p, n); o.world = TransformObjectToWorld(p); o.clip = TransformWorldToHClip(o.world); o.n = TransformObjectToWorldNormal(n); o.uv = float3(v.uv, v.part.x * 8.0); o.own = float4(v.at.xyz, v.n.x); o.mine = v.n; o.spot = ApexSpot(o.world); return o;
+                Mid o; float3 p, n; Moved(v, p, n); o.world = TransformObjectToWorld(p); o.clip = TransformWorldToHClip(o.world); o.n = TransformObjectToWorldNormal(n); o.uv = float3(v.uv, v.part.x * 8.0);
+                #if !defined(APEX_WHEEL)
+                if (v.part.x < 0.06 && v.part.y > 0.6) o.uv.z = -1.0;    // gloves of the driver: plain dark cloth
+                #endif
+                o.own = float4(v.at.xyz, v.n.x); o.mine = v.n; o.spot = ApexSpot(o.world); return o;
             }
 
             // A wheel that turns fast, by the distance from its middle: colour and how much bare metal there is.
@@ -72,7 +76,8 @@ Shader "Apex/Car"
             half4 frag(Mid i, bool front : SV_IsFrontFace) : SV_Target
             {
                 float3 paint; float4 info; float2 dx = ddx(i.uv.xy) * 0.72, dy = ddy(i.uv.xy) * 0.72;
-                if (i.uv.z < 0.5) { paint = SAMPLE_TEXTURE2D_GRAD(_Skin, sampler_Skin, i.uv.xy, dx, dy).rgb; info = SAMPLE_TEXTURE2D_GRAD(_SkinInfo, sampler_SkinInfo, i.uv.xy, dx, dy); }
+                if (i.uv.z < -0.5) { paint = float3(0.020, 0.022, 0.027); info = float4(0.75, 0.72, 0.28, 0.0); }
+                else if (i.uv.z < 0.5) { paint = SAMPLE_TEXTURE2D_GRAD(_Skin, sampler_Skin, i.uv.xy, dx, dy).rgb; info = SAMPLE_TEXTURE2D_GRAD(_SkinInfo, sampler_SkinInfo, i.uv.xy, dx, dy); }
                 else { paint = SAMPLE_TEXTURE2D_GRAD(_Parts, sampler_Parts, i.uv.xy, dx, dy).rgb; info = SAMPLE_TEXTURE2D_GRAD(_PartsInfo, sampler_PartsInfo, i.uv.xy, dx, dy); }
                 float bare = smoothstep(0.7, 0.92, info.b), fibre = 1.0 - smoothstep(0.1, 0.18, abs(info.b - 0.5)), glossy = 1.0 - smoothstep(0.07, 0.17, info.b), matt = 1.0 - max(max(bare, fibre), glossy), shut = info.r, rough = info.g + (_Lacquer.x - 0.34) * glossy;
                 float3 V = normalize(_WorldSpaceCameraPos - i.world), N = normalize(i.n) * (front ? 1.0 : -1.0);

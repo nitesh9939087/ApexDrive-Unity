@@ -1,8 +1,24 @@
 {
   "dependencies": {
+    "com.atgsimulator.vehiclenoisesynthesizer": {
+      "version": "file:com.atgsimulator.vehiclenoisesynthesizer",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {
+        "com.unity.burst": "1.8.21",
+        "com.unity.collections": "2.5.7",
+        "com.unity.mathematics": "1.3.2"
+      }
+    },
+    "com.parozudev.pacejkaphysics": {
+      "version": "file:com.parozudev.pacejkaphysics",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {}
+    },
     "com.unity.burst": {
       "version": "1.8.31",
-      "depth": 2,
+      "depth": 1,
       "source": "registry",
       "dependencies": {
         "com.unity.mathematics": "1.2.1",
@@ -12,7 +28,7 @@
     },
     "com.unity.collections": {
       "version": "2.7.1",
-      "depth": 2,
+      "depth": 1,
       "source": "registry",
       "dependencies": {
         "com.unity.burst": "1.8.29",
@@ -25,7 +41,7 @@
     },
     "com.unity.ext.nunit": {
       "version": "2.0.5",
-      "depth": 4,
+      "depth": 3,
       "source": "builtin",
       "dependencies": {}
     },
@@ -47,7 +63,7 @@
     },
     "com.unity.nuget.mono-cecil": {
       "version": "1.11.6",
-      "depth": 3,
+      "depth": 2,
       "source": "registry",
       "dependencies": {},
       "url": "https://packages.unity.com"
@@ -102,7 +118,7 @@
     },
     "com.unity.test-framework": {
       "version": "1.6.0",
-      "depth": 3,
+      "depth": 2,
       "source": "builtin",
       "dependencies": {
         "com.unity.ext.nunit": "2.0.3",
@@ -112,7 +128,7 @@
     },
     "com.unity.test-framework.performance": {
       "version": "3.7.0",
-      "depth": 3,
+      "depth": 2,
       "source": "registry",
       "dependencies": {
         "com.unity.test-framework": "1.1.33",

@@ -43,7 +43,7 @@ namespace ApexDrive
     public static class BrakeHelp
     {
         /// <summary>0 no need, above 0 how hard.</summary>
-        public static float Need(CarSim sim, float pace = .985f)
+        public static float Need(CarSim sim, float pace = .945f)
         {
             float v = sim.forward; if (v < 14) return 0; var c = sim.circuit; pace *= Mathf.Sqrt(Mathf.Max(.4f, 1 - .27f * sim.wet)) * Mathf.Sqrt(sim.spec.gripFront / 1.74f); float allow = Mathf.Min(c.LineSpeed(c.Wrap(sim.s + v * .05f)), c.LineSpeed(c.Wrap(sim.s + v * .17f))) * pace * (1 - .008f * Mathf.Min(6, Mathf.Abs(sim.x - c.Line(sim.s)))); return Mathf.Clamp01((v - allow) * .2f);
         }

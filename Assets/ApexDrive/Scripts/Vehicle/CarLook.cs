@@ -57,7 +57,7 @@ namespace ApexDrive
                 hubs[i].localPosition = new Vector3(w.mount.X, w.radius - .012f + Mathf.Clamp(sag[i], -.05f, .09f), w.mount.Z); hubs[i].localRotation = Quaternion.Euler(0, f ? sim.steerAngle * Mathf.Rad2Deg : 0, (f ? 3.5f : 1.7f) * (r ? 1 : -1)); wheels[i].localRotation = Quaternion.Euler(turned[i], 0, 0) * Quaternion.Euler(0, r ? 180 : 0, 0);
             }
             float turn = sim.steerAngle * Mathf.Rad2Deg; flap = Mathf.MoveTowards(flap, sim.flapOpen ? 1 : 0, dt * (sim.flapOpen ? 6 : 9)); look = Mathf.Lerp(look, sim.steerAngle * 1.3f * Mathf.Rad2Deg, 1 - Mathf.Exp(-7 * dt)); tilt = Mathf.Lerp(tilt, Mathf.Clamp(-sim.accelSide * 2.2f, -9, 9), 1 - Mathf.Exp(-7 * dt)); float fast = Mathf.Clamp01((v - 190) / 150);
-            bones[0] = Matrix4x4.identity; Bone(1, Quaternion.Euler(-41 * flap, 0, 0)); Bone(2, Quaternion.Euler(0, turn, 0)); Bone(3, Quaternion.Euler(0, turn, 0)); Bone(4, Quaternion.Euler(-Mathf.Clamp(sim.accelForward * 1.3f, -6, 4) + Mathf.Sin(clock * 83) * .25f * fast, look, tilt)); Bone(5, Quaternion.Euler(0, 0, -turn * 5.2f)); WorldLight.CarBones(bones);
+            bones[0] = Matrix4x4.identity; Bone(1, Quaternion.Euler(-41 * flap, 0, 0)); Bone(2, Quaternion.Euler(0, turn, 0)); Bone(3, Quaternion.Euler(0, turn, 0)); Bone(4, Quaternion.Euler(-Mathf.Clamp(sim.accelForward * 1.3f, -6, 4) + Mathf.Sin(clock * 83) * .25f * fast, look, tilt)); Bone(5, Quaternion.Euler(0, 0, -turn * 5.2f)); if (inside) bones[4] = Matrix4x4.Scale(Vector3.zero); WorldLight.CarBones(bones); if (inside && screen) screen.Show(car, bones[5]);
             bool hard = sim.brake > .3f && v > 90; heat = Mathf.Lerp(heat, hard ? 1 : 0, 1 - Mathf.Exp(-(hard ? 2.6f : .75f) * dt)); bool loads = (sim.brake > .1f || sim.throttle < .1f) && v > 40; bool rain = sim.wet > .5f;
             float lamp = loads ? Mathf.Repeat(clock * 9, 1) < .5f ? 1.5f : .1f : rain ? Mathf.Repeat(clock * 3.6f, 1) < .55f ? 1.3f : .06f : 0; WorldLight.CarLamps(lamp, heat < .02f ? 0 : heat, Mathf.Clamp01((v - 45) / 70), hall); Ground(sim, shade, transform);
         }
@@ -69,7 +69,24 @@ namespace ApexDrive
         }
 
         /// <summary>The driver sees his own hands, not his own helmet.</summary>
-        public void Inside(bool on) { if (glassPart) glassPart.SetActive(!on); }
+        public void Inside(bool on) { inside = on; if (glassPart) glassPart.SetActive(!on); if (on && !screen) screen = WheelScreen.Make(hull); if (screen) screen.gameObject.SetActive(on); }
+        bool inside; WheelScreen screen; public Matrix4x4 WheelBone => bones[5];
+    }
+
+    /// <summary>The display on the steering wheel: gear, speed, shift lights, battery.</summary>
+    public sealed class WheelScreen : MonoBehaviour
+    {
+        static readonly Vector3 At = new Vector3(0, .629f, .4085f); UnityEngine.UI.Text gear, speed; readonly Shape[] lamps = new Shape[15]; Shape charge; int shownGear = -1, shownSpeed = -1, shownLit = -1;
+        public static WheelScreen Make(Transform car)
+        {
+            var o = new GameObject("Wheel screen", typeof(Canvas)); var s = o.AddComponent<WheelScreen>(); o.transform.SetParent(car, false); var c = o.GetComponent<Canvas>(); c.renderMode = RenderMode.WorldSpace; var r = (RectTransform)o.transform; r.sizeDelta = new Vector2(460, 280); r.localScale = Vector3.one * .0002f; var m = new Vector2(.5f, .5f);
+            Ui.Panel(Ui.Fill(r, "Back"), new Color(.012f, .015f, .02f), 12); for (int i = 0; i < 15; i++) s.lamps[i] = Ui.Panel(Ui.Box(r, "Lamp", m, m, (i - 7) * 28.5f, 112, 21, 26), Ui.Line, 5); s.gear = Ui.Label(r, "N", 190, Ui.Text, m, 70, -4, 140, 200, TextAnchor.MiddleCenter, Ui.Face.Bold); s.speed = Ui.Label(r, "0", 92, Ui.Text, m, -40, 20, 200, 100, TextAnchor.MiddleRight, Ui.Face.Bold, new Vector2(1, .5f)); Ui.Panel(Ui.Box(r, "Energy back", m, m, 0, -118, 424, 20), Ui.Line, 5); s.charge = Ui.Panel(Ui.Box(r, "Energy", m, new Vector2(0, .5f), -212, -118, 424, 20), Ui.Accent, 5); return s;
+        }
+        public void Show(F1Car car, Matrix4x4 bone)
+        {
+            transform.localPosition = bone.MultiplyPoint3x4(At); transform.localRotation = bone.rotation; var s = car.Sim; int g = s.drive.gear, v = Mathf.RoundToInt(car.KmH), lit = Mathf.Clamp(Mathf.RoundToInt(Mathf.InverseLerp(8400, 12700, s.drive.engineRpm) * 15), 0, 15); if (g != shownGear) { shownGear = g; gear.text = g.ToString(); } if (v != shownSpeed) { shownSpeed = v; speed.text = v.ToString(); }
+            if (lit != shownLit) { shownLit = lit; for (int i = 0; i < 15; i++) lamps[i].Tone(i >= lit ? Ui.Line : i < 5 ? Ui.Green : i < 10 ? Ui.Red : new Color(.2f, .4f, 1)); } charge.rectTransform.sizeDelta = new Vector2(424 * s.charge, 20);
+        }
     }
 
     /// <summary>A car of the others: three steps of detail, one material for each car.</summary>

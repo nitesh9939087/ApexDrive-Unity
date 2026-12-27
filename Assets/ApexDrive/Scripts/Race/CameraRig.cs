@@ -14,7 +14,7 @@ namespace ApexDrive
         float yaw, slope, back, backV, seenY, hitTime = 9, hitPower, fov = 54, camS, clock, lean, kerb, showTurn, showHigh, showAway; Vector3 showLook; bool fresh = true;
 
         // height, distance, degrees down, field of view
-        static readonly Vector4[] Shots = { new Vector4(2.25f, 6.6f, 5.2f, 54), new Vector4(3.6f, 9.8f, 8.2f, 54) };
+        static readonly Vector4[] Shots = { new Vector4(2.3f, 6.5f, 7.2f, 54), new Vector4(3.7f, 9.6f, 10.2f, 54) };
 
         public void Fresh() { fresh = true; }
         public void Hit(float power) { if (power < 1.2f) return; hitTime = 0; hitPower = Mathf.Clamp01(power / 11); }

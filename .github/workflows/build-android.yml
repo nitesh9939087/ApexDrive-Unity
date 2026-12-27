@@ -17,6 +17,8 @@ jobs:
     name: Build Apex Drive
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    outputs:
+      apk: ${{ steps.apk.outcome }}
     steps:
       - uses: actions/checkout@v4
 
@@ -57,6 +59,7 @@ jobs:
         timeout-minutes: 30
         run: |
           mkdir -p ci-out
+          printf 'pcm.!default { type null }\nctl.!default { type null }\n' > ~/.asoundrc
           xvfb-run -a -s "-screen 0 1280x720x24" "$UNITY_EDITOR_PATH" -batchmode -projectPath . -buildTarget Android \
             -force-glcore -executeMethod ApexDrive.Build.CI.Pictures -logFile ci-out/pictures.log || echo "exit $?" >> ci-out/pictures.log
           tail -n 60 ci-out/pictures.log
@@ -82,8 +85,48 @@ jobs:
         run: |
           mkdir -p ci-out && cd ci-out
           (cd .. && find Assets Packages ProjectSettings -name '*.meta' -o -path 'Assets/ApexDrive/Made/*' -o -name '*.unity' -o -path 'ProjectSettings/*' -o -name packages-lock.json) | grep -v '/$' | (cd .. && tar czf ci-out/project.tar.gz -T - 2>/dev/null) || true
+          if ls *.wav > /dev/null 2>&1; then sudo apt-get install -y -q ffmpeg > /dev/null 2>&1; for f in *.wav; do ffmpeg -loglevel error -y -i "$f" -b:a 160k "${f%.wav}.mp3" && rm -f "$f"; done; fi
           [ -d film ] && sudo apt-get install -y -q ffmpeg > /dev/null 2>&1 && for k in $(ls film | cut -d- -f1 | sort -u); do ffmpeg -loglevel error -y -framerate 15 -i film/$k-%04d.jpg -pix_fmt yuv420p -crf 24 film-$k.mp4; done; rm -rf film
           for f in *.log; do gzip -9 -f "$f"; done
           git init -q -b ci-out . && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "Run ${{ github.run_id }} for ${{ github.sha }}"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-out
+
+  # Starts the APK on a make-believe phone and takes pictures of its screen.
+  phone:
+    name: Try it on an emulator
+    needs: build
+    if: needs.build.outputs.apk == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ApexDrive-APK
+      - name: Fast emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - name: Play
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          ram-size: 6144M
+          cores: 4
+          disk-size: 6G
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash src/ci/phone.sh
+      - name: Send the pictures back
+        if: always()
+        run: |
+          mkdir -p phone && cd phone
+          git init -q -b ci-phone . && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "Phone run ${{ github.run_id }}" || exit 0
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-phone
