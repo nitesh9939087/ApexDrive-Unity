@@ -24,7 +24,7 @@ namespace ApexDrive
     [Serializable]
     public sealed class Save
     {
-        public int version = 1, credits = 1000, livery, weather, laps = 3, level = 1, cars = 12, quality = -1, view;
+        public int version = 1, credits = 1000, livery, weather, laps = 3, level = 0, cars = 12, quality = -1, view;
         public int[] upgrades = new int[5]; public bool[] owned = { true, true, true, false, false }; public float[] best = new float[5]; public float bestRace; public int wins, races;
         public bool autoGas = true, autoBrake = true, pro = false, leftHanded = false, vibration = true, racingLine = true, blur = true, km = true; public int steering = 0; public float feel = 1, music = 0, engine = 1, world = 1;
 

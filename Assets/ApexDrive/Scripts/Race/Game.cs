@@ -61,7 +61,7 @@ namespace ApexDrive
         {
             fadeTo = 1; while (fade < 1) yield return null; Set(m); fadeTo = 0; yield return null;
             if (m == Mode.TimeAttack) { stage = Stage.Racing; hud.Say("OUT LAP", "The clock starts at the line", 2.6f); yield break; }
-            stage = Stage.Lights; yield return new WaitForSeconds(1.5f); for (int i = 1; i <= 5; i++) { lights = light_.startLights = i; sounds.Play("light_0", .8f); yield return new WaitForSeconds(.85f); }
+            stage = Stage.Lights; if (save.races == 0) hud.Say(save.steering == 0 ? "PULL THE WHEEL TO STEER" : save.steering == 1 ? "ARROWS STEER THE CAR" : "TILT THE PHONE TO STEER", save.autoGas ? "The gas works by itself, hold ERS for more power" : "Hold ERS for more power", 4.2f); yield return new WaitForSeconds(1.5f); for (int i = 1; i <= 5; i++) { lights = light_.startLights = i; sounds.Play("light_0", .8f); yield return new WaitForSeconds(.85f); }
             yield return new WaitForSeconds(Random.Range(.35f, 1.25f)); Go();
         }
 

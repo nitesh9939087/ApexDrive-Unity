@@ -68,7 +68,12 @@ namespace ApexDrive.Build
         {
             float t = Time.realtimeSinceStartup; cam.targetTexture = world; cam.aspect = W / (float)H; cam.Render(); cam.targetTexture = null; cam.ResetAspect(); var a = Read(world);
             if (ui) { Canvas.ForceUpdateCanvases(); letters.Render(); var b = Read(screen); for (int i = 0; i < a.Length; i++) { var u = b[i]; if (u.a == 0 && u.r == 0 && u.g == 0 && u.b == 0) continue; float k = 1 - u.a / 255f; a[i].r = Mix(light[u.r] + light[a[i].r] * k); a[i].g = Mix(light[u.g] + light[a[i].g] * k); a[i].b = Mix(light[u.b] + light[a[i].b] * k); } }
-            for (int i = 0; i < a.Length; i++) a[i].a = 255; page.SetPixels32(a); page.Apply(false); File.WriteAllBytes(Out + "/" + name + ".jpg", page.EncodeToJPG(quality)); if (!name.StartsWith("film")) Note("Picture " + name + " " + ((Time.realtimeSinceStartup - t) * 1000).ToString("0") + " ms, draws " + UnityStats.drawCalls + ", batches " + UnityStats.batches + ", passes " + UnityStats.setPassCalls + ", triangles " + UnityStats.triangles + ", shadows " + UnityStats.shadowCasters);
+            for (int i = 0; i < a.Length; i++) a[i].a = 255; page.SetPixels32(a); page.Apply(false); File.WriteAllBytes(Out + "/" + name + ".jpg", page.EncodeToJPG(quality)); if (!name.StartsWith("film")) Note("Picture " + name + " " + ((Time.realtimeSinceStartup - t) * 1000).ToString("0") + " ms, " + Load(cam));
+        }
+        /// <summary>What the graphics chip gets to do: pieces and triangles in sight, and those that throw shadows near by.</summary>
+        static string Load(Camera cam)
+        {
+            var sides = GeometryUtility.CalculateFrustumPlanes(cam); int n = 0, k = 0; long tri = 0, dark = 0; foreach (var r in UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)) { if (!r.enabled || !r.TryGetComponent<MeshFilter>(out var f) || !f.sharedMesh) continue; long c = f.sharedMesh.GetIndexCount(0) / 3; if (r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off && r.bounds.SqrDistance(cam.transform.position) < 110 * 110) { k++; dark += c; } if (r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly && GeometryUtility.TestPlanesAABB(sides, r.bounds)) { n++; tri += c; } } return n + " pieces " + tri / 1000 + "k triangles, shadows " + k + " / " + dark / 1000 + "k";
         }
         static byte Mix(float v) => (byte)(Mathf.LinearToGammaSpace(Mathf.Clamp01(v)) * 255 + .5f);
 
