@@ -8,7 +8,7 @@ namespace ApexDrive
     public sealed class Hud : MonoBehaviour
     {
         Game g; RectTransform area, wheelSide, pedalSide, drive; Text place, placeOf, lap, time, sub, gear, speed, unit, big, small, assist; Shape revs, ers, ersBack, drs, placeBar, message, gasBar, brakeBar; readonly Shape[] leds = new Shape[12], lamps = new Shape[5]; RectTransform lampBox, map; readonly List<RectTransform> dots = new List<RectTransform>(); Shape mapLine; readonly Text[] rowName = new Text[5], rowGap = new Text[5], rowPlace = new Text[5]; readonly Shape[] rowBack = new Shape[5]; Text drsWord;
-        WheelPad wheel; Tap left, right, brake, gas, boost, up, down, reset; float messageEnd, messageShown, placeFlash, slowLook; int shownSpeed = -1, shownGear = -1, shownPlace = -1, shownLap = -1, shownLit = -1; float shownErs = -1; Vector2 mapMid; float mapScale; GameObject rows;
+        WheelPad wheel; Tap left, right, brake, gas, boost, reset; float messageEnd, messageShown, placeFlash, slowLook; int shownSpeed = -1, shownGear = -1, shownPlace = -1, shownLap = -1, shownLit = -1; float shownErs = -1; Vector2 mapMid; float mapScale; GameObject rows;
         static readonly Vector2 TL = new Vector2(0, 1), TR = new Vector2(1, 1), BL = Vector2.zero, BR = new Vector2(1, 0), T = new Vector2(.5f, 1), B = new Vector2(.5f, 0), M = new Vector2(.5f, .5f);
 
         public void Build(Game game)
@@ -40,7 +40,7 @@ namespace ApexDrive
         // The controls, for the right or the left hand.
         void Hands()
         {
-            if (wheelSide) { Destroy(wheelSide.gameObject); Destroy(pedalSide.gameObject); } bool swap = g.save.leftHanded; var a = swap ? BR : BL; float way = swap ? -1 : 1; wheelSide = Ui.Box(area, "Steering", a, a, 0, 0, 10, 10); pedalSide = Ui.Box(area, "Pedals", swap ? BL : BR, swap ? BL : BR, 0, 0, 10, 10); wheel = null; left = right = brake = gas = boost = up = down = null; var input = g.input; float px = -way;
+            if (wheelSide) { Destroy(wheelSide.gameObject); Destroy(pedalSide.gameObject); } bool swap = g.save.leftHanded; var a = swap ? BR : BL; float way = swap ? -1 : 1; wheelSide = Ui.Box(area, "Steering", a, a, 0, 0, 10, 10); pedalSide = Ui.Box(area, "Pedals", swap ? BL : BR, swap ? BL : BR, 0, 0, 10, 10); wheel = null; left = right = brake = gas = boost = null; var input = g.input; float px = -way;
             if (g.save.steering == 0)
             {
                 // The thumb may land anywhere in the lower corner, not only on the wheel.
@@ -48,7 +48,7 @@ namespace ApexDrive
             }
             else if (g.save.steering == 1) { left = Arrow(wheelSide, a, swap ? -268 : 96, 122, true); right = Arrow(wheelSide, a, swap ? -96 : 268, 122, false); left.down = () => input.left = true; left.up = () => input.left = false; right.down = () => input.right = true; right.up = () => input.right = false; }
             var b = swap ? BL : BR; bool auto = g.save.autoGas; brake = Pedal(b, px * (auto ? 118 : 260), 112, auto ? 156 : 132, "BRAKE", Ui.Red, () => input.brake = true, () => input.brake = false); if (!auto) gas = Pedal(b, px * 104, 128, 158, "GAS", Ui.Green, () => input.gas = true, () => input.gas = false); boost = Pedal(b, px * (auto ? 268 : 236), auto ? 84 : 256, 112, "ERS", Ui.Accent, () => input.boost = true, () => input.boost = false);
-            reset = Round(area, "RESET", TR, -182, -44, 58, () => g.input.resetTap = true, 15); reset.transform.SetParent(wheelSide, true); reset.gameObject.SetActive(true);
+            if (reset) Destroy(reset.gameObject); reset = Round(area, "RESET", TR, -182, -44, 58, () => g.input.resetTap = true, 15);
         }
 
         Tap Pedal(Vector2 anchor, float x, float y, float size, string word, Color tone, System.Action down, System.Action up)
@@ -86,7 +86,7 @@ namespace ApexDrive
 
         void Update()
         {
-            if (!g || !g.me) return; var s = g.me.Sim; float real = Time.unscaledDeltaTime; int v = Mathf.RoundToInt(g.me.KmH * (g.save.km ? 1 : .6214f)); if (v != shownSpeed) { shownSpeed = v; speed.text = v.ToString(); } int gr = s.drive.gear; if (gr != shownGear) { shownGear = gr; gear.text = v < 2 && g.stage != Stage.Racing ? "N" : gr.ToString(); }
+            if (!g || !g.me) return; var s = g.me.Sim; float real = Time.unscaledDeltaTime; int v = Mathf.RoundToInt(g.me.KmH * (g.save.km ? 1 : .6214f)); if (v != shownSpeed) { shownSpeed = v; speed.text = v.ToString(); } int gr = g.stage == Stage.Lights ? 0 : s.drive.gear; if (gr != shownGear) { shownGear = gr; gear.text = gr == 0 ? "N" : gr.ToString(); }
             float rev = Mathf.InverseLerp(8600, 12600, s.drive.engineRpm); int lit = Mathf.Clamp(Mathf.CeilToInt(rev * 12), 0, 12); if (lit == 12 && Mathf.Repeat(Time.time * 14, 1) > .5f) lit = 13; if (lit != shownLit) { shownLit = lit; for (int i = 0; i < 12; i++) leds[i].Tone(lit == 13 ? Ui.Violet : i < lit ? i < 5 ? Ui.Green : i < 9 ? Ui.Red : Ui.Violet : Ui.Line); }
             if (Mathf.Abs(shownErs - s.charge) > .004f) { shownErs = s.charge; ers.rectTransform.sizeDelta = new Vector2(Mathf.Max(4, 104 * s.charge), 10); } ers.Tone(s.boosting ? Ui.Accent : s.charge < .12f ? Ui.Red : Ui.Green); bool open = s.flapOpen, ready = g.drsReady; drs.Tone(open ? Ui.Green : ready ? Ui.Accent : Ui.Line); drsWord.color = open || ready ? Ui.OnAccent : Ui.Muted; gasBar.rectTransform.sizeDelta = new Vector2(7, 2 + 46 * s.throttle); brakeBar.rectTransform.sizeDelta = new Vector2(7, 2 + 46 * s.brake);
             slowLook -= real; if (slowLook < 0) { slowLook = .05f; float now = g.mode == Mode.TimeAttack && g.me.lap < 1 ? 0 : g.me.lapTime; int m = (int)(now / 60); time.text = m + ":" + (now - m * 60).ToString("00.0", System.Globalization.CultureInfo.InvariantCulture); if (g.me.bestLap > 0 && Mathf.Abs(g.delta) > .001f && g.me.lap > 1) { sub.text = (g.delta < 0 ? "-" : "+") + Mathf.Abs(g.delta).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture); sub.color = g.delta < 0 ? Ui.Green : Ui.Red; } else { float b = g.save.best[g.save.weather]; sub.text = b > 0 ? "BEST  " + Ui.Clock(b) : "NO BEST LAP YET"; sub.color = Ui.Muted; } Order(); }
@@ -94,7 +94,7 @@ namespace ApexDrive
             placeFlash = Mathf.MoveTowards(placeFlash, 0, real * 1.4f); placeBar.Tone(Color.Lerp(Ui.Glass, placeFlash > 0 ? new Color(.05f, .45f, .2f, .85f) : new Color(.5f, .1f, .08f, .85f), Mathf.Abs(placeFlash)));
             Dots(); bool lights = g.stage == Stage.Lights; if (lampBox.gameObject.activeSelf != lights) lampBox.gameObject.SetActive(lights); if (lights) for (int i = 0; i < 5; i++) lamps[i].Tone(i < g.lights ? new Color(1, .1f, .06f) : Dark);
             if (message.gameObject.activeSelf) { float left = messageEnd - Time.unscaledTime, age = Time.unscaledTime - messageShown; if (left <= 0) message.gameObject.SetActive(false); else { float a = Mathf.Clamp01(left * 6), z = 1 + .22f * Mathf.Exp(-age * 16); message.transform.localScale = Vector3.one * (z * Mathf.Lerp(.94f, 1, a)); } }
-            bool hold = g.stage != Stage.Over; if (wheelSide.gameObject.activeSelf != hold) { wheelSide.gameObject.SetActive(hold); pedalSide.gameObject.SetActive(hold); } if (boost) boost.face.Tone(boost.Held ? boost.face.color : s.charge > .12f ? new Color(.05f, .06f, .07f, .6f) : new Color(.12f, .05f, .05f, .6f));
+            bool hold = g.stage != Stage.Over; if (wheelSide.gameObject.activeSelf != hold) { wheelSide.gameObject.SetActive(hold); pedalSide.gameObject.SetActive(hold); reset.gameObject.SetActive(hold); } if (boost) boost.face.Tone(boost.Held ? boost.face.color : s.charge > .12f ? new Color(.05f, .06f, .07f, .6f) : new Color(.12f, .05f, .05f, .6f));
         }
         readonly List<F1Car> dotCars = new List<F1Car>();
 

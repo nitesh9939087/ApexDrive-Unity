@@ -15,16 +15,16 @@ namespace ApexDrive
             foreach (var n in new[] { "wind", "road", "kerb", "scrape", "squeal", "rain", "hiss", "crowd", "sea", "ers" }) if (clips.TryGetValue("loop_" + n, out var c)) { var s = Source("Loop " + n, true); s.clip = c; s.volume = 0; loops[n] = s; }
             hall = ear.gameObject.AddComponent<AudioReverbFilter>(); hall.reverbPreset = AudioReverbPreset.User; hall.dryLevel = 0; hall.room = -10000; hall.roomHF = -900; hall.decayTime = 2.4f; hall.decayHFRatio = .6f; hall.reflectionsLevel = -300; hall.reflectionsDelay = .012f; hall.reverbLevel = 300; hall.reverbDelay = .02f; hall.diffusion = 90; hall.density = 90; hall.enabled = false; Ui.sound = n => Play(n, .7f);
         }
-        AudioSource Source(string name, bool loop) { var o = new GameObject(name); o.transform.SetParent(transform, false); var s = o.AddComponent<AudioSource>(); s.playOnAwake = false; s.loop = loop; s.spatialBlend = 0; s.dopplerLevel = 0; s.priority = loop ? 40 : 90; return s; }
+        AudioSource Source(string name, bool loop) { var o = new GameObject(name); o.transform.SetParent(transform, false); var s = o.AddComponent<AudioSource>(); s.playOnAwake = false; s.loop = loop; s.spatialBlend = 0; s.dopplerLevel = 0; s.priority = loop ? 40 : 90; s.ignoreListenerPause = !loop; return s; }
 
         public void Play(string name, float volume = 1, float pitch = 1, float pan = 0)
         {
-            if (!clips.TryGetValue(name, out var c) || save == null) return; volume *= save.world; if (volume < .01f) return; AudioSource s = null; for (int i = 0; i < pool.Count; i++) { var p = pool[(next + i) % pool.Count]; if (!p.isPlaying) { s = p; next += i + 1; break; } } if (!s) s = pool[next++ % pool.Count]; s.clip = c; s.volume = Mathf.Min(1, volume); s.pitch = pitch; s.panStereo = Mathf.Clamp(pan, -1, 1); s.Play();
+            if (!clips.TryGetValue(name, out var c) || save == null) return; volume *= 1.25f * save.world; if (volume < .01f) return; AudioSource s = null; for (int i = 0; i < pool.Count; i++) { var p = pool[(next + i) % pool.Count]; if (!p.isPlaying) { s = p; next += i + 1; break; } } if (!s) s = pool[next++ % pool.Count]; s.clip = c; s.volume = Mathf.Min(1, volume); s.pitch = pitch; s.panStereo = Mathf.Clamp(pan, -1, 1); s.Play();
         }
 
         void Loop(string n, float volume, float pitch, float dt, float rate = 9)
         {
-            if (!loops.TryGetValue(n, out var s)) return; volume *= save.world * duck; s.volume = Mathf.Lerp(s.volume, volume, 1 - Mathf.Exp(-rate * dt)); s.pitch = Mathf.Lerp(s.pitch, pitch, 1 - Mathf.Exp(-12 * dt)); if (s.volume > .004f) { if (!s.isPlaying) { s.time = Random.value * s.clip.length * .9f; s.Play(); } } else if (s.isPlaying && volume < .003f) s.Stop();
+            if (!loops.TryGetValue(n, out var s)) return; volume *= 1.35f * save.world * duck; s.volume = Mathf.Lerp(s.volume, volume, 1 - Mathf.Exp(-rate * dt)); s.pitch = Mathf.Lerp(s.pitch, pitch, 1 - Mathf.Exp(-12 * dt)); if (s.volume > .004f) { if (!s.isPlaying) { s.time = Random.value * s.clip.length * .9f; s.Play(); } } else if (s.isPlaying && volume < .003f) s.Stop();
         }
 
         void Update()

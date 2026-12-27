@@ -29,6 +29,22 @@ def both(o):
     """Every face from both sides, for shapes that were drawn that way."""
     n = len(o['p']); return dict(p=np.r_[o['p'], o['p']], n=np.r_[o['n'], -o['n']], t=np.r_[o['t'], o['t'][:, ::-1] + n], **({'u': np.r_[o['u'], o['u']]} if 'u' in o else {}))
 
+def closed(o):
+    """The model has three small holes under the halo, right before the driver's eyes. They get lids, black from both sides."""
+    import collections
+    p = o['p']; key = {}; w = np.array([key.setdefault(k, len(key)) for k in map(tuple, np.round(p * 2000).astype(int))]); one = {}
+    for i, k in enumerate(w): one.setdefault(k, i)
+    T = w[o['t']]; T = T[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2])]; edges = set(); [edges.update(((x, y), (y, z), (z, x))) for x, y, z in T.tolist()]
+    mid = lambda e: (p[one[e[0]]] + p[one[e[1]]]) / 2; low = [e for e in edges if (e[1], e[0]) not in edges and abs(mid(e)[0]) < .16 and .76 < mid(e)[1] < .93 and -.62 < mid(e)[2] < -.2]
+    # The largest rings of open edges, each filled from its middle point outwards.
+    link = collections.defaultdict(set); [(link[a].add(b), link[b].add(a)) for a, b in low]; left = set(link); lids = []; P, N, U = [], [], []; count = len(p)
+    while left:
+        part, todo = [], [left.pop()]
+        while todo: a = todo.pop(); part.append(a); more = link[a] & left; left -= more; todo += more
+        q = p[[one[a] for a in part]]; c = q.mean(0); u, s, v = np.linalg.svd(q - c); turn = np.argsort(np.arctan2((q - c) @ v[1], (q - c) @ v[0])); ids = [one[part[i]] for i in turn]; ring = list(range(count + len(P), count + len(P) + len(ids))); P += [p[i] for i in ids]; N += [[0., -1., 0.]] * len(ids); U += [o['u'][ids[0]]] * len(ids)
+        for i in range(1, len(ring) - 1): lids += [[ring[0], ring[i], ring[i + 1]], [ring[0], ring[i + 1], ring[i]]]
+    print('lids', len(lids) // 2); return dict(o, p=np.r_[p, np.array(P)], n=np.r_[o['n'], np.array(N)], u=np.r_[o['u'], np.array(U)], t=np.concatenate([o['t'], np.array(lids, dtype=o['t'].dtype).reshape(-1, 3)]))
+
 def put(f, name, o, grow=.05):
     # Unity looks along +z and counts the other way round.
     p, n = o['p'] * [1, 1, -1], o['n'] * [1, 1, -1]; n = n / (np.linalg.norm(n, axis=1)[:, None] + 1e-9); a = [('Position', 'f4', p), ('Normal', 's1', np.c_[n, 0 * n[:, 0]])]
@@ -40,7 +56,7 @@ f = apx.File(); g = fine(CARS + '/2021_redbull_rb16b.glb')
 put(f, 'body', raw('group_3_0'), .3); put(f, 'glass', both(g['m_glass'])); put(f, 'shadow', g['m_shadow'], .3); put(f, 'wheelFront', raw('group_3_3')); put(f, 'wheelRear', raw('group_3_5'))
 f.save(OUT + '/Car.apx')
 f = apx.File(); g = fine(CARS + '/2021_redbull_rb16b_garage.glb')
-put(f, 'body', g['m_body'], .3); put(f, 'glass', both(g['m_glass'])); put(f, 'wheelFront', g['m_wheel_FL']); put(f, 'wheelRear', g['m_wheel_RL'])
+put(f, 'body', closed(g['m_body']), .3); put(f, 'glass', both(g['m_glass'])); put(f, 'wheelFront', g['m_wheel_FL']); put(f, 'wheelRear', g['m_wheel_RL'])
 f.save(OUT + '/CarFine.apx')
 
 # --- The other cars: three steps of detail. Colour (r) kind of part/16, (g) which place it slides to/4, (b) right copy, (a) roughness.

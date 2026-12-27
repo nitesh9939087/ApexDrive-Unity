@@ -106,7 +106,7 @@ namespace ApexDrive
                 }
             }
             if (stage == Stage.Racing && !paused) Racing(dt);
-            var s = me.Sim; driven += s.forward * dt; float inside = Tunnel(s); light_.Clocks(dt, driven, s.speed, save.blur && !rig.show && rig.view != View.Cockpit ? .05f : 0); light_.CarSees(me.transform.forward, driven, inside); Look(me).hall = inside; if (me.hit > 1.2f) { rig.Hit(me.hit); if (me.hit > 3) Buzz((int)Mathf.Min(90, 20 + me.hit * 5)); }
+            var s = me.Sim; driven += s.forward * dt; float inside = Tunnel(s); light_.Clocks(dt, driven, s.speed, save.blur && !rig.show && rig.view != View.Cockpit ? .034f : 0); light_.CarSees(me.transform.forward, driven, inside); Look(me).hall = inside; if (me.hit > 1.2f) { rig.Hit(me.hit); if (me.hit > 3) Buzz((int)Mathf.Min(90, 20 + me.hit * 5)); }
         }
         void LateUpdate() { showNew = true; }
         void FixedUpdate() { if (showNew) { showNew = false; foreach (var c in F1Car.All) c.hit = 0; } if (stage == Stage.Racing || stage == Stage.Over) Air(); }
@@ -119,7 +119,7 @@ namespace ApexDrive
         static readonly float[] DrsLines = { 232, 2010 };
         void Flap(ref Controls c)
         {
-            float s = me.Sim.s; foreach (var at in DrsLines) if (Mathf.Abs(circuit.Ahead(at, s)) < 6 && drsWait <= 0) { drsWait = 4; bool close = mode == Mode.TimeAttack; foreach (var o in F1Car.Sims) if (o != me.Sim) { float g = circuit.Ahead(s, o.s); if (g > 0 && g < 75) close = true; } if (me.lap < 1) close = false; if (close) { drs = true; sounds.Play("checkpoint_0", .5f); } }
+            float s = me.Sim.s; foreach (var at in DrsLines) if (Mathf.Abs(circuit.Ahead(at, s)) < 6 && drsWait <= 0) { drsWait = 4; bool close = mode == Mode.TimeAttack; foreach (var o in F1Car.Sims) if (o != me.Sim) { float g = circuit.Ahead(s, o.s); if (g > 0 && g < 75) close = true; } if (me.lap < (mode == Mode.Race ? 2 : 1)) close = false; if (close) { drs = true; sounds.Play("checkpoint_0", .5f); } }
             drsWait -= Time.deltaTime; if (drs && (c.brake > .05f || Mathf.Abs(circuit.LineBend(circuit.Wrap(s + me.Sim.forward * .5f))) > .006f)) drs = false; c.flap = drs;
         }
 

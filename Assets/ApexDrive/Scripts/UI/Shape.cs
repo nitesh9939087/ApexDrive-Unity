@@ -10,7 +10,7 @@ namespace ApexDrive
     {
         public enum Kind { Panel, Ring, Path }
         public Kind kind; public float round = 10, lean, edge, thick = 8, from, to = 1; public bool closed; public Vector2[] path; public Color low = Color.white;  // low: colour of the lower edge, times the colour
-        const float Soft = 1.1f; static readonly List<Vector2> pts = new List<Vector2>(256), nor = new List<Vector2>(256); static readonly List<UIVertex> none = null;
+        const float Soft = 1.1f; static readonly List<Vector2> pts = new List<Vector2>(256), nor = new List<Vector2>(256);
 
         public void Set(float a, float b) { if (Mathf.Abs(a - from) < .0004f && Mathf.Abs(b - to) < .0004f) return; from = a; to = b; SetVerticesDirty(); }
         public void Tone(Color c) { if (color != c) color = c; }
