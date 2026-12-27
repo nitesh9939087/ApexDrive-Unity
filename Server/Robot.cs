@@ -13,10 +13,10 @@ public sealed class Robot
     public readonly NetClient net = new(); readonly Circuit circuit; readonly byte[] token; readonly Profile who; Driver car; double simulated, nextSend; readonly Dictionary<byte, Follower> others = new(); readonly List<CarSim> looks = new(); readonly float share; readonly int seed;
     public double crossed; double progress; public Action<Robot> Drove; public bool silent; public Driver Car => car; public double Progress => progress;
 
-    public Robot(Circuit circuit, string name, int seed, float share = 1, byte[] token = null)
+    public Robot(Circuit circuit, string name, int seed, float share = 1, byte[] token = null, int model = 0)
     {
-        this.circuit = circuit; this.seed = seed; this.share = share; this.token = token ?? RandomNumberGenerator.GetBytes(16); who = new Profile { name = name, paint = (byte)(seed % 5) };
-        net.RaceStarts += r => { car = new Driver(circuit, 100 + seed, 1, share, 0, .5f); Wire.GridPlace(r.mine, out float s, out float x); car.body.Place(s, x, 0); simulated = Math.Min(0, net.RaceNow); nextSend = -5000; others.Clear(); crossed = 0; progress = circuit.Ahead(Wire.Line, s); if (net.RaceNow > 500) net.Back(); };
+        this.circuit = circuit; this.seed = seed; this.share = share; this.token = token ?? RandomNumberGenerator.GetBytes(16); who = new Profile { name = name, car = (byte)model, paint = (byte)(seed % 5) };
+        net.RaceStarts += r => { car = new Driver(circuit, who.car, 100 + seed, 1, share, 0, .5f); Wire.GridPlace(r.mine, out float s, out float x); car.body.Place(s, x, 0); simulated = Math.Min(0, net.RaceNow); nextSend = -5000; others.Clear(); crossed = 0; progress = circuit.Ahead(Wire.Line, s); if (net.RaceNow > 500) net.Back(); };
         net.CarMoved += c => { if (net.race == null || c.car == net.race.mine) return; if (!others.TryGetValue(c.car, out var f)) others[c.car] = f = new Follower(circuit); f.Take(c.state, net.RaceNow); };
         net.Resumed += (s, laps) => { car.body.Place(s.s, s.x, Math.Max(0, s.along)); progress = laps * (double)circuit.Length + circuit.Wrap(s.s - Wire.Line); simulated = net.RaceNow; };
     }
@@ -42,7 +42,7 @@ public sealed class Robot
 
     public static int Run(int n, string address, string code)
     {
-        var file = Program.CircuitFile(); var c = new Circuit(file); uint mark = Wire.Mark(file); var all = Enumerable.Range(0, n).Select(i => new Robot(c, "ROBOT " + (i + 1), i, .97f + .06f * i / Math.Max(1, n))).ToArray(); var asked = new bool[n]; double next = 0; bool stop = false; Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop = true; };
+        var file = Program.CircuitFile(); var c = new Circuit(file); uint mark = Wire.Mark(file); var all = Enumerable.Range(0, n).Select(i => new Robot(c, "ROBOT " + (i + 1), i, .97f + .06f * i / Math.Max(1, n), null, i % Cars.All.Length)).ToArray(); var asked = new bool[n]; double next = 0; bool stop = false; Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop = true; };
         for (int i = 0; i < n; i++) all[i].Connect(address, mark);
         while (!stop)
         {

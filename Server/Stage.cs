@@ -18,7 +18,7 @@ public static class Stage
     {
         using var ear = new UdpClient(new IPEndPoint(IPAddress.Loopback, clockPort)); new Thread(() => { var from = new IPEndPoint(IPAddress.Any, 0); try { while (true) { var b = ear.Receive(ref from); if (b.Length == 8) { Volatile.Write(ref time, Math.Max(Volatile.Read(ref time), BitConverter.ToDouble(b))); Interlocked.Increment(ref heard); } } } catch (Exception) { } }) { IsBackground = true }.Start();
         NetClient.Source = () => Volatile.Read(ref time); var file = Program.CircuitFile(); var lobby = new Lobby(file, new Store(null)); if (!lobby.Open(port)) { Console.Error.WriteLine("Could not open the port"); return 1; } var c = lobby.circuit; uint mark = Wire.Mark(file);
-        string[] names = { "RAVI", "AISHA", "KABIR", "MEERA", "ZOYA", "ARJUN", "DEV", "SARA", "OMAR", "LEELA", "VIK" }; var all = Enumerable.Range(0, n).Select(i => new Robot(c, names[i % names.Length], i + 1, .9f + .07f * i / Math.Max(1, n))).ToArray(); var calm = new double[n]; var word = new double[n]; foreach (var r in all) r.Connect("127.0.0.1:" + port, mark); Console.WriteLine($"Stage on {port}, clock on {clockPort}, {n} robots"); double next = 0;
+        string[] names = { "RAVI", "AISHA", "KABIR", "MEERA", "ZOYA", "ARJUN", "DEV", "SARA", "OMAR", "LEELA", "VIK" }; var all = Enumerable.Range(0, n).Select(i => new Robot(c, names[i % names.Length], i + 1, .9f + .07f * i / Math.Max(1, n), null, i % 3 == 1 ? 0 : 1 + i % (Cars.All.Length - 1))).ToArray(); var calm = new double[n]; var word = new double[n]; foreach (var r in all) r.Connect("127.0.0.1:" + port, mark); Console.WriteLine($"Stage on {port}, clock on {clockPort}, {n} robots"); double next = 0;
         while (true)
         {
             lobby.Tick(); double now = Clock.Now;

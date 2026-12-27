@@ -34,9 +34,9 @@ public sealed class Driver
     static readonly float[] Skill = { .83f, .89f, .94f, .99f }, Grip = { 1.3f, 1.35f, 1.4f, 1.5f };
     public readonly Body body; public readonly Pilot pilot; public CarSim sim => body.sim; float wait;
 
-    public Driver(Circuit circuit, int number, int level, float share, float wet, float nerve)
+    public Driver(Circuit circuit, int car, int number, int level, float share, float wet, float nerve)
     {
-        var s = new CarSim(new CarSpec(), circuit) { helpers = Helpers.Easy, gripScale = Grip[level], wet = wet }; body = new Body(s); pilot = new Pilot(number + 1) { heavy = true, skill = Skill[level] * share, nerve = nerve };
+        var s = new CarSim(Cars.Online(car), circuit) { helpers = Helpers.Easy, gripScale = Grip[level], wet = wet }; body = new Body(s); pilot = new Pilot(number + 1) { heavy = true, skill = Skill[level] * share, nerve = nerve };
     }
 
     public void Step(IReadOnlyList<CarSim> all, float dt, bool go)
@@ -60,7 +60,7 @@ public sealed class Racer
 
     public Racer(byte car, Starter info, Player player, Circuit circuit, int laps)
     {
-        this.car = car; this.info = info; this.player = player; this.circuit = circuit; this.laps = laps; Wire.GridPlace(car, out float s, out float x); state = new CarState { time = -60000, s = s, x = x, gear = 1 }; progress = circuit.Ahead(Wire.Line, s); shadow = new CarSim(new CarSpec(), circuit) { s = s, x = x }; seen = new Follower(circuit); human = state; humanProgress = progress;
+        this.car = car; this.info = info; this.player = player; this.circuit = circuit; this.laps = laps; Wire.GridPlace(car, out float s, out float x); state = new CarState { time = -60000, s = s, x = x, gear = 1 }; progress = circuit.Ahead(Wire.Line, s); shadow = new CarSim(Cars.Online(info.who.car), circuit) { s = s, x = x }; seen = new Follower(circuit); human = state; humanProgress = progress;
     }
 
     public int Laps => (int)Math.Floor(progress / circuit.Length);

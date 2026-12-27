@@ -68,12 +68,13 @@ public sealed class Room
         number++; if (number == 0) number = 1; int cars = rules.bots ? Math.Max(rules.cars, here.Count) : here.Count; cars = Math.Min(cars, Wire.MostCars); int bots = cars - here.Count;
         race = new RaceInfo { race = number, rules = rules, hold = (ushort)dice.Next(350, 1250) }; race.goAt = (long)Clock.Now + Prepare + 5 * RaceInfo.LightEvery + race.hold; var names = Names.OrderBy(_ => dice.Next()).ToArray();
         // Computers in front, people behind them. Who won last time starts last.
-        for (int i = 0; i < bots; i++) race.grid.Add(new Starter { bot = true, who = new Profile { name = names[i % names.Length], paint = (byte)i }, rating = (ushort)BotRating[rules.level] });
+        // They drive what the people drive: Formula cars, or a mixed field of closed ones.
+        for (int i = 0; i < bots; i++) race.grid.Add(new Starter { bot = true, who = new Profile { name = names[i % names.Length], car = (byte)Cars.Against(here[i % here.Count].who.car, i), paint = (byte)(i * 5 + 3) }, rating = (ushort)BotRating[rules.level] });
         var order = here.OrderByDescending(p => { int at = lastOrder.IndexOf(p.id); return at < 0 ? dice.NextDouble() * 6 : at == 0 ? -1 : (double)at; }).ToList(); foreach (var p in order) race.grid.Add(new Starter { id = p.id, who = p.who, rating = (ushort)p.account.Rating });
         racers = new Racer[cars]; for (int i = 0; i < cars; i++)
         {
             var g = race.grid[i]; var r = racers[i] = new Racer((byte)i, g, g.bot ? null : order[i - bots], circuit, rules.laps) { LapDone = LapDone }; if (!g.bot) continue;
-            r.driver = new Driver(circuit, i, rules.level, 1.03f - .06f * i / cars + (dice.NextSingle() - .5f) * .008f, Wet[rules.sky], dice.NextSingle()); Wire.GridPlace(i, out float s, out float x); r.driver.body.Place(s, x, 0);
+            r.driver = new Driver(circuit, g.who.car, i, rules.level, 1.03f - .06f * i / cars + (dice.NextSingle() - .5f) * .008f, Wet[rules.sky], dice.NextSingle()); Wire.GridPlace(i, out float s, out float x); r.driver.body.Place(s, x, 0);
         }
         phase = Phase.Racing; startsAt = 0; simulated = RaceNow; nextNews = 0; lastCall = 0; foreach (var p in players) p.ready = false; TellNow(); foreach (var r in racers) if (r.player != null) SendRace(r); Log.Say($"{code} race {number}: {here.Count} people, {bots} computers, {rules.laps} laps, sky {rules.sky}");
     }
@@ -90,11 +91,11 @@ public sealed class Room
     /// <summary>Is this player in a race that still runs?</summary>
     public bool Holds(Player p) => phase != Phase.Waiting && Of(p) != null;
 
-    void TakeWheel(Racer r) { var d = new Driver(circuit, 40 + r.car, 1, .93f, Wet[rules.sky], .3f); r.Take(d, RaceNow); }
+    void TakeWheel(Racer r) { var d = new Driver(circuit, r.info.who.car, 40 + r.car, 1, .93f, Wet[rules.sky], .3f); r.Take(d, RaceNow); }
 
     void LapDone(Racer r)
     {
-        if (r.player != null && r.LastClean && r.LastLap > 55000 && r.info.who.car == 0) lobby.store.Lap(r.player.account, rules.sky, r.LastLap); if (r.finish == 0) return;
+        if (r.player != null && r.LastClean && r.LastLap > 55000) lobby.store.Lap(r.player.account, rules.sky, r.LastLap); if (r.finish == 0) return;
         w.Reset(); w.Put((byte)FromServer.Finished); w.Put(number); w.Put(r.car); w.Put(r.finish); w.Put(r.best); All(); if (!r.info.bot && lastCall == 0) lastCall = RaceNow + LastCall * Math.Max(1, rules.laps * .5);
     }
 

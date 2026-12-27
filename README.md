@@ -1,6 +1,6 @@
 # Apex Drive
 
-A Grand Prix racing game for Android, made with Unity 6.3 LTS and the Universal Render Pipeline: one formula car, eleven rivals, a 4.8 km street circuit between the sea and the town, five skies, race, time attack, and races against other people online.
+A Grand Prix racing game for Android, made with Unity 6.3 LTS and the Universal Render Pipeline: a formula car and seven closed cars, eleven rivals, a 4.8 km street circuit between the sea and the town, five skies, race, time attack, and races against other people online.
 
 ## Get the APK
 
@@ -34,9 +34,11 @@ The car is yours alone: it does not steer or follow the road by itself, and with
 
 ## Online
 
-ONLINE on the first page races against other people. **QUICK RACE** joins whoever is there; the race starts by itself after 20 seconds at most, and computers take the empty places. **MAKE A ROOM** gives five digits for friends, who type them at **JOIN A ROOM**; the host chooses laps, sky, number of cars and computers. Everybody drives the same car with ARCADE handling. Quick races count for points and a rank, and each sky has a table of the best laps. When the network breaks off, a computer drives the car until its driver is back.
+ONLINE on the first page races against other people. **QUICK RACE** joins whoever is there; the race starts by itself after 20 seconds at most, and computers take the empty places. **MAKE A ROOM** gives five digits for friends, who type them at **JOIN A ROOM**; the host chooses laps, sky, number of cars and computers. Everybody comes in the own car and paint; online all cars go equally well, without the upgrades of the garage and with ARCADE handling, so that only the driver counts. Quick races count for points and a rank, and each sky has a table of the best laps. When the network breaks off, a computer drives the car until its driver is back.
 
 It needs one server that everybody meets on. A free machine of Oracle is enough, and one command puts it there: see [Server/README.md](Server/README.md). Its address stands in `Assets/ApexDrive/Resources/server.txt`; the page ONLINE takes another one.
+
+CARS on the first page shows all eight cars, what each can do, and its paints. TEST DRIVE takes any of them round the track alone, also one that is not bought yet. Two closed cars are free, the others cost credits from races. Every car has its own upgrades in the GARAGE, its own best laps and its own ghost. Who races the formula car meets formula cars; who races a closed car meets a mixed field of all seven, as quick as the own car, so that every car can win.
 
 ## How the car works
 
@@ -51,7 +53,9 @@ Nothing is faked with animation: Unity's `Rigidbody` carries the car, and 100 ti
 - **REAL and PRO handling:** all forces from the tyre model. `WheelHelp` turns the wheel on the screen into a way across the road (REAL), or nothing helps (PRO). To choose in SETTINGS.
 - **Others:** the rivals sit in the same car with the full tyre model and only have steering, gas and brake.
 
-Weight, springs, grip and power stand in `Assets/ApexDrive/Scripts/Core/CarSpec.cs`.
+Weight, springs, grip and power stand in `Assets/ApexDrive/Scripts/Core/CarSpec.cs`. What makes the closed cars different (size, grip in slow and fast bends, power, brakes, top speed, how the tail comes round, sound) stands in `Assets/ApexDrive/Scripts/Core/Cars.cs`.
+
+**Another car:** write how its materials look into `Tools/cars.py`, run `python3 Tools/cars.py <folder with the models> Assets/ApexDrive/World/Cars.apx`, and add a line at the end of `Cars.All`. The number of a car is its place in that list and is kept in the saved game, so the order must stay.
 
 ## What is where
 
@@ -82,6 +86,14 @@ These have to be named wherever the game is published:
 
 - "2021 Redbull RB16B" by [Dave Love SketchFab](https://sketchfab.com/Tyler_Dave), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: fewer triangles, own liveries without the original names and logos, parts that nobody sees left out, a driver added.
 - The rivals: "F1 2022 concept car" by [The 3D Dude](https://sketchfab.com/The_3D_Dude), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: three light models, wheels, driver and lamps added, own paint with invented team names.
+- The closed cars, all changed: fewer triangles, inside and unseen parts left out, own paint, lamps and wheels that turn, three light models for the rivals:
+  - HALCYON GT: ["Generic Sport Coupé Car"](https://sketchfab.com/3d-models/generic-sport-coupe-car-820a13c4831c41959ce75e6c2014e882) by MMC Works (Márcio Meireles), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+  - VANGUARD 67: ["Vanguard - Fictional Muscle Car"](https://sketchfab.com/3d-models/vanguard-fictional-muscle-car-194ab4697e7a46be8ffb5103f877cd59) by SimonStrikesBack, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+  - CHEETAH V12: ["Generic Supercar "Cheetah""](https://sketchfab.com/3d-models/generic-supercar-cheetah-f5420af7b30c4e8c874be33cc58724f2) by mk2design, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+  - NOVA CONCEPT: ["Car Concept"](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), made from "Free Concept Car 004" by Unity Fan (CC0); logos taken off
+  - GOBLIN V12: ["Fictional supercar - V12 Goblin"](https://sketchfab.com/3d-models/fictional-supercar-v12-goblin-0a20e49ad5774d778567cb5c3f345786) by ollitei (Olli Teittinen), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+  - ABYSS GT: ["Tokii Abyss GT.7 V12"](https://sketchfab.com/3d-models/tokii-abyss-gt7-v12-c399568541104e0e903cf138b1e24908) by Glas'kavin, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+  - KA01 PROTOTYPE: "KatAttak KA01 LMP2 Prototype Full" by mosigana, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [pocket-endurance](https://github.com/guillemgonzalo/pocket-endurance)
 - Stacks of tyres: "Race Track Assets Pack" by [Cherk](https://sketchfab.com/alex20010804), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: rendered into the trackside picture.
 - Leaves of trees, bushes and grass by [LOLIPOP](https://sketchfab.com/lolipop_1707), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: single twigs put together to new plants and rendered into one picture.
 - The rival that goes by, and the colour of the engine: "Formula 1 Whoosh Zip Flyby 6" by [Geoff-Bremner-Audio](https://freesound.org/s/745819/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: cut, filtered, played at three speeds.

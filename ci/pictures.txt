@@ -1,6 +1,8 @@
 # What GitHub looks at, see Editor/CI.cs
 menu Home
 sky 0
+car 5
+menu Cars
 online on
 shot
 online create 1 12 1
@@ -15,7 +17,9 @@ wait 5
 shot
 wait 9
 shot
-film 6
+around 200 9 6.5 44
+wait 6
+shot
 online how
 online away 6
 wait 2
@@ -30,6 +34,7 @@ menu Board
 wait 1
 shot
 online leave
+car 0
 online quick
 wait 6
 shot

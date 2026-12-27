@@ -23,12 +23,12 @@ namespace ApexDrive
         /// <summary>The back key on the pages of this file. False: it is another page.</summary>
         bool OnlineBack()
         {
-            switch (now) { case "OnlinePause": g.Pause(false); return true; case "OnlineResult": g.ToMenu(); return true; case "Lobby": on.Leave(); Open("Online"); return true; case "Board": Open("Online"); return true; case "Online": on.wanted = false; line.Close(); on.note = ""; Open("Home"); return true; default: return false; }
+            switch (now) { case "OnlinePause": g.Pause(false); return true; case "OnlineResult": g.ToMenu(); return true; case "Lobby": on.Leave(); Open("Online"); return true; case "Board": Open("Online"); return true; case "Cars": if (!on.wanted) return false; g.save.Keep(); Open("Online"); return true; case "Online": on.wanted = false; line.Close(); on.note = ""; Open("Home"); return true; default: return false; }
         }
         // Settings may have moved the wheel and the pedals.
         void OnlineOpens(string name)
         {
-            if (name == "OnlinePause" && now == "Settings") g.hud.Fresh(); if (name == "Board") { board = null; boardSky = g.save.weather; line.AskBoard((byte)boardSky); }
+            if (name == "OnlinePause" && now == "Settings") g.hud.Fresh(); if (name == "Online") on.Tell(); if (name == "Board") { board = null; boardSky = g.save.weather; line.AskBoard((byte)boardSky); }
         }
 
         void OnlineFresh()
@@ -53,7 +53,7 @@ namespace ApexDrive
             Ui.Button(p, "QUICK RACE", TL, TL, 48, -254, 560, 92, () => { if (Ready()) line.Quick(); }, true, 46); Ui.Label(p, "Finds other people. Computers take the free places.", 19, Ui.Muted, TL, 51, -352, 560, 26, TextAnchor.UpperLeft, Ui.Face.Text, TL);
             Ui.Button(p, "MAKE A ROOM", TL, TL, 48, -392, 276, 68, () => { if (Ready()) line.Create(MyRules()); }, false, 28); codeField = Field(p, "Code", "ROOM CODE", 332, -392, 168, 68, 5, InputField.ContentType.IntegerNumber, () => codeField ? codeField.text : "", v => { }, 28); Ui.Button(p, "JOIN", TL, TL, 508, -392, 100, 68, () => { if (!Ready()) return; if (codeField.text.Length < 5) { on.note = "THE CODE OF A ROOM HAS 5 NUMBERS"; Status(); return; } on.note = ""; line.Join(codeField.text); }, false, 26);
             Ui.Button(p, "BEST LAPS", TL, TL, 48, -478, 276, 56, () => { if (Ready()) Open("Board"); }, false, 25); placeField = Field(p, "Server", "SERVER ADDRESS", 332, -478, 276, 56, 80, InputField.ContentType.Standard, () => on.Address, v => { if (v.Trim() != on.Address || line.link == Link.Off) on.Address = v; Fresh(); }, 22); Ui.Label(p, "Address of the server", 16, Ui.Muted, TL, 336, -537, 276, 22, TextAnchor.UpperLeft, Ui.Face.Text, TL);
-            Ui.Button(p, "BACK", BL, BL, 48, 34, 150, 62, () => OnlineBack(), false, 26); refresh.Add(Status);
+            Ui.Button(p, "BACK", BL, BL, 48, 34, 150, 62, () => OnlineBack(), false, 26); var mine = Ui.Button(p, "", BL, BL, 210, 34, 398, 62, () => Open("Cars"), false, 26); refresh.Add(() => mine.Say("CAR:  " + Cars.Of(g.save.car).name)); refresh.Add(Status);
         }
         bool Ready() { if (line.link == Link.On) { on.note = ""; return true; } on.Connect(); Status(); return false; }
         void Status()
@@ -75,7 +75,7 @@ namespace ApexDrive
             var p = Page("Lobby"); roomTitle = Ui.Label(p, "", 74, Ui.Text, TL, 44, -26, 700, 80, TextAnchor.UpperLeft, Ui.Face.Title, TL); roomState = Ui.Label(p, "", 23, Ui.Text, TL, 48, -108, 640, 30, TextAnchor.UpperLeft, Ui.Face.Bold, TL);
             var box = Ui.Fill(p, "Rules"); ruleBox = box.gameObject; Ui.Button(box, "SEND CODE", TL, TL, 448, -44, 160, 50, SendCode, false, 22); Rules R0() => line.room?.rules ?? Rules.Default;
             Choice(box, "SKY", Skies, 48, -152, 560, () => R0().sky, i => Rule(r => { r.sky = (byte)i; return r; })); Choice(box, "LAPS", new[] { "1", "2", "3", "5", "8" }, 48, -240, 560, () => Array.IndexOf(Wire.Laps, (int)R0().laps), i => Rule(r => { r.laps = (byte)Wire.Laps[i]; return r; })); Choice(box, "COMPUTERS ON FREE PLACES", new[] { "NO", "YES" }, 48, -328, 210, () => R0().bots ? 1 : 0, i => Rule(r => { r.bots = i == 1; return r; })); Choice(box, "CARS", new[] { "4", "8", "12" }, 278, -328, 330, () => R0().cars <= 4 ? 0 : R0().cars <= 8 ? 1 : 2, i => Rule(r => { r.cars = CarChoice[i]; return r; })); Choice(box, "COMPUTERS DRIVE LIKE", Game.Levels, 48, -416, 560, () => R0().level, i => Rule(r => { r.level = (byte)i; return r; }));
-            var note = Ui.Fill(p, "Open"); openBox = note.gameObject; Ui.Label(note, "2 laps, the sky changes from race to race.\nEverybody drives the same car with ARCADE handling.\nPoints for everybody you beat.\n\nPress READY to start sooner.", 25, Ui.Text, TL, 48, -170, 560, 260, TextAnchor.UpperLeft, Ui.Face.Text, TL).lineSpacing = 1.25f;
+            var note = Ui.Fill(p, "Open"); openBox = note.gameObject; Ui.Label(note, "2 laps, the sky changes from race to race.\nEvery car goes equally well here, only the driver counts.\nPoints for everybody you beat.\n\nPress READY to start sooner.", 25, Ui.Text, TL, 48, -170, 560, 260, TextAnchor.UpperLeft, Ui.Face.Text, TL).lineSpacing = 1.25f;
             for (int i = 0; i < Wire.MostPlayers; i++) Line(p, i, -92 - i * 41, 500, 41, people).box.GetComponent<RectTransform>().anchoredPosition = new Vector2(-48, -34 - i * 41);
             for (int i = 0; i < Wire.Phrases.Length; i++) { byte k = (byte)i; phrases.Add(Ui.Button(p, Wire.Phrases[i], BR, BR, -48 - (2 - i % 3) * 168, 88 - i / 3 * 54, 160, 47, () => line.Say(k), false, 20)); }
             Ui.Button(p, "LEAVE", BL, BL, 48, 34, 130, 84, () => OnlineBack(), false, 25); start = Ui.Button(p, "READY", BL, BL, 190, 34, 300, 84, Go, true, 42); refresh.Add(() => { if (line.room != null) Room(); });

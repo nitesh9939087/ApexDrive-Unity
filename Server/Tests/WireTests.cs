@@ -37,7 +37,7 @@ public class WireTests(ITestOutputHelper say)
     [Theory, InlineData(60, 15, 0), InlineData(110, 40, .03), InlineData(180, 80, .08)]
     public void Other_cars_are_shown_where_they_are(int delay, int shake, double loss)
     {
-        var c = World.Circuit; var d = new Driver(c, 3, 2, 1, 0, .5f); d.body.Place(100, 0, 50); var all = new[] { d.sim }; var f = new Follower(c); var dice = new Random(3); var way = new List<(double at, CarState s)>(); var off = new List<float>(); var side = new List<float>(); var jolt = new List<float>(); Vector3 last = default, lastV = default; int jumps = 0;
+        var c = World.Circuit; var d = new Driver(c, 0, 3, 2, 1, 0, .5f); d.body.Place(100, 0, 50); var all = new[] { d.sim }; var f = new Follower(c); var dice = new Random(3); var way = new List<(double at, CarState s)>(); var off = new List<float>(); var side = new List<float>(); var jolt = new List<float>(); Vector3 last = default, lastV = default; int jumps = 0;
         for (int i = 0; i < 10000; i++)
         {
             double t = i * 10; d.Step(all, .01f, true); if (i % 5 == 0 && dice.NextDouble() >= loss) way.Add((t + delay + dice.NextDouble() * shake, CarState.Of(d.sim, d.body.Position, d.body.Velocity, (int)t)));

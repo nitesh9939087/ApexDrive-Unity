@@ -29,13 +29,15 @@ namespace ApexDrive
         public void Build(Game game)
         {
             g = game; dim = Ui.Fill(transform, "Dim").gameObject.AddComponent<Image>(); dim.color = Color.clear; dim.raycastTarget = false; turnPad = Ui.Fill(transform, "Turn the car"); var clear = turnPad.gameObject.AddComponent<Image>(); clear.color = Color.clear; turnPad.gameObject.AddComponent<TurnPad>().rig = g.rig; area = Ui.Fill(transform, "Area"); area.gameObject.AddComponent<SafeArea>(); group = area.gameObject.AddComponent<CanvasGroup>();
-            Home(); Setup(); GaragePage(); Settings(); PausePage(); ResultPage(); OnlinePages(); var w = Ui.Box(area, "Credits", TR, TR, -26, -20, 170, 46); wallet = w.gameObject; Ui.Panel(w, Ui.Glass, 9, 8); credits = Ui.Label(w, "0", 27, Ui.Text, M, 10, 0, 140, 40); var coin = Ui.Box(w, "Coin", L, M, 26, 0, 20, 20); Ui.Ring(coin, Ui.Accent, 6);
+            Home(); Setup(); CarsPage(); GaragePage(); Settings(); PausePage(); ResultPage(); OnlinePages(); var w = Ui.Box(area, "Credits", TR, TR, -26, -20, 170, 46); wallet = w.gameObject; Ui.Panel(w, Ui.Glass, 9, 8); credits = Ui.Label(w, "0", 27, Ui.Text, M, 10, 0, 140, 40); var coin = Ui.Box(w, "Coin", L, M, 26, 0, 20, 20); Ui.Ring(coin, Ui.Accent, 6);
         }
         RectTransform Page(string name) { var p = Ui.Fill(area, name); pages[name] = p.gameObject; p.gameObject.SetActive(false); return p; }
 
         public void Open(string name)
         {
-            OnlineOpens(name); foreach (var p in pages) p.Value.SetActive(p.Key == name); if (name == "Settings" && now != "Settings") back = now ?? "Home"; now = name; shown = 0; bool world = name == "Home" || name == "Garage" || name == "Setup" || name == "Online"; dim.color = world ? Color.clear : new Color(.01f, .015f, .02f, name == "Result" || name == "OnlineResult" ? .5f : name == "Settings" || name == "Lobby" || name == "Board" ? .87f : .72f); turnPad.gameObject.SetActive(world); wallet.SetActive(world || name == "Result"); var r = g.rig; if (g.stage == Stage.Menu) { r.side = name == "Setup" ? -.24f : name == "Garage" ? -.2f : -.21f; r.away = name == "Garage" ? 8.2f : 8.4f; r.high = name == "Garage" ? 12 : 8; r.look = new Vector3(0, .52f, name == "Garage" ? 0 : .2f); r.showFov = 36; r.turning = name == "Home"; if (name == "Home") r.turn = 212; if (name == "Setup") r.turn = 158; }
+            // In the show room another car than the own one can stand on the grid; whoever leaves it gets his own back.
+            if (name == "Cars") { if (g.pick < 0) g.pick = g.save.car; } else if (g.stage == Stage.Menu && g.pick >= 0) { bool other = g.pick != g.save.car; g.pick = -1; if (other) g.Renew(); }
+            OnlineOpens(name); foreach (var p in pages) p.Value.SetActive(p.Key == name); if (name == "Settings" && now != "Settings") back = now ?? "Home"; now = name; shown = 0; bool world = name == "Home" || name == "Garage" || name == "Setup" || name == "Cars" || name == "Online", room = name == "Garage" || name == "Cars"; dim.color = world ? Color.clear : new Color(.01f, .015f, .02f, name == "Result" || name == "OnlineResult" ? .5f : name == "Settings" || name == "Lobby" || name == "Board" ? .87f : .72f); turnPad.gameObject.SetActive(world); wallet.SetActive(world || name == "Result"); var r = g.rig; if (g.stage == Stage.Menu) { r.side = name == "Setup" ? -.24f : room ? -.2f : -.21f; r.away = room ? 8.2f : 8.4f; r.high = room ? 12 : 8; r.look = new Vector3(0, .52f, room ? 0 : .2f); r.showFov = 36; r.turning = name == "Home" || name == "Cars"; if (name == "Home" || name == "Cars") r.turn = 212; if (name == "Setup") r.turn = 158; }
             Fresh();
         }
         void Fresh() { foreach (var f in refresh) f(); credits.text = g.save.credits.ToString("N0", System.Globalization.CultureInfo.InvariantCulture); }
@@ -54,8 +56,8 @@ namespace ApexDrive
             var p = Page("Home"); Side(p, 620); Ui.Label(p, "APEX", 112, Ui.Text, TL, 44, -26, 400, 120, TextAnchor.UpperLeft, Ui.Face.Title, TL); Ui.Label(p, "DRIVE", 112, Ui.Accent, TL, 44, -118, 400, 120, TextAnchor.UpperLeft, Ui.Face.Title, TL);
             // Who drives here: rank, the way to the next one, best lap and wins.
             var who = Ui.Box(p, "Driver", TL, TL, 48, -250, 330, 92); Ui.Panel(who, new Color(.03f, .035f, .045f, .78f), 10, 10); Goals.Star(who, TL, 28, -26, 28, true); var rank = Ui.Label(who, "", 25, Ui.Text, TL, 52, -26, 170, 30, TextAnchor.MiddleLeft, Ui.Face.Bold, L); var count = Ui.Label(who, "", 20, Ui.Accent, TR, -18, -26, 120, 30, TextAnchor.MiddleRight, Ui.Face.Bold, R); var way = Ui.Box(who, "Way", TL, L, 18, -50, 294, 6); Ui.Panel(way, Ui.Line, 3); var done = Ui.Box(way, "Done", L, L, 0, 0, 6, 6); Ui.Panel(done, Ui.Accent, 3);
-            var sub = Ui.Label(who, "", 19, Ui.Muted, TL, 18, -72, 300, 28, TextAnchor.MiddleLeft, Ui.Face.Text, L); refresh.Add(() => { float b = g.save.best[g.save.weather], to = Goals.Way(out int next); rank.text = Goals.Rank; count.text = next > 0 ? Goals.Stars + " / " + next : Goals.Stars.ToString(); done.sizeDelta = new Vector2(Mathf.Max(6, 294 * to), 6); sub.text = "Best lap  " + (b > 0 ? Ui.Clock(b) : "none yet") + "      Wins  " + g.save.wins; });
-            Ui.Button(p, "RACE", BL, BL, 48, 262, 330, 88, () => { mode = Mode.Race; Open("Setup"); }, true, 44); Ui.Button(p, "TIME ATTACK", BL, BL, 48, 186, 330, 62, () => { mode = Mode.TimeAttack; Open("Setup"); }, false, 29); Ui.Button(p, "GARAGE", BL, BL, 48, 112, 159, 62, () => Open("Garage"), false, 27); Ui.Button(p, "SETTINGS", BL, BL, 219, 112, 159, 62, () => Open("Settings"), false, 27); leave = Ui.Label(p, "Press back once more to leave", 20, Ui.Text, BL, 50, 66, 400, 30, TextAnchor.MiddleLeft, Ui.Face.Text, BL); refresh.Add(() => leave.gameObject.SetActive(false));
+            var sub = Ui.Label(who, "", 19, Ui.Muted, TL, 18, -72, 300, 28, TextAnchor.MiddleLeft, Ui.Face.Text, L); refresh.Add(() => { float b = g.Best, to = Goals.Way(out int next); rank.text = Goals.Rank; count.text = next > 0 ? Goals.Stars + " / " + next : Goals.Stars.ToString(); done.sizeDelta = new Vector2(Mathf.Max(6, 294 * to), 6); sub.text = "Best lap  " + (b > 0 ? Ui.Clock(b) : "none yet") + "      Wins  " + g.save.wins; });
+            Ui.Button(p, "RACE", BL, BL, 48, 262, 330, 88, () => { mode = Mode.Race; Open("Setup"); }, true, 44); Ui.Button(p, "TIME ATTACK", BL, BL, 48, 186, 330, 62, () => { mode = Mode.TimeAttack; Open("Setup"); }, false, 29); Ui.Button(p, "CARS", BL, BL, 48, 112, 102, 62, () => Open("Cars"), false, 27); Ui.Button(p, "GARAGE", BL, BL, 162, 112, 102, 62, () => Open("Garage"), false, 25); Ui.Button(p, "SETTINGS", BL, BL, 276, 112, 102, 62, () => Open("Settings"), false, 25); leave = Ui.Label(p, "Press back once more to leave", 20, Ui.Text, BL, 50, 66, 400, 30, TextAnchor.MiddleLeft, Ui.Face.Text, BL); refresh.Add(() => leave.gameObject.SetActive(false));
         }
         Mode mode;
 
@@ -70,24 +72,60 @@ namespace ApexDrive
         {
             var p = Page("Setup"); Side(p, 760); var title = Ui.Label(p, "RACE", 74, Ui.Text, TL, 44, -26, 500, 80, TextAnchor.UpperLeft, Ui.Face.Title, TL); var note = Ui.Label(p, "", 22, Ui.Muted, TL, 47, -106, 460, 30, TextAnchor.UpperLeft, Ui.Face.Text, TL); int[] laps = { 1, 2, 3, 5, 8 }, cars = { 4, 8, 12 };
             Choice(p, "SKY", Skies, 48, -150, 560, () => g.save.weather, i => g.Sky(i)); var a = Choice(p, "LAPS", new[] { "1", "2", "3", "5", "8" }, 48, -242, 560, () => Mathf.Max(0, Array.IndexOf(laps, g.save.laps)), i => g.save.laps = laps[i]); var b = Choice(p, "OTHER DRIVERS", Game.Levels, 48, -334, 560, () => g.save.level, i => g.save.level = i); var c = Choice(p, "CARS", new[] { "4", "8", "12" }, 48, -426, 270, () => Mathf.Max(0, Array.IndexOf(cars, g.save.cars)), i => g.save.cars = cars[i]);
-            refresh.Add(() => { bool race = mode == Mode.Race; title.text = race ? "RACE" : "TIME ATTACK"; a.gameObject.SetActive(race); b.gameObject.SetActive(race); c.gameObject.SetActive(race); float t = g.save.best[g.save.weather]; note.text = race ? "Harbour circuit, 4.8 km, 21 corners" : "Alone on the circuit.  Best lap  " + (t > 0 ? Ui.Clock(t) : "none yet"); });
+            refresh.Add(() => { bool race = mode == Mode.Race; title.text = race ? "RACE" : "TIME ATTACK"; a.gameObject.SetActive(race); b.gameObject.SetActive(race); c.gameObject.SetActive(race); float t = g.Best; string car = Cars.Of(g.save.car).name; note.text = race ? car + ".  Harbour circuit, 4.8 km, 21 corners" : car + ".  Best lap  " + (t > 0 ? Ui.Clock(t) : "none yet"); });
             Ui.Button(p, "START", BL, BL, 168, 38, 300, 84, () => { g.save.Keep(); g.Begin(mode); }, true, 42); Ui.Button(p, "BACK", BL, BL, 48, 38, 108, 84, () => { g.save.Keep(); Open("Home"); }, false, 24);
+        }
+
+        /// <summary>The paints: five liveries for the Formula car, eight coats for the closed ones.</summary>
+        void PaintRow(Transform p, float y)
+        {
+            var paint = Ui.Box(p, "Paint", TL, TL, 48, y, 470, 100); Ui.Label(paint, "PAINT", 18, Ui.Muted, TL, 3, 0, 300, 24, TextAnchor.UpperLeft, Ui.Face.Bold, TL); var name = Ui.Label(paint, "", 18, Ui.Text, TR, 0, 0, 300, 24, TextAnchor.UpperRight, Ui.Face.Bold, TR); Color[] low = { new Color(.05f, .12f, .32f), new Color(1, .45f, .02f), new Color(.8f, .02f, .04f), new Color(.02f, .3f, .2f), new Color(.05f, .05f, .05f) }, high = { new Color(.35f, .8f, .95f), new Color(.1f, .12f, .14f), new Color(.95f, .95f, .95f), new Color(.95f, .95f, .93f), new Color(.85f, .66f, .25f) };
+            var formula = Ui.Fill(paint, "Formula"); var closed = Ui.Fill(paint, "Closed"); refresh.Add(() => { formula.gameObject.SetActive(g.Car == 0); closed.gameObject.SetActive(g.Car > 0); });
+            for (int i = 0; i < 5; i++)
+            {
+                int k = i; var r = Ui.Box(formula, "Paint " + i, TL, TL, i * 95, -28, 86, 58); var edge = Ui.Panel(r, Ui.Line, 9, 6, 0, true); var a = Ui.Panel(Ui.Fill(r, "Low", 4, 4, 4, 4), low[i], 7, 5); var b = Ui.Panel(Ui.Box(a.transform, "High", R, R, -8, 0, 22, 50), high[i], 3, 5); var price = Ui.Label(Ui.Fill(r, "Price"), "", 20, Color.white); var t = r.gameObject.AddComponent<Tap>();
+                t.click = () => { if (!g.save.owned[k]) { if (g.save.credits < Garage.LiveryPrice[k]) { g.sounds.Play("back_0", .6f); return; } g.save.credits -= Garage.LiveryPrice[k]; g.save.owned[k] = true; g.sounds.Play("cash_0", .8f); } g.save.livery = k; g.save.Keep(); Game.Look(g.me).Paint(k); Fresh(); }; refresh.Add(() => { edge.Tone(g.save.livery == k ? Ui.Accent : Ui.Line); price.text = g.save.owned[k] ? "" : Garage.LiveryPrice[k].ToString(); if (g.Car == 0 && g.save.livery == k) name.text = Garage.Liveries[k]; });
+            }
+            for (int i = 0; i < Coats.Names.Length; i++)
+            {
+                int k = i; var r = Ui.Box(closed, "Coat " + i, TL, TL, i * 59, -28, 53, 58); var edge = Ui.Panel(r, Ui.Line, 9, 5, 0, true); var a = Ui.Panel(Ui.Fill(r, "First", 4, 4, 4, 4), Coats.Seen(Coats.First[i]), 7, 4); Ui.Panel(Ui.Box(a.transform, "Second", R, R, -5, 0, 13, 50), Coats.Seen(Coats.Second[i]), 3, 4); var t = r.gameObject.AddComponent<Tap>();
+                t.click = () => { g.save.coats[g.Car] = k + 1; g.save.Keep(); Game.Look(g.me).Paint(k); Fresh(); }; refresh.Add(() => { bool on = g.Car > 0 && g.save.Coat(g.Car) == k; edge.Tone(on ? Ui.Accent : Ui.Line); if (on) name.text = Coats.Names[k]; });
+            }
+        }
+
+        // Highest and lowest value of a bar on the page of the cars.
+        static float Share(float v, float low, float high) => Mathf.Lerp(.12f, 1, Mathf.InverseLerp(low, high, v));
+
+        /// <summary>The show room: every car on the grid, what it can do, to choose, to buy and to try out.</summary>
+        void CarsPage()
+        {
+            var p = Page("Cars"); Side(p, 640); Title(p, "CARS", null); Ui.Panel(Ui.Box(p, "Card", TL, TL, 32, -116, 502, 458), new Color(.03f, .035f, .045f, .8f), 12); var name = Ui.Label(p, "", 46, Ui.Accent, TL, 48, -124, 480, 52, TextAnchor.UpperLeft, Ui.Face.Title, TL); var note = Ui.Label(p, "", 20, Ui.Text, TL, 50, -178, 480, 30, TextAnchor.UpperLeft, Ui.Face.Text, TL); refresh.Add(() => { var c = Cars.Of(g.Car); name.text = c.name; note.text = c.note; });
+            void Bar(int i, string word, Func<CarModel, float> share, Func<CarModel, string> say)
+            {
+                var r = Ui.Box(p, word, TL, TL, 48, -224 - i * 44, 470, 36); Ui.Label(r, word, 20, Ui.Muted, L, 2, 0, 130, 30, TextAnchor.MiddleLeft, Ui.Face.Bold, L); Ui.Panel(Ui.Box(r, "Back", L, L, 132, 0, 246, 12), Ui.Line, 3, 3); var full = Ui.Box(r, "Full", L, L, 132, 0, 100, 12); Ui.Panel(full, Ui.Text, 3, 3); var at = Ui.Label(r, "", 20, Ui.Text, R, -2, 0, 84, 30, TextAnchor.MiddleRight, Ui.Face.Bold, R); refresh.Add(() => { var c = Cars.Of(g.Car); full.sizeDelta = new Vector2(246 * share(c), 12); at.text = say(c); });
+            }
+            // Shares of what the Formula car can do.
+            Bar(0, "TOP SPEED", c => Share(c.top, 260, 352), c => g.save.km ? c.top.ToString("0") + " km/h" : (c.top * .6214f).ToString("0") + " mph"); Bar(1, "ACCELERATION", c => Share(c.pull, .65f, 1.1f), c => Mathf.RoundToInt(c.pull * 100).ToString()); Bar(2, "GRIP", c => Share((c.slow + c.fast) * .5f, .55f, 1), c => Mathf.RoundToInt((c.slow + c.fast) * 50).ToString()); Bar(3, "BRAKES", c => Share(c.stop, .6f, 1), c => Mathf.RoundToInt(c.stop * 100).ToString()); Bar(4, "SLIDES", c => Share(c.tail, .7f, 1.9f), c => c.tail < .95f ? "HARDLY" : c.tail < 1.25f ? "A LITTLE" : c.tail < 1.6f ? "WELL" : "A LOT"); PaintRow(p, -452);
+            void Show(int step) { int n = Cars.All.Length; g.pick = (g.Car + step + n) % n; g.Renew(); Fresh(); }
+            // Below the car, so that nothing lies over it.
+            var steps = Ui.Box(p, "Steps", new Vector2(.695f, 0), B, 0, 34, 290, 74); Ui.Button(steps, "<", L, L, 0, 0, 84, 74, () => Show(-1), false, 44); Ui.Button(steps, ">", R, R, 0, 0, 84, 74, () => Show(1), false, 44); var count = Ui.Label(steps, "", 28, Ui.Text, M, 0, 0, 110, 40); refresh.Add(() => count.text = g.Car + 1 + " / " + Cars.All.Length);
+            Ui.Button(p, "BACK", BL, BL, 48, 34, 120, 66, Back, false, 26); var take = Ui.Button(p, "", BL, BL, 180, 34, 210, 66, null, true, 30); Ui.Button(p, "TEST DRIVE", BL, BL, 402, 34, 150, 66, () => { g.save.Keep(); g.Begin(Mode.TimeAttack); }, false, 25);
+            take.click = () =>
+            {
+                int k = g.Car, price = Cars.Of(k).price; if (!g.save.Has(k)) { if (g.save.credits < price) { g.sounds.Play("back_0", .6f); return; } g.save.credits -= price; g.save.bought[k] = true; g.sounds.Play("cash_0", .8f); } g.save.car = k; g.save.Keep(); Fresh();
+            };
+            refresh.Add(() => { int k = g.Car; bool own = g.save.Has(k), now_ = own && g.save.car == k; take.Say(now_ ? "YOUR CAR" : own ? "DRIVE THIS" : "BUY " + Cars.Of(k).price.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)); take.Strong(!now_ && (own || g.save.credits >= Cars.Of(k).price)); take.off = now_; });
         }
 
         void GaragePage()
         {
-            var p = Page("Garage"); Side(p, 640); Title(p, "GARAGE", null); var s = Garage.Names;
+            var p = Page("Garage"); Side(p, 640); Title(p, "GARAGE", null); var tag = Ui.Box(p, "Which", TL, TL, 312, -48, 206, 44); Ui.Panel(tag, new Color(.03f, .035f, .045f, .8f), 9, 6); var which = Ui.Label(tag, "", 24, Ui.Accent, M, 0, 0, 196, 34, TextAnchor.MiddleCenter, Ui.Face.Title); refresh.Add(() => which.text = Cars.Of(g.Car).name); var s = Garage.Names;
             for (int i = 0; i < s.Length; i++)
             {
                 int k = i; var r = Ui.Box(p, s[i], TL, TL, 48, -122 - i * 68, 470, 60); Ui.Panel(r, Ui.Glass, 9, 6, 0); Ui.Label(r, s[i], 24, Ui.Text, L, 20, 11, 120, 30, TextAnchor.MiddleLeft, Ui.Face.Bold, L); Ui.Label(r, Garage.Notes[i], 16, Ui.Muted, L, 20, -14, 240, 24, TextAnchor.MiddleLeft, Ui.Face.Text, L); var bars = new Shape[Garage.Most]; for (int j = 0; j < Garage.Most; j++) bars[j] = Ui.Panel(Ui.Box(r, "Bar", L, L, 232 + j * 20, 11, 15, 11), Ui.Line, 2, 3); var buy = Ui.Button(r, "", R, R, -8, 0, 112, 44, null, false, 22);
-                buy.click = () => { int lv = g.save.upgrades[k]; if (lv >= Garage.Most) return; int price = Garage.Price(k, lv); if (g.save.credits < price) { g.sounds.Play("back_0", .6f); return; } g.save.credits -= price; g.save.upgrades[k]++; g.save.Keep(); g.sounds.Play("cash_0", .8f); g.Renew(); Fresh(); }; refresh.Add(() => { int lv = g.save.upgrades[k]; for (int j = 0; j < Garage.Most; j++) bars[j].Tone(j < lv ? Ui.Accent : Ui.Line); bool full = lv >= Garage.Most; int price = full ? 0 : Garage.Price(k, lv); buy.Say(full ? "MAX" : price.ToString()); buy.Strong(!full && g.save.credits >= price); buy.off = full; });
+                buy.click = () => { int lv = g.save.Level(g.Car, k); if (lv >= Garage.Most) return; int price = Garage.Price(k, lv); if (g.save.credits < price) { g.sounds.Play("back_0", .6f); return; } g.save.credits -= price; g.save.Level(g.Car, k)++; g.save.Keep(); g.sounds.Play("cash_0", .8f); g.Renew(); Fresh(); }; refresh.Add(() => { int lv = g.save.Level(g.Car, k); for (int j = 0; j < Garage.Most; j++) bars[j].Tone(j < lv ? Ui.Accent : Ui.Line); bool full = lv >= Garage.Most; int price = full ? 0 : Garage.Price(k, lv); buy.Say(full ? "MAX" : price.ToString()); buy.Strong(!full && g.save.credits >= price); buy.off = full; });
             }
-            var paint = Ui.Box(p, "Paint", TL, TL, 48, -470, 470, 100); Ui.Label(paint, "PAINT", 18, Ui.Muted, TL, 3, 0, 300, 24, TextAnchor.UpperLeft, Ui.Face.Bold, TL); var name = Ui.Label(paint, "", 18, Ui.Text, TR, 0, 0, 300, 24, TextAnchor.UpperRight, Ui.Face.Bold, TR); Color[] low = { new Color(.05f, .12f, .32f), new Color(1, .45f, .02f), new Color(.8f, .02f, .04f), new Color(.02f, .3f, .2f), new Color(.05f, .05f, .05f) }, high = { new Color(.35f, .8f, .95f), new Color(.1f, .12f, .14f), new Color(.95f, .95f, .95f), new Color(.95f, .95f, .93f), new Color(.85f, .66f, .25f) };
-            for (int i = 0; i < 5; i++)
-            {
-                int k = i; var r = Ui.Box(paint, "Paint " + i, TL, TL, i * 95, -28, 86, 58); var edge = Ui.Panel(r, Ui.Line, 9, 6, 0, true); var a = Ui.Panel(Ui.Fill(r, "Low", 4, 4, 4, 4), low[i], 7, 5); var b = Ui.Panel(Ui.Box(a.transform, "High", R, R, -8, 0, 22, 50), high[i], 3, 5); var price = Ui.Label(Ui.Fill(r, "Price"), "", 20, Color.white); var t = r.gameObject.AddComponent<Tap>();
-                t.click = () => { if (!g.save.owned[k]) { if (g.save.credits < Garage.LiveryPrice[k]) { g.sounds.Play("back_0", .6f); return; } g.save.credits -= Garage.LiveryPrice[k]; g.save.owned[k] = true; g.sounds.Play("cash_0", .8f); } g.save.livery = k; g.save.Keep(); Game.Look(g.me).Paint(k); Fresh(); }; refresh.Add(() => { edge.Tone(g.save.livery == k ? Ui.Accent : Ui.Line); price.text = g.save.owned[k] ? "" : Garage.LiveryPrice[k].ToString(); if (g.save.livery == k) name.text = Garage.Liveries[k]; });
-            }
+            PaintRow(p, -470);
             Ui.Button(p, "BACK", BL, BL, 48, 34, 150, 62, () => Open("Home"), false, 26); Ui.Label(p, "Drag to turn the car", 18, Ui.Muted, BR, -40, 30, 300, 30, TextAnchor.LowerRight, Ui.Face.Text, BR);
         }
 

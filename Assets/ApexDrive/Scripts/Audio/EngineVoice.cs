@@ -54,7 +54,7 @@ namespace ApexDrive
             }
             for (int i = 0; i < Voices; i++)
             {
-                var s = from[i]; var c = who[i]; if (!c || c.Sim == null || Time.timeScale == 0) { if (s.isPlaying) s.Stop(); continue; } s.transform.position = c.transform.position + Vector3.up * .5f; loud[i] = Mathf.Lerp(loud[i], .35f + .65f * c.Sim.throttle, 1 - Mathf.Exp(-6 * dt)); s.volume = loud[i] * save.engine * duck; s.pitch = Mathf.Clamp(c.Sim.drive.engineRpm, 4200, 13200) / 9900f * (1 + (c.number % 5 - 2) * .012f); if (!s.isPlaying) { s.time = Random.value * s.clip.length * .9f; s.Play(); }
+                var s = from[i]; var c = who[i]; if (!c || c.Sim == null || Time.timeScale == 0) { if (s.isPlaying) s.Stop(); continue; } s.transform.position = c.transform.position + Vector3.up * .5f; loud[i] = Mathf.Lerp(loud[i], .35f + .65f * c.Sim.throttle, 1 - Mathf.Exp(-6 * dt)); s.volume = loud[i] * save.engine * duck; { var q = c.Sim.spec; float turns = 4200 + Mathf.InverseLerp(q.voiceLow, q.voiceHigh, c.Sim.drive.engineRpm) * 9000; s.pitch = turns / 9900f * q.voicePitch * (1 + (c.number % 5 - 2) * .012f); } if (!s.isPlaying) { s.time = Random.value * s.clip.length * .9f; s.Play(); }
                 // A car that goes by close and much faster or slower.
                 pass[i] -= dt; float gap = player.Sim.circuit.Ahead(player.Sim.s, c.Sim.s), off = player.Sim.forward - c.Sim.forward; if (pass[i] < 0 && Mathf.Abs(gap) < 4 && Mathf.Abs(off) > 13) { pass[i] = 4; if (Sounds.I) Sounds.I.Play("pass_" + Random.Range(0, 3), Mathf.Clamp01(Mathf.Abs(off) / 40) * .7f, 1, c.Sim.x > player.Sim.x ? .6f : -.6f); }
             }

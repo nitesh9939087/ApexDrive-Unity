@@ -27,9 +27,9 @@ public sealed class World : IDisposable
     public string Address(BadLine line = null) => "127.0.0.1:" + (line?.Port ?? lobby.Port);
     public BadLine Line(int delay, int shake, double loss) { var l = new BadLine(lobby.Port, delay, shake, loss); lines.Add(l); return l; }
 
-    public Robot Phone(string name, float share = 1, BadLine line = null, byte[] token = null, bool wait = true)
+    public Robot Phone(string name, float share = 1, BadLine line = null, byte[] token = null, bool wait = true, int car = 0)
     {
-        var r = new Robot(Circuit, name, robots.Count, share, token); robots.Add(r); r.Connect(Address(line), Mark); if (wait) Until(() => r.net.link == Link.On && r.net.ClockGood, 8, name + " connects"); return r;
+        var r = new Robot(Circuit, name, robots.Count, share, token, car); robots.Add(r); r.Connect(Address(line), Mark); if (wait) Until(() => r.net.link == Link.On && r.net.ClockGood, 8, name + " connects"); return r;
     }
 
     /// <summary>Lets everything run until something is so. seconds: of real time.</summary>

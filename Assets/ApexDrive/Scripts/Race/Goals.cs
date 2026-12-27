@@ -27,7 +27,7 @@ namespace ApexDrive
             {
                 int passes = Mathf.Min(3 + laps, cars - 2 + laps), bends = 4 * laps + 2, boosts = 2 * laps + 1;
                 switch (turn % 3) { case 0: Add("OVERTAKE " + passes + " CARS", x => x.rewards.passes >= passes, true); break; case 1: Add(bends + " FAST CORNERS", x => x.rewards.bends >= bends, true); break; default: Add("USE BOOST " + boosts + " TIMES", x => x.rewards.boosts >= boosts, true); break; }
-                float lap = new[] { 96f, 92, 88, 85 }[level] + (g.light_.Look.wet > .5f ? 14 : 0); int hits = laps;
+                float lap = new[] { 96f, 92, 88, 85 }[level] + (g.light_.Look.wet > .5f ? 14 : 0) + Mathf.Ceil(Cars.Of(g.Car).later); int hits = laps;
                 switch (turn % 4) { case 0: case 2: Add(hits == 1 ? "AT MOST 1 HARD HIT" : "AT MOST " + hits + " HARD HITS", x => x.rewards.hits <= hits, false); break; case 1: Add("A LAP UNDER " + Ui.Clock(lap).Substring(0, 6), x => x.me.bestLap > 0 && x.me.bestLap < lap, true); break; default: Add("OVERTAKE VERY CLOSELY " + (1 + laps) + " TIMES", x => x.rewards.close >= 1 + laps, true); break; }
             }
         }

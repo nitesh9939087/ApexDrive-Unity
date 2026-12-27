@@ -13,9 +13,9 @@ namespace ApexDrive
         public static readonly string[] Liveries = { "TIDE", "PAPAYA", "SCARLET", "EMERALD", "BLACK GOLD" };
         public static readonly int[] LiveryPrice = { 0, 0, 0, 1500, 3000 };
 
-        public static CarSpec Spec(Save s)
+        public static CarSpec Spec(Save s, int car)
         {
-            var c = new CarSpec(); int e = s.upgrades[0], a = s.upgrades[1], t = s.upgrades[2], b = s.upgrades[3], r = s.upgrades[4];
+            var c = Cars.Spec(car); int e = s.Level(car, 0), a = s.Level(car, 1), t = s.Level(car, 2), b = s.Level(car, 3), r = s.Level(car, 4);
             c.power = 1 + .016f * e; c.aero = 1 + .02f * a; c.gripFront *= 1 + .009f * t; c.gripRear *= 1 + .009f * t; c.gripAlong *= 1 + .006f * t + .009f * b; c.brakeTorque *= 1 + .03f * b; c.easyMore = 1 + .010f * t + .008f * a; c.easyBrake += .7f * b; c.boostStore *= 1 + .08f * r; c.boostHarvest *= 1 + .1f * r; c.boostPower *= 1 + .03f * r; c.arcBoostTime *= 1 + .08f * r; return c;
         }
     }
@@ -28,6 +28,15 @@ namespace ApexDrive
         public int[] upgrades = new int[5]; public bool[] owned = { true, true, true, false, false }; public float[] best = new float[5]; public float bestRace; public int wins, races;
         public bool autoGas = false, autoBrake = false, boosted = false, pro = false, leftHanded = false, vibration = true, racingLine = true, blur = true, km = true; public bool meter = false; public int frames = 60; public int steering = 0, steerHelp = 2, handling = 0, brakeHelp = 1; public float feel = 1, music = .7f, engine = 1, world = 1;
 
+        // The closed cars (Cars.cs). The Formula car, number 0, keeps its upgrades, paint and laps in the fields above. coats: paint + 1, 0 is the one that it came with.
+        const int Room = 32; public int car; public bool[] bought = new bool[Room]; public int[] tuned = new int[Room * 5], coats = new int[Room]; public float[] times = new float[Room * 5];
+        public bool Has(int c) => Cars.Of(c).price <= 0 || bought[c];
+        public ref int Level(int c, int part) => ref (c <= 0 ? ref upgrades[part] : ref tuned[c * 5 + part]);
+        public ref float Best(int c, int sky) => ref (c <= 0 ? ref best[sky] : ref times[c * 5 + sky]);
+        public int Coat(int c) => c <= 0 ? livery : coats[c] > 0 ? coats[c] - 1 : Coats.New[c % Coats.New.Length];
+        bool Whole => bought != null && bought.Length == Room && tuned != null && tuned.Length == Room * 5 && coats != null && coats.Length == Room && times != null && times.Length == Room * 5;
+        void Mend() { if (!Whole) { bought = new bool[Room]; tuned = new int[Room * 5]; coats = new int[Room]; times = new float[Room * 5]; } if (car < 0 || car >= Cars.All.Length || !Has(car)) car = 0; }
+
         const string Key = "apex-drive-save"; const int Now = 7;
         // Since version 2 gas and brake belong to the driver.
         void Renew() { if (version < 2) { autoGas = autoBrake = false; steerHelp = 2; } if (version < 3) handling = pro ? 2 : 0; if (version < 4) handling = 0;
@@ -37,7 +46,7 @@ namespace ApexDrive
             if (version < 6) { if (handling == 0) best = new float[5]; brakeHelp = autoBrake ? 2 : 1; steerHelp = 2; }
             // Since version 7 there is music.
             if (version < 7) music = .7f; version = Now; }
-        public static Save Load() { try { var j = PlayerPrefs.GetString(Key, ""); if (j != "") { var s = JsonUtility.FromJson<Save>(j); if (s != null && s.upgrades != null && s.upgrades.Length == 5 && s.owned != null && s.owned.Length == 5 && s.best != null && s.best.Length == 5) { s.Renew(); return s; } } } catch (Exception e) { Debug.LogWarning("Save: " + e.Message); } return new Save(); }
+        public static Save Load() { try { var j = PlayerPrefs.GetString(Key, ""); if (j != "") { var s = JsonUtility.FromJson<Save>(j); if (s != null && s.upgrades != null && s.upgrades.Length == 5 && s.owned != null && s.owned.Length == 5 && s.best != null && s.best.Length == 5) { s.Renew(); s.Mend(); return s; } } } catch (Exception e) { Debug.LogWarning("Save: " + e.Message); } return new Save(); }
         public void Keep() { PlayerPrefs.SetString(Key, JsonUtility.ToJson(this)); PlayerPrefs.Save(); }
     }
 }
