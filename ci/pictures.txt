@@ -1,22 +1,23 @@
 # What GitHub looks at, see Editor/CI.cs
 sky 0
+attack 0
+person 1 .25 0
+to 700
+film 5
+to 1890
+film 4
+to 100
+wait 3
 race 0 0 12 1
 person 1 .25 0
-wait 9
-shot
 to 690
-film 6
-to 1420
-film 5
+film 4
+finish
+race 0 2 12 1
+person 1 .22 0
 finish
 race 0 0 12 1
-person 1 .25 1
-to 1430
-film 4
-race 0 0 12 1
 steer 0 1 0
-wait 12
-film 4
-wait 100
-shot
-wait 100
+to 700
+film 5
+wait 40

@@ -62,9 +62,9 @@ namespace ApexDrive
         // Driving for thumbs (EasyDrive.cs): pull of the tyres to the side in m/s², slow and fast; metres per second to the side of the road; tightest circle; more brake, m/s².
         public float easySlow = 42f, easyFast = 58f, easyMore = 1f, asideSlow = 9.4f, asideFast = 7.2f, easyRound = 6.5f, easyBrake = 15f;
 
-        // The heavy car that the person drives alone (ArcadeDrive.cs). Pull of the tyres to the side and of the brakes, m/s², slow and fast; most push of the engine, m/s²; radians at which front and rear tyres hold best;
+        // The heavy car that the person drives alone (ArcadeDrive.cs). Pull of the tyres to the side and of the brakes, m/s², slow and fast; most push of the engine, m/s², and how much better the wheels bring it to the road than those of the others; radians at which front and rear tyres hold best;
         // what is left of the grip in a slide; how much further a full wheel turns the front than they need, radians; share of the front tyres; how much brakes and gas take from the side; full turns of the wheel in a second, in and back.
-        public float arcSlow = 18f, arcFast = 33f, arcBrakeSlow = 15f, arcBrakeFast = 27f, arcStart = 9.5f, arcPeakFront = .14f, arcPeakRear = .08f, arcFall = .86f, arcOver = .025f, arcFront = .95f, arcTrail = .72f, arcPower = .8f, arcTurn = 3.6f, arcBack = 5.5f;
+        public float arcSlow = 18f, arcFast = 33f, arcBrakeSlow = 15f, arcBrakeFast = 27f, arcStart = 12.5f, arcPull = 1.1f, arcPeakFront = .14f, arcPeakRear = .08f, arcFall = .86f, arcOver = .025f, arcFront = .95f, arcTrail = .72f, arcPower = .8f, arcTurn = 3.6f, arcBack = 5.5f;
         // How softly the body stops turning, 1/s; the slide that the driver has to catch himself, radians; seconds that the handbrake acts and how far the rear hangs out then, slow and fast; what is left then of the grip of the rear tyres, what the engine loses, and what a wide slide takes, m/s²; what a hit takes for each m/s into the wall
         // and what rubbing along it takes, m/s²; how much of the lean and of the nodding is taken away.
         public float arcSteady = 3f, arcLoose = .2f, arcHandTime = .5f, arcHangSlow = .6f, arcHangFast = .32f, arcHandHold = .65f, arcHandGas = .45f, arcScrub = 8f, arcCrash = .035f, arcRub = 11f, arcCalm = .35f, arcDive = .3f;

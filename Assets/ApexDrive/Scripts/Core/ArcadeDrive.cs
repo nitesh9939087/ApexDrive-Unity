@@ -70,7 +70,7 @@ namespace ApexDrive
             if (!hand) slipHand = Math.Max(0, slipHand - dt * (gas > .3f ? .8f : 1.4f));
 
             // What the engine asks of a rear wheel, and what the brakes ask of all of them.
-            float push = Math.Min(engine / spec.radiusRear, spec.mass * spec.arcStart) * .5f; if (engine < 0) push = engine / spec.radiusRear * .5f; float stop = brake > .02f && speed > .3f ? spec.mass * ArcadeStop(v) * brake * Math.Clamp(speed / 1.2f, 0, 1) : 0;
+            float push = Math.Min(engine / spec.radiusRear * spec.arcPull, spec.mass * (spec.arcStart + (boosting ? 2.5f : 0))) * .5f; if (engine < 0) push = engine / spec.radiusRear * .5f; float stop = brake > .02f && speed > .3f ? spec.mass * ArcadeStop(v) * brake * Math.Clamp(speed / 1.2f, 0, 1) : 0;
             float grip = ArcadeGrip(v), whole = spec.mass * 9.81f + spec.down * spec.aero * v * v, used = 0, brakes = brake * spec.arcTrail; var way = speed > 1 ? velocity / speed : ahead;
             for (int i = 0; i < 4; i++)
             {
