@@ -4,7 +4,7 @@ using System.Numerics;
 namespace ApexDrive
 {
     /// <summary>
-    /// ARCADE, the handling that the game starts with: a heavy car like in games with an open city, driven by the person alone. The tyres hold up to a limit and
+    /// ARCADE, the handling that the game starts with: a heavy car, driven by the person alone. The tyres hold up to a limit and
     /// then slip; the weight of the car presses them, so that braking loads the front and gas the rear; who brakes or gives gas has less left for the bend.
     /// Nothing follows the road: with the wheel let go the car goes straight on, and a wall stops it. The handbrake, the car in the air and the wheels
     /// that turn less at speed come from Arcade Car Physics by Sergey Makeev (github.com/SergeyMakeev/ArcadeCarPhysics, MIT licence).
