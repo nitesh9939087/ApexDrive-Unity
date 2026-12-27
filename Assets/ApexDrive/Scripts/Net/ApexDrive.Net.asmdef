@@ -1,0 +1,7 @@
+{
+    "name": "ApexDrive.Net",
+    "rootNamespace": "ApexDrive",
+    "references": [ "ApexDrive.Core" ],
+    "autoReferenced": true,
+    "noEngineReferences": true
+}

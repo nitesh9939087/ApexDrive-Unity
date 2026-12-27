@@ -1,0 +1,147 @@
+using System;
+using System.Collections.Generic;
+using LiteNetLib.Utils;
+
+namespace ApexDrive.Net
+{
+    /// <summary>What phone and server say to each other. Both are built from this file. Plain C# without Unity.</summary>
+    public static class Wire
+    {
+        /// <summary>Goes up when an old game and a new server no longer understand each other.</summary>
+        public const ushort Version = 1;
+        public const string Hello = "apex-drive";
+        public const int Port = 7777, MostCars = 12, MostPlayers = 12, NameMost = 12, Skies = 5;
+        /// <summary>So often a second a phone sends its car, and the server sends all cars.</summary>
+        public const int Beat = 20;
+        public static readonly int[] Laps = { 1, 2, 3, 5, 8 };
+        public static readonly string[] Phrases = { "HELLO!", "GOOD LUCK", "NICE RACE", "SORRY!", "ONE MORE?", "WELL DRIVEN" };
+
+        /// <summary>Metres from the beginning of the circuit to the painted start line (F1Car.Line).</summary>
+        public const float Line = 196.5f;
+        /// <summary>Place number p (0 is the first row) on the painted grid.</summary>
+        public static void GridPlace(int p, out float s, out float x) { int slot = 21 - p; s = 20 + slot * 8 - 2.75f; x = slot % 2 == 1 ? 2 : -2; }
+
+        /// <summary>A name of simple letters that every phone can show.</summary>
+        public static string CleanName(string raw)
+        {
+            var b = new System.Text.StringBuilder(NameMost);
+            foreach (char c in (raw ?? "").ToUpperInvariant())
+            {
+                if (b.Length >= NameMost) break;
+                if (c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || (c == ' ' || c == '_' || c == '-') && b.Length > 0) b.Append(c);
+            }
+            var s = b.ToString().Trim(); return s.Length == 0 ? "RACER" : s;
+        }
+
+        /// <summary>A number for the circuit: phone and server must have the same one.</summary>
+        public static uint Mark(byte[] file) { uint h = 2166136261; foreach (byte b in file) h = (h ^ b) * 16777619; return h; }
+    }
+
+    public enum FromPhone : byte { Time = 1, State, Profile, Quick, Create, Join, Leave, Ready, Rules, Start, Back, Say, Board }
+    public enum FromServer : byte { Time = 1, Cars, Welcome, Room, NoRoom, Race, Resume, Finished, Result, Say, Board, Refused, Crowd }
+
+    /// <summary>Why something did not work.</summary>
+    public enum Refusal : byte { None, OldGame, OldServer, OtherCircuit, Full, NoSuchRoom, RoomFull, RaceRunning, TooFast, ReplacedByOtherPhone, Idle, Closing }
+
+    public enum Phase : byte { Waiting, Racing, Over }
+
+    /// <summary>What the host of a room chooses.</summary>
+    public struct Rules
+    {
+        public byte laps, sky, cars, level; public bool bots;
+        public static Rules Default => new Rules { laps = 2, sky = 0, cars = 8, level = 1, bots = true };
+        public void Write(NetDataWriter w) { w.Put(laps); w.Put(sky); w.Put(cars); w.Put(level); w.Put(bots); }
+        public static Rules Read(NetDataReader r) => new Rules { laps = r.GetByte(), sky = r.GetByte(), cars = r.GetByte(), level = r.GetByte(), bots = r.GetBool() }.Checked();
+        public Rules Checked()
+        {
+            var a = this; if (Array.IndexOf(Wire.Laps, a.laps) < 0) a.laps = 2;
+            a.sky = Math.Min(a.sky, (byte)(Wire.Skies - 1)); a.cars = Math.Clamp(a.cars, (byte)2, (byte)Wire.MostCars); a.level = Math.Min(a.level, (byte)3); return a;
+        }
+    }
+
+    /// <summary>Who somebody is and what they drive.</summary>
+    public struct Profile
+    {
+        public string name; public byte car, paint;
+        public void Write(NetDataWriter w) { w.Put(name ?? "", Wire.NameMost); w.Put(car); w.Put(paint); }
+        public static Profile Read(NetDataReader r) => new Profile { name = Wire.CleanName(r.GetString(Wire.NameMost)), car = r.GetByte(), paint = r.GetByte() };
+    }
+
+    public sealed class Member
+    {
+        public ushort id; public Profile who; public ushort rating, ping; public bool ready;
+        public void Write(NetDataWriter w) { w.Put(id); who.Write(w); w.Put(rating); w.Put(ping); w.Put(ready); }
+        public static Member Read(NetDataReader r) => new Member { id = r.GetUShort(), who = Profile.Read(r), rating = r.GetUShort(), ping = r.GetUShort(), ready = r.GetBool() };
+    }
+
+    public sealed class RoomInfo
+    {
+        public string code; public bool open; public Phase phase; public ushort host; public Rules rules;
+        public long startsAt;                        // time of the server in ms, 0: nobody counts down
+        public readonly List<Member> members = new List<Member>();
+        public void Write(NetDataWriter w)
+        {
+            w.Put(code, 8); w.Put(open); w.Put((byte)phase); w.Put(host); rules.Write(w); w.Put(startsAt); w.Put((byte)members.Count); foreach (var m in members) m.Write(w);
+        }
+        public static RoomInfo Read(NetDataReader r)
+        {
+            var o = new RoomInfo { code = r.GetString(8), open = r.GetBool(), phase = (Phase)r.GetByte(), host = r.GetUShort(), rules = Rules.Read(r), startsAt = r.GetLong() }; int n = r.GetByte(); for (int i = 0; i < n; i++) o.members.Add(Member.Read(r)); return o;
+        }
+    }
+
+    /// <summary>One car on the grid. Its place in the list is its number for the whole race.</summary>
+    public struct Starter
+    {
+        public ushort id; public Profile who; public ushort rating; public bool bot;
+        public void Write(NetDataWriter w) { w.Put(id); who.Write(w); w.Put(rating); w.Put(bot); }
+        public static Starter Read(NetDataReader r) => new Starter { id = r.GetUShort(), who = Profile.Read(r), rating = r.GetUShort(), bot = r.GetBool() };
+    }
+
+    public sealed class RaceInfo
+    {
+        public byte race, mine; public Rules rules; public long goAt; public ushort hold;     // hold: ms from the fifth light to GO
+        public readonly List<Starter> grid = new List<Starter>();
+        public const int LightEvery = 850;
+        public void Write(NetDataWriter w) { w.Put(race); w.Put(mine); rules.Write(w); w.Put(goAt); w.Put(hold); w.Put((byte)grid.Count); foreach (var g in grid) g.Write(w); }
+        public static RaceInfo Read(NetDataReader r)
+        {
+            var o = new RaceInfo { race = r.GetByte(), mine = r.GetByte(), rules = Rules.Read(r), goAt = r.GetLong(), hold = r.GetUShort() }; int n = r.GetByte(); for (int i = 0; i < n; i++) o.grid.Add(Starter.Read(r)); return o;
+        }
+        /// <summary>How many lights are on, t ms after GO (before it: below zero).</summary>
+        public int Lights(double t) => t >= 0 ? 0 : Math.Clamp((int)Math.Floor((t + hold + 5 * LightEvery) / LightEvery) + 1, 0, 5);
+    }
+
+    [Flags] public enum CarMarks : byte { None = 0, Finished = 1, Bot = 2, Away = 4 }
+
+    /// <summary>A car as the server tells it to everybody.</summary>
+    public struct CarNews
+    {
+        public byte car; public sbyte laps; public CarMarks marks; public CarState state;     // laps: whole laps behind it, -1 before the line
+        public void Write(NetDataWriter w, int now) { w.Put(car); w.Put(laps); w.Put((byte)marks); w.Put((ushort)Math.Clamp(now - state.time, 0, 65535)); state.WriteBody(w); }
+        public static CarNews Read(NetDataReader r, int now) { var o = new CarNews { car = r.GetByte(), laps = r.GetSByte(), marks = (CarMarks)r.GetByte() }; int age = r.GetUShort(); o.state = CarState.ReadBody(r); o.state.time = now - age; return o; }
+    }
+
+    public sealed class ResultRow
+    {
+        public byte car; public int time, best; public short change; public ushort rating; public bool bot;   // time 0: did not finish. ms
+        public void Write(NetDataWriter w) { w.Put(car); w.Put(time); w.Put(best); w.Put(change); w.Put(rating); w.Put(bot); }
+        public static ResultRow Read(NetDataReader r) => new ResultRow { car = r.GetByte(), time = r.GetInt(), best = r.GetInt(), change = r.GetShort(), rating = r.GetUShort(), bot = r.GetBool() };
+    }
+
+    public sealed class BoardRow
+    {
+        public string name; public int ms; public ushort rating; public bool mine; public ushort place;
+        public void Write(NetDataWriter w) { w.Put(name, Wire.NameMost); w.Put(ms); w.Put(rating); w.Put(mine); w.Put(place); }
+        public static BoardRow Read(NetDataReader r) => new BoardRow { name = r.GetString(Wire.NameMost), ms = r.GetInt(), rating = r.GetUShort(), mine = r.GetBool(), place = r.GetUShort() };
+    }
+
+    /// <summary>Points of a driver and the rank they give.</summary>
+    public static class Rank
+    {
+        public const int Start = 1000;
+        static readonly int[] from = { 0, 1050, 1150, 1300, 1450, 1650, 1900 };
+        public static readonly string[] Names = { "BRONZE", "SILVER", "GOLD", "PLATINUM", "DIAMOND", "CROWN", "ACE" };
+        public static int Of(int rating) { int i = from.Length - 1; while (i > 0 && rating < from[i]) i--; return i; }
+        public static string Name(int rating) => Names[Of(rating)];
+    }
+}
