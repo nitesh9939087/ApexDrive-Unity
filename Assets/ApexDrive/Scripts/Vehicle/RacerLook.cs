@@ -75,7 +75,7 @@ namespace ApexDrive
 
         public override void Build(GameAssets a, F1Car c, int s)
         {
-            car = c; var model = Cars.Of(c.model); var shape = a.racers[c.model - 1]; mine = new Material(a.racer) { name = "Rival " + s }; RacerLook.Shapes(mine, model); rim = new Vector4(model.rim, model.rim, model.rim * 1.02f, 0); hull = new GameObject("Hull").transform; hull.SetParent(transform, false); var off = UnityEngine.Rendering.ShadowCastingMode.Off;
+            car = c; var model = Cars.Of(c.model); var shape = a.racers[c.model - 1]; a.racer.SetPass(0); mine = new Material(a.racer) { name = "Rival " + s }; RacerLook.Shapes(mine, model); rim = new Vector4(model.rim, model.rim, model.rim * 1.02f, 0); hull = new GameObject("Hull").transform; hull.SetParent(transform, false); var off = UnityEngine.Rendering.ShadowCastingMode.Off;
             near = Part(hull, "Near", shape.near, mine, off).GetComponent<MeshRenderer>(); mid = Part(hull, "Middle", shape.mid, mine, off).GetComponent<MeshRenderer>(); far = Part(hull, "Far", shape.far, mine, off).GetComponent<MeshRenderer>(); cast = Part(hull, "Shadow", shape.mid, mine, UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly).GetComponent<MeshRenderer>(); shade = Shade(transform, a.shade, model.wide * 2 + .30f, model.half * 2 + .45f, .82f); Paint(s); Level(0);
         }
         void OnDestroy() { if (mine) Destroy(mine); }
