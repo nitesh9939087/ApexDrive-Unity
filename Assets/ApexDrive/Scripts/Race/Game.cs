@@ -23,7 +23,7 @@ namespace ApexDrive
         readonly WheelHelp help = new WheelHelp(); static readonly float[] HelpShare = { 0, .5f, 1 }; public float brakeHint { get; private set; } readonly float[] pace = new float[256], best = new float[256]; bool hasBest;
 
         static readonly string[] Drivers = { "VARMA", "MOREAU", "OKADA", "BRANDT", "SILVA", "NOVAK", "LINDQVIST", "COSTA", "PETROV", "TANAKA", "KELLER", "ADEYEMI", "OZTURK", "MCKAY", "REYES" };
-        public static readonly string[] Levels = { "ROOKIE", "RACER", "EXPERT", "CHAMPION" }; static readonly float[] Skill = { .84f, .91f, .97f, 1.03f }, RivalGrip = { 1.3f, 1.35f, 1.4f, 1.5f }, HeavySkill = { .83f, .89f, .94f, .99f };   // against the heavy car of ARCADE
+        public static readonly string[] Levels = { "ROOKIE", "RACER", "EXPERT", "CHAMPION" }; static readonly float[] Skill = { .84f, .91f, .97f, 1.03f }, RivalGrip = { 1.3f, 1.35f, 1.4f, 1.5f }, HeavySkill = { .83f, .89f, .94f, .99f }, Waits = { 1.8f, 1.3f, 1, 1 };   // against the heavy car of ARCADE
 
         void Awake()
         {
@@ -97,8 +97,8 @@ namespace ApexDrive
         RectTransform Card()
         {
             Vector2 bl = Vector2.zero; var o = new GameObject("Opening", typeof(RectTransform), typeof(CanvasGroup)); var all = (RectTransform)o.transform; all.SetParent(coverCanvas.transform, false); all.SetAsFirstSibling(); all.anchorMin = Vector2.zero; all.anchorMax = Vector2.one; all.offsetMin = all.offsetMax = Vector2.zero;
-            var box = Ui.Box(all, "Box", bl, bl, 48, 44, 560, 206); Ui.Panel(box, Ui.Glass, 12, 16); var left = new Vector2(0, 1); Ui.Panel(Ui.Box(box, "Bar", left, left, 22, -24, 6, 62), Ui.Accent, 2, 4);
-            Ui.Label(box, "HARBOUR CIRCUIT", 40, Ui.Text, left, 44, -38, 480, 44, TextAnchor.MiddleLeft, Ui.Face.Title, new Vector2(0, .5f)); Ui.Label(box, laps + (laps == 1 ? " LAP" : " LAPS") + "     " + Levels[Mathf.Clamp(save.level, 0, 3)] + "     START FROM " + Ui.Place(me.place), 20, Ui.Muted, left, 44, -72, 480, 26, TextAnchor.MiddleLeft, Ui.Face.Bold, new Vector2(0, .5f));
+            var box = Ui.Box(all, "Box", bl, bl, 48, 44, 560, 206); Ui.Panel(box, new Color(.03f, .035f, .045f, .8f), 12, 16); var left = new Vector2(0, 1); Ui.Panel(Ui.Box(box, "Bar", left, left, 22, -24, 6, 62), Ui.Accent, 2, 4);
+            Ui.Label(box, "HARBOUR CIRCUIT", 40, Ui.Text, left, 44, -38, 480, 44, TextAnchor.MiddleLeft, Ui.Face.Title, new Vector2(0, .5f)); Ui.Label(box, laps + (laps == 1 ? " LAP" : " LAPS") + "     " + Levels[Mathf.Clamp(save.level, 0, 3)] + "     START FROM " + Ui.Place(me.place), 20, new Color(.8f, .83f, .85f), left, 44, -72, 480, 26, TextAnchor.MiddleLeft, Ui.Face.Bold, new Vector2(0, .5f));
             for (int i = 0; i < goals.all.Count; i++) { Goals.Star(box, left, 40, -112 - i * 32, 24, false); Ui.Label(box, goals.all[i].word, 22, Ui.Text, left, 64, -112 - i * 32, 460, 30, TextAnchor.MiddleLeft, Ui.Face.Bold, new Vector2(0, .5f)); }
             return all;
         }
@@ -174,7 +174,7 @@ namespace ApexDrive
             // Places.
             if (mode == Mode.Race) { for (int i = 1; i < order.Count; i++) { var c = order[i]; int j = i - 1; while (j >= 0 && Before(c, order[j])) { order[j + 1] = order[j]; j--; } order[j + 1] = c; } for (int i = 0; i < order.Count; i++) { int was = order[i].place; order[i].place = i + 1; if (order[i] == me && was != 0 && was != i + 1 && me.raceTime > 4) { if (i + 1 < was) sounds.Play("near_0", .5f); hud.PlaceChanged(i + 1 < was); } } }
             // The field stays together: who is far behind the person drives a little harder, who is far ahead a little less hard.
-            float strong = save.level < 3 ? 1 : .35f; bool danger = false; foreach (var c in order) { if (c == me || c.pilot == null) continue; c.pilot.push = c.pilot.heavy ? Pilot.Band(me.progress - c.progress, strong) : 1 + Mathf.Clamp((me.progress - c.progress) / 260, -.10f, .17f) * strong; if (c.KmH < 25 && circuit.Ahead(me.Sim.s, c.Sim.s) is > 0 and < 300 && me.raceTime > 8) danger = true; } light_.yellow = danger;
+            float strong = save.level < 3 ? 1 : .35f; bool danger = false; foreach (var c in order) { if (c == me || c.pilot == null) continue; c.pilot.push = c.pilot.heavy ? Pilot.Band(me.progress - c.progress, strong, Waits[Mathf.Clamp(save.level, 0, 3)]) : 1 + Mathf.Clamp((me.progress - c.progress) / 260, -.10f, .17f) * strong; if (c.KmH < 25 && circuit.Ahead(me.Sim.s, c.Sim.s) is > 0 and < 300 && me.raceTime > 8) danger = true; } light_.yellow = danger;
             // Time against the best lap.
             int cell = Mathf.Clamp((int)(circuit.Ahead0(F1Car.Line, me.Sim.s) / circuit.Length * 256), 0, 255); pace[cell] = me.lapTime; if (hasBest && best[cell] > 0) delta = me.lapTime - best[cell];
             // Turned around or stuck.

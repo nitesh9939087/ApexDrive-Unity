@@ -11,7 +11,11 @@ namespace ApexDrive
         public readonly List<Goal> all = new List<Goal>(3); public int won, prize, from; float look;
         const string Key = "apex-stars"; public static int Stars { get => PlayerPrefs.GetInt(Key, 0); private set => PlayerPrefs.SetInt(Key, value); }
         /// <summary>What the stars make of a driver.</summary>
-        public static string Rank { get { int s = Stars; return s < 6 ? "NEWCOMER" : s < 18 ? "TALENT" : s < 36 ? "PRO" : s < 60 ? "STAR" : s < 100 ? "MASTER" : "LEGEND"; } }
+        static readonly string[] Ranks = { "NEWCOMER", "TALENT", "PRO", "STAR", "MASTER", "LEGEND" }; static readonly int[] From = { 0, 6, 18, 36, 60, 100 };
+        static int Step_ { get { int i = From.Length - 1; while (i > 0 && Stars < From[i]) i--; return i; } }
+        public static string Rank => Ranks[Step_];
+        /// <summary>How far it is to the next rank: 0 to 1, and the stars it takes. 0 stars at the last one.</summary>
+        public static float Way(out int next) { int i = Step_; next = i < From.Length - 1 ? From[i + 1] : 0; return next == 0 ? 1 : (Stars - From[i]) / (float)(next - From[i]); }
 
         public void Fresh(Game g)
         {

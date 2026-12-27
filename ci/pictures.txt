@@ -1,16 +1,17 @@
 # What GitHub looks at, see Editor/CI.cs
 menu Home
 sky 0
-race 0 0 12 1 1
+race 0 0 12 2 1
 person 99 .27 0 1
-film 7
-wait 14
-smooth 15
-garbage
-to 1380
 film 5
-smooth 15
+to 1300
+film 5
 finish 0
-film 4
+film 5
 wait 1
+shot
+race 0 1 12 1
+person .97 .2 0
+finish 0
+wait 5
 shot
