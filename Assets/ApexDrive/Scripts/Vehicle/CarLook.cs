@@ -102,7 +102,8 @@ namespace ApexDrive
 
         public override void Build(GameAssets assets, F1Car c, int t)
         {
-            a = assets; car = c; team = t % 10; tyres = c.number % 3; mine = new Material(a.rival) { name = "Rival " + t }; hull = new GameObject("Hull").transform; hull.SetParent(transform, false); hull.localPosition = new Vector3(0, 0, .14f);
+            // SetPass: without it the first cars wear the grey that stands in the shader until they have been drawn once.
+            a = assets; car = c; team = t % 10; tyres = c.number % 3; a.rival.SetPass(0); mine = new Material(a.rival) { name = "Rival " + t }; hull = new GameObject("Hull").transform; hull.SetParent(transform, false); hull.localPosition = new Vector3(0, 0, .14f);
             var off = UnityEngine.Rendering.ShadowCastingMode.Off; near = Part(hull, "Near", a.rivals[0], mine, off).GetComponent<MeshRenderer>(); mid = Part(hull, "Middle", a.rivals[1], mine, off).GetComponent<MeshRenderer>(); far = Part(hull, "Far", a.rivals[2], mine, off).GetComponent<MeshRenderer>(); cast = Part(hull, "Shadow", a.rivals[1], mine, UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly).GetComponent<MeshRenderer>(); mine.SetColor(Helmet, Helmets[team]); shade = Shade(transform, a.shade, 2.35f, 5.8f, .78f); Level(0);
         }
         void OnDestroy() { if (mine) Destroy(mine); }
