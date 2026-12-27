@@ -63,13 +63,15 @@ namespace ApexDrive
         // pictures and shaders now, and not in the middle of the race, where each of them would be a jolt.
         IEnumerator Warm()
         {
+            // Behind the black cover the pictures may take their time to get to the graphics chip, so that no car shows up without paint later.
+            int slice = QualitySettings.asyncUploadTimeSlice, room = QualitySettings.asyncUploadBufferSize; QualitySettings.asyncUploadBufferSize = 64; QualitySettings.asyncUploadTimeSlice = 25;
             stage = Stage.Menu; fade = fadeTo = 1; black.color = Color.black; black.enabled = true; float loud = AudioListener.volume; AudioListener.volume = 0; menuCanvas.gameObject.SetActive(false); hudCanvas.gameObject.SetActive(true); rig.enabled = false; me.go = false; me.Place(20, 0); me.StartRace(); effects.racing = true;
             var word = Ui.Label(coverCanvas.transform, "APEX <color=#ffd21e>DRIVE</color>", 96, Ui.Text, new Vector2(.5f, .5f), 0, 20, 700, 120, TextAnchor.MiddleCenter, Ui.Face.Title); var line = Ui.Box(coverCanvas.transform, "Line", new Vector2(.5f, .5f), new Vector2(.5f, .5f), 0, -58, 320, 5); Ui.Panel(line, Ui.Line, 2); var full = Ui.Box(line, "Full", new Vector2(0, .5f), new Vector2(0, .5f), 0, 0, 2, 5); Ui.Panel(full, Ui.Accent, 2); yield return null; yield return null;
             int against = Cars.Against(Car, 0); var other = F1Car.Make(assets, circuit, Cars.Rival(against, Car), 3, "WARM", false, 3, against); other.go = false; const int Stops = 16; for (int i = 0; i < Stops; i++)
             {
                 float s = 30 + circuit.Length * i / Stops; Look(me)?.Close(i % 4 == 3); me.Place(s + 8, -2); other.Place(s + (i % 3 == 0 ? 14 : i % 3 == 1 ? 60 : 150), 2); var p = circuit.Point(circuit.Wrap(s), 0); var h = circuit.Heading(circuit.Wrap(s)); var at = new Vector3(p.X, circuit.Height(circuit.Wrap(s), 0) + 2.3f, p.Z); cam.fieldOfView = 60; cam.transform.SetPositionAndRotation(at, Quaternion.LookRotation(new Vector3(h.X, -.05f, h.Z))); view.All(at); effects.Try(at + new Vector3(h.X, 0, h.Z) * 9); full.sizeDelta = new Vector2(320f * (i + 1) / Stops, 5); yield return null;
             }
-            other.gameObject.SetActive(false); Destroy(other.gameObject); effects.Clear(); Destroy(word.gameObject); Destroy(line.gameObject); rig.enabled = true; AudioListener.volume = loud; Ready = true; Sky(save.weather); ToMenu();
+            other.gameObject.SetActive(false); Destroy(other.gameObject); effects.Clear(); Destroy(word.gameObject); Destroy(line.gameObject); rig.enabled = true; AudioListener.volume = loud; Ready = true; QualitySettings.asyncUploadTimeSlice = slice; QualitySettings.asyncUploadBufferSize = room; Sky(save.weather); ToMenu();
         }
 
         // --- Menu -----------------------------------------------------------------------------------------------
