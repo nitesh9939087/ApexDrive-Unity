@@ -1,41 +1,89 @@
-name: Build Apex Drive Pro (Unity 6 Android APK)
+name: Apex Drive APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, dev ]
   workflow_dispatch:
 
-jobs:
-  build-android:
-    name: Build Android APK
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repo
-        uses: actions/checkout@v4
+permissions:
+  contents: write
 
-      - name: Setup Unity 6 (Android)
-        id: unity-setup
+concurrency:
+  group: unity-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Apex Drive
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: What to do
+        id: todo
+        run: cat ci/steps.env >> "$GITHUB_OUTPUT"
+
+      - name: Library from the last build
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: library-${{ github.ref_name }}-${{ github.run_id }}
+          restore-keys: |
+            library-${{ github.ref_name }}-
+            library-
+
+      - name: Unity 6.3 LTS with Android
         uses: RageAgainstThePixel/unity-setup@v3
         with:
-          unity-version: 6000.0.58f2
+          unity-version: 6000.3.31f1 (52445af23368)
           build-targets: Android
-          allow-security-alert: true
           cache-installation: true
 
-      - name: Activate Unity Personal License
+      - name: Personal license
         uses: RageAgainstThePixel/activate-unity-license@v3
         with:
           license: 'Personal'
           username: ${{ secrets.UNITY_USERNAME }}
           password: ${{ secrets.UNITY_PASSWORD }}
 
-      - name: Build Android APK
-        run: |
-          echo "Using Unity Editor: $UNITY_EDITOR_PATH"
-          "$UNITY_EDITOR_PATH"             -batchmode -nographics -quit             -projectPath .             -buildTarget Android             -executeMethod ApexAndroidBuilder.BuildAndroid             -logFile -
+      - name: Software graphics for the pictures
+        if: steps.todo.outputs.pictures == 'yes'
+        run: sudo apt-get install -y -q xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers > /dev/null
 
-      - name: Upload Android APK
+      - name: Pictures and test drives
+        if: steps.todo.outputs.pictures == 'yes'
+        continue-on-error: true
+        timeout-minutes: 30
+        run: |
+          mkdir -p ci-out
+          xvfb-run -a -s "-screen 0 1280x720x24" "$UNITY_EDITOR_PATH" -batchmode -projectPath . -buildTarget Android \
+            -force-glcore -executeMethod ApexDrive.Build.CI.Pictures -logFile ci-out/pictures.log || echo "exit $?" >> ci-out/pictures.log
+          tail -n 60 ci-out/pictures.log
+
+      - name: APK
+        id: apk
+        if: steps.todo.outputs.apk == 'yes'
+        run: |
+          mkdir -p ci-out
+          "$UNITY_EDITOR_PATH" -batchmode -nographics -quit -projectPath . -buildTarget Android \
+            -executeMethod ApexDrive.Build.CI.Apk -logFile ci-out/apk.log || { grep -n "error CS\|Exception\|Error building\|Shader error" ci-out/apk.log | head -40; exit 1; }
+          ls -l build/Android
+
+      - name: Keep the APK
+        if: steps.apk.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: ApexDrive-Pro-APK
-          path: build/Android/ApexDrive-Pro.apk
+          name: ApexDrive-APK
+          path: build/Android/ApexDrive.apk
+
+      - name: Send logs and pictures back
+        if: always() && steps.todo.outputs.report == 'yes'
+        run: |
+          mkdir -p ci-out && cd ci-out
+          cp ../ProjectSettings/*.asset . 2>/dev/null || true
+          cp ../Packages/packages-lock.json . 2>/dev/null || true
+          for f in *.log; do gzip -9 -f "$f"; done
+          git init -q -b ci-out . && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "Run ${{ github.run_id }} for ${{ github.sha }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-out
