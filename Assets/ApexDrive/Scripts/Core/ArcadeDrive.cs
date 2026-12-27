@@ -11,9 +11,9 @@ namespace ApexDrive
     /// </summary>
     public sealed partial class CarSim
     {
-        float slipFlight, slipHand; public bool airborne { get; private set; }
+        float slipFlight, slipHand, kicked; public bool airborne { get; private set; }
         public bool Arcade => helpers.arcade > 0;
-        void ArcadeFresh() { slipFlight = slipHand = 0; airborne = noseIn = false; pinned = freeing = 0; }
+        void ArcadeFresh() { slipFlight = slipHand = kicked = 0; airborne = noseIn = false; pinned = freeing = 0; }
 
         // His smoother step of how much of the handbrake still acts.
         float HandLeft() { float x = Math.Clamp(slipHand / spec.arcHandTime, 0, 1); return x * x * x * (x * (x * 6 - 15) + 10); }
@@ -69,6 +69,9 @@ namespace ApexDrive
             if (slipFlight > 0 && velocity.Y > 0 && up.Y > .8f) force -= Vector3.UnitY * (spec.mass * Math.Min(velocity.Y, 6) * 11 * Math.Min(1, slipFlight * 1.5f)); slipFlight = Math.Max(0, slipFlight - dt * 1.6f);
             if (!hand) slipHand = Math.Max(0, slipHand - dt * (gas > .3f ? .8f : 1.4f));
 
+            // Full gas with the wheel turned far, in a slow bend: the rear steps out a little, and comes back when the driver lifts or straightens the wheel.
+            float kick = hand || left > 0 || brake > .05f || v < 6 ? 0 : Math.Clamp((gas - .7f) * 5, 0, 1) * Math.Clamp((Math.Abs(steerWant) - .6f) * 3.3f, 0, 1) * Math.Clamp((spec.arcTailFast - v) * .1f, 0, 1); kicked += Math.Clamp(kick - kicked, -4 * dt, 2.4f * dt);
+
             // What the engine asks of a rear wheel, and what the brakes ask of all of them.
             float push = Math.Min(engine / spec.radiusRear * spec.arcPull, spec.mass * (spec.arcStart + (boosting ? 2.5f : 0))) * .5f; if (engine < 0) push = engine / spec.radiusRear * .5f; float stop = brake > .02f && speed > .3f ? spec.mass * ArcadeStop(v) * brake * Math.Clamp(speed / 1.2f, 0, 1) : 0;
             float grip = ArcadeGrip(v), whole = spec.mass * 9.81f + spec.down * spec.aero * v * v, used = 0, brakes = brake * spec.arcTrail; var way = speed > 1 ? velocity / speed : ahead;
@@ -77,7 +80,7 @@ namespace ApexDrive
                 ref var w = ref wheels[i]; bool f = i < 2; w.steer = f ? Ackermann(steerAngle, i == 1) : 0; if (!w.grounded) { w.side = w.along = 0; w.use = 0; continue; }
                 float cs = MathF.Cos(w.steer), sn = MathF.Sin(w.steer); var n = normal[i]; var fw = ahead * cs + right * sn; fw = Vector3.Normalize(fw - n * Vector3.Dot(fw, n)); var rt = Vector3.Cross(n, fw); var at = hub[i] - n * w.radius; var pv = velocity + Vector3.Cross(spin, at - com); float vf = Vector3.Dot(pv, fw), vr = Vector3.Dot(pv, rt);
                 // How much it can hold: its share of the weight, now. Less after a jump, on paint and in the gutter, and at the rear with the handbrake.
-                float share = Math.Min(w.press / whole, .45f), hold = w.surface == Surface.Kerb ? .96f : w.surface == Surface.Paint ? .94f : w.surface == Surface.Gutter ? .8f : 1; if (slipFlight > 0) hold *= Mix(1, .3f, slipFlight); if (left > 0) hold *= Mix(1, f ? 1 : spec.arcHandHold, left);
+                float share = Math.Min(w.press / whole, .45f), hold = w.surface == Surface.Kerb ? .96f : w.surface == Surface.Paint ? .94f : w.surface == Surface.Gutter ? .8f : 1; if (slipFlight > 0) hold *= Mix(1, .3f, slipFlight); if (left > 0) hold *= Mix(1, f ? 1 : spec.arcHandHold, left); if (!f) hold *= 1 - .12f * kicked;
                 float most = spec.mass * grip * share * hold * (f ? spec.arcFront : 2 - spec.arcFront) + 1;
                 // Along: gas never spins the wheels away, but it takes from what is left for the side. So do the brakes.
                 float along = f ? 0 : push > 0 ? Math.Min(push * (1 - spec.arcHandGas * left), spec.mass * grip * share * 1.25f) : push, part = Math.Clamp(Math.Max(brakes, along / (spec.mass * grip * share * 1.25f) * spec.arcPower * (1 - .6f * left)), 0, .95f), side = MathF.Sqrt(1 - part * part);
@@ -98,8 +101,9 @@ namespace ApexDrive
             if (v > 5 && left < .5f)
             {
                 // The body does not swing: what it turns faster than the tyres can bend its way is taken out softly.
-                float can = grip * 1.12f / v, more = Math.Abs(yawRate) - can; if (more > 0) torque -= Vector3.UnitY * (spec.inertiaYaw * Math.Sign(yawRate) * Math.Min(more * 9, 22) * (1 - left * 2));
-                torque -= Vector3.UnitY * (spec.inertiaYaw * yawRate * spec.arcSteady * (1 - left * 2));
+                float can = grip * 1.12f / v, more = Math.Abs(yawRate) - can; if (more > 0) torque -= Vector3.UnitY * (spec.inertiaYaw * Math.Sign(yawRate) * Math.Min(more * 9, 22) * (1 - left * 2) * (1 - kicked));
+                torque -= Vector3.UnitY * (spec.inertiaYaw * yawRate * spec.arcSteady * (1 - left * 2) * (1 - kicked));
+                if (kicked > .01f) { float turnWay = Math.Clamp(accelSide * 9.81f / Math.Max(speed, 6), -1.6f, 1.6f), rate = turnWay + (slide + Math.Sign(steerWant) * spec.arcTail * kicked) * 5; torque += Vector3.UnitY * (spec.inertiaYaw * Math.Clamp((rate - yawRate) * 7, -18, 18) * kicked); }
                 // The rear may step out, but the car does not turn round.
                 float over = Math.Abs(slide) - spec.arcLoose; if (over > 0) torque += Vector3.UnitY * (spec.inertiaYaw * (Math.Sign(slide) * Math.Min(over, .7f) * 20 - yawRate * 2.2f * Math.Min(1, over * 5)) * (1 - left));
             }

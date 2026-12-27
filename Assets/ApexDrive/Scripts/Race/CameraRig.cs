@@ -32,18 +32,22 @@ namespace ApexDrive
 
         void Behind(CarSim sim, Transform t, float v, float fast, float push, float dt, out float want)
         {
-            var shot = Shots[(int)view]; var c = sim.circuit; var vel = car.Velocity; float head = Mathf.Atan2(t.forward.x, t.forward.z) * Mathf.Rad2Deg, way = vel.sqrMagnitude > 16 && v > 0 ? Mathf.Atan2(vel.x, vel.z) * Mathf.Rad2Deg : head, goal = head + Mathf.Clamp(Mathf.DeltaAngle(head, way), -40, 40) * (sim.Arcade ? .55f : .4f); float swift = sim.Arcade ? 4.6f + 2.6f * fast : 5.5f + 3 * fast;
+            var shot = Shots[(int)view]; var c = sim.circuit; var vel = car.Velocity; float head = Mathf.Atan2(t.forward.x, t.forward.z) * Mathf.Rad2Deg, way = vel.sqrMagnitude > 16 && v > 0 ? Mathf.Atan2(vel.x, vel.z) * Mathf.Rad2Deg : head, goal = head + Mathf.Clamp(Mathf.DeltaAngle(head, way), -40, 40) * (sim.Arcade ? .55f : .4f); 
+            // The heavy car turns in the picture first and the eye comes round behind it: one sees the car turn, most of all in slow bends.
+            float swift = sim.Arcade ? 2.9f + 3.6f * fast : 5.5f + 3 * fast;
             // The camera looks along the road, and the car moves in the picture: first it, then the eye.
             float beside = 0; if (sim.easy > .1f) { var way_ = c.Heading(c.Wrap(sim.s + 7 + v * .12f)); float road = Mathf.Atan2(way_.X, way_.Z) * Mathf.Rad2Deg, off = Mathf.DeltaAngle(road, head); if (Mathf.Abs(off) < 55) { goal = road + off * .16f; swift = 9; if (fresh || Mathf.Abs(sim.x - camX) > 3) { camX = sim.x; camV = 0; } camV += (sim.x - camX) * 78 * dt; camV *= Mathf.Exp(-15 * dt); camX += camV * dt; beside = Mathf.Clamp(camX - sim.x, -2.2f, 2.2f); } else camX = sim.x; } else camX = sim.x;
             yaw = fresh ? goal : Mathf.LerpAngle(yaw, goal, 1 - Mathf.Exp(-swift * dt));
+            // The lens opens with speed; the eye of the heavy car comes closer and lower meanwhile, so that the car stays as big and the world rushes past it.
+            float open = Mathf.Tan(shot.w * .5f * Mathf.Deg2Rad) / Mathf.Tan(Mathf.Max(shot.w, fov) * .5f * Mathf.Deg2Rad), far = sim.Arcade ? shot.y * Mathf.Lerp(1, open, .7f) : shot.y + fast * .35f, high = shot.x - fast * (sim.Arcade ? .38f : .16f);
             float up = Rise(sim, 9); slope = fresh ? up : Ease(slope, up, 5, dt);
             // The camera is thrown back when the car pulls away and comes close when it brakes.
             float g = Mathf.Clamp(-sim.accelForward * (sim.Arcade ? .27f : .16f), -.42f, .7f) * -1; swing = fresh ? 0 : Ease(swing, sim.Arcade ? Mathf.Clamp(sim.accelSide * .2f, -.55f, .55f) : 0, 3.5f, dt); backV += ((g - back) * 42 - backV * 9.5f) * dt; back = fresh ? 0 : back + backV * dt; if (fresh) backV = 0;
             float rough = fast * fast * .0065f + kerb * .017f; peeked = fresh ? Vector2.zero : Vector2.Lerp(peeked, peek, 1 - Mathf.Exp(-14 * dt)); var turnQ = Quaternion.Euler(-slope + peeked.y, yaw + peeked.x, 0); var from = t.position; seenY = fresh ? from.y : Ease(seenY, from.y, 22, dt); from.y = seenY;
-            var at = from + turnQ * new Vector3(beside + swing + push * .17f + Mathf.Sin(clock * 71) * rough, shot.x - fast * .16f + push * .12f + Mathf.Sin(clock * 89 + 2) * rough, -(shot.y + fast * .35f + back + sim.drift * .4f));
+            var at = from + turnQ * new Vector3(beside + swing + push * .17f + Mathf.Sin(clock * 71) * rough, high + push * .12f + Mathf.Sin(clock * 89 + 2) * rough, -(far + back + sim.drift * .4f));
             // Never inside a wall, never below the road.
             var n = new System.Numerics.Vector3(at.x, at.y, at.z); if (fresh) camS = sim.s; c.Locate(n, ref camS, out float x); float l = -c.WallLeft(camS) + .5f, r = c.WallRight(camS) - .5f, inside = Mathf.Clamp(x, l, r); if (inside != x) { var h = F1Car.V(c.Heading(camS)); at += new Vector3(h.z, 0, -h.x) * (inside - x); } float ground = c.Height(camS, Mathf.Clamp(inside, -9, 9)); at.y = Mathf.Max(at.y, ground + .8f);
-            lean = Ease(lean, Mathf.Clamp(-sim.accelSide * (sim.Arcade ? .85f : .55f), -2.4f, 2.4f), 5, dt); cam.nearClipPlane = .3f; cam.transform.SetPositionAndRotation(at, Quaternion.Euler(shot.z - slope - fast * .7f + peeked.y, yaw + peeked.x + sim.steerAngle * Mathf.Rad2Deg * (sim.easy > .1f ? .10f : .22f), lean + push * .7f)); want = shot.w + fast * fast * 12;
+            lean = Ease(lean, Mathf.Clamp(-sim.accelSide * (sim.Arcade ? .85f : .55f), -2.4f, 2.4f), 5, dt); cam.nearClipPlane = .3f; cam.transform.SetPositionAndRotation(at, Quaternion.Euler(shot.z - slope - fast * (sim.Arcade ? 1.3f : .7f) + peeked.y - (sim.Arcade ? back * 1.4f : 0), yaw + peeked.x + sim.steerAngle * Mathf.Rad2Deg * (sim.easy > .1f ? .10f : .22f), lean + push * .7f)); want = shot.w + fast * fast * (sim.Arcade ? 15 : 12);
         }
 
         // Degrees by which the road climbs.

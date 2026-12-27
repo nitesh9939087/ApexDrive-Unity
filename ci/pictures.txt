@@ -9,4 +9,4 @@ person 1 .2 0
 wait 14
 shot
 to 1420
-film 3
+film 6

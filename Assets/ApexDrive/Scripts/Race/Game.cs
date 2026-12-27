@@ -131,7 +131,7 @@ namespace ApexDrive
         void Feel(float dt)
         {
             var s = me.Sim; int g = s.drive.gear; if (g != feltGear) { if (g > feltGear && feltGear > 0 && s.forward > 10) { rig.Nod(.55f); Buzz(9); } feltGear = g; } rumble -= dt; if (rumble > 0 || s.forward < 8) return; bool kerb = false; float loose = 0; for (int i = 0; i < 4; i++) { ref var w = ref s.wheels[i]; kerb |= w.grounded && w.surface == Surface.Kerb; if (w.grounded) loose = Mathf.Max(loose, w.use); }
-            if (kerb || me.scrape > 3) { Buzz(14); rumble = .085f; } else if (loose > 1.7f) { Buzz(6); rumble = .11f; }
+            if (kerb || me.scrape > 3) { Buzz(14); rumble = .085f; } else if (loose > 1.7f) { Buzz(6); rumble = .11f; } else if (s.Arcade && s.brake > .65f && s.forward > 16) { Buzz(5); rumble = .14f; }
         }
         int feltGear; float rumble; Ghost ghost;
         void LateUpdate() { showNew = true; }
@@ -159,7 +159,7 @@ namespace ApexDrive
             // Time against the best lap.
             int cell = Mathf.Clamp((int)(circuit.Ahead0(F1Car.Line, me.Sim.s) / circuit.Length * 256), 0, 255); pace[cell] = me.lapTime; if (hasBest && best[cell] > 0) delta = me.lapTime - best[cell];
             // Turned around or stuck.
-            float along = Vector3.Dot(me.transform.forward, F1Car.V(circuit.Heading(me.Sim.s))); bool over = me.transform.up.y < .35f; bool away = along < -.25f && !me.Sim.reversing, still = over || me.raceTime > 3 && !me.Sim.Stunned && me.controls.throttle > .2f && (me.KmH < 7 || me.KmH < 45 && along < .35f); wrong = away ? wrong + dt : 0; lost = away || still ? lost + dt : Mathf.Max(0, lost - dt * 1.5f); if (wrong > .7f) hud.Say("WRONG WAY", "Turning you round", .3f, true); else if (me.Sim.Arcade && still && lost > .7f) hud.Say("STUCK", "Turn the wheel away from the wall", .3f, true); if (lost > (me.Sim.Arcade && !away && !over ? 3.2f : 1.9f) || me.transform.position.y < -20) PutBack();
+            float along = Vector3.Dot(me.transform.forward, F1Car.V(circuit.Heading(me.Sim.s))); bool over = me.transform.up.y < .35f; bool away = along < -.25f && !me.Sim.reversing, still = over || me.raceTime > 3 && !me.Sim.Stunned && me.controls.throttle > .2f && (me.KmH < 7 || me.KmH < 45 && along < .35f); wrong = away ? wrong + dt : 0; lost = away || still ? lost + dt : Mathf.Max(0, lost - dt * 1.5f); if (wrong > .7f) hud.Say("WRONG WAY", "Turning you round", .3f, true); else if (me.Sim.Arcade && still && lost > .7f) hud.Say("STUCK", "Steer away from the wall", .3f, true); if (lost > (me.Sim.Arcade && !away && !over ? 3.2f : 1.9f) || me.transform.position.y < -20) PutBack();
         }
         public void PutBack() { if (stage != Stage.Racing || me.finished) return; lost = wrong = 0; float s = me.Sim.s; for (int i = 0; i < 8; i++) { bool free = true; foreach (var o in F1Car.Sims) if (o != me.Sim && Mathf.Abs(circuit.Ahead(s, o.s)) < 9) free = false; if (free) break; s = circuit.Wrap(s - 6); } fade = 1; fadeTo = 0; me.Place(s, circuit.Line(s), me.Sim.Arcade ? 6 : 20); rig.Fresh(); }
 

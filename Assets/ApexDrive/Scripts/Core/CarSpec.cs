@@ -66,8 +66,8 @@ namespace ApexDrive
         // what is left of the grip in a slide; how much further a full wheel turns the front than they need, radians; share of the front tyres; how much brakes and gas take from the side; full turns of the wheel in a second, in and back.
         public float arcSlow = 18f, arcFast = 33f, arcBrakeSlow = 15f, arcBrakeFast = 27f, arcStart = 12.5f, arcPull = 1.1f, arcPeakFront = .14f, arcPeakRear = .08f, arcFall = .86f, arcOver = .025f, arcFront = .95f, arcTrail = .72f, arcPower = .8f, arcTurn = 3.6f, arcBack = 5.5f;
         // How softly the body stops turning, 1/s; the slide that the driver has to catch himself, radians; seconds that the handbrake acts and how far the rear hangs out then, slow and fast; what is left then of the grip of the rear tyres, what the engine loses, and what a wide slide takes, m/s²; what a hit takes for each m/s into the wall
-        // and what rubbing along it takes, m/s²; how much of the lean and of the nodding is taken away.
-        public float arcSteady = 3f, arcLoose = .2f, arcHandTime = .5f, arcHangSlow = .6f, arcHangFast = .32f, arcHandHold = .65f, arcHandGas = .45f, arcScrub = 8f, arcCrash = .035f, arcRub = 11f, arcCalm = .35f, arcDive = .3f;
+        // and what rubbing along it takes, m/s²; how much of the lean and of the nodding is taken away; how far full gas throws the rear out in a slow bend, radians, and the speed from which it does not any more, m/s.
+        public float arcSteady = 3f, arcLoose = .2f, arcHandTime = .5f, arcHangSlow = .6f, arcHangFast = .32f, arcHandHold = .65f, arcHandGas = .45f, arcScrub = 8f, arcCrash = .035f, arcRub = 11f, arcCalm = .35f, arcDive = .3f, arcTail = .19f, arcTailFast = 44f;
 
         public float power = 1f, aero = 1f;         // upgrades of the garage
 
