@@ -3,6 +3,7 @@ menu Home
 sky 0
 car 5
 menu Cars
+menu Season
 meter
 online on
 shot
