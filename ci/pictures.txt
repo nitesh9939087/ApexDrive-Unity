@@ -2,15 +2,14 @@
 menu Home
 menu Season
 season 0 1
+wait 3.4
+shot
 person 99 .27 0 1
 finish
-wait 1
-shot
-points
-season 0
-person .97 .2 0 0
-finish
+film 14
 points
 points 1
-menu Home
-menu Setup
+season 1
+person 99 .2 0 1
+finish
+points

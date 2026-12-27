@@ -28,13 +28,14 @@ namespace ApexDrive
         public void Load(Save own)
         {
             try { var s = JsonUtility.FromJson<Data>(PlayerPrefs.GetString(Key, "")); if (s != null && s.points?.Length == Cars && s.got?.Length == Cars && s.wins?.Length == Cars && s.team?.Length == Cars && s.places?.Length == Races) d = s; } catch (Exception e) { Debug.LogWarning("Season: " + e.Message); }
-            Back(own);   // the app was closed in the middle of a race
+            if (d.race == 0) Teams(); Back(own);   // the app was closed in the middle of a race
         }
         void Keep() { PlayerPrefs.SetString(Key, JsonUtility.ToJson(d)); PlayerPrefs.Save(); }
         bool Back(Save own) { if (!d.away) return false; own.weather = d.ownSky; own.laps = d.ownLaps; own.cars = d.ownCars; own.level = d.ownLevel; d.away = false; Keep(); own.Keep(); return true; }
 
         /// <summary>Forgets the points. The titles stay.</summary>
-        public void Clear() { d.running = false; d.race = d.prize = 0; Array.Clear(d.points, 0, Cars); Array.Clear(d.got, 0, Cars); Array.Clear(d.wins, 0, Cars); Array.Clear(d.places, 0, Races); for (int i = 1; i < Cars; i++) d.team[i] = (i - 1) % 10; Keep(); }
+        public void Clear() { d.running = false; d.race = d.prize = 0; Array.Clear(d.points, 0, Cars); Array.Clear(d.got, 0, Cars); Array.Clear(d.wins, 0, Cars); Array.Clear(d.places, 0, Races); Teams(); Keep(); }
+        void Teams() { for (int i = 1; i < Cars; i++) d.team[i] = (i - 1) % 10; }
         public void New(int level) { Clear(); d.level = Mathf.Clamp(level, 0, 3); d.running = true; Keep(); }
 
         /// <summary>Drives the next race.</summary>

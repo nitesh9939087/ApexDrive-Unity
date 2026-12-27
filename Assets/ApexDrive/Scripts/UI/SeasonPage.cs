@@ -19,12 +19,12 @@ namespace ApexDrive
 
         void SeasonOpens()
         {
-            var s = g.season; var table = s.Table(); int rank = s.Rank; dim.color = new Color(.01f, .015f, .02f, .5f); wallet.SetActive(true); parts.Clear(); age = 0; sure = -9; against = s.Running || s.Over ? s.Level : g.save.level;
+            var s = g.season; var table = s.Table(); int rank = s.Rank; dim.color = new Color(.01f, .015f, .02f, .66f); wallet.SetActive(true); parts.Clear(); age = 0; sure = -9; against = s.Running || s.Over ? s.Level : g.save.level;
             bool first = s.Over && rank == 1; seasonTitle.text = first ? "CHAMPION" : s.Over ? Ui.Place(rank) + " OVERALL" : "CHAMPIONSHIP"; seasonTitle.color = first ? Ui.Accent : Ui.Text;
             // How it stands, in one line.
-            int other = table[rank == 1 ? 1 : 0], far = Mathf.Abs(s.Of(0) - s.Of(other)); string gap = far == 0 ? "level with " + Season.Who(other) : far + (far == 1 ? " point " : " points ") + (rank == 1 ? "before " : "behind ") + Season.Who(other);
+            int other = table[rank == 1 ? 1 : 0], far = Mathf.Abs(s.Of(0) - s.Of(other)); string gap = far == 0 ? "level with " + Season.Who(other) : far + (far == 1 ? " point " : " points ") + (rank == 1 ? "ahead of " : "behind ") + Season.Who(other);
             seasonNote.text = s.Over ? "Prize  <color=#ffd21e>" + s.Prize.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + "</color>     Titles  " + s.Titles : s.Running && s.Race > 0 ? "You are " + Ui.Place(rank).ToLowerInvariant() + ", " + gap + "     " + Game.Levels[s.Level] : "Five races, the same eleven drivers, points for the first ten" + (s.Titles > 0 ? "     Titles  " + s.Titles : "");
-            seasonLevel.SetActive(!s.Running); seasonGo.Say(s.Running ? "RACE " + (s.Race + 1) : s.Over ? "NEW ONE" : "START"); seasonNew.gameObject.SetActive(s.Running && s.Race > 0); seasonNew.Say("START\nOVER");
+            seasonLevel.SetActive(!s.Running); seasonGo.Say(s.Running ? "RACE " + (s.Race + 1) : s.Over ? "PLAY AGAIN" : "START"); seasonNew.gameObject.SetActive(s.Running && s.Race > 0); seasonNew.Say("START\nOVER");
             foreach (Transform t in seasonRaces) Destroy(t.gameObject); foreach (Transform t in seasonRows) Destroy(t.gameObject);
             for (int i = 0; i < Season.Races; i++)
             {

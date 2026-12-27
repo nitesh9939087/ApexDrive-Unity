@@ -11,7 +11,7 @@ namespace ApexDrive
         public static readonly string[] Names = { "CHASE", "FAR", "COCKPIT", "ONBOARD", "NOSE" };
         public Camera cam; public F1Car car; public View view; public bool show;        // show: turn around the standing car
         public Vector2 peek; Vector2 peeked;   // degrees that the person looks to the side and up
-        public float turn = 215, high = 11, away = 7.2f, side; public bool turning = true; public Vector3 look = new Vector3(0, .55f, 0); public float showFov = 36;
+        public float turn = 215, high = 11, away = 7.2f, side; public bool turning = true; public float sway; public Vector3 look = new Vector3(0, .55f, 0); public float showFov = 36;
         float camX, camV, yaw, slope, back, backV, seenY, hitTime = 9, hitPower, fov = 54, camS, clock, lean, kerb, swing, eyeTurn, thrust, showTurn, showHigh, showAway; Vector3 showLook; bool fresh = true;
 
         // height, distance, degrees down, field of view
@@ -97,8 +97,10 @@ namespace ApexDrive
 
         void Around(float dt)
         {
-            dt = Mathf.Min(dt, .05f); if (turning) turn += dt * 5; showTurn = fresh ? turn : showTurn + Mathf.DeltaAngle(showTurn, turn) * (1 - Mathf.Exp(-6 * dt)); showHigh = fresh ? high : Ease(showHigh, high, 6, dt); showAway = fresh ? away : Ease(showAway, away, 5, dt); showLook = fresh ? look : Vector3.Lerp(showLook, look, 1 - Mathf.Exp(-5 * dt)); fov = fresh ? showFov : Ease(fov, showFov, 5, dt); fresh = false;
+            dt = Mathf.Min(dt, .05f); if (turning) turn += dt * 5; float aim = turn + Mathf.Sin(Time.unscaledTime * .3f) * sway; showTurn = fresh ? aim : showTurn + Mathf.DeltaAngle(showTurn, aim) * (1 - Mathf.Exp(-6 * dt)); showHigh = fresh ? high : Ease(showHigh, high, 6, dt); showAway = fresh ? away : Ease(showAway, away, 5, dt); showLook = fresh ? look : Vector3.Lerp(showLook, look, 1 - Mathf.Exp(-5 * dt)); fov = fresh ? showFov : Ease(fov, showFov, 5, dt); fresh = false;
             var t = car.transform; var q = Quaternion.Euler(showHigh, t.eulerAngles.y + showTurn, 0); var to = t.TransformPoint(showLook); cam.nearClipPlane = .1f; var at = to + q * Vector3.back * showAway; at.y = Mathf.Max(at.y, t.position.y + .22f); cam.transform.SetPositionAndRotation(at, Quaternion.LookRotation(to - at)); cam.fieldOfView = fov;
+            // sway: in front of a car that rolls on after its race. The camera stays over the road, not in the fence beside it.
+            if (sway > 0) { var sim = car.Sim; var r = Vector3.Cross(Vector3.up, F1Car.V(sim.circuit.Heading(sim.s))); float x = sim.x + Vector3.Dot(at - t.position, r); at -= r * (x - Mathf.Clamp(x, -4.6f, 4.6f)); cam.transform.SetPositionAndRotation(at, Quaternion.LookRotation(to - at)); }
             // The picture leaves room at one side for the menu.
             if (side != 0) cam.transform.position += cam.transform.right * side * showAway;
         }

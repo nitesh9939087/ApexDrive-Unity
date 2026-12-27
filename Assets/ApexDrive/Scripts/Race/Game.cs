@@ -71,7 +71,7 @@ namespace ApexDrive
         // --- Menu -----------------------------------------------------------------------------------------------
         public void ToMenu()
         {
-            season.Leave(this);
+            season.Leave(this); rig.sway = 0;
             StopAllCoroutines(); Pause(false); EndOpening(); stage = Stage.Menu; quality.Keep(); ClearRivals(); ghost.Stop(); me.pilot = null; me.go = false; me.controls = default; me.Place(F1Car.Line - 11.2f, 2); me.StartRace(); light_.startLights = 0; light_.yellow = false; rig.show = true; rig.side = 0; rig.Fresh(); effects.Clear(); effects.racing = false; sounds.racing = false; Look(me)?.Close(true); Look(me)?.Inside(false); input.Free(); hudCanvas.gameObject.SetActive(false); menuCanvas.gameObject.SetActive(true); menus.Open("Home"); fade = 1; fadeTo = 0; quality.measure = false; AudioDuck(.35f);
         }
         void ClearRivals() { foreach (var c in F1Car.All.ToArray()) if (c != me) { c.gameObject.SetActive(false); Destroy(c.gameObject); } order.Clear(); order.Add(me); }
@@ -204,7 +204,7 @@ namespace ApexDrive
             // The own car from the front while it rolls out, the first moment slowly.
             input.Free(); Look(me)?.Close(true); rig.Finish(); Time.timeScale = .45f; yield return new WaitForSecondsRealtime(1.1f); if (!paused) Time.timeScale = 1; yield return new WaitForSeconds(2.3f);
             order.Sort((a, b) => { int k = Total(a).CompareTo(Total(b)); return k != 0 ? k : a.place.CompareTo(b.place); }); if (season.on) season.Count(this);
-            int reward = Mathf.RoundToInt((p <= 10 ? new[] { 0, 900, 700, 580, 480, 400, 330, 270, 220, 180, 150 }[p] : 100) * (.6f + .25f * laps) * (1 + .25f * save.level) / 10) * 10 + rewards.passes * 15 + rewards.bends * 5 + goals.Finish(this); save.credits += reward; save.races++; if (won) save.wins++; save.Keep(); hudCanvas.gameObject.SetActive(false); rig.show = true; rig.turning = true; rig.turn = 200; rig.high = 9; rig.away = 9; rig.showFov = 42; rig.side = 0; rig.look = new Vector3(0, .5f, 0); effects.racing = false; menuCanvas.gameObject.SetActive(true); menus.Result(reward); AudioDuck(.5f);
+            int reward = Mathf.RoundToInt((p <= 10 ? new[] { 0, 900, 700, 580, 480, 400, 330, 270, 220, 180, 150 }[p] : 100) * (.6f + .25f * laps) * (1 + .25f * save.level) / 10) * 10 + rewards.passes * 15 + rewards.bends * 5 + goals.Finish(this); save.credits += reward; save.races++; if (won) save.wins++; save.Keep(); hudCanvas.gameObject.SetActive(false); rig.show = true; rig.turning = false; rig.sway = 16; rig.turn = 186; rig.high = 15; rig.away = 9; rig.showFov = 42; rig.side = 0; rig.look = new Vector3(0, .5f, 0); effects.racing = false; menuCanvas.gameObject.SetActive(true); menus.Result(reward); AudioDuck(.5f);
         }
 
         /// <summary>For tests without fingers: the computer drives the person's car.</summary>
