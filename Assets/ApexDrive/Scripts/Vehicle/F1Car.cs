@@ -23,7 +23,7 @@ namespace ApexDrive
         public static readonly List<F1Car> All = new List<F1Car>(); public static readonly List<CarSim> Sims = new List<CarSim>();
 
         // Race: metres driven since the first crossing of the line.
-        public int lap; public float lapTime, lastLap, bestLap, raceTime, progress; public bool finished; public int place;
+        public int lap; public float lapTime, lastLap, bestLap, raceTime, progress; public bool finished, rolling; public int place;   // rolling: time attack, the clock starts at the line
         float lastS; int beat; static int count; float wait;
 
         public static F1Car Make(GameAssets assets, Circuit circuit, CarSpec spec, int team, string driver, bool mine, int skin = 0)
@@ -105,7 +105,7 @@ namespace ApexDrive
         {
             float step = Sim.circuit.Ahead(lastS, Sim.s); lastS = Sim.s; if (Mathf.Abs(step) > 60) return; int before = Mathf.FloorToInt(progress / Sim.circuit.Length); progress += step; int now = Mathf.FloorToInt(progress / Sim.circuit.Length);
             if (go && !finished) { raceTime += dt; lapTime += dt; }
-            if (now > before && now >= lap) { lap = now + 1; if (now > 0) { lastLap = lapTime; lapTime = 0; if (bestLap <= 0 || lastLap < bestLap) bestLap = lastLap; LapDone?.Invoke(this, lastLap); } }
+            if (now > before && now >= lap) { lap = now + 1; if (now > 0) { lastLap = lapTime; lapTime = 0; if (bestLap <= 0 || lastLap < bestLap) bestLap = lastLap; LapDone?.Invoke(this, lastLap); } else if (rolling) lapTime = 0; }
         }
         public static System.Action<F1Car, float> LapDone;
 

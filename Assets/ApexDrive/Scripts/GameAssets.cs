@@ -23,7 +23,7 @@ namespace ApexDrive
         public Mesh[] palms; public Material palm;
 
         [Header("Effects")]
-        public Material smoke, glow, skid; public Shader film;
+        public Material smoke, glow, ghost, skid; public Shader film;
 
         [Header("Letters")]
         public Font text, bold, title;

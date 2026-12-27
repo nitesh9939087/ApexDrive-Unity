@@ -36,6 +36,10 @@ attack 0
 person .97 .2
 to 190
 to 210
+to 420
+shot
+to 900
+shot
 to 180
 wait 2
 to 900
