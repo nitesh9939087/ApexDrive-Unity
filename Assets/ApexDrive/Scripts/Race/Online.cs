@@ -40,8 +40,8 @@ namespace ApexDrive
         /// <summary>Which page the menu opens with when a race is left.</summary>
         public string Page => net.room != null ? "Lobby" : wanted ? "Online" : "Home"; public bool wanted;
         public void Leave() { net.Leave(); racing = false; }
-        /// <summary>The race is no longer on the screen.</summary>
-        public void Off() { if (!racing) return; racing = false; others.Clear(); Home(); if (net.room != null && net.room.phase == Phase.Racing) net.Leave(); }
+        /// <summary>The race is no longer on the screen. Who has not driven it to the end leaves the room; the others wait there for the next one.</summary>
+        public void Off() { if (!racing) return; racing = false; others.Clear(); Home(); if (net.room != null && net.room.phase == Phase.Racing && !g.me.finished) net.Leave(); }
         void Broken() { note = net.trouble != "" ? net.trouble.ToUpperInvariant() : note; racing = false; others.Clear(); Home(); g.ToMenu(); }
         void Home() { if (homeSky >= 0) g.Sky(homeSky); homeSky = -1; }
 
@@ -71,7 +71,7 @@ namespace ApexDrive
         }
         void Through(byte car, int time, int best)
         {
-            if (!racing || race == null) return; if (car == race.mine) { g.me.raceTime = time / 1000f; if (best > 0) g.me.bestLap = best / 1000f; return; } if (!others.TryGetValue(car, out var c)) return; c.car.finished = true; c.car.raceTime = time / 1000f; c.car.bestLap = best / 1000f; if (g.stage == Stage.Racing) g.hud.Toast2(c.car.driver + " IS THROUGH");
+            if (!racing || race == null) return; if (car == race.mine) { g.me.raceTime = time / 1000f; if (best > 0) g.me.bestLap = best / 1000f; return; } if (!others.TryGetValue(car, out var c)) return; c.car.finished = true; c.car.raceTime = time / 1000f; c.car.bestLap = best / 1000f; if (g.stage == Stage.Racing) g.hud.Toast(c.car.driver + " IS THROUGH", Ui.Text, false);
         }
         void Results()
         {

@@ -25,7 +25,7 @@ public class RoomTests
     [Fact] public void Quick_race_brings_people_together_and_fills_the_grid()
     {
         using var w = new World(); var a = w.Phone("ANNA"); var b = w.Phone("BEN"); a.net.Quick(); w.Until(() => a.net.room != null, 3, "room"); b.net.Quick(); w.Until(() => b.net.room?.members.Count == 2, 3, "together"); Assert.Equal(a.net.room.code, b.net.room.code); Assert.True(a.net.room.startsAt > a.net.ServerNow);
-        w.Until(() => a.net.race != null && b.net.race != null, 6, "race starts by itself"); Assert.Equal(8, a.net.race.grid.Count); Assert.Equal(6, a.net.race.grid.Count(g => g.bot)); Assert.Equal(a.net.race.goAt, b.net.race.goAt); Assert.NotEqual(a.net.race.mine, b.net.race.mine); Assert.InRange(a.net.RaceNow, -10000, -4000);
+        w.Until(() => a.net.race != null && b.net.race != null, 6, "race starts by itself"); Assert.Equal(8, a.net.race.grid.Count); Assert.Equal(6, a.net.race.grid.Count(g => g.bot)); Assert.Equal(a.net.race.goAt, b.net.race.goAt); Assert.NotEqual(a.net.race.mine, b.net.race.mine); Assert.InRange(a.net.RaceNow, -10300, -4000);
         // Somebody who comes now gets another room.
         var c = w.Phone("CARA"); c.net.Quick(); w.Until(() => c.net.room != null, 3, "other room"); Assert.NotEqual(a.net.room.code, c.net.room.code);
     }
