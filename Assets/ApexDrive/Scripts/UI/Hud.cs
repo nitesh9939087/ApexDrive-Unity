@@ -116,7 +116,7 @@ namespace ApexDrive
             bool hold = g.stage != Stage.Over; if (wheelSide.gameObject.activeSelf != hold) { wheelSide.gameObject.SetActive(hold); pedalSide.gameObject.SetActive(hold); reset.gameObject.SetActive(hold); } if (boost)
             {
                 // Full: the button glows until it is used.
-                bool ready = s.charge > .5f && !s.boosting && g.stage == Stage.Racing; float beat = ready ? .5f + .5f * Mathf.Sin(Time.unscaledTime * 6) : 0; boostRing.Set(0, Mathf.Max(.002f, Mathf.Round(s.charge * 72) / 72)); boostRing.Tone(s.boosting ? new Color(1, .55f, .15f) : s.charge < .12f ? Ui.Red : Ui.Accent); boost.face.Tone(s.boosting ? new Color(.62f, .3f, .04f, .85f) : Color.Lerp(new Color(.05f, .06f, .07f, .6f), new Color(.5f, .4f, .05f, .8f), beat)); boost.word.transform.localScale = Vector3.one * (1 + .06f * beat);
+                bool full = s.charge > .5f && !s.boosting && g.stage == Stage.Racing; float beat = full ? .5f + .5f * Mathf.Sin(Time.unscaledTime * 6) : 0; boostRing.Set(0, Mathf.Max(.002f, Mathf.Round(s.charge * 72) / 72)); boostRing.Tone(s.boosting ? new Color(1, .55f, .15f) : s.charge < .12f ? Ui.Red : Ui.Accent); boost.face.Tone(s.boosting ? new Color(.62f, .3f, .04f, .85f) : Color.Lerp(new Color(.05f, .06f, .07f, .6f), new Color(.5f, .4f, .05f, .8f), beat)); boost.word.transform.localScale = Vector3.one * (1 + .06f * beat);
             }
             if (toastBox.gameObject.activeSelf) { float left = toastEnd - Time.unscaledTime, age = Time.unscaledTime - toastShown; if (left <= 0 || g.stage != Stage.Racing) toastBox.gameObject.SetActive(false); else toastBox.localScale = Vector3.one * ((1 + .35f * Mathf.Exp(-age * 14)) * Mathf.Clamp01(left * 8)); }
         }
