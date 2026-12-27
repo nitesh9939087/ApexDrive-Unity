@@ -15,7 +15,7 @@ namespace ApexDrive
         void Town(bool on)
         {
             if (on && city == null) { city = new City(assets.city.bytes); if (!Application.isEditor) Resources.UnloadAsset(assets.city); var sizes = new N.Vector3[assets.traffic.Length]; for (int i = 0; i < sizes.Length; i++) { var b = assets.traffic[i].bounds; sizes[i] = new N.Vector3(Mathf.Min(.86f, b.extents.x - .1f), b.max.z - .1f, b.min.z + .1f); } traffic = new Traffic(city, sizes, 42) { onHit = Bang, onHorn = Horn, onPolice = Cops, Patroller = 2 }; cityView.assets = assets; cityView.debris = debris = new Debris(city) { onBreak = Broken }; rush = new Rush(city); cityView.Begin(city); cityView.traffic = traffic; cityView.people = people = new People(city, 44); Beacons(); }
-            roaming = on; cam.useOcclusionCulling = on && cityView && cityView.hides; if (cityView) cityView.gameObject.SetActive(on); view.Show(on ? city : null); light_.town = on;
+            roaming = on; if (cityView) cityView.gameObject.SetActive(on); view.Show(on ? city : null); light_.town = on;
         }
         void Bang(N.Vector3 at, float power) { var p = F1Car.V(at); float d = (p - me.transform.position).magnitude; if (d < 4) { if (power > me.hit) { me.hit = power; me.hitAt = p; me.hitSide = Vector3.Dot(p - me.transform.position, me.transform.right) > 0 ? 1 : -1; } } else if (d < 60) sounds.Play("wall_0", Mathf.Clamp01(power / 12) * (1 - d / 60), .8f); }
         void Horn(N.Vector3 at, float power) { var o = F1Car.V(at) - cam.transform.position; float d = o.magnitude; if (d < 60) sounds.Play("horn_0", .55f * (1 - d / 70), .92f + Random.value * .2f, Mathf.Clamp(Vector3.Dot(o, cam.transform.right) / 20, -.8f, .8f)); }

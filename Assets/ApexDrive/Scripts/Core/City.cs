@@ -70,6 +70,8 @@ namespace ApexDrive
         /// <summary>Is this place in a house, or closer to it than margin?</summary>
         public bool Solid(Vector3 p, float margin) => p.Y < 6 && Wall(p.X, p.Z) > -margin;
 
+        // Corners, the sides between them, and the middle: a narrow piece of wall must not get in between.
+        static readonly Vector2[] Rim = { new Vector2(-1, 1), new Vector2(1, 1), new Vector2(-1, -1), new Vector2(1, -1), new Vector2(-1, .36f), new Vector2(1, .36f), new Vector2(-1, -.36f), new Vector2(1, -.36f), new Vector2(0, 1), new Vector2(0, -1), new Vector2(-1, .68f), new Vector2(1, .68f), new Vector2(-1, 0), new Vector2(1, 0), new Vector2(0, .5f), new Vector2(0, 0), new Vector2(0, -.5f) };
         /// <summary>What a car's outline touches: up to a few places with the way out and how deep it is in.</summary>
         public int Touch(Vector3 middle, Vector3 right, Vector3 ahead, float halfWidth, float nose, float tail, Span<Vector3> at, Span<Vector3> way, Span<float> deep)
         {
@@ -77,9 +79,9 @@ namespace ApexDrive
             if (middle.Y < 7 && Wall(middle.X, middle.Z) > -reach - 1)
             {
                 // Corners first, then the sides between them, so a house's corner cannot slip in.
-                float mid = (nose + tail) * .5f, half = (nose - tail) * .5f; for (int k = 0; k < 10 && n < at.Length; k++)
+                float mid = (nose + tail) * .5f, half = (nose - tail) * .5f; for (int k = 0; k < Rim.Length && n < at.Length; k++)
                 {
-                    float a = k < 4 ? ((k & 1) == 0 ? -1 : 1) : k < 8 ? ((k & 1) == 0 ? -1 : 1) : 0, b = k < 4 ? (k < 2 ? 1 : -1) : k < 8 ? (k < 6 ? .36f : -.36f) : k == 8 ? 1 : -1; var p = middle + r * (a * halfWidth) + f * (mid + b * half); float d = Wall(p.X, p.Z); if (d <= 0) continue;
+                    float a = Rim[k].X, b = Rim[k].Y; var p = middle + r * (a * halfWidth) + f * (mid + b * half); float d = Wall(p.X, p.Z); if (d <= 0) continue;
                     const float e = .7f; var g = new Vector3(Wall(p.X - e, p.Z) - Wall(p.X + e, p.Z), 0, Wall(p.X, p.Z - e) - Wall(p.X, p.Z + e)); float l = g.Length(); if (l < .05f) { g = middle - p; g.Y = 0; l = g.Length(); if (l < .01f) continue; } at[n] = p; way[n] = g / l; deep[n++] = d;
                 }
             }

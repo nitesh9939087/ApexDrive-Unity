@@ -13,7 +13,7 @@ namespace ApexDrive
     {
         float slipFlight, slipBrake, slipHand, coast, arcLean; bool wasBrake; public bool airborne { get; private set; } public float airTime { get; private set; }
         public bool Arcade => helpers.arcade > 0;
-        void ArcadeFresh() { slipFlight = slipBrake = slipHand = coast = 0; wasBrake = airborne = false; airTime = 0; }
+        void ArcadeFresh() { slipFlight = slipBrake = slipHand = coast = 0; wasBrake = airborne = noseIn = false; airTime = pinned = freeing = 0; }
 
         // His smoother step of how much of the handbrake still acts.
         float HandLeft() { float x = Math.Clamp(slipHand / spec.arcHandTime, 0, 1); return x * x * x * (x * (x * 6 - 15) + 10); }
@@ -88,8 +88,22 @@ namespace ApexDrive
             if (over <= 0) return; var h = circuit.Heading(ws); var inward = new Vector3(h.Z, 0, -h.X) * (r ? -1 : 1); float into = -Vector3.Dot(velocity, inward), along = Vector3.Dot(velocity, h); float push = Math.Max(0, into * 1.12f + Math.Min(3, over * 12)); force += inward * (spec.mass * Math.Min(push / dt * .5f, 900));
             if (touchRest <= 0 && into > 1.5f) { float lost = Math.Clamp(.014f * (into - 1.5f), 0, .36f); force -= h * (along * lost * spec.mass / dt); touchRest = .45f; }
             if (Math.Abs(along) > 8) force -= h * (Math.Sign(along) * spec.mass * Math.Clamp((Math.Abs(along) - 8) * .25f, 0, 7));
-            float sg = along < 0 ? -1 : 1, turn = Turned(MathF.Atan2(h.X * sg, h.Z * sg) - heading) + (r ? -.05f : .05f) * sg; if (Math.Abs(turn) < 1.2f && forward > 0) torque += new Vector3(0, spec.inertiaYaw * Math.Clamp(turn * 60 - yawRate * 9, -40, 40), 0);
+            if (ahead.X * inward.X + ahead.Z * inward.Z < -.45f) noseIn = true; float sg = along < 0 ? -1 : 1, turn = Turned(MathF.Atan2(h.X * sg, h.Z * sg) - heading) + (r ? -.05f : .05f) * sg; if (Math.Abs(turn) < 1.2f && forward > 0) torque += new Vector3(0, spec.inertiaYaw * Math.Clamp(turn * 60 - yawRate * 9, -40, 40), 0);
             if (into > .6f) { wallHit = into; wallSide = r ? 1 : -1; } wallScrape = Math.Abs(along);
+        }
+
+        // The nose against a wall and the foot on the gas: the car backs out by itself and turns to where there is room.
+        float pinned, freeing; int freeSide; bool noseIn;
+        void Unpin(Vector3 at, Vector3 right, Vector3 ahead, float dt)
+        {
+            bool gas = throttle > .3f && !reversing && brake < .1f; float off = 0; if (city == null) { var h = circuit.Heading(s); off = Turned(MathF.Atan2(h.X, h.Z) - heading); }
+            if (freeing <= 0)
+            {
+                pinned = noseIn && gas && Math.Abs(forward) < 2.5f ? pinned + dt : Math.Max(0, pinned - dt * 3); if (pinned < .25f) return; pinned = 0; freeing = 1.6f;
+                if (city == null) freeSide = off > 0 ? 1 : -1; else { float Room(float side) { float least = 9; for (int k = 0; k < 3; k++) { var p = at + right * (side * (3 + k * 2.5f)) + ahead * (1.5f - k * .6f); least = Math.Min(least, -city.Wall(p.X, p.Z)); } return least; } float l = Room(-1), q = Room(1); freeSide = Math.Abs(steerWant) > .25f ? Math.Sign(steerWant) : q > l ? 1 : -1; }
+            }
+            freeing -= dt; var to = at + ahead * (spec.noseZ + 3.5f); if (!gas || freeing < 1.35f && (city == null ? Math.Abs(off) < .4f : city.Wall(to.X, to.Z) < -1.5f)) { freeing = 0; return; }
+            stunned = Math.Max(stunned, .03f); force -= ahead * (spec.mass * Math.Clamp((forward + 3.4f) * 8, -6, 17)); torque += new Vector3(0, spec.inertiaYaw * Math.Clamp((freeSide * 1.8f - yawRate) * 22, -40, 40), 0);
         }
     }
 }

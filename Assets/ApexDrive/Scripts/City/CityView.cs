@@ -11,7 +11,7 @@ namespace ApexDrive
     [DefaultExecutionOrder(90)]
     public sealed class CityView : MonoBehaviour
     {
-        public GameAssets assets; public Renderer[] fine, flat, ground, still, sea; public float reach = 1; public bool hides; public Traffic traffic; public People people; public Debris debris; public City city; public bool night;
+        public GameAssets assets; public Renderer[] fine, flat, ground, still, sea; public float reach = 1; public Traffic traffic; public People people; public Debris debris; public City city; public bool night;
         /// <summary>For the meter and the tests: calls and copies of the last picture.</summary>
         public int calls { get; private set; } public int copies { get; private set; }
 
@@ -34,7 +34,7 @@ namespace ApexDrive
 
         public void Begin(City c)
         {
-            if (city != null) return; city = c; byKind = new Kind[Debris.Kinds.Length]; void Put(string name, float far, bool cast, int most, float high)
+            if (city != null) return; city = c; ReadSeen(); byKind = new Kind[Debris.Kinds.Length]; void Put(string name, float far, bool cast, int most, float high)
             {
                 bool kit = name.StartsWith("lamp") || name == "light"; var mesh = System.Array.Find(kit ? assets.street : assets.cityThings, m => m.name == name || name == "tree" && m.name == "tree near"); if (!mesh || !c.Things.TryGetValue(name, out var all)) return; var k = new Kind { name = name, far = far, cast = cast, high = high, plain = !kit, heap = new Heap(mesh, most, cast, kit ? assets.thing : name == "tree" ? assets.cityLeaf : assets.cityThing), spot = new Vector3[all.Length], at = new Matrix4x4[all.Length], own = new float[all.Length], size = new float[all.Length] };
                 for (int i = 0; i < all.Length; i++) { ref var t = ref all[i]; float grow = name == "light" ? 1 : t.size; k.spot[i] = F1Car.V(t.at); k.at[i] = Matrix4x4.TRS(k.spot[i], Quaternion.Euler(0, t.turn * Mathf.Rad2Deg, 0), Vector3.one * grow); k.own[i] = t.own; k.size[i] = t.size; } kinds.Add(k);
@@ -59,14 +59,26 @@ namespace ApexDrive
         }
 
         /// <summary>Everything at once, for the first picture at a place.</summary>
-        public void All(Vector3 p) { for (int i = 0; i < 4; i++) Pieces(p, i, 1); foreach (var k in kinds) Near(k, p); lastStand = Vector3.one * 1e9f; Stand(p); }
+        public void All(Vector3 p) { row = RowAt(p); for (int i = 0; i < 4; i++) Pieces(p, i, 1); foreach (var k in kinds) Near(k, p); lastStand = Vector3.one * 1e9f; Stand(p); }
+
+        // What houses hide is not drawn: for each square of the city it is known what one sees from there (Tools/sanfrancisco/seen.py).
+        byte[] rows; int[] squares; int side, across, lines, westX, southZ, atGround, atStill, wide, row = -1;
+        void ReadSeen()
+        {
+            if (!assets.citySeen) return; var b = assets.citySeen.bytes; int I(int k) => System.BitConverter.ToInt32(b, k * 4); if (I(0) != 0x4E454553 || I(6) != flat.Length || I(7) != ground.Length || I(8) != still.Length) { Debug.LogWarning("What is seen does not fit the city"); return; }
+            side = I(1); across = I(2); lines = I(3); westX = I(4); southZ = I(5); atGround = (I(6) + 7) / 8 * 8; atStill = atGround + (I(7) + 7) / 8 * 8; wide = (atStill + (I(8) + 7) / 8 * 8) / 8; squares = new int[across * lines]; System.Buffer.BlockCopy(b, 40, squares, 0, squares.Length * 4); rows = new byte[I(9) * wide]; System.Buffer.BlockCopy(b, 40 + squares.Length * 4, rows, 0, rows.Length); if (!Application.isEditor) Resources.UnloadAsset(assets.citySeen);
+        }
+        /// <summary>For tests: draw what is hidden as well.</summary>
+        [System.NonSerialized] public bool whole;
+        int RowAt(Vector3 p) { if (rows == null || whole || p.y > 5) return -1; int x = Mathf.FloorToInt((p.x - westX) / side), z = Mathf.FloorToInt((p.z - southZ) / side); return x < 0 || z < 0 || x >= across || z >= lines ? -1 : squares[z * across + x]; }
+        bool Seen(int bit) => row < 0 || (rows[row * wide + (bit >> 3)] >> (bit & 7) & 1) != 0;
 
         void Pieces(Vector3 p, int from, float zoom)
         {
-            float full = 100 * reach * zoom, all = 1100 * Mathf.Max(.62f, reach) * zoom, dark = 150 * Mathf.Min(1.1f, reach), small = 155 * reach * zoom; void Step(Renderer[] l, float most) { most *= most; for (int i = from; i < l.Length; i += 4) { var r = l[i]; if (!r) continue; bool on = r.bounds.SqrDistance(p) < most; if (r.enabled != on) r.enabled = on; } }
-            Step(ground, 900 * Mathf.Max(.7f, reach) * zoom); Step(still, small);
+            float full = 100 * reach * zoom, all = 1100 * Mathf.Max(.62f, reach) * zoom, dark = 150 * Mathf.Min(1.1f, reach), small = 155 * reach * zoom; void Step(Renderer[] l, float most, int bit) { most *= most; for (int i = from; i < l.Length; i += 4) { var r = l[i]; if (!r) continue; bool on = r.bounds.SqrDistance(p) < most && Seen(bit + i); if (r.enabled != on) r.enabled = on; } }
+            Step(ground, 900 * Mathf.Max(.7f, reach) * zoom, atGround); Step(still, small, atStill);
             // A house is there twice: with deep windows, and flat. Near by the flat one only throws the shadow.
-            for (int i = from; i < flat.Length; i += 4) { var f = fine[i]; var r = flat[i]; float d = Mathf.Sqrt(r.bounds.SqrDistance(p)); bool deep = d < (f.enabled ? full * 1.06f : full); if (f.enabled != deep) f.enabled = deep; var cast = deep ? ShadowCastingMode.ShadowsOnly : d < dark ? ShadowCastingMode.On : ShadowCastingMode.Off; if (r.shadowCastingMode != cast) r.shadowCastingMode = cast; bool on = d < all; if (r.enabled != on) r.enabled = on; }
+            for (int i = from; i < flat.Length; i += 4) { var f = fine[i]; var r = flat[i]; float d = Mathf.Sqrt(r.bounds.SqrDistance(p)); bool there = Seen(i), deep = there && d < (f.enabled ? full * 1.06f : full); if (f.enabled != deep) f.enabled = deep; var cast = deep || !there ? ShadowCastingMode.ShadowsOnly : d < dark ? ShadowCastingMode.On : ShadowCastingMode.Off; if (r.shadowCastingMode != cast) r.shadowCastingMode = cast; bool on = d < (there ? all : dark); if (r.enabled != on) r.enabled = on; }
         }
 
         void Near(Kind k, Vector3 p) { float f = k.far * Mathf.Min(1.2f, reach) + 14; f *= f; k.near.Clear(); var s = k.spot; for (int i = 0; i < s.Length; i++) { float x = s[i].x - p.x, z = s[i].z - p.z; if (x * x + z * z < f) k.near.Add(i); } }
@@ -81,7 +93,7 @@ namespace ApexDrive
 
         public void Draw(Camera cam)
         {
-            var p = cam.transform.position; float zoom = Mathf.Min(1.5f, 58f / Mathf.Max(20, cam.fieldOfView)); if ((p - lastLook).sqrMagnitude > 1600) { All(p); lastLook = p; } else { Pieces(p, turn, zoom); turn = (turn + 1) & 3; if (kinds.Count > 0) { Near(kinds[kindTurn], p); kindTurn = (kindTurn + 1) % kinds.Count; } lastLook = p; Stand(p); }
+            var p = cam.transform.position; float zoom = Mathf.Min(1.5f, 58f / Mathf.Max(20, cam.fieldOfView)); if ((p - lastLook).sqrMagnitude > 1600) { All(p); lastLook = p; } else { int was = row; row = RowAt(p); if (row != was) for (int i = 0; i < 4; i++) Pieces(p, i, zoom); else Pieces(p, turn, zoom); turn = (turn + 1) & 3; if (kinds.Count > 0) { Near(kinds[kindTurn], p); kindTurn = (kindTurn + 1) % kinds.Count; } lastLook = p; Stand(p); }
             GeometryUtility.CalculateFrustumPlanes(cam, sides); calls = copies = 0; var white = Vector4.one; var lampState = new Vector4(night ? 9 : 0, 0, 0, 0); float grow = Mathf.Min(1.2f, reach);
             if (shade != null) shade.n = 0; foreach (var k in kinds)
             {

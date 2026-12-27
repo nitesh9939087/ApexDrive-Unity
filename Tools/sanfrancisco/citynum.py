@@ -123,7 +123,7 @@ def sky(tops,W,D,sx,sz):
                 s+=1/(1+t*t)
             o[j,i]=s/20
     return o
-op=sky(tops,W,D,sx,sz); inside=at(wall,GX,GZ)>0
+np.save('tops.npy',tops.astype(np.float32)); np.save('wall.npy',wall.astype(np.float32)); op=sky(tops,W,D,sx,sz); inside=at(wall,GX,GZ)>0
 # Under a house the values of the street beside it count, so walls are lit up to their foot.
 for f_ in (lt,op):
     m=(~inside).astype(np.float32); a=cv2.GaussianBlur((f_*m).astype(np.float32),(0,0),2.2); b=cv2.GaussianBlur(m,(0,0),2.2); f_[inside]=np.where(b>.02,a/np.maximum(b,.02),.5)[inside]

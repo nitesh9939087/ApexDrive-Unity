@@ -44,7 +44,7 @@ Downtown San Francisco, 1.7 by 1.7 km, with its real streets, 822 houses, traffi
 
 The other cars follow the lanes of the map, stop at red lights, and slide away when they are hit. People walk on the pavements and step aside in time.
 
-Houses near by have deep windows, those further away are the same houses flat, with the same pictures, and what stands behind a house is not drawn at all. Lamps, trees, meters and traffic are drawn many at once. `Tools/sanfrancisco` turns the original scene into the files of the game: `load.py` (the scene), `lanes.py`, `houses.py`, `streets.py`, `things.py`, `citynum.py`, `sea.py`, in this order.
+Houses near by have deep windows, those further away are the same houses flat, with the same pictures, and what stands behind a house is not drawn at all. Lamps, trees, meters and traffic are drawn many at once. `Tools/sanfrancisco` turns the original scene into the files of the game: `load.py` (the scene), `lanes.py`, `houses.py`, `streets.py`, `things.py`, `citynum.py`, `sea.py`, `seen.py` (what one can see from where), in this order.
 
 ## How the car works
 
@@ -86,7 +86,7 @@ Libraries:
 These have to be named wherever the game is published:
 
 - "2021 Redbull RB16B" by [Dave Love SketchFab](https://sketchfab.com/Tyler_Dave), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: fewer triangles, own liveries without the original names and logos, parts that nobody sees left out, a driver added.
-- The city: [SanFrancisco](https://github.com/lgsvl/SanFrancisco), copyright 2020 LG Electronics, Inc., copyright 2016 Jaguar Land Rover, [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/) (`Licences/SanFrancisco.txt`). Changed: made light for phones by `Tools/sanfrancisco`, own poster and newspaper instead of the original ones, own light. These files are part of it and stay under that licence: `World/Houses.apx`, `World/houses.bytes`, `World/CityGround.apx`, `World/CityThings.apx`, `World/CitySea.apx`, `World/city.bytes`, `Textures/sf_*`, `Textures/city_map.png`.
+- The city: [SanFrancisco](https://github.com/lgsvl/SanFrancisco), copyright 2020 LG Electronics, Inc., copyright 2016 Jaguar Land Rover, [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/) (`Licences/SanFrancisco.txt`). Changed: made light for phones by `Tools/sanfrancisco`, own poster and newspaper instead of the original ones, own light. These files are part of it and stay under that licence: `World/Houses.apx`, `World/houses.bytes`, `World/CityGround.apx`, `World/CityThings.apx`, `World/CitySea.apx`, `World/city.bytes`, `World/seen.bytes`, `Textures/sf_*`, `Textures/city_map.png`.
 - The road car: "Car Concept" by Eric Chadwick, copyright 2024 Darmstadt Graphics Group GmbH, from the [glTF sample assets](https://github.com/KhronosGroup/glTF-Sample-Assets), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: far fewer triangles, no interior, no logos, own colours, shade worked into its corners.
 - The traffic: "Rally Cars Low Poly" by [Kayque Rotondo (kayquer)](https://github.com/kayquer), CC0. Changed: one picture for all cars, own paints, light versions for far away.
 - People: the mannequins and their steps of the "Universal Animation Library" 1 and 2 by [Quaternius](https://quaternius.com), CC0. Changed: far fewer triangles, clothes, hair, frozen in steps.

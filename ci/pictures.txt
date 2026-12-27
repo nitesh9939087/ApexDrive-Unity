@@ -1,22 +1,16 @@
 # What GitHub looks at, see Editor/CI.cs
 menu Home
-menu Setup
+wait .5
+menu Home
 sky 0
 free 0 0 122 -384 -47 0
 wait 1
 shot
-police 2
-look 165 -4
-wait 7
-shot
-wait 2
-shot
-look 0 0
+holes 60
 free 27 0 122 -384 -47 0 1
 police 3
 wait 12
-shot
-film 3
+film 5
 wait 5
 shot
 sky 3
@@ -34,5 +28,3 @@ wait 14
 shot
 to 1420
 film 3
-wait 30
-shot

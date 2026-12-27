@@ -228,7 +228,7 @@ namespace ApexDrive
 
             if (wounded > 0) force -= new Vector3(velocity.X, 0, velocity.Z) * (spec.mass * 2.2f * wounded);
 
-            if (Arcade) { if (city == null) ArcadeWalls(com, position, right, ahead, velocity, dt); else Walls(position, com, right, ahead, velocity, spin, dt); return; }
+            if (Arcade) { noseIn = false; if (city == null) ArcadeWalls(com, position, right, ahead, velocity, dt); else Walls(position, com, right, ahead, velocity, spin, dt); if (walls) Unpin(position, right, ahead, dt); return; }
             if (easy > 0) EasySide(c, com, up, ahead, velocity, spin, dt); else if (helpers.easy > 0) EasyIdle(up, dt);
             if (easy < 1) { var t = torque; Steady(right, up, spin, dt); torque = t + (torque - t) * (1 - easy); } if (helpers.easy > 0 && city == null) EasyWalls(position, com, right, ahead, velocity, dt); else Walls(position, com, right, ahead, velocity, spin, dt);
         }
@@ -306,7 +306,7 @@ namespace ApexDrive
             Span<Vector3> at = stackalloc Vector3[8], way = stackalloc Vector3[8]; Span<float> deep = stackalloc float[8]; int n = city.Touch(position, right, ahead, spec.halfWidth, spec.noseZ, spec.tailZ, at, way, deep);
             for (int i = 0; i < n; i++)
             {
-                var arm = at[i] - com; arm.Y = 0; var v = velocity + Vector3.Cross(spin, arm); var w = way[i]; var h = new Vector3(w.Z, 0, -w.X); float into = -Vector3.Dot(v, w), along = Vector3.Dot(v, h), ry = arm.Z * w.X - arm.X * w.Z, share = 1 / (1 / spec.mass + ry * ry / spec.inertiaYaw) / Math.Max(1, n * .6f);
+                var arm = at[i] - com; arm.Y = 0; if (Vector3.Dot(way[i], ahead) < -.45f && Vector3.Dot(arm, ahead) > 1) noseIn = true; var v = velocity + Vector3.Cross(spin, arm); var w = way[i]; var h = new Vector3(w.Z, 0, -w.X); float into = -Vector3.Dot(v, w), along = Vector3.Dot(v, h), ry = arm.Z * w.X - arm.X * w.Z, share = 1 / (1 / spec.mass + ry * ry / spec.inertiaYaw) / Math.Max(1, n * .6f);
                 float push = Math.Clamp(into * share * 1.12f / dt * .55f + Math.Min(deep[i], .4f) * share * 260f, 0, spec.mass * 520f); if (push <= 0) continue;
                 float rub = push * (helpers.easy > 0 || Arcade ? .07f : .22f) + spec.mass * 1.5f; var f = w * push; force += f - h * (Math.Sign(along) * Math.Min(rub, Math.Abs(along) * share / dt * .3f)); torque += new Vector3(0, (arm.Z * f.X - arm.X * f.Z) * .8f, 0);
                 // Who comes slantwise is turned along the wall.
