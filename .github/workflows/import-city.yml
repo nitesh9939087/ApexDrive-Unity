@@ -1,0 +1,61 @@
+name: Read the free city
+
+on:
+  push:
+    branches: [ import-city ]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: import-city
+  cancel-in-progress: true
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: San Francisco of the LGSVL Simulator (MPL 2.0)
+        run: |
+          GIT_LFS_SKIP_SMUDGE=1 git clone -q --depth 1 https://github.com/lgsvl/SanFrancisco sf
+          cd sf && git lfs pull && du -sh . && file Models/SanFrancisco/SFRoads/SFRoads.fbx
+          find . -name "*.png" -size -2k | head
+
+      - name: Pictures made smaller, models readable
+        run: |
+          python3 -m pip install -q pillow
+          python3 pics.py sf out/tex
+          python3 lay.py sf proj/Assets/SF
+          cp ci-manifest.json proj/Packages/manifest.json
+
+      - name: Unity
+        uses: RageAgainstThePixel/unity-setup@v3
+        with:
+          unity-version: 6000.3.31f1 (52445af23368)
+          cache-installation: false
+
+      - name: Personal license
+        uses: RageAgainstThePixel/activate-unity-license@v3
+        with:
+          license: 'Personal'
+          username: ${{ secrets.UNITY_USERNAME }}
+          password: ${{ secrets.UNITY_PASSWORD }}
+
+      - name: Read the scene
+        run: |
+          mkdir -p out
+          "$UNITY_EDITOR_PATH" -batchmode -nographics -quit -projectPath "$PWD/proj" -executeMethod CityExport.Run -logFile unity.log || true
+          grep -n "error CS\|CITY\|Exception" unity.log | head -60
+          gzip -c unity.log > out/unity.log.gz
+          python3 parts.py proj/out out
+          du -sh out; ls -la out
+
+      - name: Send it back
+        if: always()
+        run: |
+          cd out && git init -q -b city-raw . && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "City of run ${{ github.run_id }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" city-raw
