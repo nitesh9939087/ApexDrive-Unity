@@ -22,7 +22,7 @@ namespace ApexDrive
         readonly WheelHelp help = new WheelHelp(); static readonly float[] HelpShare = { 0, .5f, 1 }; public float brakeHint { get; private set; } readonly float[] pace = new float[256], best = new float[256]; bool hasBest;
 
         static readonly string[] Drivers = { "VARMA", "MOREAU", "OKADA", "BRANDT", "SILVA", "NOVAK", "LINDQVIST", "COSTA", "PETROV", "TANAKA", "KELLER", "ADEYEMI", "OZTURK", "MCKAY", "REYES" };
-        public static readonly string[] Levels = { "ROOKIE", "RACER", "EXPERT", "CHAMPION" }; static readonly float[] Skill = { .84f, .91f, .97f, 1.03f }, RivalGrip = { 1.3f, 1.35f, 1.4f, 1.5f }, HeavySkill = { .81f, .87f, .92f, .97f };   // against the heavy car of ARCADE
+        public static readonly string[] Levels = { "ROOKIE", "RACER", "EXPERT", "CHAMPION" }; static readonly float[] Skill = { .84f, .91f, .97f, 1.03f }, RivalGrip = { 1.3f, 1.35f, 1.4f, 1.5f }, HeavySkill = { .83f, .89f, .94f, .99f };   // against the heavy car of ARCADE
 
         void Awake()
         {

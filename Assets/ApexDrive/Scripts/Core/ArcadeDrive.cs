@@ -13,7 +13,7 @@ namespace ApexDrive
     {
         float slipFlight, slipHand, kicked, hands; public bool airborne { get; private set; }
         public bool Arcade => helpers.arcade > 0;
-        void ArcadeFresh() { slipFlight = slipHand = kicked = hands = 0; airborne = noseIn = false; pinned = freeing = 0; }
+        void ArcadeFresh() { slipFlight = slipHand = kicked = hands = held = 0; airborne = noseIn = false; pinned = freeing = 0; }
 
         // His smoother step of how much of the handbrake still acts.
         float HandLeft() { float x = Math.Clamp(slipHand / spec.arcHandTime, 0, 1); return x * x * x * (x * (x * 6 - 15) + 10); }
@@ -53,9 +53,12 @@ namespace ApexDrive
             return 1 - helpers.guard * Math.Clamp((go - most) / 3 + .5f, 0, 1);
         }
 
+        // How far the wheel is held to one side. Quick corrections to the left and right cost no speed, a wheel that stays at its end does.
+        float held; float Held => held * steerWant > 0 ? Math.Min(Math.Abs(held), Math.Abs(steerWant)) : 0;
+
         void ArcadeSteer(Controls c, float dt)
         {
-            float most = ArcadeLock(forward), want = Math.Clamp(c.steer, -1, 1); steerWant = want; hands = Math.Clamp(hands + (Math.Abs(want) > .15f ? 5 : -.8f) * dt, 0, 1); want *= Guard(want); want = Math.Sign(want) * ArcadeLock(forward, Math.Abs(want));
+            float most = ArcadeLock(forward), want = Math.Clamp(c.steer, -1, 1); steerWant = want; held += (want - held) * Math.Min(1, dt / spec.arcHeld); hands = Math.Clamp(hands + (Math.Abs(want) > .15f ? 5 : -.8f) * dt, 0, 1); want *= Guard(want); want = Math.Sign(want) * ArcadeLock(forward, Math.Abs(want));
             // Only in a slide of the handbrake the driver's hands hold against it a little.
             if (forward > 7 && slipHand > 0) want += Math.Clamp(slide, -.5f, .5f) * .45f * HandLeft();
             // The wheel takes its time: a heavy car is not thrown from one side to the other.
@@ -85,7 +88,7 @@ namespace ApexDrive
             // What the engine asks of a rear wheel, and what the brakes ask of all of them.
             float push = Math.Min(engine / spec.radiusRear * spec.arcPull, spec.mass * (spec.arcStart + (boosting ? 2.5f : 0))) * .5f; if (engine < 0) push = engine / spec.radiusRear * .5f;
             // With the wheel at its end the engine gives only what the tyres have to spare: so the car stays in the bend, and pulls away as soon as the wheel opens.
-            if (push > 0 && !hand && left <= 0) push *= 1 - spec.arcSpare * Math.Clamp((Math.Abs(steerWant) - .7f) * 4, 0, 1) * Math.Clamp((v - 9) / 8, 0, 1); float stop = brake > .02f && speed > .3f ? spec.mass * ArcadeStop(v) * brake * Math.Clamp(speed / 1.2f, 0, 1) : 0;
+            if (push > 0 && !hand && left <= 0) push *= 1 - spec.arcSpare * Math.Clamp((Held - .7f) * 4, 0, 1) * Math.Clamp((v - 9) / 8, 0, 1); float stop = brake > .02f && speed > .3f ? spec.mass * ArcadeStop(v) * brake * Math.Clamp(speed / 1.2f, 0, 1) : 0;
             float grip = ArcadeGrip(v), whole = spec.mass * 9.81f + spec.down * spec.aero * v * v, used = 0, brakes = brake * spec.arcTrail; var way = speed > 1 ? velocity / speed : ahead;
             for (int i = 0; i < 4; i++)
             {
@@ -112,7 +115,7 @@ namespace ApexDrive
             // The handbrake alone holds too, a little. Without gas the engine holds the car back.
             if (hand && gas < .3f && speed > .5f) AddAt(way * (-spec.mass * 6f * on), low, com);
             // The front tyres scrub when the wheel is at its end at speed: the car gets slower until it can take the bend.
-            float bite = left > 0 ? 0 : Math.Clamp((Math.Abs(steerWant) - .75f) * 5, 0, 1) * Math.Clamp((v - 26) / 20, 0, 1); if (bite > 0) force -= way * (spec.mass * spec.arcBite * bite * on);
+            float bite = left > 0 ? 0 : Math.Clamp((Held - .75f) * 5, 0, 1) * Math.Clamp((v - 26) / 20, 0, 1); if (bite > 0) force -= way * (spec.mass * spec.arcBite * bite * on);
             if (gas < .05f && !reversing && brake < .05f) force -= way * (spec.mass * (.6f + speed * .02f) * on * Math.Clamp(speed / 1.5f, 0, 1));
             if (v > 5 && left < .5f)
             {

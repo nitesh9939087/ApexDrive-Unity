@@ -5,13 +5,17 @@ menu Home
 menu Setup
 menu Settings
 sky 0
-race 0 1 12 1
+race 0 0 12 2
 person 99 .27 0 1
 wait 7
-shot
 film 10
-shot
 to 1380
 film 6
+wait 60
+film 12
+finish
+shot
+race 0 1 12 1
+person 99 .27 0 1
 finish
 shot
