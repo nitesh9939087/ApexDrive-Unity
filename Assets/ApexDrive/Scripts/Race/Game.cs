@@ -22,7 +22,7 @@ namespace ApexDrive
         readonly WheelHelp help = new WheelHelp(); static readonly float[] HelpShare = { 0, .5f, 1 }; public float brakeHint { get; private set; } readonly float[] pace = new float[256], best = new float[256]; bool hasBest;
 
         static readonly string[] Drivers = { "VARMA", "MOREAU", "OKADA", "BRANDT", "SILVA", "NOVAK", "LINDQVIST", "COSTA", "PETROV", "TANAKA", "KELLER", "ADEYEMI", "OZTURK", "MCKAY", "REYES" };
-        public static readonly string[] Levels = { "ROOKIE", "RACER", "EXPERT", "CHAMPION" }; static readonly float[] Skill = { .81f, .875f, .935f, .985f }, RivalGrip = { 1.10f, 1.12f, 1.2f, 1.35f };
+        public static readonly string[] Levels = { "ROOKIE", "RACER", "EXPERT", "CHAMPION" }; static readonly float[] Skill = { .81f, .875f, .935f, .985f }, RivalGrip = { 1.25f, 1.25f, 1.3f, 1.4f };
 
         void Awake()
         {
@@ -157,7 +157,7 @@ namespace ApexDrive
             // Places.
             if (mode == Mode.Race) { for (int i = 1; i < order.Count; i++) { var c = order[i]; int j = i - 1; while (j >= 0 && Before(c, order[j])) { order[j + 1] = order[j]; j--; } order[j + 1] = c; } for (int i = 0; i < order.Count; i++) { int was = order[i].place; order[i].place = i + 1; if (order[i] == me && was != 0 && was != i + 1 && me.raceTime > 4) { if (i + 1 < was) sounds.Play("near_0", .5f); hud.PlaceChanged(i + 1 < was); } } }
             // The field stays together: who is far behind the person drives a little harder, who is far ahead a little less hard.
-            float strong = save.level < 3 ? 1 : .35f; bool danger = false; foreach (var c in order) { if (c == me || c.pilot == null) continue; c.pilot.push = 1 + Mathf.Clamp((me.progress - c.progress) / 380, -.085f, .10f) * strong; if (c.KmH < 25 && circuit.Ahead(me.Sim.s, c.Sim.s) is > 0 and < 300 && me.raceTime > 8) danger = true; } light_.yellow = danger;
+            float strong = save.level < 3 ? 1 : .35f; bool danger = false; foreach (var c in order) { if (c == me || c.pilot == null) continue; c.pilot.push = 1 + Mathf.Clamp((me.progress - c.progress) / 380, -.085f, .14f) * strong; if (c.KmH < 25 && circuit.Ahead(me.Sim.s, c.Sim.s) is > 0 and < 300 && me.raceTime > 8) danger = true; } light_.yellow = danger;
             // Time against the best lap.
             int cell = Mathf.Clamp((int)(circuit.Ahead0(F1Car.Line, me.Sim.s) / circuit.Length * 256), 0, 255); pace[cell] = me.lapTime; if (hasBest && best[cell] > 0) delta = me.lapTime - best[cell];
             // Turned around or stuck.

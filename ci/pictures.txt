@@ -1,42 +1,34 @@
 # What GitHub looks at, see Editor/CI.cs
-menu Settings
+menu Home
+menu Setup
 sky 0
 race 0 0 12 1
 wait 8.6
-novice 1.7
-to 760
-film 3
+novice 1.5
 to 1420
 film 3
 shot
-to 1800
-shot
 to 2370
-film 3
+shot
 to 3470
 film 3
+to 4500
 shot
 novice 0
 menuend
 free 22 0 240 -470 0 0
-wait 4
+wait 3
+shot
+film 4
+wait 5
 shot
 stand 236 -500 1.7 25 -2
-film 5
-wait 6
-shot
-wait 8
-shot
 sky 3
 wait 1
 shot
-stand 243 -520 1.8 0 -4
-sky 1
-wait 3
-shot
-down 1146 0 0 40
+free 0 1 240 -300 0 0
 wait 1
 shot
-free 20 1 240 -300 0 0
-wait 4
+free 20 0 240 -100 0 4
+wait 5
 shot

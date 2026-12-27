@@ -86,7 +86,7 @@ P, N, C, O = make('wheel', wheel, .30, fine={'Tire': 1.5}); P = P - hub; a = np.
 
 # --- The traffic: one picture for all. Above 4 x 3 cars (alpha: where the paint is), below their wheels and number plates.
 import glob, os
-S = 1024; sheet = np.zeros((S, S, 4), np.float32); sheet[960:, 960:, :3] = 1.; info = []
+S = 1024; sheet = np.zeros((S, S, 4), np.float32); sheet[960:, 960:] = 1.; info = []
 FLAT = {'Glass': LOOKS['Glass'], 'Black': ((.10, .10, .11), .55, 0, 0, 0, 0), 'Chrome': ((.75, .75, .77), .2, 1, 0, 0, 0)}
 def texture(g, blob, name):
     m = next(m for m in g['materials'] if m.get('name') == name); im = g['images'][g['textures'][m['pbrMetallicRoughness']['baseColorTexture']['index']]['source']]; v = g['bufferViews'][im['bufferView']]; return np.asarray(Image.open(io.BytesIO(blob[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']])).convert('RGB'), np.float32) / 255.
