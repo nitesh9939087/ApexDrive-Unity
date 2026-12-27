@@ -103,14 +103,29 @@ namespace ApexDrive
         {
             fadeTo = 1; while (fade < 1) yield return null; if (online.race != r) yield break; online.Begin(); SetOnline(r); fadeTo = 0; yield return null; yield return null;
             bool late = online.Now > 400; if (late) { online.AskPlace(); hud.Say("YOU ARE BACK", "The race is running", 2); }
-            else { hud.Say(r.rules.laps == 1 ? "1 LAP" : r.rules.laps + " LAPS", "Place " + me.place + " of " + order.Count + " on the grid", 2.4f); while (online.Now < 0) { int l = r.Lights(online.Now); if (l != lights) { lights = light_.startLights = l; if (l > 0) sounds.Play("light_0", .8f); } yield return null; } }
+            else { var scene = OpeningOnline(r); while (scene.MoveNext()) yield return scene.Current; hud.Say(r.rules.laps == 1 ? "1 LAP" : r.rules.laps + " LAPS", "Place " + me.place + " of " + order.Count + " on the grid", 2.4f); while (online.Now < 0) { int l = r.Lights(online.Now); if (l != lights) { lights = light_.startLights = l; if (l > 0) sounds.Play("light_0", .8f); } yield return null; } }
             Go();
+        }
+
+        // The scene before the lights, as long as the server leaves time for it.
+        IEnumerator OpeningOnline(RaceInfo r)
+        {
+            double first = -r.hold - 5 * RaceInfo.LightEvery - 250; float free = (float)(first - online.Now) / 1000; if (quick || free < 1.5f) yield break; float all = Mathf.Min(4.6f, free);
+            hudCanvas.enabled = false; card = CardOnline(r); Look(me)?.Close(true); Look(me)?.Inside(false); rig.Opening(all); float end = Time.time + all; while (Time.time < end && online.Now < first) { if (Tapped() && Time.time > end - all + .4f) break; yield return null; } rig.Opening(0); EndOpening(); ViewSet();
+        }
+        RectTransform CardOnline(RaceInfo r)
+        {
+            Vector2 bl = Vector2.zero, left = new Vector2(0, 1); var o = new GameObject("Opening", typeof(RectTransform), typeof(CanvasGroup)); var all = (RectTransform)o.transform; all.SetParent(coverCanvas.transform, false); all.SetAsFirstSibling(); all.anchorMin = Vector2.zero; all.anchorMax = Vector2.one; all.offsetMin = all.offsetMax = Vector2.zero;
+            var people = new List<Starter>(); for (int i = 0; i < r.grid.Count; i++) if (!r.grid[i].bot && i != r.mine) people.Add(r.grid[i]); int rows = Mathf.Min(4, people.Count); var box = Ui.Box(all, "Box", bl, bl, 48, 44, 560, 104 + rows * 32); Ui.Panel(box, Ui.Glass, 12, 16); Ui.Panel(Ui.Box(box, "Bar", left, left, 22, -24, 6, 62), Ui.Accent, 2, 4);
+            Ui.Label(box, "ONLINE RACE", 40, Ui.Text, left, 44, -38, 480, 44, TextAnchor.MiddleLeft, Ui.Face.Title, new Vector2(0, .5f)); Ui.Label(box, r.rules.laps + (r.rules.laps == 1 ? " LAP" : " LAPS") + "     " + r.grid.Count + " CARS     START FROM " + Ui.Place(me.place), 20, Ui.Muted, left, 44, -72, 480, 26, TextAnchor.MiddleLeft, Ui.Face.Bold, new Vector2(0, .5f));
+            for (int i = 0; i < rows; i++) { bool more = i == 3 && people.Count > 4; Ui.Label(box, more ? "AND " + (people.Count - 3) + " MORE" : people[i].who.name, 22, more ? Ui.Muted : Ui.Text, left, 44, -112 - i * 32, 320, 30, TextAnchor.MiddleLeft, Ui.Face.Bold, new Vector2(0, .5f)); if (!more) Ui.Label(box, Rank.Name(people[i].rating) + "  " + people[i].rating, 20, Ui.Muted, new Vector2(1, 1), -30, -112 - i * 32, 200, 30, TextAnchor.MiddleRight, Ui.Face.Text, new Vector2(1, .5f)); }
+            return all;
         }
 
         /// <summary>Puts everybody on the grid that the server has drawn up.</summary>
         void SetOnline(RaceInfo r)
         {
-            Pause(false); mode = Mode.Race; laps = r.rules.laps; ClearRivals(); MakeMine(); stage = Stage.Lights; lights = light_.startLights = 0; light_.yellow = false; hasBest = false; delta = 0; lost = wrong = 0; drs = false; order.Clear();
+            Pause(false); EndOpening(); mode = Mode.Race; laps = r.rules.laps; ClearRivals(); MakeMine(); stage = Stage.Lights; lights = light_.startLights = 0; light_.yellow = false; hasBest = false; delta = 0; lost = wrong = 0; drs = false; order.Clear();
             for (int i = 0; i < r.grid.Count; i++)
             {
                 Wire.GridPlace(i, out float s, out float x); if (i == r.mine) { me.driver = r.grid[i].who.name; me.go = false; me.Place(s, x); me.StartRace(); order.Add(me); continue; }
@@ -124,7 +139,7 @@ namespace ApexDrive
         IEnumerator FinishOnline()
         {
             Pause(false); Racing(0); int p = me.place; bool done = me.finished, won = done && p == 1; me.finished = true; me.pilot = new Pilot(99) { skill = .8f }; me.Sim.helpers = Helpers.Easy; stage = Stage.Over; Look(me)?.Inside(false);
-            hud.Say(won ? "WINNER" : done ? Ui.Place(p) : "TIME IS UP", won ? "What a race" : null, 3, false, won ? Ui.Accent : Ui.Text); sounds.Play(won ? "win_0" : "over_0", .9f); sounds.crowd = won ? 1 : .6f; if (won) sounds.Play("cheer_0", .8f); Buzz(80); yield return new WaitForSeconds(2.6f); if (!OnlineRace) yield break;
+            hud.Say(won ? "WINNER" : done ? Ui.Place(p) : "TIME IS UP", won ? "What a race" : null, 3, false, won ? Ui.Accent : Ui.Text); sounds.Play(won ? "win_0" : "over_0", .9f); sounds.crowd = won ? 1 : .6f; if (won) sounds.Play("cheer_0", .8f); Buzz(80); input.Free(); Look(me)?.Close(true); rig.Finish(); yield return new WaitForSeconds(3.4f); if (!OnlineRace) yield break;
             hudCanvas.gameObject.SetActive(false); rig.show = true; rig.turning = true; rig.turn = 200; rig.high = 9; rig.away = 9; rig.showFov = 42; rig.side = 0; rig.look = new Vector3(0, .5f, 0); effects.racing = false; menuCanvas.gameObject.SetActive(true); menus.Open("OnlineResult"); AudioDuck(.5f);
         }
     }

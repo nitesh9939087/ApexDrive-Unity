@@ -101,7 +101,7 @@ namespace ApexDrive.Net
     {
         public byte race, mine; public Rules rules; public long goAt; public ushort hold;     // hold: ms from the fifth light to GO
         public readonly List<Starter> grid = new List<Starter>();
-        public const int LightEvery = 850;
+        public const int LightEvery = 700;
         public void Write(NetDataWriter w) { w.Put(race); w.Put(mine); rules.Write(w); w.Put(goAt); w.Put(hold); w.Put((byte)grid.Count); foreach (var g in grid) g.Write(w); }
         public static RaceInfo Read(NetDataReader r)
         {

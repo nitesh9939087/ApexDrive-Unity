@@ -34,9 +34,9 @@ namespace ApexDrive
         }
         Shape toastPanel;
         /// <summary>A small word under the clock: what was done well and fills the boost.</summary>
-        public void Toast(string word, Color tone)
+        public void Toast(string word, Color tone, bool fills = true)
         {
-            toast.text = word + "  <color=#ffd21e><size=20>+BOOST</size></color>"; toast.color = tone; toastBox.sizeDelta = new Vector2(toast.preferredWidth + 56, 46); toastBox.gameObject.SetActive(true); toastShown = Time.unscaledTime; toastEnd = toastShown + 1.5f;
+            toast.text = fills ? word + "  <color=#ffd21e><size=20>+BOOST</size></color>" : word; toast.color = tone; toastBox.sizeDelta = new Vector2(toast.preferredWidth + 56, 46); toastBox.gameObject.SetActive(true); toastShown = Time.unscaledTime; toastEnd = toastShown + (fills ? 1.5f : 2.6f);
         }
         /// <summary>The same place for news that fill nothing.</summary>
         public void Toast2(string word) { Toast(word, Ui.Text); toast.text = word; toastBox.sizeDelta = new Vector2(toast.preferredWidth + 56, 46); }

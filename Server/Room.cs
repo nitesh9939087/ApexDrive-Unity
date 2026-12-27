@@ -11,7 +11,7 @@ namespace ApexDrive.Server;
 public sealed class Room
 {
     // Open rooms (QUICK RACE) start by themselves. Nobody waits long: free places are taken by computers.
-    const int AloneWait = 20000, TogetherWait = 15000, HurryWait = 4000, ResultStay = 20000, Prepare = 3000;
+    const int AloneWait = 20000, TogetherWait = 15000, HurryWait = 4000, ResultStay = 20000, Prepare = 5500;
     /// <summary>So long the others may still drive when the first person is through.</summary>
     const int LastCall = 60000;
 

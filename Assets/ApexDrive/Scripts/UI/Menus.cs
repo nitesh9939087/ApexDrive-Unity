@@ -9,7 +9,7 @@ namespace ApexDrive
     /// <summary>Home, race set-up, garage, settings, pause and result. The car stands on the real grid behind them.</summary>
     public sealed partial class Menus : MonoBehaviour
     {
-        Game g; RectTransform area, turnPad; readonly Dictionary<string, GameObject> pages = new Dictionary<string, GameObject>(); string now, back = "Home"; Text credits; GameObject wallet; readonly List<Action> refresh = new List<Action>(); Image dim; RectTransform resultRows; Text resultTitle, resultSub; float shown; CanvasGroup group;
+        Game g; RectTransform area, turnPad, resultGoals; readonly Dictionary<string, GameObject> pages = new Dictionary<string, GameObject>(); string now, back = "Home"; Text credits; GameObject wallet; readonly List<Action> refresh = new List<Action>(); Image dim; RectTransform resultRows; Text resultTitle, resultSub; float shown; CanvasGroup group;
         static readonly Vector2 TL = new Vector2(0, 1), TR = new Vector2(1, 1), BL = Vector2.zero, BR = new Vector2(1, 0), T = new Vector2(.5f, 1), B = new Vector2(.5f, 0), M = new Vector2(.5f, .5f), L = new Vector2(0, .5f), R = new Vector2(1, .5f);
         static readonly string[] Skies = { "DAY", "SUNSET", "SUNRISE", "NIGHT", "RAIN" };
 
@@ -39,7 +39,7 @@ namespace ApexDrive
         void Home()
         {
             var p = Page("Home"); Side(p, 620); Ui.Label(p, "APEX", 112, Ui.Text, TL, 44, -26, 400, 120, TextAnchor.UpperLeft, Ui.Face.Title, TL); Ui.Label(p, "DRIVE", 112, Ui.Accent, TL, 44, -118, 400, 120, TextAnchor.UpperLeft, Ui.Face.Title, TL);
-            var sub = Ui.Label(p, "", 22, Ui.Muted, TL, 50, -238, 460, 30, TextAnchor.UpperLeft, Ui.Face.Text, TL); refresh.Add(() => { float b = g.save.best[g.save.weather]; sub.text = "Best lap  " + (b > 0 ? Ui.Clock(b) : "none yet") + "     Wins  " + g.save.wins; });
+            var sub = Ui.Label(p, "", 22, Ui.Muted, TL, 50, -238, 460, 30, TextAnchor.UpperLeft, Ui.Face.Text, TL); refresh.Add(() => { float b = g.save.best[g.save.weather]; sub.text = "Best lap  " + (b > 0 ? Ui.Clock(b) : "none yet") + "     Wins  " + g.save.wins + "     Stars  " + Goals.Stars + "  " + Goals.Rank; });
             Ui.Button(p, "RACE", BL, BL, 48, 262, 330, 88, () => { mode = Mode.Race; Open("Setup"); }, true, 44); Ui.Button(p, "TIME ATTACK", BL, BL, 48, 186, 330, 62, () => { mode = Mode.TimeAttack; Open("Setup"); }, false, 29); Ui.Button(p, "GARAGE", BL, BL, 48, 112, 159, 62, () => Open("Garage"), false, 27); Ui.Button(p, "SETTINGS", BL, BL, 219, 112, 159, 62, () => Open("Settings"), false, 27); leave = Ui.Label(p, "Press back once more to leave", 20, Ui.Text, BL, 50, 66, 400, 30, TextAnchor.MiddleLeft, Ui.Face.Text, BL); refresh.Add(() => leave.gameObject.SetActive(false));
         }
         Mode mode;
@@ -93,12 +93,12 @@ namespace ApexDrive
 
         void ResultPage()
         {
-            var p = Page("Result"); resultTitle = Ui.Label(p, "WINNER", 92, Ui.Accent, TL, 48, -26, 500, 100, TextAnchor.UpperLeft, Ui.Face.Title, TL); resultSub = Ui.Label(p, "", 25, Ui.Text, TL, 52, -132, 480, 120, TextAnchor.UpperLeft, Ui.Face.Text, TL); resultSub.lineSpacing = 1.15f; resultRows = Ui.Box(p, "Rows", TR, TR, -48, -84, 520, 600); Ui.Button(p, "RACE AGAIN", BL, BL, 48, 116, 330, 84, () => g.Begin(Mode.Race), true, 38); Ui.Button(p, "MENU", BL, BL, 48, 40, 330, 62, () => g.ToMenu(), false, 27);
+            var p = Page("Result"); resultTitle = Ui.Label(p, "WINNER", 92, Ui.Accent, TL, 48, -26, 500, 100, TextAnchor.UpperLeft, Ui.Face.Title, TL); resultSub = Ui.Label(p, "", 25, Ui.Text, TL, 52, -132, 480, 120, TextAnchor.UpperLeft, Ui.Face.Text, TL); resultSub.lineSpacing = 1.15f; resultGoals = Ui.Box(p, "Goals", TL, TL, 52, -282, 440, 120); resultRows = Ui.Box(p, "Rows", TR, TR, -48, -84, 520, 600); Ui.Button(p, "RACE AGAIN", BL, BL, 48, 116, 330, 84, () => g.Begin(Mode.Race), true, 38); Ui.Button(p, "MENU", BL, BL, 48, 40, 330, 62, () => g.ToMenu(), false, 27);
         }
 
         public void Result(int reward)
         {
-            Open("Result"); var me = g.me; int place = me.place; resultTitle.text = place == 1 ? "WINNER" : Ui.Place(place); resultTitle.color = place == 1 ? Ui.Accent : Ui.Text; resultSub.text = "Race time  " + Ui.Clock(me.raceTime) + "\nBest lap  " + Ui.Clock(me.bestLap) + "\nPrize  <color=#ffd21e>" + reward.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + "</color>\nOvertakes  " + g.rewards.passes + "     Fast corners  " + g.rewards.bends; foreach (Transform t in resultRows) Destroy(t.gameObject); int n = g.order.Count; float h = Mathf.Min(48, 560f / n);
+            Open("Result"); var me = g.me; int place = me.place; resultTitle.text = place == 1 ? "WINNER" : Ui.Place(place); resultTitle.color = place == 1 ? Ui.Accent : Ui.Text; resultSub.text = "Race time  " + Ui.Clock(me.raceTime) + "\nBest lap  " + Ui.Clock(me.bestLap) + "\nPrize  <color=#ffd21e>" + reward.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + "</color>\nOvertakes  " + g.rewards.passes + "     Fast corners  " + g.rewards.bends; foreach (Transform t in resultGoals) Destroy(t.gameObject); for (int i = 0; i < g.goals.all.Count; i++) { var a = g.goals.all[i]; Goals.Star(resultGoals, TL, 14, -18 - i * 38, 30, a.won); Ui.Label(resultGoals, a.word, 23, a.won ? Ui.Text : Ui.Muted, TL, 40, -18 - i * 38, 400, 34, TextAnchor.MiddleLeft, Ui.Face.Bold, new Vector2(0, .5f)); } foreach (Transform t in resultRows) Destroy(t.gameObject); int n = g.order.Count; float h = Mathf.Min(48, 560f / n);
             for (int i = 0; i < n; i++)
             {
                 var c = g.order[i]; bool mine = c == me; var r = Ui.Box(resultRows, "Row", TL, TL, 0, -i * h, 520, h - 5); Ui.Panel(r, mine ? Ui.Accent : Ui.Glass, 7, 6); var ink = mine ? Ui.OnAccent : Ui.Text; Ui.Label(r, (i + 1).ToString(), 23, mine ? ink : Ui.Muted, L, 30, 0, 40, 30); var tone = Ui.Box(r, "Team", L, M, 58, 0, 6, h - 20); Ui.Panel(tone, mine ? Ui.OnAccent : Hud.TeamColor(c.team), 2, 3); Ui.Label(r, c.driver, 24, ink, L, 76, 0, 200, 30, TextAnchor.MiddleLeft, Ui.Face.Bold, L);

@@ -31,6 +31,24 @@ namespace ApexDrive.Build
             Time.captureDeltaTime = step;
         }
 
+        /// <summary>Which parts ask for memory in every picture: with much of it the game has to stop now and then to clear up.</summary>
+        public static IEnumerator Garbage(System.Action<string> note)
+        {
+            UnityEditorInternal.ProfilerDriver.ClearAllFrames(); UnityEditorInternal.ProfilerDriver.profileEditor = false; UnityEditorInternal.ProfilerDriver.enabled = true; UnityEngine.Profiling.Profiler.enabled = true; for (int i = 0; i < 150; i++) yield return null; UnityEditorInternal.ProfilerDriver.enabled = false; UnityEngine.Profiling.Profiler.enabled = false;
+            var bytes = new Dictionary<string, float>(); var time = new Dictionary<string, float>(); int n = 0; var kids = new List<int>();
+            for (int f = UnityEditorInternal.ProfilerDriver.lastFrameIndex - 1; f > UnityEditorInternal.ProfilerDriver.firstFrameIndex && n < 100; f--)
+                using (var v = UnityEditorInternal.ProfilerDriver.GetHierarchyFrameDataView(f, 0, UnityEditor.Profiling.HierarchyFrameDataView.ViewModes.MergeSamplesWithTheSameName, UnityEditor.Profiling.HierarchyFrameDataView.columnGcMemory, false))
+                {
+                    if (v == null || !v.valid) continue; n++; var open = new Stack<int>(); open.Push(v.GetRootItemID());
+                    while (open.Count > 0)
+                    {
+                        int at = open.Pop(); string name = v.GetItemName(at); float mine = v.GetItemColumnDataAsFloat(at, UnityEditor.Profiling.HierarchyFrameDataView.columnGcMemory), own = v.GetItemColumnDataAsFloat(at, UnityEditor.Profiling.HierarchyFrameDataView.columnSelfTime); time[name] = (time.TryGetValue(name, out float o) ? o : 0) + own;
+                        kids.Clear(); v.GetItemChildren(at, kids); foreach (int k in kids) { if (v.GetItemName(k) != "GC.Alloc") mine -= v.GetItemColumnDataAsFloat(k, UnityEditor.Profiling.HierarchyFrameDataView.columnGcMemory); open.Push(k); } if (mine > 0 && name != "GC.Alloc") bytes[name] = (bytes.TryGetValue(name, out float b) ? b : 0) + mine;
+                    }
+                }
+            note("Memory asked for in a picture, " + n + " pictures looked at"); foreach (var p in bytes.OrderByDescending(p => p.Value).Take(14)) note("  " + (p.Value / Mathf.Max(1, n)).ToString("0") + " bytes  " + p.Key); note("Time of a picture on the main thread"); foreach (var p in time.OrderByDescending(p => p.Value).Take(22)) note("  " + (p.Value / Mathf.Max(1, n)).ToString("0.000") + " ms  " + p.Key);
+        }
+
         /// <summary>What a picture costs along the lap, seen from behind the car, and which materials cost the most where it is dearest. The graphics here are worked out by the processor, so only the shares count, not the milliseconds.</summary>
         public static IEnumerator Cost(Game g, Camera eye, float every, string file, System.Action<string> note)
         {

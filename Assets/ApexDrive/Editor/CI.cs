@@ -33,7 +33,7 @@ namespace ApexDrive.Build
             PlayerPrefs.DeleteAll(); EditorSettings.enterPlayModeOptionsEnabled = true; EditorSettings.enterPlayModeOptions = EnterPlayModeOptions.DisableDomainReload; EditorApplication.playModeStateChanged += s => { if (s == PlayModeStateChange.EnteredPlayMode) { run = Tour(); started = Time.realtimeSinceStartup; EditorApplication.update += Step; } }; EditorApplication.EnterPlaymode();
         }
 
-        static bool person, slides, hot; static float pace, late, shaky, knocks; static readonly Queue<Vector2> seen2 = new Queue<Vector2>();
+        static bool person, slides, hot; static float pace, late, shaky, knocks, tapped; static readonly Queue<Vector2> seen2 = new Queue<Vector2>();
         static void Person(Game g)
         {
             if (!person || !g || g.stage != Stage.Racing || g.paused) return; var m = g.me.Sim; var c = m.circuit; float dt = Time.deltaTime, v = Mathf.Max(3, m.forward); if (m.wallHit > 1) knocks++;
@@ -43,7 +43,7 @@ namespace ApexDrive.Build
             float Goal(float q) => beside != 0 ? beside : Mathf.Clamp(c.Line(c.Wrap(q)), -5.5f, 5.5f) * .78f; System.Numerics.Vector3 P(float q) => c.Point(c.Wrap(q), Goal(q)); float Way(float q, float d) { var u = P(q - d); var w = P(q + d); return Mathf.Atan2(w.X - u.X, w.Z - u.Z); } float Turn(float q) => Mathf.DeltaAngle(0, q * Mathf.Rad2Deg) * Mathf.Deg2Rad;
             float off = x - Goal(s), near = s + v * .06f, reach = 4 + v * .7f, bend = .9f * Turn(Way(near + 4, 4) - Way(near - 4, 4)) / 8 + Turn(Way(s, 3) - way) * 1.6f / reach - off / (reach * reach), want = Mathf.Clamp(bend / m.FullBend(v), -1, 1); want = Mathf.Clamp(Mathf.Sign(want) * (-.55f + Mathf.Sqrt(.3025f + 1.8f * Mathf.Abs(want))) / .9f + shaky * .1f, -1, 1);
             float allow = Mathf.Min(m.Allowed(c.Wrap(m.s + v * (.05f + late))), m.Allowed(c.Wrap(m.s + v * (.17f + late)))) * pace; foreach (var o in F1Car.Sims) { float gap = c.Ahead(m.s, o.s); if (o != m && gap > 0 && gap < 9 + Mathf.Max(0, v - o.forward) * .6f && Mathf.Abs(o.x - m.x) < 1.9f) allow = Mathf.Min(allow, o.forward - 1); }
-            seen2.Enqueue(new Vector2(want, v > allow ? Mathf.Clamp((v - allow) * .3f, .25f, 1) : 0)); if (seen2.Count < late / dt) return; var now = seen2.Dequeue(); g.input.wheelHeld = true; g.input.wheel = hot && Mathf.Abs(now.x) > .35f ? Mathf.Clamp(now.x * 1.7f, -1, 1) : now.x; if (hot && now.y <= 0 && m.charge > .5f && !m.boosting && Mathf.Abs(now.x) < .4f && v > 15) g.input.BoostTap(); g.input.brake = now.y; g.input.gas = now.y > 0 ? 0 : 1; g.input.hand = slides && Mathf.Abs(now.x) > .35f && v > 10 && v < 45;
+            seen2.Enqueue(new Vector2(want, v > allow ? Mathf.Clamp((v - allow) * .3f, .25f, 1) : 0)); if (seen2.Count < late / dt) return; var now = seen2.Dequeue(); g.input.wheelHeld = true; g.input.wheel = hot && Mathf.Abs(now.x) > .35f ? Mathf.Clamp(now.x * 1.7f, -1, 1) : now.x; if (hot && now.y <= 0 && m.charge > .5f && !m.boosting && Mathf.Abs(now.x) < .4f && v > 15 && Time.time > tapped + 1.5f) { tapped = Time.time; g.input.BoostTap(); } g.input.brake = now.y; g.input.gas = now.y > 0 ? 0 : 1; g.input.hand = slides && Mathf.Abs(now.x) > .35f && v > 10 && v < 45;
         }
 
         static int lastFrame = -1;
@@ -71,7 +71,7 @@ namespace ApexDrive.Build
         static void Prepare(Game g)
         {
             world = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); screen = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); page = new Texture2D(W, H, TextureFormat.RGBA32, false); letters = new GameObject(FilmFeature.Plain, typeof(Camera)).GetComponent<Camera>(); letters.clearFlags = CameraClearFlags.SolidColor; letters.backgroundColor = Color.clear; letters.cullingMask = 1 << 5; letters.allowHDR = false; letters.allowMSAA = false; letters.targetTexture = screen; letters.enabled = false; letters.nearClipPlane = .1f; letters.farClipPlane = 10; letters.transform.position = new Vector3(0, -900, 0); letters.orthographic = true; var x = letters.gameObject.AddComponent<UniversalAdditionalCameraData>(); x.renderPostProcessing = false; x.renderShadows = false;
-            foreach (var c in new[] { g.hudCanvas, g.menuCanvas }) { c.renderMode = RenderMode.ScreenSpaceCamera; c.worldCamera = letters; c.planeDistance = 1; }
+            foreach (var c in new[] { g.hudCanvas, g.menuCanvas, g.coverCanvas }) { c.renderMode = RenderMode.ScreenSpaceCamera; c.worldCamera = letters; c.planeDistance = 1; }
         }
 
         static Color32[] Read(RenderTexture t) { var old = RenderTexture.active; RenderTexture.active = t; page.ReadPixels(new Rect(0, 0, W, H), 0, 0, false); RenderTexture.active = old; return page.GetPixels32(); }
@@ -106,9 +106,9 @@ namespace ApexDrive.Build
                     case "livery": g.save.livery = (int)F(1); Game.Look(g.me).Paint((int)F(1)); yield return null; break;
                     // place S X HEIGHT TURN TILT FOV: a camera standing at the road
                     case "place": { var c = g.circuit; float s = c.Wrap(F(1)); var q = c.Point(s, F(2)); var h = c.Heading(s); eye.transform.position = new Vector3(q.X, c.Height(s, Mathf.Clamp(F(2), -9, 9)) + F(3, 2.3f), q.Z); eye.transform.rotation = Quaternion.LookRotation(new Vector3(h.X, 0, h.Z)) * Quaternion.Euler(F(5, 4), F(4), 0); eye.fieldOfView = F(6, 54); eye.nearClipPlane = .3f; g.view.All(eye.transform.position); Shoot(eye, name, false); g.view.All(cam.transform.position); break; }
-                    // race SKILL LEVEL CARS LAPS: the computer drives the person's car
+                    // race SKILL LEVEL CARS LAPS SCENE: SCENE = 1 with the opening; the computer drives the person's car
                     case "novice": g.thumb = F(1) > 0 ? new Novice { bold = F(1) } : null; break;
-                    case "race": g.save.level = (int)F(2, 1); g.save.cars = (int)F(3, 12); g.save.laps = (int)F(4, 1); g.Begin(Mode.Race); yield return null; { var p = Wait(1.2f); while (p.MoveNext()) yield return null; } if (F(1) > 0) g.Ghost(F(1)); break;
+                    case "race": g.save.level = (int)F(2, 1); g.save.cars = (int)F(3, 12); g.save.laps = (int)F(4, 1); Game.quick = F(5) <= 0; g.Begin(Mode.Race); yield return null; { var p = Wait(1.2f); while (p.MoveNext()) yield return null; } if (F(1) > 0) g.Ghost(F(1)); break;
                     case "attack": g.Begin(Mode.TimeAttack); { var p = Wait(1f); while (p.MoveNext()) yield return null; } if (F(1) > 0) g.Ghost(F(1)); break;
                     case "view": g.rig.view = (View)(int)F(1); g.save.view = (int)F(1); g.rig.Fresh(); Game.Look(g.me)?.Close(g.rig.view >= View.Cockpit); Game.Look(g.me)?.Inside(g.rig.view == View.Cockpit); yield return null; yield return null; break;
                     case "wait": { var p = Wait(F(1, 1)); while (p.MoveNext()) yield return null; Report(g); break; }
@@ -122,7 +122,7 @@ namespace ApexDrive.Build
                     // thumb NAME HIGH up|down: touches a thing on the screen the way a finger does
                     case "thumb": { var o = g.hudCanvas.GetComponentsInChildren<RectTransform>().FirstOrDefault(r => r.name == w[1] || r.name == "Round " + w[1]); if (!o) { Note("No " + w[1]); break; } var at = RectTransformUtility.WorldToScreenPoint(letters, o.TransformPoint(new Vector3(o.rect.center.x, Mathf.Lerp(o.rect.yMin, o.rect.yMax, F(2, .5f))))); var e = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current) { pointerId = 5, position = at, pressPosition = at }; var hits = new List<UnityEngine.EventSystems.RaycastResult>(); UnityEngine.EventSystems.EventSystem.current.RaycastAll(e, hits); if (hits.Count == 0) { Note("Nothing under the thumb on " + w[1]); break; } e.pointerPressRaycast = hits[0]; var got = w.Length > 3 && w[3] == "up" ? UnityEngine.EventSystems.ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, e, UnityEngine.EventSystems.ExecuteEvents.pointerUpHandler) : UnityEngine.EventSystems.ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, e, UnityEngine.EventSystems.ExecuteEvents.pointerDownHandler); { var p = Wait(.4f); while (p.MoveNext()) yield return null; } Note("Thumb on " + w[1] + " meets " + (got ? got.name : "nobody") + ": gas " + g.input.gas.ToString("0.00") + " brake " + g.input.brake.ToString("0.00") + " wheel " + g.input.wheel.ToString("0.00") + " held " + g.input.wheelHeld + " ers " + g.input.boost + " drift " + g.input.hand); break; }
                     case "film": { int frames = (int)(F(1, 5) * 15); Directory.CreateDirectory(Out + "/film"); for (int i = 0; i < frames; i++) { Shoot(cam, "film/" + n.ToString("00") + "-" + i.ToString("0000"), true, 80); yield return null; yield return null; } break; }
-                    case "finish": { float end = Time.time + 400; float next = 0; while (g.stage != Stage.Over && Time.time < end) { if (Time.time > next) { next = Time.time + 15; Report(g); } yield return null; } { var p = Wait(4.2f); while (p.MoveNext()) yield return null; } Report(g); break; }
+                    case "finish": { float end = Time.time + 400; float next = 0; while (g.stage != Stage.Over && Time.time < end) { if (Time.time > next) { next = Time.time + 15; Report(g); } yield return null; } if (F(1, 1) > 0) { var p = Wait(4.2f); while (p.MoveNext()) yield return null; } Report(g); break; }
                     case "record": if (w[1] == "off") TapeOff(); else TapeOn(w[1]); break;
                     case "hand": g.input.hand = F(1) > 0; break;
                     case "look": g.input.look = new Vector2(F(1), F(2)); g.input.looking = true; { var p = Wait(.8f); while (p.MoveNext()) yield return null; } break;
@@ -130,6 +130,8 @@ namespace ApexDrive.Build
                     case "turn": g.me.pilot = null; person = false; g.me.Body.rotation = Quaternion.Euler(0, F(1, 180), 0) * g.me.Body.rotation; g.me.Velocity = Vector3.zero; g.input.Free(); g.input.gas = 1; break;
                     // smooth SECONDS: how evenly it runs, see Smooth.cs
                     case "smooth": { var p = Smooth.Run(g, F(1, 10), Out + "/" + name + ".csv", Note); while (p.MoveNext()) yield return null; break; }
+                    // garbage: which parts of the game ask for memory in every picture, and which take the most time
+                    case "garbage": { var p = Smooth.Garbage(Note); while (p.MoveNext()) yield return null; break; }
                     // cost METRES: what a picture costs along the lap
                     case "cost": { var p = Smooth.Cost(g, eye, F(1, 120), Out + "/" + name + ".csv", Note); while (p.MoveNext()) yield return null; break; }
                     case "boost": g.input.boost = F(1) > 0; break;

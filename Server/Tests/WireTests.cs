@@ -28,7 +28,7 @@ public class WireTests(ITestOutputHelper say)
 
     [Fact] public void Lights_go_on_one_after_the_other()
     {
-        var r = new RaceInfo { hold = 500 }; Assert.Equal(0, r.Lights(-500 - 5 * 850 - 1)); for (int i = 1; i <= 5; i++) Assert.Equal(i, r.Lights(-500 - (6 - i) * 850 + 10)); Assert.Equal(5, r.Lights(-1)); Assert.Equal(0, r.Lights(0));
+        var r = new RaceInfo { hold = 500 }; Assert.Equal(0, r.Lights(-500 - 5 * RaceInfo.LightEvery - 1)); for (int i = 1; i <= 5; i++) Assert.Equal(i, r.Lights(-500 - (6 - i) * RaceInfo.LightEvery + 10)); Assert.Equal(5, r.Lights(-1)); Assert.Equal(0, r.Lights(0));
     }
 
     [Fact] public void Ranks() { Assert.Equal("BRONZE", Rank.Name(1000)); Assert.Equal("SILVER", Rank.Name(1050)); Assert.Equal("ACE", Rank.Name(5000)); }
