@@ -1,0 +1,61 @@
+using ParozuDev.PacejkaPhysics.Core;
+
+namespace ApexDrive
+{
+    /// <summary>What a car is made of. Metres, kilograms, newtons, seconds.</summary>
+    public sealed class CarSpec
+    {
+        public float mass = 800f;
+        public float inertiaPitch = 1050f, inertiaYaw = 1180f, inertiaRoll = 230f;
+
+        // Places relative to the middle of the car on the ground, z to the front.
+        public float frontAxle = 1.416f, rearAxle = -2.070f, frontTrack = .777f, rearTrack = .746f, radiusFront = .3123f, radiusRear = .3124f;
+        public float massZ = -.482f, massY = .29f;
+        public float halfLength = 2.63f, halfWidth = .97f, noseZ = 2.63f, tailZ = -2.63f;
+
+        // Springs: soft for a Formula car, so that one sees the weight move.
+        public SuspensionParams front = new SuspensionParams { stiffness = 168000f, bumpDamping = 6200f, reboundDamping = 9200f, travel = .125f };
+        public SuspensionParams rear = new SuspensionParams { stiffness = 158000f, bumpDamping = 6200f, reboundDamping = 9400f, travel = .13f };
+        public float sagFront = .028f, sagRear = .030f;
+        public float ride = .012f;                   // the floor hangs this much higher
+        public float rollBarFront = 90000f, rollBarRear = 48000f;
+        public RadialParams tyreFront = new RadialParams { stiffness = 240000f, damping = 900f }, tyreRear = new RadialParams { stiffness = 250000f, damping = 900f };
+
+        // Tyres: grip at the load of the standing car, and how much of it is lost when the load doubles.
+        public float gripFront = 1.74f, gripRear = 1.84f, gripAlong = 1.66f, gripFade = .045f;
+        public float peakAngleFront = .115f, peakAngleRear = .105f;
+        public float wheelInertia = .95f;
+        public float rolling = .012f;
+
+        // Air: newtons at one metre per second, front share of the downforce.
+        public float down = 3.55f, drag = .90f, balance = .435f, dragFlap = .70f, downFlap = .86f;
+
+        public EngineParams engine = new EngineParams
+        {
+            idleRpm = 4200f, limiterRpm = 13200f, inertia = .035f, frictionBase = 38f, frictionPerRpm = .0062f,
+            curveRpm = new[] { 3000f, 5000f, 7000f, 9000f, 10500f, 11500f, 12500f, 13500f },
+            curveTorque = new[] { 330f, 455f, 560f, 615f, 632f, 608f, 560f, 470f }
+        };
+
+        // Eight gears. The chain of the library stands for the last pair of wheels.
+        public GearboxParams gearbox = new GearboxParams
+        {
+            primaryRatio = 1.866f, gears = new[] { 2.92f, 2.27f, 1.84f, 1.53f, 1.30f, 1.13f, 1.0f, .895f },
+            frontSprocketTeeth = 20, rearSprocketTeeth = 50, chainPitch = .0159f, efficiency = .95f, launchRpm = 9800f, shiftTime = .055f,
+            primaryShaftInertia = .006f, secondaryShaftInertia = .01f
+        };
+        public float upshift = 12300f, downshift = 8300f;
+
+        public float brakeTorque = 5650f;           // of one front wheel at full pressure
+        public float brakeFront = .575f;
+        public float mechanicalLock = .34f;         // radians
+        public float differential = 900f;           // how hard the rear wheels hold each other, Nm for 1 rad/s
+
+        public float boostPower = 120000f;          // electric power, watts
+        public float boostStore = 4.0e6f, boostHarvest = 2.4e5f;
+
+        public float power = 1f, aero = 1f;         // upgrades of the garage
+
+        public float Wheelbase => frontAxle - rearAxle;
+    }
+}

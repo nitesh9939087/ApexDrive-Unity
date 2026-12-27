@@ -1,0 +1,7 @@
+{
+    "name": "ParozuDev.PacejkaPhysics.Core",
+    "rootNamespace": "ParozuDev.PacejkaPhysics.Core",
+    "references": [],
+    "autoReferenced": true,
+    "noEngineReferences": true
+}

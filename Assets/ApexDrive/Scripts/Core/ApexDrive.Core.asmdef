@@ -1,0 +1,7 @@
+{
+    "name": "ApexDrive.Core",
+    "rootNamespace": "ApexDrive",
+    "references": [ "ParozuDev.PacejkaPhysics.Core" ],
+    "autoReferenced": true,
+    "noEngineReferences": true
+}

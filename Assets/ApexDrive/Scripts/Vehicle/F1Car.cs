@@ -1,0 +1,124 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace ApexDrive
+{
+    using N = System.Numerics;
+
+    /// <summary>A car on the circuit: Unity's Rigidbody moves it, CarSim works out the forces of tyres, springs, engine and air.</summary>
+    [RequireComponent(typeof(Rigidbody))]
+    public sealed class F1Car : MonoBehaviour
+    {
+        public CarSim Sim { get; private set; }
+        public Rigidbody Body { get; private set; }
+        public Pilot pilot;                         // null: a person drives
+        public Controls controls;
+        public bool go = true;                      // false: the brakes hold the car
+        public string driver = "You"; public int number, team;
+        public float hit, scrape; public int hitSide; public Vector3 hitAt;  // read and cleared by sound, camera and effects
+        public float KmH => Sim == null ? 0 : Mathf.Abs(Sim.forward) * 3.6f;
+        public CarLook Look { get; private set; }
+
+        /// <summary>All cars that are on the circuit.</summary>
+        public static readonly List<F1Car> All = new List<F1Car>(); public static readonly List<CarSim> Sims = new List<CarSim>();
+
+        // Race: metres driven since the first crossing of the line.
+        public int lap; public float lapTime, lastLap, bestLap, raceTime, progress; public bool finished; public int place;
+        float lastS; int beat; static int count; float wait;
+
+        public static F1Car Make(GameAssets assets, Circuit circuit, CarSpec spec, int team, string driver, bool mine, int skin = 0)
+        {
+            var o = new GameObject(mine ? "Player" : "Rival " + driver); o.SetActive(false); var c = o.AddComponent<F1Car>(); c.Setup(circuit, spec); c.driver = driver; c.team = team; c.number = count++;
+            c.Look = mine ? (CarLook)o.AddComponent<PlayerLook>() : o.AddComponent<RivalLook>(); c.Look.Build(assets, c, mine ? skin : team); o.SetActive(true); return c;
+        }
+
+        void Setup(Circuit circuit, CarSpec spec)
+        {
+            Sim = new CarSim(spec, circuit); var b = Body = GetComponent<Rigidbody>(); b.mass = spec.mass; b.centerOfMass = new Vector3(0, spec.massY, spec.massZ); b.inertiaTensor = new Vector3(spec.inertiaPitch, spec.inertiaYaw, spec.inertiaRoll); b.inertiaTensorRotation = Quaternion.identity;
+            b.useGravity = true; b.interpolation = RigidbodyInterpolation.Interpolate; b.collisionDetectionMode = CollisionDetectionMode.Discrete; b.maxAngularVelocity = 12; b.sleepThreshold = 0; Drag(b);
+            // Three boxes: the slim body, the front with its wing and wheels, the rear.
+            Box(new Vector3(0, .5f, .1f), new Vector3(1.5f, .6f, 3.4f)); Box(new Vector3(0, .32f, 1.95f), new Vector3(1.9f, .42f, 1.3f)); Box(new Vector3(0, .5f, -2.05f), new Vector3(1.86f, .7f, 1.1f));
+        }
+        static void Drag(Rigidbody b)
+        {
+#if UNITY_6000_0_OR_NEWER
+            b.linearDamping = 0; b.angularDamping = .02f;
+#else
+            b.drag = 0; b.angularDrag = .02f;
+#endif
+        }
+        public Vector3 Velocity
+        {
+#if UNITY_6000_0_OR_NEWER
+            get => Body.linearVelocity; set => Body.linearVelocity = value;
+#else
+            get => Body.velocity; set => Body.velocity = value;
+#endif
+        }
+        static PhysicsLike slick;
+        void Box(Vector3 at, Vector3 size) { var b = gameObject.AddComponent<BoxCollider>(); b.center = at; b.size = size; slick ??= new PhysicsLike(); slick.Put(b); }
+
+        sealed class PhysicsLike
+        {
+#if UNITY_6000_0_OR_NEWER
+            readonly PhysicsMaterial m = new PhysicsMaterial("Slick") { dynamicFriction = .12f, staticFriction = .12f, bounciness = .15f, frictionCombine = PhysicsMaterialCombine.Minimum };
+#else
+            readonly PhysicMaterial m = new PhysicMaterial("Slick") { dynamicFriction = .12f, staticFriction = .12f, bounciness = .15f, frictionCombine = PhysicMaterialCombine.Minimum };
+#endif
+            public void Put(Collider c) => c.sharedMaterial = m;
+        }
+
+        void OnEnable() { All.Add(this); Sims.Add(Sim); }
+        void OnDisable() { All.Remove(this); Sims.Remove(Sim); }
+
+        public static Vector3 V(N.Vector3 v) => new Vector3(v.X, v.Y, v.Z);
+        static N.Vector3 V(Vector3 v) => new N.Vector3(v.x, v.y, v.z);
+
+        public void Place(float s, float x, float speed = 0)
+        {
+            Sim.Place(s, x, out var p, out var q, speed); var rot = new Quaternion(q.X, q.Y, q.Z, q.W); transform.SetPositionAndRotation(V(p), rot); Body.position = V(p); Body.rotation = rot; Velocity = rot * Vector3.forward * speed; Body.angularVelocity = Vector3.zero; lastS = Sim.s; hit = scrape = 0; pilot?.Free();
+        }
+
+        public void StartRace() { lap = 0; lapTime = lastLap = bestLap = raceTime = 0; place = 0; finished = false; lastS = Sim.s; progress = Sim.circuit.Ahead(Line, Sim.s); wait = 0; }
+        /// <summary>Metres from the beginning of the circuit to the painted start line.</summary>
+        public const float Line = 196.5f;
+
+        void FixedUpdate()
+        {
+            float dt = Time.fixedDeltaTime; if (Sim == null) return; beat++;
+            // Who is far away from the player gets new forces only every second step.
+            bool far = pilot != null && Player && Mathf.Abs(Sim.circuit.Ahead(Player.Sim.s, Sim.s)) > 220 && (beat + number & 1) == 0;
+            if (!far)
+            {
+                if (pilot != null) controls = pilot.Drive(Sim, Sims, dt, go); var c = controls; if (!go) { c.throttle = pilot == null ? c.throttle : 0; c.brake = 1; }
+                Sim.Step(c, V(Body.position), Q(Body.rotation), V(Velocity), V(Body.angularVelocity), dt);
+                if (Sim.wallHit > hit) { hit = Sim.wallHit; hitSide = Sim.wallSide; hitAt = transform.position + transform.right * (Sim.wallSide * .95f) + Vector3.up * .3f; } scrape = Mathf.Max(scrape * .9f, Sim.wallScrape);
+            }
+            if (!go && Velocity.sqrMagnitude < .3f) { var v = Velocity; Velocity = new Vector3(0, v.y, 0); Body.angularVelocity = Vector3.zero; }
+            Body.AddForce(V(Sim.force)); Body.AddTorque(V(Sim.torque)); Laps(dt); Rescue(dt);
+        }
+        static N.Quaternion Q(Quaternion q) => new N.Quaternion(q.x, q.y, q.z, q.w);
+
+        public static F1Car Player;
+
+        void Laps(float dt)
+        {
+            float step = Sim.circuit.Ahead(lastS, Sim.s); lastS = Sim.s; if (Mathf.Abs(step) > 60) return; int before = Mathf.FloorToInt(progress / Sim.circuit.Length); progress += step; int now = Mathf.FloorToInt(progress / Sim.circuit.Length);
+            if (go && !finished) { raceTime += dt; lapTime += dt; }
+            if (now > before && now >= lap) { lap = now + 1; if (now > 0) { lastLap = lapTime; lapTime = 0; if (bestLap <= 0 || lastLap < bestLap) bestLap = lastLap; LapDone?.Invoke(this, lastLap); } }
+        }
+        public static System.Action<F1Car, float> LapDone;
+
+        // A computer car that got stuck is put back on the line.
+        void Rescue(float dt)
+        {
+            if (pilot == null || !go) return; float turned = Vector3.Dot(transform.forward, V(Sim.circuit.Heading(Sim.s))); wait = pilot.Stuck || turned < .2f && KmH < 40 || transform.position.y < Sim.circuit.Height(Sim.s, 0) - 3 ? wait + dt : 0; if (wait < 1.6f) return;
+            foreach (var o in All) if (o != this && Mathf.Abs(Sim.circuit.Ahead(Sim.s, o.Sim.s)) < 16) return; Place(Sim.s, Sim.circuit.Line(Sim.s), 12); wait = 0;
+        }
+
+        void OnCollisionEnter(Collision c)
+        {
+            if (c.contactCount == 0) return; float power = Vector3.Dot(c.relativeVelocity, c.GetContact(0).normal); power = Mathf.Abs(power); if (power > hit) { hit = power * .8f; hitAt = c.GetContact(0).point; hitSide = Vector3.Dot(c.GetContact(0).normal, transform.right) > 0 ? -1 : 1; }
+        }
+    }
+}

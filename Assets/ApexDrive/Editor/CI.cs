@@ -1,71 +1,108 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Text;
 using UnityEditor;
-using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
 namespace ApexDrive.Build
 {
+    /// <summary>What GitHub does: builds the scene, drives the game by itself, takes pictures, makes the APK.</summary>
     public static class CI
     {
-        const string ScenePath = "Assets/ApexDrive/Main.unity";
+        static string Out; static readonly StringBuilder notes = new StringBuilder(); static readonly HashSet<string> seen = new HashSet<string>(); static IEnumerator run; static float started; static bool failed;
 
-        static void Prepare()
+        static void Note(string t) { notes.AppendLine(t); Debug.Log("CI: " + t); File.WriteAllText(Out + "/notes.txt", notes.ToString()); }
+        static void Hear(string text, string stack, LogType type) { if (type == LogType.Log || type == LogType.Warning && !text.Contains("hader")) return; string k = type + ": " + text; if (!seen.Add(k.Length > 200 ? k.Substring(0, 200) : k) || seen.Count > 60) return; notes.AppendLine(k + "\n    " + stack.Replace("\n", "\n    ").TrimEnd()); File.WriteAllText(Out + "/notes.txt", notes.ToString()); if (type != LogType.Warning) failed = true; }
+
+        static void Shaders()
         {
-            Directory.CreateDirectory("Assets/ApexDrive/Settings");
-            const string rp = "Assets/ApexDrive/Settings/URP.asset", rr = "Assets/ApexDrive/Settings/Renderer.asset";
-            var urp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(rp);
-            if (urp == null)
-            {
-                var data = ScriptableObject.CreateInstance<UniversalRendererData>();
-                AssetDatabase.CreateAsset(data, rr);
-                ResourceReloader.ReloadAllNullIn(data, UniversalRenderPipelineAsset.packagePath);
-                urp = UniversalRenderPipelineAsset.Create(data);
-                AssetDatabase.CreateAsset(urp, rp);
-            }
-            GraphicsSettings.defaultRenderPipeline = urp;
-            QualitySettings.renderPipeline = urp;
-            PlayerSettings.colorSpace = ColorSpace.Linear;
-            PlayerSettings.companyName = "Apex";
-            PlayerSettings.productName = "Apex Drive";
-            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.apexdrive.game");
-            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
-            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            var cam = new GameObject("Camera", typeof(Camera)); cam.tag = "MainCamera"; cam.transform.position = new Vector3(0, 2, -6); cam.transform.LookAt(Vector3.up * .5f);
-            cam.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
-            var sun = new GameObject("Sun", typeof(Light)); var l = sun.GetComponent<Light>(); l.type = LightType.Directional; l.shadows = LightShadows.Soft; l.intensity = 2; sun.transform.rotation = Quaternion.Euler(40, 30, 0);
-            var floor = GameObject.CreatePrimitive(PrimitiveType.Plane); var box = GameObject.CreatePrimitive(PrimitiveType.Cube); box.transform.position = Vector3.up;
-            var mat = new Material(Shader.Find("Universal Render Pipeline/Lit")) { color = Color.red }; AssetDatabase.CreateAsset(mat, "Assets/ApexDrive/Settings/Test.mat");
-            box.GetComponent<Renderer>().sharedMaterial = mat; floor.GetComponent<Renderer>().sharedMaterial = new Material(mat) { color = Color.gray };
-            new GameObject("Smoke", typeof(Smoke));
-            EditorSceneManager.SaveScene(scene, ScenePath);
-            AssetDatabase.SaveAssets();
+            foreach (var p in AssetDatabase.FindAssets("t:Shader", new[] { "Assets/ApexDrive" }).Select(AssetDatabase.GUIDToAssetPath)) { var s = AssetDatabase.LoadAssetAtPath<Shader>(p); foreach (var m in ShaderUtil.GetShaderMessages(s)) if (m.severity == UnityEditor.Rendering.ShaderCompilerMessageSeverity.Error) Note("Shader error " + Path.GetFileName(p) + ":" + m.line + " " + m.message + " [" + m.platform + "]"); }
         }
 
         public static void Pictures()
         {
-            Prepare();
-            Debug.Log("CI graphics: " + SystemInfo.graphicsDeviceName + " | " + SystemInfo.graphicsDeviceType + " | " + SystemInfo.graphicsDeviceVersion);
-            EditorSettings.enterPlayModeOptionsEnabled = true;
-            EditorSettings.enterPlayModeOptions = EnterPlayModeOptions.DisableDomainReload;
-            Smoke.Out = Path.GetFullPath("ci-out");
-            EditorApplication.EnterPlaymode();
+            Out = Path.GetFullPath("ci-out"); Directory.CreateDirectory(Out); Application.logMessageReceived += Hear; ShaderUtil.allowAsyncCompilation = false;
+            try { Builder.All(); Shaders(); } catch (Exception e) { Note("Building the scene failed: " + e); EditorApplication.Exit(2); return; }
+            Note("Graphics: " + SystemInfo.graphicsDeviceName + " | " + SystemInfo.graphicsDeviceType); foreach (var r in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).Where(t => t.parent && t.parent.name == "World")) Note("  " + r.name + ": " + r.childCount + " pieces");
+            PlayerPrefs.DeleteAll(); EditorSettings.enterPlayModeOptionsEnabled = true; EditorSettings.enterPlayModeOptions = EnterPlayModeOptions.DisableDomainReload; EditorApplication.playModeStateChanged += s => { if (s == PlayModeStateChange.EnteredPlayMode) { run = Tour(); started = Time.realtimeSinceStartup; EditorApplication.update += Step; } }; EditorApplication.EnterPlaymode();
+        }
+
+        static int lastFrame = -1;
+        static void Step()
+        {
+            if (Time.frameCount == lastFrame) return; lastFrame = Time.frameCount; bool more; try { more = run.MoveNext(); } catch (Exception e) { Note("Tour failed: " + e); more = false; failed = true; }
+            if (!more) { EditorApplication.update -= Step; Shaders(); Note("Done after " + (Time.realtimeSinceStartup - started).ToString("0") + " s, problems: " + failed); EditorApplication.Exit(0); }
+        }
+
+        // --- Pictures ----------------------------------------------------------------------------------------
+        const int W = 1280, H = 720; static RenderTexture world, screen; static Camera letters; static Texture2D page;
+
+        static void Prepare(Game g)
+        {
+            world = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); screen = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); page = new Texture2D(W, H, TextureFormat.RGBA32, false); letters = new GameObject(FilmFeature.Plain, typeof(Camera)).GetComponent<Camera>(); letters.clearFlags = CameraClearFlags.SolidColor; letters.backgroundColor = Color.clear; letters.cullingMask = 1 << 5; letters.allowHDR = false; letters.allowMSAA = false; letters.targetTexture = screen; letters.enabled = false; letters.nearClipPlane = .1f; letters.farClipPlane = 10; letters.transform.position = new Vector3(0, -900, 0); letters.orthographic = true; var x = letters.gameObject.AddComponent<UniversalAdditionalCameraData>(); x.renderPostProcessing = false; x.renderShadows = false;
+            foreach (var c in new[] { g.hudCanvas, g.menuCanvas }) { c.renderMode = RenderMode.ScreenSpaceCamera; c.worldCamera = letters; c.planeDistance = 1; }
+        }
+
+        static Color32[] Read(RenderTexture t) { var old = RenderTexture.active; RenderTexture.active = t; page.ReadPixels(new Rect(0, 0, W, H), 0, 0, false); RenderTexture.active = old; return page.GetPixels32(); }
+        static readonly float[] light = Enumerable.Range(0, 256).Select(i => Mathf.GammaToLinearSpace(i / 255f)).ToArray();
+
+        static void Shoot(Camera cam, string name, bool ui, int quality = 88)
+        {
+            float t = Time.realtimeSinceStartup; cam.targetTexture = world; cam.aspect = W / (float)H; cam.Render(); cam.targetTexture = null; cam.ResetAspect(); var a = Read(world);
+            if (ui) { Canvas.ForceUpdateCanvases(); letters.Render(); var b = Read(screen); for (int i = 0; i < a.Length; i++) { var u = b[i]; if (u.a == 0 && u.r == 0 && u.g == 0 && u.b == 0) continue; float k = 1 - u.a / 255f; a[i].r = Mix(light[u.r] + light[a[i].r] * k); a[i].g = Mix(light[u.g] + light[a[i].g] * k); a[i].b = Mix(light[u.b] + light[a[i].b] * k); } }
+            for (int i = 0; i < a.Length; i++) a[i].a = 255; page.SetPixels32(a); page.Apply(false); File.WriteAllBytes(Out + "/" + name + ".jpg", page.EncodeToJPG(quality)); Note("Picture " + name + " " + ((Time.realtimeSinceStartup - t) * 1000).ToString("0") + " ms");
+        }
+        static byte Mix(float v) => (byte)(Mathf.LinearToGammaSpace(Mathf.Clamp01(v)) * 255 + .5f);
+
+        static IEnumerator Wait(float seconds) { float end = Time.time + seconds; while (Time.time < end) yield return null; }
+        static IEnumerator All(params IEnumerator[] parts) { foreach (var p in parts) while (p.MoveNext()) yield return p.Current; }
+
+        static IEnumerator Tour()
+        {
+            Time.captureDeltaTime = 1 / 30f; for (int i = 0; i < 5; i++) yield return null; var g = Game.I; if (!g) { Note("No game"); yield break; } var cam = g.cam; Prepare(g); g.quality.Set(3); UniversalRenderPipeline.asset.renderScale = 1; var plan = File.Exists("ci/pictures.txt") ? File.ReadAllLines("ci/pictures.txt") : Array.Empty<string>(); int n = 0; var eye = new GameObject("Eye", typeof(Camera)).GetComponent<Camera>(); eye.CopyFrom(cam); eye.enabled = false; var ex = eye.gameObject.AddComponent<UniversalAdditionalCameraData>(); ex.renderPostProcessing = false;
+            foreach (var raw in plan)
+            {
+                var line = raw.Trim(); if (line == "" || line[0] == '#') continue; var w = line.Split(' '); string name = (++n).ToString("00") + "-" + string.Join("-", w).Replace(".", "_").Replace(",", "_"); float F(int i, float d = 0) => i < w.Length && float.TryParse(w[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float v) ? v : d;
+                switch (w[0])
+                {
+                    case "menu": if (g.stage != Stage.Menu) g.ToMenu(); g.menus.Open(w[1]); { var p = Wait(1.6f); while (p.MoveNext()) yield return null; } Shoot(cam, name, true); break;
+                    case "sky": g.Sky((int)F(1)); yield return null; break;
+                    case "livery": g.save.livery = (int)F(1); Game.Look(g.me).Paint((int)F(1)); yield return null; break;
+                    // place S X HEIGHT TURN TILT FOV: a camera standing at the road
+                    case "place": { var c = g.circuit; float s = c.Wrap(F(1)); var q = c.Point(s, F(2)); var h = c.Heading(s); eye.transform.position = new Vector3(q.X, c.Height(s, Mathf.Clamp(F(2), -9, 9)) + F(3, 2.3f), q.Z); eye.transform.rotation = Quaternion.LookRotation(new Vector3(h.X, 0, h.Z)) * Quaternion.Euler(F(5, 4), F(4), 0); eye.fieldOfView = F(6, 54); eye.nearClipPlane = .3f; g.view.All(eye.transform.position); Shoot(eye, name, false); g.view.All(cam.transform.position); break; }
+                    // race SKILL LEVEL CARS LAPS: the computer drives the person's car
+                    case "race": g.save.level = (int)F(2, 1); g.save.cars = (int)F(3, 12); g.save.laps = (int)F(4, 1); g.Begin(Mode.Race); yield return null; { var p = Wait(1.2f); while (p.MoveNext()) yield return null; } if (F(1) > 0) g.Ghost(F(1)); break;
+                    case "attack": g.Begin(Mode.TimeAttack); { var p = Wait(1f); while (p.MoveNext()) yield return null; } if (F(1) > 0) g.Ghost(F(1)); break;
+                    case "view": g.rig.view = (View)(int)F(1); g.save.view = (int)F(1); g.rig.Fresh(); Game.Look(g.me).Close(g.rig.view >= View.Cockpit); Game.Look(g.me).Inside(g.rig.view == View.Cockpit); yield return null; yield return null; break;
+                    case "wait": { var p = Wait(F(1, 1)); while (p.MoveNext()) yield return null; Report(g); break; }
+                    // to S: until the car is at this place of the circuit
+                    case "to": { float end = Time.time + 120; while (Mathf.Abs(g.circuit.Ahead(F(1), g.me.Sim.s)) > 4 && Time.time < end) yield return null; Report(g); break; }
+                    case "shot": Shoot(cam, name, w.Length < 2 || w[1] != "plain"); break;
+                    case "around": { var t = g.me.transform; eye.transform.position = t.TransformPoint(Quaternion.Euler(F(2), F(1), 0) * Vector3.back * F(3, 6)) + Vector3.up * .5f; eye.transform.LookAt(t.position + Vector3.up * .5f); eye.fieldOfView = F(4, 40); eye.nearClipPlane = .05f; g.view.All(eye.transform.position); Shoot(eye, name, false); break; }
+                    case "steer": g.me.pilot = null; g.input.wheel = F(1); g.input.wheelHeld = true; break;
+                    case "film": { int frames = (int)(F(1, 5) * 15); Directory.CreateDirectory(Out + "/film"); for (int i = 0; i < frames; i++) { Shoot(cam, "film/" + n.ToString("00") + "-" + i.ToString("0000"), true, 80); yield return null; yield return null; } break; }
+                    case "finish": { float end = Time.time + 400; float next = 0; while (g.stage != Stage.Over && Time.time < end) { if (Time.time > next) { next = Time.time + 15; Report(g); } yield return null; } { var p = Wait(4.2f); while (p.MoveNext()) yield return null; } Report(g); break; }
+                    case "menuend": g.ToMenu(); yield return null; break;
+                    default: Note("What is " + line + "?"); break;
+                }
+            }
+        }
+
+        static void Report(Game g)
+        {
+            var s = g.me.Sim; var t = new StringBuilder(); t.Append("t ").Append(g.me.raceTime.ToString("0.0")).Append("  s ").Append(s.s.ToString("0")).Append("  x ").Append(s.x.ToString("0.0")).Append("  ").Append(g.me.KmH.ToString("0")).Append(" km/h  gear ").Append(s.drive.gear).Append("  rpm ").Append(s.drive.engineRpm.ToString("0")).Append("  lap ").Append(g.me.lap).Append("  place ").Append(g.me.place).Append("  best ").Append(g.me.bestLap.ToString("0.00")).Append("  y ").Append((g.me.transform.position.y - s.circuit.Height(s.s, s.x)).ToString("0.000")).Append(" | "); foreach (var c in g.order) t.Append(c.driver).Append(' ').Append(c.progress.ToString("0")).Append('/').Append(c.KmH.ToString("0")).Append("  "); Note(t.ToString());
         }
 
         public static void Apk()
         {
-            Prepare();
-            Directory.CreateDirectory("build/Android");
-            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { ScenePath }, locationPathName = "build/Android/ApexDrive.apk", target = BuildTarget.Android });
-            Debug.Log("CI build: " + report.summary.result + " " + report.summary.totalSize);
-            if (report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
+            if (!File.Exists(Builder.ScenePath) || Environment.GetEnvironmentVariable("KEEP_SCENE") != "yes") Builder.All(); Directory.CreateDirectory("build/Android"); EditorUserBuildSettings.buildAppBundle = false; EditorUserBuildSettings.androidBuildSystem = AndroidBuildSystem.Gradle;
+            var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Builder.ScenePath }, locationPathName = "build/Android/ApexDrive.apk", target = BuildTarget.Android, options = BuildOptions.CompressWithLz4HC }); Debug.Log("CI build: " + r.summary.result + " " + r.summary.totalSize); if (r.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
         }
     }
 }

@@ -1,0 +1,9 @@
+{
+  "name": "com.parozudev.pacejkaphysics",
+  "displayName": "Pacejka Physics (core)",
+  "version": "1.0.0",
+  "unity": "6000.3",
+  "description": "Magic Formula tyres with relaxation, series suspension, engine, gearbox and aerodynamics in plain C#. The engine-free core of https://github.com/parozu/Pacejka-Physics (commit of 21 December 2026), unchanged.",
+  "license": "MIT",
+  "author": { "name": "Pablo Rodriguez Zuriaga" }
+}

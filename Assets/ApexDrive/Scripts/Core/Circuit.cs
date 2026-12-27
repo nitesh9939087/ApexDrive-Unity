@@ -1,0 +1,135 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using System.Text;
+
+namespace ApexDrive
+{
+    public enum Surface { Road, Kerb, Paint, Gutter }
+
+    /// <summary>
+    /// The circuit as numbers (World/circuit.bytes, made by Tools/road.py): its middle line, height, lean,
+    /// walls, kerbs and the ideal line with its speeds, one entry every two metres.
+    /// A place on it is (s, x): metres since the start line and metres to the right of the middle.
+    /// </summary>
+    public sealed class Circuit
+    {
+        public struct Corner { public float at, degrees, radius; public string name; }
+
+        const int X = 0, Z = 1, UP = 2, HX = 3, HZ = 4, BANK = 5, WALL_L = 6, WALL_R = 7, LINE = 8, SPEED = 9, BEND = 10, KERB_L = 11, KERB_R = 12, ZONE = 13, BRAKE = 14;
+
+        public const float KerbFrom = 7.24f, KerbTo = 8.1f, KerbHigh = .075f;
+
+        readonly float[] v; readonly int rows, cols; readonly float step;
+        public readonly float Length;
+        public readonly List<Corner> Corners = new List<Corner>();
+
+        public Circuit(byte[] file)
+        {
+            if (Encoding.ASCII.GetString(file, 0, 4) != "CIR1") throw new ArgumentException("not a circuit");
+            rows = BitConverter.ToInt32(file, 4); cols = BitConverter.ToInt32(file, 8); step = BitConverter.ToSingle(file, 12); int names = BitConverter.ToInt32(file, 16);
+            v = new float[rows * cols]; Buffer.BlockCopy(file, 20, v, 0, v.Length * 4); Length = rows * step;
+            foreach (var line in Encoding.UTF8.GetString(file, 20 + v.Length * 4, names).Split('\n'))
+            {
+                var p = line.Split(','); if (p.Length < 4) continue; var c = System.Globalization.CultureInfo.InvariantCulture;
+                Corners.Add(new Corner { at = float.Parse(p[0], c), degrees = float.Parse(p[1], c), radius = float.Parse(p[2], c), name = p[3] });
+            }
+        }
+
+        public float Wrap(float s) { s %= Length; return s < 0 ? s + Length : s; }
+
+        /// <summary>From a to b along the lap, the short way: -half a lap to half a lap.</summary>
+        public float Ahead(float a, float b) { float d = Wrap(b - a); return d > Length * .5f ? d - Length : d; }
+
+        float At(int col, float s)
+        {
+            s = Wrap(s) / step; int i = (int)s; float f = s - i; i = i >= rows ? 0 : i; int j = i + 1 >= rows ? 0 : i + 1;
+            return v[i * cols + col] * (1 - f) + v[j * cols + col] * f;
+        }
+
+        // Through four entries without a corner in between, for what the springs feel.
+        float Soft(int col, float s, out float slope)
+        {
+            s = Wrap(s) / step; int i = (int)s; float f = s - i; i = i >= rows ? 0 : i;
+            float a = v[(i + rows - 1) % rows * cols + col], b = v[i * cols + col], c = v[(i + 1) % rows * cols + col], d = v[(i + 2) % rows * cols + col];
+            float k0 = c - a, k1 = 2 * a - 5 * b + 4 * c - d, k2 = -a + 3 * b - 3 * c + d;
+            slope = .5f * (k0 + f * (2 * k1 + f * 3 * k2)) / step;
+            return b + .5f * f * (k0 + f * (k1 + f * k2));
+        }
+
+        public Vector3 Heading(float s) { var h = new Vector3(At(HX, s), 0, At(HZ, s)); return Vector3.Normalize(h); }
+
+        public Vector3 Point(float s, float x)
+        {
+            float cx = Soft(X, s, out _), cz = Soft(Z, s, out _); var h = Heading(s);
+            return new Vector3(cx + h.Z * x, Height(s, x), cz - h.X * x);
+        }
+
+        public float WallLeft(float s) => At(WALL_L, s);
+        public float WallRight(float s) => At(WALL_R, s);
+        public float Line(float s) => At(LINE, s);
+        public float LineSpeed(float s) => At(SPEED, s);
+        public float LineBend(float s) => At(BEND, s);
+        public float Kerb(float s, bool right) => At(right ? KERB_R : KERB_L, s);
+        public float BrakeZone(float s) => At(BRAKE, s);
+        public int Zone(float s) { int i = (int)(Wrap(s) / step); return (int)v[(i >= rows ? 0 : i) * cols + ZONE]; }
+        public bool InTunnel(float s) => Zone(s) == 3;
+
+        /// <summary>How hard the middle of the road bends, 1/metres, + to the right.</summary>
+        public float Bend(float s) { var a = Heading(s - 3); var b = Heading(s + 3); return (a.Z * b.X - a.X * b.Z) / 6f; }
+
+        /// <summary>Finds the place of a point. s is where it was a moment ago; far jumps need Search.</summary>
+        public void Locate(Vector3 p, ref float s, out float x)
+        {
+            x = 0;
+            for (int k = 0; k < 4; k++)
+            {
+                float cx = Soft(X, s, out _), cz = Soft(Z, s, out _); var h = Heading(s); float dx = p.X - cx, dz = p.Z - cz;
+                float along = dx * h.X + dz * h.Z; x = dx * h.Z - dz * h.X;
+                float way = Math.Clamp(along / Math.Max(.25f, 1 - Bend(s) * x), -40f, 40f);
+                s = Wrap(s + way); if (Math.Abs(way) < .002f) break;
+            }
+        }
+
+        public float Search(Vector3 p)
+        {
+            int best = 0; float least = float.MaxValue;
+            for (int i = 0; i < rows; i++) { float dx = p.X - v[i * cols + X], dz = p.Z - v[i * cols + Z], d = dx * dx + dz * dz; if (d < least) { least = d; best = i; } }
+            return best * step;
+        }
+
+        public float Height(float s, float x)
+        {
+            float y = Soft(UP, s, out _) - At(BANK, s) * Math.Clamp(x, -11, 11);
+            return y + KerbLift(s, x);
+        }
+
+        float KerbLift(float s, float x)
+        {
+            float ax = Math.Abs(x); if (ax < KerbFrom) return 0;
+            float k = Kerb(s, x > 0); if (k <= 0) return 0;
+            // Up over a hand's breadth, a flat back with ribs, down again.
+            float up = ax < 7.95f ? (ax - KerbFrom) / .71f * KerbHigh : Math.Max(0, 1 - (ax - 7.95f) / .15f) * KerbHigh;
+            return k * (up + .006f * MathF.Sin(s * 12.566f) * MathF.Min(1, (ax - KerbFrom) * 4));
+        }
+
+        public Surface On(float s, float x)
+        {
+            float ax = Math.Abs(x); float wall = x > 0 ? WallRight(s) : WallLeft(s);
+            if (ax > KerbFrom && ax < KerbTo && Kerb(s, x > 0) > .3f) return Surface.Kerb;
+            if (ax > KerbTo && wall > KerbTo + .4f) return Surface.Paint;
+            return ax > wall - .3f ? Surface.Gutter : Surface.Road;
+        }
+
+        /// <summary>The ground under a wheel: height, direction, and the small bumps that a tyre feels.</summary>
+        public void Ground(float s, float x, out float height, out Vector3 normal)
+        {
+            float up = Soft(UP, s, out float slope), bank = At(BANK, s); var h = Heading(s);
+            float bumps = .0022f * MathF.Sin(s * .83f + x * .9f) + .0016f * MathF.Sin(s * 1.91f - x * 1.7f + 1) + .003f * MathF.Sin(s * .237f + x * .31f + 2);
+            height = up - bank * Math.Clamp(x, -11, 11) + bumps + KerbLift(s, x);
+            float side = Math.Abs(x) < 11 ? -bank : 0;                  // rise for each metre to the right
+            var right = new Vector3(h.Z, 0, -h.X);
+            normal = Vector3.Normalize(new Vector3(0, 1, 0) - h * slope - right * side);
+        }
+    }
+}

@@ -1,0 +1,111 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ApexDrive
+{
+    /// <summary>What one sees while driving.</summary>
+    public sealed class Hud : MonoBehaviour
+    {
+        Game g; RectTransform area, wheelSide, pedalSide, drive; Text place, placeOf, lap, time, sub, gear, speed, unit, big, small, assist; Shape revs, ers, ersBack, drs, placeBar, message, gasBar, brakeBar; readonly Shape[] leds = new Shape[12], lamps = new Shape[5]; RectTransform lampBox, map; readonly List<RectTransform> dots = new List<RectTransform>(); Shape mapLine; readonly Text[] rowName = new Text[5], rowGap = new Text[5], rowPlace = new Text[5]; readonly Shape[] rowBack = new Shape[5]; Text drsWord;
+        WheelPad wheel; Tap left, right, brake, gas, boost, up, down, reset; float messageEnd, messageShown, placeFlash, slowLook; int shownSpeed = -1, shownGear = -1, shownPlace = -1, shownLap = -1, shownLit = -1; float shownErs = -1; Vector2 mapMid; float mapScale; GameObject rows;
+        static readonly Vector2 TL = new Vector2(0, 1), TR = new Vector2(1, 1), BL = Vector2.zero, BR = new Vector2(1, 0), T = new Vector2(.5f, 1), B = new Vector2(.5f, 0), M = new Vector2(.5f, .5f);
+
+        public void Build(Game game)
+        {
+            g = game; area = Ui.Fill(transform, "Area"); area.gameObject.AddComponent<SafeArea>();
+            // Place and laps.
+            var p = Ui.Box(area, "Place", TL, TL, 22, -18, 178, 74); placeBar = Ui.Panel(p, Ui.Glass, 9, 12); var tag = Ui.Box(p, "Tag", new Vector2(0, .5f), new Vector2(0, .5f), 7, 0, 5, 50); Ui.Panel(tag, Ui.Accent, 2, 8); place = Ui.Label(p, "1", 58, Ui.Text, new Vector2(0, .5f), 26, 0, 70, 70, TextAnchor.MiddleLeft, Ui.Face.Title, new Vector2(0, .5f)); placeOf = Ui.Label(p, "/12", 24, Ui.Muted, new Vector2(0, .5f), 84, -10, 50, 30, TextAnchor.MiddleLeft, Ui.Face.Bold, new Vector2(0, .5f)); lap = Ui.Label(p, "LAP\n1/3", 21, Ui.Text, new Vector2(1, .5f), -16, 0, 60, 60, TextAnchor.MiddleRight, Ui.Face.Bold, new Vector2(1, .5f)); lap.lineSpacing = .85f;
+            rows = Ui.Box(area, "Order", TL, TL, 22, -100, 178, 170).gameObject; for (int i = 0; i < 5; i++) { var r = Ui.Box(rows.transform, "Row " + i, TL, TL, 0, -i * 29, 178, 27); rowBack[i] = Ui.Panel(r, Ui.Glass, 5, 4); rowPlace[i] = Ui.Label(r, "1", 18, Ui.Muted, new Vector2(0, .5f), 22, 0, 30, 26); rowName[i] = Ui.Label(r, "YOU", 19, Ui.Text, new Vector2(0, .5f), 42, 0, 90, 26, TextAnchor.MiddleLeft, Ui.Face.Bold, new Vector2(0, .5f)); rowGap[i] = Ui.Label(r, "", 17, Ui.Muted, new Vector2(1, .5f), -10, 0, 60, 26, TextAnchor.MiddleRight, Ui.Face.Text, new Vector2(1, .5f)); }
+            // Time.
+            var c = Ui.Box(area, "Time", T, T, 0, -16, 216, 60); Ui.Panel(c, Ui.Glass, 9, 10); time = Ui.Label(c, "0:00.0", 33, Ui.Text, M, 0, 10, 200, 40); sub = Ui.Label(c, "BEST", 17, Ui.Muted, M, 0, -17, 200, 24, TextAnchor.MiddleCenter, Ui.Face.Text);
+            // Buttons at the top right, map below.
+            var pause = Round(area, "II", TR, -46, -44, 58, () => g.input.pauseTap = true, 24); pause.word.fontStyle = FontStyle.Bold; Round(area, "CAM", TR, -114, -44, 58, () => g.input.cameraTap = true, 18); Map();
+            // Speed.
+            drive = Ui.Box(area, "Drive", B, B, 0, 12, 300, 120); Ui.Panel(drive, Ui.Glass, 14, 0); gear = Ui.Label(drive, "1", 74, Ui.Text, new Vector2(0, .5f), 48, 0, 70, 80, TextAnchor.MiddleCenter, Ui.Face.Title); speed = Ui.Label(drive, "0", 58, Ui.Text, new Vector2(1, .5f), -20, 8, 140, 60, TextAnchor.MiddleRight, Ui.Face.Bold, new Vector2(1, .5f)); unit = Ui.Label(drive, "KM/H", 16, Ui.Muted, new Vector2(1, .5f), -22, -24, 60, 20, TextAnchor.MiddleRight, Ui.Face.Bold, new Vector2(1, .5f));
+            for (int i = 0; i < leds.Length; i++) leds[i] = Ui.Panel(Ui.Box(drive, "Led " + i, TL, M, 27 + i * 22.4f, -13, 17, 7), Ui.Line, 3); ersBack = Ui.Panel(Ui.Box(drive, "Energy back", B, B, 0, 9, 268, 9), Ui.Line, 4); ers = Ui.Panel(Ui.Box(ersBack.transform, "Energy", new Vector2(0, .5f), new Vector2(0, .5f), 0, 0, 268, 9), Ui.Green, 4); var d = Ui.Box(drive, "Drs", new Vector2(0, .5f), new Vector2(0, .5f), 86, -4, 50, 24); drs = Ui.Panel(d, Ui.Line, 5, 4); drsWord = Ui.Label(Ui.Fill(d, "Word"), "DRS", 17, Ui.Muted); gasBar = Ui.Panel(Ui.Box(drive, "Gas", new Vector2(0, .5f), new Vector2(0, .5f), 144, -16, 6, 60), Ui.Green, 2); brakeBar = Ui.Panel(Ui.Box(drive, "Brake", new Vector2(0, .5f), new Vector2(0, .5f), 154, -16, 6, 60), Ui.Red, 2); foreach (var s in new[] { gasBar, brakeBar }) { s.rectTransform.pivot = new Vector2(.5f, 0); s.rectTransform.anchoredPosition = new Vector2(s.rectTransform.anchoredPosition.x, -26); }
+            // Big words.
+            var mb = Ui.Box(area, "Message", M, M, 0, 150, 460, 100); message = Ui.Panel(mb, Ui.Glass, 12, 18); big = Ui.Label(mb, "", 56, Ui.Text, M, 0, 10, 460, 60, TextAnchor.MiddleCenter, Ui.Face.Title); small = Ui.Label(mb, "", 22, Ui.Muted, M, 0, -31, 460, 30); message.gameObject.SetActive(false);
+            lampBox = Ui.Box(area, "Lamps", T, T, 0, -92, 352, 78); Ui.Panel(lampBox, new Color(.03f, .035f, .04f, .92f), 12); for (int i = 0; i < 5; i++) { var l = Ui.Box(lampBox, "Lamp " + i, M, M, (i - 2) * 66, 0, 52, 52); lamps[i] = Ui.Ring(l, Dark, 60); } lampBox.gameObject.SetActive(false);
+            Hands(); Fresh();
+        }
+        static readonly Color Dark = new Color(.13f, .14f, .15f);
+
+        Tap Round(Transform to, string word, Vector2 anchor, float x, float y, float size, System.Action click, int letters, float alpha = .74f)
+        {
+            var r = Ui.Box(to, "Round " + word, anchor, M, x, y, size, size); var s = Ui.Ring(r, new Color(.05f, .06f, .07f, alpha), size); s.raycastTarget = true; Ui.Ring(Ui.Fill(r, "Edge"), new Color(1, 1, 1, .28f), 2); var w = Ui.Label(Ui.Fill(r, "Word"), word, letters, Ui.Text); var t = r.gameObject.AddComponent<Tap>(); t.click = click; t.face = s; t.word = w; return t;
+        }
+
+        // The controls, for the right or the left hand.
+        void Hands()
+        {
+            if (wheelSide) { Destroy(wheelSide.gameObject); Destroy(pedalSide.gameObject); } bool swap = g.save.leftHanded; var a = swap ? BR : BL; float way = swap ? -1 : 1; wheelSide = Ui.Box(area, "Steering", a, a, 0, 0, 10, 10); pedalSide = Ui.Box(area, "Pedals", swap ? BL : BR, swap ? BL : BR, 0, 0, 10, 10); wheel = null; left = right = brake = gas = boost = up = down = null; var input = g.input; float px = -way;
+            if (g.save.steering == 0)
+            {
+                // The thumb may land anywhere in the lower corner, not only on the wheel.
+                var touch = Ui.Box(wheelSide, "Touch", a, a, 0, 0, 500, 470); var hit = Ui.Panel(touch, new Color(0, 0, 0, 0), 0, 0, 0, true); hit.color = Color.clear; var w = Ui.Box(wheelSide, "Wheel", a, M, way * 178, 168, 268, 268); Wheel(w); wheel = touch.gameObject.AddComponent<WheelPad>(); wheel.input = input; wheel.wheel = w;
+            }
+            else if (g.save.steering == 1) { left = Arrow(wheelSide, a, swap ? -268 : 96, 122, true); right = Arrow(wheelSide, a, swap ? -96 : 268, 122, false); left.down = () => input.left = true; left.up = () => input.left = false; right.down = () => input.right = true; right.up = () => input.right = false; }
+            var b = swap ? BL : BR; bool auto = g.save.autoGas; brake = Pedal(b, px * (auto ? 118 : 260), 112, auto ? 156 : 132, "BRAKE", Ui.Red, () => input.brake = true, () => input.brake = false); if (!auto) gas = Pedal(b, px * 104, 128, 158, "GAS", Ui.Green, () => input.gas = true, () => input.gas = false); boost = Pedal(b, px * (auto ? 268 : 236), auto ? 84 : 256, 112, "ERS", Ui.Accent, () => input.boost = true, () => input.boost = false);
+            reset = Round(area, "RESET", TR, -182, -44, 58, () => g.input.resetTap = true, 15); reset.transform.SetParent(wheelSide, true); reset.gameObject.SetActive(true);
+        }
+
+        Tap Pedal(Vector2 anchor, float x, float y, float size, string word, Color tone, System.Action down, System.Action up)
+        {
+            var t = Round(pedalSide, word, anchor, x, y, size, null, size > 130 ? 27 : 24, .6f); t.sound = null; var ring = Ui.Ring(Ui.Fill(t.transform, "Tone", 5, 5, 5, 5), new Color(tone.r, tone.g, tone.b, .85f), 5); var face = t.face; t.down = () => { down(); face.color = new Color(tone.r * .55f, tone.g * .55f, tone.b * .55f, .85f); g.Buzz(8); }; t.up = () => { up(); face.color = new Color(.05f, .06f, .07f, .6f); }; return t;
+        }
+        Tap Arrow(Transform to, Vector2 a, float x, float y, bool l) { var t = Round(to, "", a, x, y, 150, null, 10, .6f); t.sound = null; var s = Ui.Fill(t.transform, "Arrow").gameObject.AddComponent<Shape>(); s.kind = Shape.Kind.Path; s.thick = 9; s.color = Ui.Text; s.raycastTarget = false; float k = l ? 1 : -1; s.path = new[] { new Vector2(14 * k, 30), new Vector2(-16 * k, 0), new Vector2(14 * k, -30) }; return t; }
+
+        // A round wheel with a mark at the top, as it was before.
+        static void Wheel(RectTransform w)
+        {
+            Ui.Ring(w, new Color(.05f, .055f, .06f, .5f), 200); Ui.Ring(Ui.Fill(w, "Rim"), new Color(.10f, .11f, .12f, .92f), 34); Ui.Ring(Ui.Fill(w, "Rim light", 2, 2, 2, 2), new Color(1, 1, 1, .2f), 2.5f); Ui.Ring(Ui.Fill(w, "Rim inner", 32, 32, 32, 32), new Color(1, 1, 1, .1f), 2); foreach (var (from, to) in new[] { (.19f, .31f), (.69f, .81f) }) Ui.Ring(Ui.Fill(w, "Grip", 3, 3, 3, 3), new Color(.22f, .235f, .25f, .95f), 28, from, to); Ui.Ring(Ui.Fill(w, "Mark", 1, 1, 1, 1), Ui.Accent, 33, -.022f, .022f);
+            Ui.Panel(Ui.Box(w, "Spoke", M, M, 0, 4, 206, 34), new Color(.12f, .13f, .14f, .95f), 8); Ui.Panel(Ui.Box(w, "Spoke low", M, M, 0, -58, 34, 92), new Color(.12f, .13f, .14f, .95f), 8); Ui.Panel(Ui.Box(w, "Hub", M, M, 0, 2, 104, 78), new Color(.17f, .185f, .2f, 1), 16); Ui.Panel(Ui.Box(w, "Hub edge", M, M, 0, 2, 104, 78), new Color(1, 1, 1, .16f), 16, 0, 2); Ui.Label(Ui.Box(w, "Name", M, M, 0, 3, 90, 40), "APEX", 26, Ui.Accent, TextAnchor.MiddleCenter, Ui.Face.Title); foreach (var (x, tone) in new[] { (-78f, Ui.Red), (78f, Ui.Green) }) Ui.Ring(Ui.Box(w, "Knob", M, M, x, 4, 17, 17), tone, 20);
+        }
+
+        void Map()
+        {
+            map = Ui.Box(area, "Map", TR, TR, -18, -84, 200, 178); var c = g.circuit; const int n = 220; var at = new Vector2[n]; Vector2 lo = Vector2.one * 1e9f, hi = -lo; for (int i = 0; i < n; i++) { var p = c.Point(c.Length * i / n, 0); at[i] = new Vector2(p.X, p.Z); lo = Vector2.Min(lo, at[i]); hi = Vector2.Max(hi, at[i]); } mapMid = (lo + hi) * .5f; var size = hi - lo; mapScale = Mathf.Min(182 / size.x, 160 / size.y); for (int i = 0; i < n; i++) at[i] = (at[i] - mapMid) * mapScale;
+            Shape Way(string name, float thick, Color tone) { var s = Ui.Fill(map, name).gameObject.AddComponent<Shape>(); s.kind = Shape.Kind.Path; s.closed = true; s.path = at; s.thick = thick; s.color = tone; s.raycastTarget = false; return s; } Way("Edge", 9, new Color(0, 0, 0, .55f)); mapLine = Way("Way", 4.5f, new Color(.92f, .94f, .95f, .95f)); var st = c.Point(F1Car.Line, 0); var sl = Ui.Box(map, "Line", M, M, (st.X - mapMid.x) * mapScale, (st.Z - mapMid.y) * mapScale, 13, 4); Ui.Panel(sl, Ui.Accent, 1);
+        }
+
+        public void Fresh()
+        {
+            Hands(); shownSpeed = shownGear = shownPlace = shownLap = shownLit = -1; shownErs = -1; messageEnd = 0; message.gameObject.SetActive(false); bool race = g.mode == Mode.Race; placeBar.gameObject.SetActive(race); rows.SetActive(race); foreach (var d in dots) Destroy(d.gameObject); dots.Clear(); dotCars.Clear(); dotCars.AddRange(g.order);
+            foreach (var c in g.order) { bool mine = c == g.me; var r = Ui.Box(map, "Car", M, M, 0, 0, mine ? 17 : 11, mine ? 17 : 11); Ui.Ring(r, new Color(0, 0, 0, .8f), 20); Ui.Ring(Ui.Fill(r, "Tone", 2, 2, 2, 2), mine ? Ui.Accent : TeamColor(c.team), 20); if (mine) r.SetAsLastSibling(); dots.Add(r); } placeOf.text = "/" + g.order.Count;
+        }
+        static readonly Color[] Teams = { new Color(1, .32f, .05f), new Color(.2f, .75f, .95f), new Color(.98f, .80f, .10f), new Color(.35f, .42f, .5f), new Color(.85f, .1f, .12f), new Color(.95f, .45f, .08f), new Color(.92f, .92f, .92f), new Color(.2f, .35f, .85f), new Color(.2f, .75f, .4f), new Color(.85f, .62f, .20f) };
+        public static Color TeamColor(int t) => Teams[t % 10];
+
+        public void Say(string word, string more = null, float seconds = 1.5f, bool quiet = false, Color? tone = null)
+        {
+            if (quiet && messageEnd > Time.unscaledTime && big.text == word) { messageEnd = Time.unscaledTime + seconds; return; } big.text = word; small.text = more ?? ""; big.color = tone ?? Ui.Text; big.rectTransform.anchoredPosition = new Vector2(0, more == null ? 0 : 12); message.gameObject.SetActive(true); messageEnd = Time.unscaledTime + seconds; messageShown = Time.unscaledTime; message.rectTransform.sizeDelta = new Vector2(Mathf.Max(big.preferredWidth, more == null ? 0 : small.preferredWidth) + 90, more == null ? 78 : 102);
+        }
+        public void PlaceChanged(bool better) { placeFlash = better ? 1 : -1; }
+
+        void Update()
+        {
+            if (!g || !g.me) return; var s = g.me.Sim; float real = Time.unscaledDeltaTime; int v = Mathf.RoundToInt(g.me.KmH * (g.save.km ? 1 : .6214f)); if (v != shownSpeed) { shownSpeed = v; speed.text = v.ToString(); } int gr = s.drive.gear; if (gr != shownGear) { shownGear = gr; gear.text = v < 2 && g.stage != Stage.Racing ? "N" : gr.ToString(); }
+            float rev = Mathf.InverseLerp(8600, 12600, s.drive.engineRpm); int lit = Mathf.Clamp(Mathf.CeilToInt(rev * 12), 0, 12); if (lit == 12 && Mathf.Repeat(Time.time * 14, 1) > .5f) lit = 13; if (lit != shownLit) { shownLit = lit; for (int i = 0; i < 12; i++) leds[i].Tone(lit == 13 ? Ui.Violet : i < lit ? i < 5 ? Ui.Green : i < 9 ? Ui.Red : Ui.Violet : Ui.Line); }
+            if (Mathf.Abs(shownErs - s.charge) > .004f) { shownErs = s.charge; ers.rectTransform.sizeDelta = new Vector2(Mathf.Max(4, 268 * s.charge), 9); } ers.Tone(s.boosting ? Ui.Accent : s.charge < .12f ? Ui.Red : Ui.Green); bool open = s.flapOpen, ready = g.drsReady; drs.Tone(open ? Ui.Green : ready ? Ui.Accent : Ui.Line); drsWord.color = open || ready ? Ui.OnAccent : Ui.Muted; gasBar.rectTransform.sizeDelta = new Vector2(6, 2 + 50 * s.throttle); brakeBar.rectTransform.sizeDelta = new Vector2(6, 2 + 50 * s.brake);
+            slowLook -= real; if (slowLook < 0) { slowLook = .05f; float now = g.mode == Mode.TimeAttack && g.me.lap < 1 ? 0 : g.me.lapTime; int m = (int)(now / 60); time.text = m + ":" + (now - m * 60).ToString("00.0", System.Globalization.CultureInfo.InvariantCulture); if (g.me.bestLap > 0 && Mathf.Abs(g.delta) > .001f && g.me.lap > 1) { sub.text = (g.delta < 0 ? "-" : "+") + Mathf.Abs(g.delta).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture); sub.color = g.delta < 0 ? Ui.Green : Ui.Red; } else { float b = g.save.best[g.save.weather]; sub.text = b > 0 ? "BEST  " + Ui.Clock(b) : "NO BEST LAP YET"; sub.color = Ui.Muted; } Order(); }
+            if (g.me.place != shownPlace) { shownPlace = g.me.place; place.text = Mathf.Max(1, shownPlace).ToString(); placeOf.rectTransform.anchoredPosition = new Vector2(shownPlace > 9 ? 86 : 62, -10); } int l = Mathf.Clamp(g.me.lap, 1, Mathf.Max(1, g.laps)); if (l != shownLap) { shownLap = l; lap.text = "LAP\n" + l + "/" + g.laps; }
+            placeFlash = Mathf.MoveTowards(placeFlash, 0, real * 1.4f); placeBar.Tone(Color.Lerp(Ui.Glass, placeFlash > 0 ? new Color(.05f, .45f, .2f, .85f) : new Color(.5f, .1f, .08f, .85f), Mathf.Abs(placeFlash)));
+            Dots(); bool lights = g.stage == Stage.Lights; if (lampBox.gameObject.activeSelf != lights) lampBox.gameObject.SetActive(lights); if (lights) for (int i = 0; i < 5; i++) lamps[i].Tone(i < g.lights ? new Color(1, .1f, .06f) : Dark);
+            if (message.gameObject.activeSelf) { float left = messageEnd - Time.unscaledTime, age = Time.unscaledTime - messageShown; if (left <= 0) message.gameObject.SetActive(false); else { float a = Mathf.Clamp01(left * 6), z = 1 + .22f * Mathf.Exp(-age * 16); message.transform.localScale = Vector3.one * (z * Mathf.Lerp(.94f, 1, a)); } }
+            bool hold = g.stage != Stage.Over; if (wheelSide.gameObject.activeSelf != hold) { wheelSide.gameObject.SetActive(hold); pedalSide.gameObject.SetActive(hold); } if (boost) boost.face.Tone(boost.Held ? boost.face.color : s.charge > .12f ? new Color(.05f, .06f, .07f, .6f) : new Color(.12f, .05f, .05f, .6f));
+        }
+        readonly List<F1Car> dotCars = new List<F1Car>();
+
+        void Dots()
+        {
+            for (int i = 0; i < dots.Count && i < dotCars.Count; i++) { var c = dotCars[i]; if (!c) continue; var p = c.transform.position; dots[i].anchoredPosition = new Vector2((p.x - mapMid.x) * mapScale, (p.z - mapMid.y) * mapScale); }
+        }
+
+        void Order()
+        {
+            if (g.mode != Mode.Race || g.order.Count < 2) return; int n = g.order.Count, mine = Mathf.Max(0, g.order.IndexOf(g.me)), first = Mathf.Clamp(mine - 2, 0, Mathf.Max(0, n - 5)); float v = Mathf.Max(20, g.me.Sim.speed);
+            for (int i = 0; i < 5; i++) { bool on = first + i < n; if (rowBack[i].gameObject.activeSelf != on) rowBack[i].gameObject.SetActive(on); if (!on) continue; var c = g.order[first + i]; rowPlace[i].text = (first + i + 1).ToString(); rowName[i].text = c.driver; bool me = c == g.me; rowBack[i].Tone(me ? Ui.Accent : Ui.Glass); rowName[i].color = me ? Ui.OnAccent : Ui.Text; rowPlace[i].color = me ? Ui.OnAccent : Ui.Muted; float gap = (g.me.progress - c.progress) / v; rowGap[i].text = me ? "" : (gap > 0 ? "+" : "-") + Ui.Short(Mathf.Min(99, Mathf.Abs(gap))); }
+        }
+    }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "ATG.VehicleNoiseSynthesizer",
+  "references": ["Unity.Burst", "Unity.Collections", "Unity.Mathematics"],
+  "allowUnsafeCode": true,
+  "autoReferenced": true
+}

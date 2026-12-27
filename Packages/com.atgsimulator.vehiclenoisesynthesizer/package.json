@@ -1,0 +1,9 @@
+{
+  "name": "com.atgsimulator.vehiclenoisesynthesizer",
+  "displayName": "Vehicle Noise Synthesizer",
+  "version": "1.9.0",
+  "unity": "6000.0",
+  "description": "Engine sound from recorded loops, blended by revs and load in a Burst job. By ATG Simulator (github.com/ImDanOush/VehicleNoiseSynthesizer), MIT licence. Only the two runtime scripts, unchanged.",
+  "author": { "name": "ATG Simulator" },
+  "dependencies": { "com.unity.burst": "1.8.21", "com.unity.collections": "2.5.7", "com.unity.mathematics": "1.3.2" }
+}

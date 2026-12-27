@@ -1,0 +1,89 @@
+// The cars of the others (Rivals.apx): one shape in three steps of detail, one picture for all teams.
+// colour: kind of part / 16, place it slides to / 4, right copy, roughness.
+Shader "Apex/Rival"
+{
+    Properties
+    {
+        [NoScaleOffset] _Paint ("Paint of the teams", 2D) = "grey" {}
+        [NoScaleOffset] _Shape ("Directions", 2D) = "bump" {}
+        _SkinAt ("Team, tyres", Vector) = (0, 0, 0, 0)
+        _Motion ("Wheels, steering, rain light, front lamps", Vector) = (0, 0, 0, 0)
+        _Helmet ("Helmet", Color) = (1, 1, 1, 1)
+    }
+    SubShader
+    {
+        Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry-10" }
+        HLSLINCLUDE
+        #include "Apex.hlsl"
+        TEXTURE2D(_Paint); SAMPLER(sampler_Paint); TEXTURE2D(_Shape); SAMPLER(sampler_Shape);
+        CBUFFER_START(UnityPerMaterial)
+            float4 _SkinAt, _Motion, _Helmet;
+        CBUFFER_END
+        struct In { float4 at : POSITION; float3 n : NORMAL; float4 part : COLOR; float2 uv : TEXCOORD0; float2 uv2 : TEXCOORD1; };
+        // Wheels turn round their hubs, the front ones also steer. turn: cos and sin of the wheel and of the steering.
+        float3 Placed(In v, out float4 turn, out float kind)
+        {
+            kind = floor(v.part.r * 16.0 + 0.5); turn = float4(1, 0, 1, 0); float3 p = v.at.xyz; if (kind > 4.5 && kind < 7.5) return float3(0.0, 0.8, -0.9);
+            if (kind > 0.5 && kind < 2.5)
+            {
+                float3 hub = float3(sign(p.x) * (kind < 1.5 ? 0.785 : 0.748), 0.35, kind < 1.5 ? 1.223 : -2.162), q = p - hub; turn.xy = float2(cos(_Motion.x), sin(_Motion.x)); q.yz = float2(q.y * turn.x - q.z * turn.y, q.y * turn.y + q.z * turn.x);
+                if (kind < 1.5) { turn.zw = float2(cos(_Motion.y), sin(_Motion.y)); q.xz = float2(q.x * turn.z + q.z * turn.w, q.z * turn.z - q.x * turn.w); } p = hub + q;
+            }
+            return p;
+        }
+        ENDHLSL
+        Pass
+        {
+            Name "Forward" Tags { "LightMode" = "UniversalForward" } Cull Off
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            struct Mid { float4 clip : SV_POSITION; float4 uv : TEXCOORD0; float3 n : TEXCOORD1; float3 world : TEXCOORD2; float4 dye : TEXCOORD3; float4 look : TEXCOORD4; float4 turn : TEXCOORD5; float3 glow : TEXCOORD6; float4 spot : TEXCOORD7; float4 air : TEXCOORD8; };
+            Mid vert(In v)
+            {
+                Mid o; float kind; float3 p = Placed(v, o.turn, kind); o.world = TransformObjectToWorld(p); o.clip = TransformWorldToHClip(o.world); o.n = TransformObjectToWorldNormal(v.n); float slide = v.part.g * 4.0;
+                o.uv = float4(v.uv + (slide > 1.5 ? _SkinAt.zw : slide > 0.5 ? _SkinAt.xy : 0.0), v.uv2); o.dye = 1.0; o.glow = 0.0; float mirror = v.part.a > 0.5 ? 0.25 : 0.45, rubber = 0.0;
+                if (kind > 7.5) o.dye.rgb = _Helmet.rgb; else if (kind > 4.5) mirror = 0.12; else if (kind > 3.5) { o.dye = float4(0.05, 0.05, 0.05, 0); o.glow = float3(1.0, 0.95, 0.86) * _Motion.w; mirror = 0.12; }
+                else if (kind > 2.5) { o.dye = float4(0.10, 0.002, 0.003, 0); o.glow = float3(1.0, 0.012, 0.02) * _Motion.z; mirror = 0.12; } else if (kind > 0.5) rubber = 0.014;
+                o.look = float4(v.part.a, mirror, rubber, 1.0 - 2.0 * v.part.b); o.spot = ApexSpot(o.world); o.air = ApexFogAt(o.world); return o;
+            }
+            half4 frag(Mid i, bool front : SV_IsFrontFace) : SV_Target
+            {
+                float3 paint = SAMPLE_TEXTURE2D_BIAS(_Paint, sampler_Paint, i.uv.xy, -0.5).rgb; paint += i.look.z * (1.0 - smoothstep(0.01, 0.08, max(paint.r, paint.g))); paint = lerp(1.0, paint, i.dye.w) * i.dye.rgb;
+                // The picture of directions also tells, by its length, how much of the sky a spot can mirror. z runs the other way than in the picture.
+                float3 q = SAMPLE_TEXTURE2D(_Shape, sampler_Shape, i.uv.zw).xyz * 2.0 - 1.0; q.x *= i.look.w; q.z = -q.z; q.yz = float2(q.y * i.turn.x - q.z * i.turn.y, q.y * i.turn.y + q.z * i.turn.x); q.xz = float2(q.x * i.turn.z + q.z * i.turn.w, q.z * i.turn.z - q.x * i.turn.w);
+                float len = length(q) + 1e-5, open = min(1.0, len); float3 N = TransformObjectToWorldDir(q / len) * (front ? 1.0 : -1.0), V = normalize(_WorldSpaceCameraPos - i.world), turns = max(abs(ddx(i.n)), abs(ddy(i.n))); float rough = min(i.look.x + max(max(turns.x, turns.y), turns.z), 1.0), nv = dot(N, V), NV = saturate(nv);
+                float3 lit = 0.0, shine = 0.0; float nl = dot(N, _ApexSunWay.xyz), flood = ApexFlood(i.spot, i.world.y);
+                if (nl > 0.0) { float3 H = normalize(_ApexSunWay.xyz + V); float nh = saturate(dot(N, H)), vh = saturate(dot(V, H)), a = rough * rough, a2 = a * a, rest = 1.0 - a2, w = 1.0 - nh * nh * rest; float3 beam = _ApexSun.rgb * (nl * ApexShadow(i.world) * flood); lit = beam * paint * INV_PI; shine = beam * (min(400.0, a2 * (0.5 * INV_PI) / (w * w * max(nl * sqrt(a2 + rest * NV * NV) + NV * sqrt(a2 + rest * nl * nl), 1e-5))) * (0.04 + 0.96 * exp2((-5.55473 * vh - 6.98316) * vh))); }
+                float3 R = normalize(lerp(2.0 * nv * N - V, N, rough * rough)), sky = ApexRound(N) * PI, mirrored = ApexSkyAt(R, rough); float r1 = 1.0 - rough, a4 = min(r1 * r1, exp2(-9.28 * NV)) * r1 + 0.0425 - 0.0275 * rough, fa = 1.04 - 0.572 * rough - 1.04 * a4, fb = 0.022 * rough - 0.04 + 1.04 * a4, once = 0.04 * fa + fb, lost = 1.0 - fa - fb, often = once * 0.085714 / (1.0 - lost * 0.085714) * lost;
+                float3 matte = paint * INV_PI * (lerp(_ApexHemiLow.rgb, _ApexHemiHigh.rgb, 0.5 * N.y + 0.5) + sky * (1.0 - once - often)), back = mirrored * once + sky * (often * INV_PI); float in_ = ApexInside(i.spot, i.world.y);
+                if (in_ > 0.0) { float3 den = ApexDen(float3(i.spot.x, i.world.y - i.spot.y, i.spot.w), N); lit *= 1.0 - in_; shine *= 1.0 - in_; matte = lerp(matte, paint * den, in_); back *= 1.0 - in_ * 0.72; }
+                float3 light = matte * lerp(0.6, 1.0, open) + lit + shine + back * (open * open * i.look.y) + i.glow + paint * (_ApexMood.y * open * (0.34 + 0.2 * N.y + 0.16 * abs(N.x)));
+                return half4(ApexThrough(light, i.air), 1);
+            }
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "Shadow" Tags { "LightMode" = "ShadowCaster" } ColorMask 0 Cull Off
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            float4 vert(In v) : SV_POSITION { float4 t; float k; return ApexShadowPlace(TransformObjectToWorld(Placed(v, t, k)), TransformObjectToWorldNormal(v.n)); }
+            half4 frag() : SV_Target { return 0; }
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "Depth" Tags { "LightMode" = "DepthOnly" } ColorMask R
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            float4 vert(In v) : SV_POSITION { float4 t; float k; return TransformObjectToHClip(Placed(v, t, k)); }
+            half4 frag() : SV_Target { return 0; }
+            ENDHLSL
+        }
+    }
+}

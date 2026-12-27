@@ -31,7 +31,7 @@ CORNERS = [
     (3335,   46, 120, 'Cliff Three'),
     (3490,  -62,  78, 'Eagle'),
     (3640,   56,  64, 'Lookout'),
-    (3800, -132,  25, 'Sea Hairpin'),
+    (3800, -124,  31, 'Sea Hairpin'),
     (3985,   62,  70, 'Park Entry'),
     (4150,  -64,  82, 'Pines'),
     (4345,   40,  56, 'Chicane'),
@@ -67,7 +67,7 @@ def solve():
         d = np.hypot(*(p[:, None] - p[None]).transpose(2, 0, 1)); gap = np.abs(np.arange(m)[:, None] - np.arange(m)[None]) * 16
         gap = np.minimum(gap, LAP - gap); close = np.where(gap > 330, np.clip(230 - d, 0, None), 0)
         return np.concatenate([ends, v * .5, [close.sum() * .004]])
-    best = least_squares(cost, np.zeros(2 * n), method='trf', max_nfev=200)
+    best = least_squares(cost, np.zeros(2 * n), method='trf', max_nfev=60)
     c = corners(best.x)
     return [(round(a, 2), round(b, 3), r, CORNERS[i][3]) for i, (a, b, r) in enumerate(c)]
 

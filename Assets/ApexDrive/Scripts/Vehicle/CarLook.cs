@@ -1,0 +1,103 @@
+using UnityEngine;
+
+namespace ApexDrive
+{
+    /// <summary>What one sees of a car.</summary>
+    public abstract class CarLook : MonoBehaviour
+    {
+        protected F1Car car; public Transform hull { get; protected set; }
+        public abstract void Build(GameAssets a, F1Car car, int skin);
+
+        protected static Transform Part(Transform to, string name, Mesh m, Material mat, UnityEngine.Rendering.ShadowCastingMode shadow)
+        {
+            var o = new GameObject(name); o.transform.SetParent(to, false); if (m) { o.AddComponent<MeshFilter>().sharedMesh = m; var r = o.AddComponent<MeshRenderer>(); r.sharedMaterial = mat; r.shadowCastingMode = shadow; r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off; r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off; } return o.transform;
+        }
+
+        static Mesh quad;
+        /// <summary>The soft shade right below a car, where the sky does not reach.</summary>
+        protected static Transform Shade(Transform to, Material m, float wide, float len, float solid)
+        {
+            if (!quad) { quad = new Mesh { name = "Shade" }; quad.vertices = new[] { new Vector3(-.5f, 0, -.5f), new Vector3(.5f, 0, -.5f), new Vector3(-.5f, 0, .5f), new Vector3(.5f, 0, .5f) }; quad.uv = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(1, 1) }; quad.colors = new[] { new Color(0, 0, 0, solid), new Color(0, 0, 0, solid), new Color(0, 0, 0, solid), new Color(0, 0, 0, solid) }; quad.triangles = new[] { 0, 2, 3, 0, 3, 1 }; }
+            var t = Part(to, "Shade", quad, m, UnityEngine.Rendering.ShadowCastingMode.Off); t.localScale = new Vector3(wide, 1, len); return t;
+        }
+    }
+
+    /// <summary>The player's car: body with moving flap, helmet and steering wheel, four wheels on springs.</summary>
+    public sealed class PlayerLook : CarLook
+    {
+        static readonly Vector3[] Pivots = { Vector3.zero, new Vector3(0, 1.048f, -2.366f), new Vector3(-.7769f, .3123f, 1.4162f), new Vector3(.7769f, .3123f, 1.4162f), new Vector3(0, .625f, -.075f), new Vector3(0, .595f, .43f) };
+        public static readonly Vector3 Eye = new Vector3(0, .765f, .06f);
+        readonly Matrix4x4[] bones = new Matrix4x4[6]; readonly Transform[] hubs = new Transform[4], wheels = new Transform[4]; readonly float[] turned = new float[4], sag = new float[4];
+        MeshFilter[] shapes; MeshRenderer[] coats; GameAssets a; Transform shade; bool close, wantClose; float flap, heat, clock, look, tilt; public float hall; MaterialPropertyBlock block; Texture2D skin; Color band = Color.white; GameObject bodyPart, glassPart;
+        static readonly Color[] Bands = { new Color(1, .8f, .05f), new Color(.9f, .03f, .03f), new Color(.9f, .03f, .03f), new Color(1, .8f, .05f), new Color(.95f, .95f, .95f) };
+
+        public override void Build(GameAssets assets, F1Car c, int s)
+        {
+            a = assets; car = c; block = new MaterialPropertyBlock(); hull = new GameObject("Hull").transform; hull.SetParent(transform, false); var on = UnityEngine.Rendering.ShadowCastingMode.On; var off = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var body = Part(hull, "Body", a.body, a.carBody, off); bodyPart = body.gameObject; glassPart = Part(hull, "Glass", a.glass, a.carGlass, off).gameObject; Part(hull, "Shadow", a.shadow, a.carBody, UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly);
+            for (int i = 0; i < 4; i++) { hubs[i] = new GameObject("Hub " + i).transform; hubs[i].SetParent(transform, false); wheels[i] = Part(hubs[i], "Wheel", i < 2 ? a.wheelFront : a.wheelRear, a.carWheel, on); }
+            shapes = new[] { body.GetComponent<MeshFilter>(), wheels[0].GetComponent<MeshFilter>(), wheels[1].GetComponent<MeshFilter>(), wheels[2].GetComponent<MeshFilter>(), wheels[3].GetComponent<MeshFilter>() }; coats = new MeshRenderer[5]; for (int i = 0; i < 5; i++) coats[i] = shapes[i].GetComponent<MeshRenderer>();
+            shade = Shade(transform, a.shade, 2.3f, 5.6f, .78f); Paint(s);
+        }
+
+        static readonly int Skin = Shader.PropertyToID("_Skin"), Band = Shader.PropertyToID("_Band");
+        public void Paint(int s) { s = Mathf.Clamp(s, 0, a.skins.Length - 1); skin = a.skins[s]; band = Bands[s % Bands.Length]; foreach (var m in new[] { a.carBody, a.carWheel, a.carBodyClose, a.carWheelClose }) { m.SetTexture(Skin, skin); m.SetColor(Band, band); } }
+
+        /// <summary>The finest shape and fibres of the carbon, for the garage and for cameras on the car.</summary>
+        public void Close(bool on) { wantClose = on; }
+
+        void LateUpdate()
+        {
+            if (car == null || car.Sim == null) return; var sim = car.Sim; float dt = Time.deltaTime; clock += dt; float v = car.KmH;
+            if (close != wantClose) { close = wantClose; shapes[0].sharedMesh = close ? a.fineBody : a.body; for (int i = 0; i < 4; i++) shapes[i + 1].sharedMesh = i < 2 ? close ? a.fineWheelFront : a.wheelFront : close ? a.fineWheelRear : a.wheelRear; coats[0].sharedMaterial = close ? a.carBodyClose : a.carBody; for (int i = 1; i < 5; i++) coats[i].sharedMaterial = close ? a.carWheelClose : a.carWheel; }
+            // Wheels go up and down with the ground, steer and turn. Racing wheels lean inwards at the top.
+            for (int i = 0; i < 4; i++)
+            {
+                ref var w = ref sim.wheels[i]; bool f = i < 2, r = (i & 1) == 1; float rest = f ? sim.spec.sagFront : sim.spec.sagRear; sag[i] = Mathf.Lerp(sag[i], w.spring.compression - rest * .42f, 1 - Mathf.Exp(-dt * 40)); turned[i] = Mathf.Repeat(turned[i] + w.tyre.omega * Mathf.Rad2Deg * dt, 360);
+                hubs[i].localPosition = new Vector3(w.mount.X, w.radius - .012f + Mathf.Clamp(sag[i], -.05f, .09f), w.mount.Z); hubs[i].localRotation = Quaternion.Euler(0, f ? sim.steerAngle * Mathf.Rad2Deg : 0, (f ? 3.5f : 1.7f) * (r ? 1 : -1)); wheels[i].localRotation = Quaternion.Euler(turned[i], 0, 0) * Quaternion.Euler(0, r ? 180 : 0, 0);
+            }
+            float turn = sim.steerAngle * Mathf.Rad2Deg; flap = Mathf.MoveTowards(flap, sim.flapOpen ? 1 : 0, dt * (sim.flapOpen ? 6 : 9)); look = Mathf.Lerp(look, sim.steerAngle * 1.3f * Mathf.Rad2Deg, 1 - Mathf.Exp(-7 * dt)); tilt = Mathf.Lerp(tilt, Mathf.Clamp(-sim.accelSide * 2.2f, -9, 9), 1 - Mathf.Exp(-7 * dt)); float fast = Mathf.Clamp01((v - 190) / 150);
+            bones[0] = Matrix4x4.identity; Bone(1, Quaternion.Euler(-41 * flap, 0, 0)); Bone(2, Quaternion.Euler(0, turn, 0)); Bone(3, Quaternion.Euler(0, turn, 0)); Bone(4, Quaternion.Euler(-Mathf.Clamp(sim.accelForward * 1.3f, -6, 4) + Mathf.Sin(clock * 83) * .25f * fast, look, tilt)); Bone(5, Quaternion.Euler(0, 0, -turn * 5.2f)); WorldLight.CarBones(bones);
+            bool hard = sim.brake > .3f && v > 90; heat = Mathf.Lerp(heat, hard ? 1 : 0, 1 - Mathf.Exp(-(hard ? 2.6f : .75f) * dt)); bool loads = (sim.brake > .1f || sim.throttle < .1f) && v > 40; bool rain = sim.wet > .5f;
+            float lamp = loads ? Mathf.Repeat(clock * 9, 1) < .5f ? 1.5f : .1f : rain ? Mathf.Repeat(clock * 3.6f, 1) < .55f ? 1.3f : .06f : 0; WorldLight.CarLamps(lamp, heat < .02f ? 0 : heat, Mathf.Clamp01((v - 45) / 70), hall); Ground(sim, shade, transform);
+        }
+        void Bone(int i, Quaternion q) => bones[i] = Matrix4x4.Translate(Pivots[i]) * Matrix4x4.Rotate(q) * Matrix4x4.Translate(-Pivots[i]);
+
+        public static void Ground(CarSim sim, Transform shade, Transform car)
+        {
+            sim.circuit.Ground(sim.s, sim.x, out float y, out var n); var p = car.position; var up = F1Car.V(n); shade.SetPositionAndRotation(new Vector3(p.x, y + .012f, p.z), Quaternion.LookRotation(Vector3.ProjectOnPlane(car.forward, up).normalized, up));
+        }
+
+        /// <summary>The driver sees his own hands, not his own helmet.</summary>
+        public void Inside(bool on) { if (glassPart) glassPart.SetActive(!on); }
+    }
+
+    /// <summary>A car of the others: three steps of detail, one material for each car.</summary>
+    public sealed class RivalLook : CarLook
+    {
+        static readonly Color[] Helmets = { new Color(1, .32f, .05f), new Color(.95f, .95f, .95f), new Color(.98f, .80f, .10f), new Color(.10f, .12f, .16f), new Color(.90f, .92f, .95f), new Color(.95f, .45f, .08f), new Color(.95f, .95f, .90f), new Color(.12f, .22f, .60f), new Color(.95f, .85f, .10f), new Color(.85f, .62f, .20f), new Color(.16f, .17f, .20f) };
+        static readonly int SkinAt = Shader.PropertyToID("_SkinAt"), Motion = Shader.PropertyToID("_Motion"), Helmet = Shader.PropertyToID("_Helmet");
+        Material mine; Transform shade; MeshRenderer near, mid, far; float turned, clock; int level = -1; GameAssets a; int team, tyres; bool fast;
+
+        public override void Build(GameAssets assets, F1Car c, int t)
+        {
+            a = assets; car = c; team = t % 10; tyres = c.number % 3; mine = new Material(a.rival) { name = "Rival " + t }; var on = UnityEngine.Rendering.ShadowCastingMode.On; hull = new GameObject("Hull").transform; hull.SetParent(transform, false); hull.localPosition = new Vector3(0, 0, .14f);
+            near = Part(hull, "Near", a.rivals[0], mine, on).GetComponent<MeshRenderer>(); mid = Part(hull, "Middle", a.rivals[1], mine, on).GetComponent<MeshRenderer>(); far = Part(hull, "Far", a.rivals[2], mine, on).GetComponent<MeshRenderer>(); mine.SetColor(Helmet, Helmets[team]); shade = Shade(transform, a.shade, 2.35f, 5.8f, .78f); Level(0);
+        }
+        void OnDestroy() { if (mine) Destroy(mine); }
+
+        void Level(int l) { if (l == level) return; level = l; near.enabled = l == 0; mid.enabled = l == 1; far.enabled = l == 2; Skin(); }
+        void Skin()
+        {
+            // Three sizes of paint in one picture, counted from its upper edge.
+            float w = level == 0 ? 512 : level == 1 ? 256 : 96; int cols = level == 0 ? 4 : 8; mine.SetVector(SkinAt, new Vector4(team % cols * w / 2048, -(team / cols) * w / 2048, tyres * 170f / 2048, fast ? -170f / 2048 : 0));
+        }
+
+        void LateUpdate()
+        {
+            if (car.Sim == null) return; var sim = car.Sim; float dt = Time.deltaTime; clock += dt; var cam = Camera.main; float d = cam ? (cam.transform.position - transform.position).magnitude * (cam.fieldOfView / 60) : 50; Level(d < 30 + (level == 0 ? 4 : 0) ? 0 : d < 110 + (level == 1 ? 8 : 0) ? 1 : 2);
+            bool f = car.KmH > 75; if (f != fast) { fast = f; Skin(); } turned = Mathf.Repeat(turned + sim.forward / .35f * dt, Mathf.PI * 2); bool loads = sim.brake > .1f && car.KmH > 40, rain = sim.wet > .5f; float lamp = loads ? Mathf.Repeat(clock * 9, 1) < .5f ? 3 : .1f : rain ? Mathf.Repeat(clock * 3.6f, 1) < .55f ? 2.5f : .1f : .1f;
+            mine.SetVector(Motion, new Vector4(-turned, -sim.steerAngle, lamp, 0)); PlayerLook.Ground(sim, shade, transform);
+        }
+    }
+}

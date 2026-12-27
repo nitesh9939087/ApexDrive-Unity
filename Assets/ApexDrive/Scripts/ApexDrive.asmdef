@@ -1,0 +1,5 @@
+{
+  "name": "ApexDrive",
+  "references": ["ApexDrive.Core", "ParozuDev.PacejkaPhysics.Core", "ATG.VehicleNoiseSynthesizer", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime", "Unity.InputSystem", "UnityEngine.UI"],
+  "autoReferenced": true
+}

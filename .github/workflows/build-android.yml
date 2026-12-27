@@ -81,8 +81,8 @@ jobs:
         if: always() && steps.todo.outputs.report == 'yes'
         run: |
           mkdir -p ci-out && cd ci-out
-          cp ../ProjectSettings/*.asset . 2>/dev/null || true
-          cp ../Packages/packages-lock.json . 2>/dev/null || true
+          (cd .. && find Assets Packages ProjectSettings -name '*.meta' -o -path 'Assets/ApexDrive/Made/*' -o -name '*.unity' -o -path 'ProjectSettings/*' -o -name packages-lock.json) | grep -v '/$' | (cd .. && tar czf ci-out/project.tar.gz -T - 2>/dev/null) || true
+          [ -d film ] && sudo apt-get install -y -q ffmpeg > /dev/null 2>&1 && for k in $(ls film | cut -d- -f1 | sort -u); do ffmpeg -loglevel error -y -framerate 15 -i film/$k-%04d.jpg -pix_fmt yuv420p -crf 24 film-$k.mp4; done; rm -rf film
           for f in *.log; do gzip -9 -f "$f"; done
           git init -q -b ci-out . && git add -A
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "Run ${{ github.run_id }} for ${{ github.sha }}"

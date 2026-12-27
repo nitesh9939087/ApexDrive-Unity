@@ -1,0 +1,35 @@
+using System;
+using UnityEngine;
+
+namespace ApexDrive
+{
+    /// <summary>Upgrades of the player's car and what they change.</summary>
+    public static class Garage
+    {
+        public static readonly string[] Names = { "ENGINE", "AERO", "TYRES", "BRAKES", "ERS" };
+        public static readonly string[] Notes = { "More power on the straights", "More downforce in fast corners", "More grip in every corner", "Later braking", "Bigger battery, quicker charge" };
+        public const int Most = 5;
+        public static int Price(int part, int level) => 400 + 350 * level + 60 * part;
+        public static readonly string[] Liveries = { "TIDE", "PAPAYA", "SCARLET", "EMERALD", "BLACK GOLD" };
+        public static readonly int[] LiveryPrice = { 0, 0, 0, 1500, 3000 };
+
+        public static CarSpec Spec(Save s)
+        {
+            var c = new CarSpec(); int e = s.upgrades[0], a = s.upgrades[1], t = s.upgrades[2], b = s.upgrades[3], r = s.upgrades[4];
+            c.power = 1 + .016f * e; c.aero = 1 + .02f * a; c.gripFront *= 1 + .009f * t; c.gripRear *= 1 + .009f * t; c.gripAlong *= 1 + .006f * t + .009f * b; c.brakeTorque *= 1 + .03f * b; c.boostStore *= 1 + .08f * r; c.boostHarvest *= 1 + .1f * r; c.boostPower *= 1 + .03f * r; return c;
+        }
+    }
+
+    /// <summary>What the game remembers.</summary>
+    [Serializable]
+    public sealed class Save
+    {
+        public int version = 1, credits = 1000, livery, weather, laps = 3, level = 1, cars = 12, quality = -1, view;
+        public int[] upgrades = new int[5]; public bool[] owned = { true, true, true, false, false }; public float[] best = new float[5]; public float bestRace; public int wins, races;
+        public bool autoGas = true, autoBrake = true, pro = false, leftHanded = false, vibration = true, racingLine = true, blur = true, km = true; public int steering = 0; public float feel = 1, music = 0, engine = 1, world = 1;
+
+        const string Key = "apex-drive-save";
+        public static Save Load() { try { var j = PlayerPrefs.GetString(Key, ""); if (j != "") { var s = JsonUtility.FromJson<Save>(j); if (s != null && s.upgrades != null && s.upgrades.Length == 5 && s.owned != null && s.owned.Length == 5 && s.best != null && s.best.Length == 5) return s; } } catch (Exception e) { Debug.LogWarning("Save: " + e.Message); } return new Save(); }
+        public void Keep() { PlayerPrefs.SetString(Key, JsonUtility.ToJson(this)); PlayerPrefs.Save(); }
+    }
+}
