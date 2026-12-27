@@ -1,21 +1,13 @@
 # What GitHub looks at, see Editor/CI.cs
-menu Home
-wait .5
-menu Home
-menu Setup
 menu Settings
 sky 0
-race 0 0 12 2
+race 0 0 12 1
 person 99 .27 0 1
-wait 7
-film 10
+wait 8
+smooth 15
 to 1380
 film 6
-wait 60
-film 12
-finish
-shot
-race 0 1 12 1
-person 99 .27 0 1
+smooth 15
+cost 120
 finish
 shot

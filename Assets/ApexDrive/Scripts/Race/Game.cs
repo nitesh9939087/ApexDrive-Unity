@@ -26,7 +26,7 @@ namespace ApexDrive
 
         void Awake()
         {
-            I = this; Time.timeScale = 1; Screen.sleepTimeout = SleepTimeout.NeverSleep; Time.fixedDeltaTime = .01f; Time.maximumDeltaTime = .06f; F1Car.All.Clear(); F1Car.Sims.Clear(); F1Car.LapDone = LapDone; Physics.gravity = new Vector3(0, -9.81f, 0);
+            I = this; Time.timeScale = 1; Screen.sleepTimeout = SleepTimeout.NeverSleep; Time.fixedDeltaTime = .01f; Time.maximumDeltaTime = .06f; F1Car.All.Clear(); F1Car.Sims.Clear(); F1Car.LapDone = LapDone; Physics.reuseCollisionCallbacks = true; Physics.gravity = new Vector3(0, -9.81f, 0);
             save = Save.Load(); circuit = new Circuit(assets.circuit.bytes); Ui.assets = assets; var o = new GameObject("Everything else").transform; rig = cam.gameObject.AddComponent<CameraRig>(); rig.cam = cam; quality = o.gameObject.AddComponent<Quality>(); effects = new GameObject("Effects").AddComponent<Effects>(); effects.assets = assets; effects.cam = cam; effects.Begin(); quality.view = view; quality.effects = effects;
             ghost = new GameObject("Ghost").AddComponent<Ghost>(); ghost.assets = assets; sounds = new GameObject("Sounds").AddComponent<Sounds>(); sounds.assets = assets; sounds.save = save; sounds.Begin(cam.GetComponent<AudioListener>()); voices = new GameObject("Rival voices").AddComponent<RivalVoices>(); voices.save = save; voices.Begin(assets);
             var events = new GameObject("Events", typeof(EventSystem), typeof(InputSystemUIInputModule)); events.GetComponent<EventSystem>().sendNavigationEvents = false; hudCanvas = Screen_("Hud", 1); menuCanvas = Screen_("Menus", 5); coverCanvas = Screen_("Cover", 9); black = coverCanvas.gameObject.AddComponent<Image>(); black.color = Color.black; black.raycastTarget = false;

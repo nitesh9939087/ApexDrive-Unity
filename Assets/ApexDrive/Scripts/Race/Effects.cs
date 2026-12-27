@@ -13,7 +13,7 @@ namespace ApexDrive
 
         public void Begin()
         {
-            smoke = Make("Smoke", assets.smoke, 260, ParticleSystemRenderMode.Billboard, 0, .9f, 0, 34); sparks = Make("Sparks", assets.glow, 240, ParticleSystemRenderMode.Stretch, 1.1f, 0); spray = Make("Spray", assets.smoke, 420, ParticleSystemRenderMode.Billboard, 0, 1.6f, 40, 55); rain = Make("Rain", assets.glow, 900, ParticleSystemRenderMode.Stretch, 0, 0); var rr = rain.GetComponent<ParticleSystemRenderer>(); rr.velocityScale = .022f; rr.lengthScale = 1;
+            smoke = Make("Smoke", assets.smoke, 130, ParticleSystemRenderMode.Billboard, 0, .9f, 0, 34); sparks = Make("Sparks", assets.glow, 240, ParticleSystemRenderMode.Stretch, 1.1f, 0); spray = Make("Spray", assets.smoke, 420, ParticleSystemRenderMode.Billboard, 0, 1.6f, 40, 55); rain = Make("Rain", assets.glow, 900, ParticleSystemRenderMode.Stretch, 0, 0); var rr = rain.GetComponent<ParticleSystemRenderer>(); rr.velocityScale = .022f; rr.lengthScale = 1;
             marks = Quads("Rubber", assets.skid, mv, mu, Marks, out _); var mr = guideMat = new Material(assets.glow) { name = "Line" }; mr.renderQueue = 2990; guide = Quads("Braking line", mr, gv, new Vector2[Dashes * 4], Dashes, out guideAt);
         }
 
@@ -71,7 +71,7 @@ namespace ApexDrive
                 {
                     float a = wet ? 0 : slip * .8f; run[i] += v * dt; if (a > .04f || was[i] && a > .02f) { var l = at - right; var r = at + right; if (was[i] && (l - lastL[i]).sqrMagnitude < 25) { if (run[i] > .35f) { int k = markAt * 4; mv[k] = lastL[i]; mv[k + 1] = lastR[i]; mv[k + 2] = l; mv[k + 3] = r; mc[k] = mc[k + 1] = new Color32(0, 0, 0, (byte)(lastA[i] * 255)); mc[k + 2] = mc[k + 3] = new Color32(0, 0, 0, (byte)(a * 255)); markAt = (markAt + 1) % Marks; marksNew = true; lastL[i] = l; lastR[i] = r; lastA[i] = a; run[i] = 0; } } else { lastL[i] = l; lastR[i] = r; lastA[i] = a; run[i] = 0; } was[i] = true; } else was[i] = false;
                 }
-                if (slip > (heavy ? .55f : .3f) && !wet && Random.value < dt * (heavy ? 18 : 34) * slip * amount) { var e = none; e.position = at + up * .12f + Random.insideUnitSphere * .1f; e.velocity = c.Velocity * .22f + up * Random.Range(.4f, 1.3f) + Random.insideUnitSphere * .5f; e.startLifetime = Random.Range(.7f, 1.6f); e.startSize = Random.Range(1.1f, 2.4f); e.rotation = Random.value * 360; e.startColor = new Color(.8f, .8f, .82f, .32f * slip); smoke.Emit(e, 1); }
+                if (slip > (heavy ? .55f : .3f) && !wet && Random.value < dt * (heavy ? 18 : 34) * slip * amount) { var e = none; e.position = at + up * .12f + Random.insideUnitSphere * .1f; e.velocity = c.Velocity * .22f + up * Random.Range(.4f, 1.3f) + Random.insideUnitSphere * .5f; e.startLifetime = Random.Range(.55f, 1.15f); e.startSize = Random.Range(.9f, 1.8f); e.rotation = Random.value * 360; e.startColor = new Color(.8f, .8f, .82f, .32f * slip); smoke.Emit(e, 1); }
                 if (wet && w.grounded && v > 14 && i > 1 && Random.value < dt * Mathf.Min(44, v * .8f) * amount * (mine ? 1 : .6f)) { var e = none; e.position = at + up * .2f - t.forward * .4f + Random.insideUnitSphere * .2f; e.velocity = c.Velocity * Random.Range(.35f, .6f) + up * Random.Range(1.2f, 3.4f) + t.right * Random.Range(-1f, 1f); e.startLifetime = Random.Range(.5f, 1.15f); e.startSize = Random.Range(1.2f, 3f) * (.6f + v / 90); e.rotation = Random.value * 360; e.startColor = new Color(.82f, .87f, .92f, .13f); spray.Emit(e, 1); }
             }
         }
