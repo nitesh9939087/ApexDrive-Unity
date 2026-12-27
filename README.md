@@ -23,12 +23,14 @@ Unity **6000.3.31f1** with Android Build Support. Open the folder, wait for the 
 | Gas | GAS: the higher the thumb on the pedal, the more | W or up | right trigger |
 | Brake | BRAKE, or slide over from GAS | S or down | left trigger |
 | Backwards | hold BRAKE in a standing car | S or down | left trigger |
-| ERS, electric power | hold ERS | Space or Shift | A |
+| Slide | hold DRIFT (handbrake) and turn | Space | B |
+| ERS, electric power | hold ERS | Shift | A |
+| Look around | a finger on the free part of the screen | | |
 | Camera, five views | CAM | C | View |
 | Back on the road | RESET | R | |
 | Pause | II | P or Esc | Menu |
 
-The speed is yours: the car never brakes by itself, and with gas a bend takes no speed away. Too fast, and it runs wide. The line on the road is green where full power is fine and red where it is time to brake; the brake pedal lights up as well. In time attack your best lap drives along as a car of light. DRS opens by itself behind the green lines on the ground when another car is close ahead. Buttons or tilt instead of the wheel, how much the steering helps, gas and brake by themselves, easy or pro handling, graphics and sounds are in Settings.
+The speed is yours: the car never brakes by itself, and with gas a bend takes no speed away. Too fast, and it runs wide. The line on the road is green where full power is fine and red where it is time to brake; the brake pedal lights up as well. The car never turns round by itself, and one that is stuck or points the wrong way is back on the road after two seconds. In time attack your best lap drives along as a car of light. DRS opens by itself behind the green lines on the ground when another car is close ahead. Buttons or tilt instead of the wheel, how much the steering helps, gas and brake by themselves, easy or pro handling, graphics, 30 or 60 pictures a second, a meter for them and sounds are in Settings. The game finds out how fine a picture the phone can draw at that speed and keeps to it.
 
 ## How the car works
 
