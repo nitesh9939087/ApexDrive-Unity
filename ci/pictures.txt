@@ -1,14 +1,16 @@
 # What GitHub looks at, see Editor/CI.cs
 menu Home
-sky 0
-meter
-race 0 0 12 1
+menu Season
+season 0 1
 person 99 .27 0 1
 finish
 wait 1
 shot
-race 0 1 12 2
+points
+season 0
 person .97 .2 0 0
 finish
-wait 1
-shot
+points
+points 1
+menu Home
+menu Setup

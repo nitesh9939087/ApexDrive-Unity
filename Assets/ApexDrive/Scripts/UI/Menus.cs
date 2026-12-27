@@ -7,20 +7,20 @@ using UnityEngine.UI;
 namespace ApexDrive
 {
     /// <summary>Home, race set-up, garage, settings, pause and result. The car stands on the real grid behind them.</summary>
-    public sealed class Menus : MonoBehaviour
+    public sealed partial class Menus : MonoBehaviour
     {
-        Game g; RectTransform area, turnPad, resultGoals; readonly Dictionary<string, GameObject> pages = new Dictionary<string, GameObject>(); string now, back = "Home"; Text credits; GameObject wallet; readonly List<Action> refresh = new List<Action>(); Image dim; RectTransform resultRows; Text resultTitle, resultSub; float shown; CanvasGroup group; Text machine; readonly List<Part> parts = new List<Part>(); float age; int prize; string before, after;
+        Game g; RectTransform area, turnPad, resultGoals; readonly Dictionary<string, GameObject> pages = new Dictionary<string, GameObject>(); string now, back = "Home"; Text credits; GameObject wallet; readonly List<Action> refresh = new List<Action>(); Image dim; RectTransform resultRows; Text resultTitle, resultSub; float shown; CanvasGroup group; Text machine; Tap again; readonly List<Part> parts = new List<Part>(); float age; int prize; string before, after;
         /// <summary>Something on the result page that comes in after a moment: it slides in from the side or drops into its place.</summary>
         sealed class Part { public RectTransform r; public CanvasGroup g; public Vector2 home; public float at; public bool drop, sound, said; }
         void Later(RectTransform r, float at, bool drop = false, bool sound = false) { var c = r.gameObject.AddComponent<CanvasGroup>(); c.alpha = 0; parts.Add(new Part { r = r, g = c, home = r.anchoredPosition, at = at, drop = drop, sound = sound }); }
         void Moving(float dt)
         {
-            if (now != "Result") return; age += dt; foreach (var p in parts)
+            if (now != "Result" && now != "Season") return; age += dt; foreach (var p in parts)
             {
                 if (!p.r || p.g.alpha >= 1 && p.said) continue; float k = Mathf.Clamp01((age - p.at) / (p.drop ? .24f : .3f)), e = 1 - (1 - k) * (1 - k) * (1 - k); p.g.alpha = k; if (p.drop) p.r.localScale = Vector3.one * (2.2f - 1.2f * e + .16f * Mathf.Sin(k * Mathf.PI)); else p.r.anchoredPosition = p.home + new Vector2(70 * (1 - e), 0);
                 if (k >= 1) { p.said = true; if (p.sound) { g.sounds.Play("pickup_0", .6f); g.Buzz(15); } }
             }
-            float full = Mathf.Clamp01((age - .5f) / .9f); int count = Mathf.RoundToInt(prize * (1 - (1 - full) * (1 - full))); if (count != counted) { counted = count; resultSub.text = before + count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + after; }
+            if (now == "Season") return; float full = Mathf.Clamp01((age - .5f) / .9f); int count = Mathf.RoundToInt(prize * (1 - (1 - full) * (1 - full))); if (count != counted) { counted = count; resultSub.text = before + count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + after; }
         }
         int counted;
         static readonly Vector2 TL = new Vector2(0, 1), TR = new Vector2(1, 1), BL = Vector2.zero, BR = new Vector2(1, 0), T = new Vector2(.5f, 1), B = new Vector2(.5f, 0), M = new Vector2(.5f, .5f), L = new Vector2(0, .5f), R = new Vector2(1, .5f);
@@ -30,12 +30,15 @@ namespace ApexDrive
         {
             g = game; dim = Ui.Fill(transform, "Dim").gameObject.AddComponent<Image>(); dim.color = Color.clear; dim.raycastTarget = false; turnPad = Ui.Fill(transform, "Turn the car"); var clear = turnPad.gameObject.AddComponent<Image>(); clear.color = Color.clear; turnPad.gameObject.AddComponent<TurnPad>().rig = g.rig; area = Ui.Fill(transform, "Area"); area.gameObject.AddComponent<SafeArea>(); group = area.gameObject.AddComponent<CanvasGroup>();
             Home(); Setup(); GaragePage(); Settings(); PausePage(); ResultPage(); var w = Ui.Box(area, "Credits", TR, TR, -26, -20, 170, 46); wallet = w.gameObject; Ui.Panel(w, Ui.Glass, 9, 8); credits = Ui.Label(w, "0", 27, Ui.Text, M, 10, 0, 140, 40); var coin = Ui.Box(w, "Coin", L, M, 26, 0, 20, 20); Ui.Ring(coin, Ui.Accent, 6);
+            SeasonPage();
         }
         RectTransform Page(string name) { var p = Ui.Fill(area, name); pages[name] = p.gameObject; p.gameObject.SetActive(false); return p; }
 
         public void Open(string name)
         {
+            if (name == "Home" && g.stage == Stage.Over) { g.ToMenu(); return; }
             foreach (var p in pages) p.Value.SetActive(p.Key == name); if (name == "Settings" && now != "Settings") back = now ?? "Home"; now = name; shown = 0; bool world = name == "Home" || name == "Garage" || name == "Setup"; dim.color = world ? Color.clear : new Color(.01f, .015f, .02f, name == "Result" ? .5f : name == "Settings" ? .87f : .72f); turnPad.gameObject.SetActive(world); wallet.SetActive(world || name == "Result"); var r = g.rig; if (g.stage == Stage.Menu) { r.side = name == "Setup" ? -.24f : name == "Garage" ? -.2f : -.21f; r.away = name == "Garage" ? 8.2f : 8.4f; r.high = name == "Garage" ? 12 : 8; r.look = new Vector3(0, .52f, name == "Garage" ? 0 : .2f); r.showFov = 36; r.turning = name == "Home"; if (name == "Home") r.turn = 212; if (name == "Setup") r.turn = 158; }
+            if (name == "Season") SeasonOpens();
             Fresh();
         }
         void Fresh() { foreach (var f in refresh) f(); credits.text = g.save.credits.ToString("N0", System.Globalization.CultureInfo.InvariantCulture); }
@@ -108,12 +111,12 @@ namespace ApexDrive
 
         void ResultPage()
         {
-            var p = Page("Result"); Side(p, 700); resultTitle = Ui.Label(p, "WINNER", 92, Ui.Accent, TL, 48, -26, 500, 100, TextAnchor.UpperLeft, Ui.Face.Title, TL); resultSub = Ui.Label(p, "", 25, Ui.Text, TL, 52, -132, 480, 120, TextAnchor.UpperLeft, Ui.Face.Text, TL); resultSub.lineSpacing = 1.15f; resultGoals = Ui.Box(p, "Goals", TL, TL, 52, -282, 440, 120); resultRows = Ui.Box(p, "Rows", TR, TR, -48, -84, 520, 600); Ui.Button(p, "RACE AGAIN", BL, BL, 48, 116, 330, 84, () => g.Begin(Mode.Race), true, 38); Ui.Button(p, "MENU", BL, BL, 48, 40, 330, 62, () => g.ToMenu(), false, 27); machine = Ui.Label(p, "", 17, Ui.Muted, BR, -48, 14, 760, 48, TextAnchor.LowerRight, Ui.Face.Text, BR);
+            var p = Page("Result"); Side(p, 700); resultTitle = Ui.Label(p, "WINNER", 92, Ui.Accent, TL, 48, -26, 500, 100, TextAnchor.UpperLeft, Ui.Face.Title, TL); resultSub = Ui.Label(p, "", 25, Ui.Text, TL, 52, -132, 480, 120, TextAnchor.UpperLeft, Ui.Face.Text, TL); resultSub.lineSpacing = 1.15f; resultGoals = Ui.Box(p, "Goals", TL, TL, 52, -282, 440, 120); resultRows = Ui.Box(p, "Rows", TR, TR, -48, -84, 520, 600); again = Ui.Button(p, "RACE AGAIN", BL, BL, 48, 116, 330, 84, () => { if (g.season.on) Open("Season"); else g.Begin(Mode.Race); }, true, 38); Ui.Button(p, "MENU", BL, BL, 48, 40, 330, 62, () => g.ToMenu(), false, 27); machine = Ui.Label(p, "", 17, Ui.Muted, BR, -48, 14, 760, 48, TextAnchor.LowerRight, Ui.Face.Text, BR);
         }
 
         public void Result(int reward)
         {
-            g.order.Sort((a, b) => { int k = g.Total(a).CompareTo(g.Total(b)); return k != 0 ? k : a.place.CompareTo(b.place); }); Open("Result"); var me = g.me; int place = me.place; resultTitle.text = place == 1 ? "WINNER" : Ui.Place(place); resultTitle.color = place == 1 ? Ui.Accent : Ui.Text; machine.text = g.save.meter ? g.quality.Race : ""; parts.Clear(); age = 0; counted = -1; prize = reward; int from = g.goals.from; before = (from > place ? "Started " + Ui.Place(from) + ", won " + (from - place) + (from - place == 1 ? " place" : " places") : "Started " + Ui.Place(from)) + "\nRace time  " + Ui.Clock(me.raceTime) + "     Best lap  " + Ui.Clock(me.bestLap) + "\nPrize  <color=#ffd21e>"; after = "</color>\nOvertakes  " + g.rewards.passes + "     Fast corners  " + g.rewards.bends; foreach (Transform t in resultGoals) Destroy(t.gameObject); int won = 0; for (int i = 0; i < g.goals.all.Count; i++) { var a = g.goals.all[i]; Goals.Star(resultGoals, TL, 14, -18 - i * 38, 30, false); if (a.won) Later(Goals.Star(resultGoals, TL, 14, -18 - i * 38, 30, true), .7f + won++ * .32f, true, true); Ui.Label(resultGoals, a.word, 23, a.won ? Ui.Text : new Color(.8f, .83f, .85f), TL, 40, -18 - i * 38, 400, 34, TextAnchor.MiddleLeft, Ui.Face.Bold, new Vector2(0, .5f)); } foreach (Transform t in resultRows) Destroy(t.gameObject); int n = g.order.Count; float h = Mathf.Min(48, 560f / n);
+            Open("Result"); again.Say(g.season.on ? "POINTS" : "RACE AGAIN"); var me = g.me; int place = me.place; resultTitle.text = place == 1 ? "WINNER" : Ui.Place(place); resultTitle.color = place == 1 ? Ui.Accent : Ui.Text; machine.text = g.save.meter ? g.quality.Race : ""; parts.Clear(); age = 0; counted = -1; prize = reward; int from = g.goals.from; before = (from > place ? "Started " + Ui.Place(from) + ", won " + (from - place) + (from - place == 1 ? " place" : " places") : "Started " + Ui.Place(from)) + "\nRace time  " + Ui.Clock(me.raceTime) + "     Best lap  " + Ui.Clock(me.bestLap) + "\nPrize  <color=#ffd21e>"; after = "</color>\nOvertakes  " + g.rewards.passes + "     Fast corners  " + g.rewards.bends; foreach (Transform t in resultGoals) Destroy(t.gameObject); int won = 0; for (int i = 0; i < g.goals.all.Count; i++) { var a = g.goals.all[i]; Goals.Star(resultGoals, TL, 14, -18 - i * 38, 30, false); if (a.won) Later(Goals.Star(resultGoals, TL, 14, -18 - i * 38, 30, true), .7f + won++ * .32f, true, true); Ui.Label(resultGoals, a.word, 23, a.won ? Ui.Text : new Color(.8f, .83f, .85f), TL, 40, -18 - i * 38, 400, 34, TextAnchor.MiddleLeft, Ui.Face.Bold, new Vector2(0, .5f)); } foreach (Transform t in resultRows) Destroy(t.gameObject); int n = g.order.Count; float h = Mathf.Min(48, 560f / n);
             for (int i = 0; i < n; i++)
             {
                 var c = g.order[i]; bool mine = c == me; var r = Ui.Box(resultRows, "Row", TL, TL, 0, -i * h, 520, h - 5); Later(r, .15f + i * .045f); Ui.Panel(r, mine ? Ui.Accent : Ui.Glass, 7, 6); var ink = mine ? Ui.OnAccent : Ui.Text; Ui.Label(r, (i + 1).ToString(), 23, mine ? ink : Ui.Muted, L, 30, 0, 40, 30); var tone = Ui.Box(r, "Team", L, M, 58, 0, 6, h - 20); Ui.Panel(tone, mine ? Ui.OnAccent : Hud.TeamColor(c.team), 2, 3); Ui.Label(r, c.driver, 24, ink, L, 76, 0, 200, 30, TextAnchor.MiddleLeft, Ui.Face.Bold, L);

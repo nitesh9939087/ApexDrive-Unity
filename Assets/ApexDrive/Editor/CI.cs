@@ -132,6 +132,9 @@ namespace ApexDrive.Build
                     case "turn": g.me.pilot = null; person = false; g.me.Body.rotation = Quaternion.Euler(0, F(1, 180), 0) * g.me.Body.rotation; g.me.Velocity = Vector3.zero; g.input.Free(); g.input.gas = 1; break;
                     // smooth SECONDS: how evenly it runs, see Smooth.cs
                     case "smooth": { var p = Smooth.Run(g, F(1, 10), Out + "/" + name + ".csv", Note); while (p.MoveNext()) yield return null; break; }
+                    // season LEVEL: starts the championship, or drives its next race. points: its page; points 1 after a race: as if all others ended like it
+                    case "season": Game.quick = F(2) <= 0; if (!g.season.Running) g.season.New((int)F(1)); g.season.Begin(g); { var p = Wait(1.2f); while (p.MoveNext()) yield return null; } break;
+                    case "points": if (F(1) > 0) while (g.season.Running) g.season.Count(g); g.menus.Open("Season"); { var p = Wait(1.6f); while (p.MoveNext()) yield return null; } Shoot(cam, name, true); break;
                     case "meter": g.save.meter = F(1, 1) > 0; break;
                     // garbage: which parts of the game ask for memory in every picture, and which take the most time
                     case "garbage": { var p = Smooth.Garbage(Note); while (p.MoveNext()) yield return null; break; }
