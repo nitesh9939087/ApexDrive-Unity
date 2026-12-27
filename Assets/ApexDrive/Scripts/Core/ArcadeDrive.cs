@@ -11,9 +11,9 @@ namespace ApexDrive
     /// </summary>
     public sealed partial class CarSim
     {
-        float slipFlight, slipHand, kicked; public bool airborne { get; private set; }
+        float slipFlight, slipHand, kicked, hands; public bool airborne { get; private set; }
         public bool Arcade => helpers.arcade > 0;
-        void ArcadeFresh() { slipFlight = slipHand = kicked = 0; airborne = noseIn = false; pinned = freeing = 0; }
+        void ArcadeFresh() { slipFlight = slipHand = kicked = hands = 0; airborne = noseIn = false; pinned = freeing = 0; }
 
         // His smoother step of how much of the handbrake still acts.
         float HandLeft() { float x = Math.Clamp(slipHand / spec.arcHandTime, 0, 1); return x * x * x * (x * (x * 6 - 15) + 10); }
@@ -30,22 +30,32 @@ namespace ApexDrive
         }
 
         // How fast this car can be along the ideal line: what its own tyres hold in the bends, and before them what its own brakes can take away.
-        float[] line; float lineWet; const float LineStep = 4;
+        // A weaker driver is slower in the bends, but he brakes as late as the others.
+        float[] line; float lineWet, lineOf; const float LineStep = 4; public float bendShare = 1, brakeShare = .8f;
         public float ArcadePace(float at)
         {
-            if (line == null || lineWet != wet)
+            if (line == null || lineWet != wet || lineOf != bendShare)
             {
-                int n = (int)(circuit.Length / LineStep); var q = new float[n]; lineWet = wet;
-                for (int i = 0; i < n; i++) { float k = Math.Max(1e-5f, Math.Abs(circuit.LineBend(i * LineStep))), v = 95; for (int j = 0; j < 12; j++) v = .5f * (v + Math.Min(95, MathF.Sqrt(ArcadeGrip(v) * .97f / k))); q[i] = v; }
-                for (int i = 2 * n - 1; i >= 0; i--) { float next = q[(i + 1) % n]; q[i % n] = Math.Min(q[i % n], MathF.Sqrt(next * next + 2 * ArcadeStop(next) * .8f * LineStep)); }
+                int n = (int)(circuit.Length / LineStep); var q = new float[n]; lineWet = wet; lineOf = bendShare;
+                for (int i = 0; i < n; i++) { float k = Math.Max(1e-5f, Math.Abs(circuit.LineBend(i * LineStep))), v = 95; for (int j = 0; j < 12; j++) v = .5f * (v + Math.Min(200, MathF.Sqrt(ArcadeGrip(v) * .97f / k))); q[i] = Math.Min(95, v * bendShare); }
+                for (int i = 2 * n - 1; i >= 0; i--) { float next = q[(i + 1) % n]; q[i % n] = Math.Min(q[i % n], MathF.Sqrt(next * next + 2 * ArcadeStop(next) * brakeShare * LineStep)); }
                 line = q;
             }
             float f = circuit.Wrap(at) / LineStep; int a = (int)f % line.Length; return Mix(line[a], line[(a + 1) % line.Length], f - MathF.Floor(f));
         }
 
+        // A thumb on a glass turns the wheel to its end and leaves it there too long. When the car already goes to the side as fast as the room there allows, the wheel turns it no further.
+        // It only ever takes away from what the hand does: without a hand on the wheel nothing steers, and nothing turns the car back.
+        float Guard(float hand)
+        {
+            if (helpers.guard <= 0 || !walls || forward < 12 || slipHand > 0 || Math.Abs(hand) < .05f) return 1; float side = Math.Sign(hand), at = circuit.Wrap(s + forward * spec.arcSee); var h = circuit.Heading(at);
+            float go = forward * MathF.Sin(Turned(heading + slide - MathF.Atan2(h.X, h.Z))) * side, room = (side > 0 ? circuit.WallRight(s) - x : circuit.WallLeft(s) + x) - 1.3f, most = MathF.Sqrt(2 * spec.arcRoom * Math.Max(room, .05f));
+            return 1 - helpers.guard * Math.Clamp((go - most) / 3 + .5f, 0, 1);
+        }
+
         void ArcadeSteer(Controls c, float dt)
         {
-            float most = ArcadeLock(forward), want = Math.Clamp(c.steer, -1, 1); steerWant = want; want = Math.Sign(want) * ArcadeLock(forward, Math.Abs(want));
+            float most = ArcadeLock(forward), want = Math.Clamp(c.steer, -1, 1); steerWant = want; hands = Math.Clamp(hands + (Math.Abs(want) > .15f ? 5 : -.8f) * dt, 0, 1); want *= Guard(want); want = Math.Sign(want) * ArcadeLock(forward, Math.Abs(want));
             // Only in a slide of the handbrake the driver's hands hold against it a little.
             if (forward > 7 && slipHand > 0) want += Math.Clamp(slide, -.5f, .5f) * .45f * HandLeft();
             // The wheel takes its time: a heavy car is not thrown from one side to the other.
@@ -73,7 +83,9 @@ namespace ApexDrive
             float kick = hand || left > 0 || brake > .05f || v < 6 ? 0 : Math.Clamp((gas - .7f) * 5, 0, 1) * Math.Clamp((Math.Abs(steerWant) - .6f) * 3.3f, 0, 1) * Math.Clamp((spec.arcTailFast - v) * .1f, 0, 1); kicked += Math.Clamp(kick - kicked, -4 * dt, 2.4f * dt);
 
             // What the engine asks of a rear wheel, and what the brakes ask of all of them.
-            float push = Math.Min(engine / spec.radiusRear * spec.arcPull, spec.mass * (spec.arcStart + (boosting ? 2.5f : 0))) * .5f; if (engine < 0) push = engine / spec.radiusRear * .5f; float stop = brake > .02f && speed > .3f ? spec.mass * ArcadeStop(v) * brake * Math.Clamp(speed / 1.2f, 0, 1) : 0;
+            float push = Math.Min(engine / spec.radiusRear * spec.arcPull, spec.mass * (spec.arcStart + (boosting ? 2.5f : 0))) * .5f; if (engine < 0) push = engine / spec.radiusRear * .5f;
+            // With the wheel at its end the engine gives only what the tyres have to spare: so the car stays in the bend, and pulls away as soon as the wheel opens.
+            if (push > 0 && !hand && left <= 0) push *= 1 - spec.arcSpare * Math.Clamp((Math.Abs(steerWant) - .7f) * 4, 0, 1) * Math.Clamp((v - 9) / 8, 0, 1); float stop = brake > .02f && speed > .3f ? spec.mass * ArcadeStop(v) * brake * Math.Clamp(speed / 1.2f, 0, 1) : 0;
             float grip = ArcadeGrip(v), whole = spec.mass * 9.81f + spec.down * spec.aero * v * v, used = 0, brakes = brake * spec.arcTrail; var way = speed > 1 ? velocity / speed : ahead;
             for (int i = 0; i < 4; i++)
             {
@@ -92,11 +104,15 @@ namespace ApexDrive
                 float roll = hand && !f ? gas > .3f ? vf + 14 : 0 : brake > .9f && !helpers.antiLock ? vf * .3f : f && brake > .8f ? vf * .8f : vf + (part > .8f && !f && gas > .5f ? 2.5f : 0); w.tyre.omega += (roll / w.radius - w.tyre.omega) * Math.Min(1, dt * 18); w.slipRatio = (w.tyre.omega * w.radius - vf) / Math.Max(4, Math.Abs(vf)); w.locked = hand && !f && gas < .3f && v > 3; if (Math.Abs(w.slipRatio) > .2f && !f) w.use = Math.Max(w.use, 1.5f);
                 w.temperature += (Math.Clamp(Math.Abs(pull * vr), 0, 90000) / 90000f * 2.2f - w.temperature * .35f) * dt;
             }
+            // The boost pushes the whole car, at any speed but the very highest.
+            if (boosting) force += ahead * (spec.mass * spec.arcBoost * down * .25f * Math.Clamp((spec.arcBoostTop - v) / 12, 0, 1));
             load += (used - load) * Math.Min(1, dt * 20); float on = down * .25f; var low = com - up * (spec.massY * .5f);
             // A wide slide takes speed away.
             if (left > 0 && speed > 6) force -= way * (spec.mass * spec.arcScrub * Math.Min(1, Math.Abs(slide) * 1.8f) * left * on);
             // The handbrake alone holds too, a little. Without gas the engine holds the car back.
             if (hand && gas < .3f && speed > .5f) AddAt(way * (-spec.mass * 6f * on), low, com);
+            // The front tyres scrub when the wheel is at its end at speed: the car gets slower until it can take the bend.
+            float bite = left > 0 ? 0 : Math.Clamp((Math.Abs(steerWant) - .75f) * 5, 0, 1) * Math.Clamp((v - 26) / 20, 0, 1); if (bite > 0) force -= way * (spec.mass * spec.arcBite * bite * on);
             if (gas < .05f && !reversing && brake < .05f) force -= way * (spec.mass * (.6f + speed * .02f) * on * Math.Clamp(speed / 1.5f, 0, 1));
             if (v > 5 && left < .5f)
             {
@@ -111,16 +127,25 @@ namespace ApexDrive
             if (left > .3f && v > 6) { float hang = Math.Sign(steerWant) * Math.Clamp((Math.Abs(steerWant) - .1f) * 1.4f, 0, 1) * Mix(spec.arcHangSlow, spec.arcHangFast, Math.Clamp((speed - 12) / 45, 0, 1)), turnWay = Math.Clamp(accelSide * 9.81f / Math.Max(speed, 6), -1.6f, 1.6f), rate = turnWay + (slide + hang) * 4; torque += Vector3.UnitY * (spec.inertiaYaw * Math.Clamp((rate - yawRate) * 7, -24, 24) * left); }
         }
 
+        // The boost: a store that is empty after a few seconds and fills by driving well: in the slipstream, in a slide, a little on the brakes. The race adds more for places won.
+        void ArcadeStore(float dt)
+        {
+            if (boosting) { charge = Math.Max(0, charge - dt / spec.arcBoostTime); return; }
+            float fill = 1 / 45f; if (forward > 20) fill += .10f * Math.Clamp(slipstream * 1.5f, 0, 1) + .05f * brake; if (forward > 10 && Math.Abs(slide) > .1f) fill += .12f; charge = Math.Min(1, charge + fill * dt);
+        }
+        /// <summary>Fills the store of the boost, share of a full one.</summary>
+        public void Fill(float share) => charge = Math.Clamp(charge + share, 0, 1);
+
         // The walls of the circuit. A light touch costs a little, a hard one nearly everything; nothing turns the car along a wall for the driver.
         void ArcadeWalls(Vector3 com, Vector3 position, Vector3 right, Vector3 ahead, Vector3 velocity, float dt)
         {
             wallHit = wallScrape = 0; touchRest -= dt; if (!walls || Math.Abs(x) < Math.Min(circuit.WallLeft(s), circuit.WallRight(s)) - 3.4f) return; float over = 0; bool r = false; float ws = s;
             for (int i = 0; i < 4; i++) { var p = position + right * ((i & 1) == 0 ? -spec.halfWidth : spec.halfWidth) + ahead * (i < 2 ? spec.noseZ : spec.tailZ); float ps = s; circuit.Locate(p, ref ps, out float px); bool q = px > 0; float o = Math.Abs(px) - (q ? circuit.WallRight(ps) : circuit.WallLeft(ps)); if (o > over) { over = o; r = q; ws = ps; } }
-            if (over <= 0) return; var h = circuit.Heading(ws); var inward = new Vector3(h.Z, 0, -h.X) * (r ? -1 : 1); float into = -Vector3.Dot(velocity, inward), along = Vector3.Dot(velocity, h); float push = Math.Max(0, into * 1.12f + Math.Min(2.5f, over * 10)); force += inward * (spec.mass * Math.Min(push / dt * .5f, 900));
-            if (touchRest <= 0 && into > 1) { float lost = Math.Clamp(spec.arcCrash * (into - 1), 0, .92f); force -= h * (along * lost * spec.mass / dt); if (into > 5) stunned = Math.Max(stunned, Math.Min(2.2f, (into - 5) * .06f)); touchRest = .35f; }
+            if (over <= 0) return; var h = circuit.Heading(ws); var inward = new Vector3(h.Z, 0, -h.X) * (r ? -1 : 1); float into = -Vector3.Dot(velocity, inward), along = Vector3.Dot(velocity, h); float push = Math.Max(0, into * (1.12f + spec.arcBounce) + Math.Min(2.5f, over * 10)); force += inward * (spec.mass * Math.Min(push / dt * .5f, 900));
+            if (touchRest <= 0 && into > 1) { float hard = Math.Max(0, into - spec.arcTouch * hands), lost = Math.Min(Mix(.92f, spec.arcCrashMost, hands), Mix(.035f * hard, spec.arcCrash * hard * MathF.Sqrt(hard), hands)); force -= h * (along * lost * spec.mass / dt); float from = Mix(5, spec.arcStunFrom, hands); if (into > from) stunned = Math.Max(stunned, Math.Min(Mix(2.2f, spec.arcStun, hands), (into - from) * .06f)); touchRest = .35f; }
             // It rubs, and much less for him who steers away from it.
-            bool off = steerWant * (r ? -1 : 1) > .15f; if (Math.Abs(along) > .5f) force -= h * (Math.Sign(along) * spec.mass * Math.Min(Math.Abs(along) * 2, spec.arcRub) * (off ? .25f : 1));
-            float nose = -(ahead.X * inward.X + ahead.Z * inward.Z); if (nose > .3f) noseIn = true; float sg = along < 0 ? -1 : 1, turn = Turned(MathF.Atan2(h.X * sg, h.Z * sg) - heading) + (off ? (r ? -.06f : .06f) * sg : 0), light = off ? 1 : Math.Clamp(1.7f - Math.Abs(turn) * 5, 0, 1);
+            bool off = steerWant * (r ? -1 : 1) > .15f; if (Math.Abs(along) > .5f) force -= h * (Math.Sign(along) * spec.mass * Math.Min(Math.Abs(along) * 2, Mix(11, spec.arcRub, hands)) * (off ? .25f : 1));
+            float nose = -(ahead.X * inward.X + ahead.Z * inward.Z); if (nose > .3f) noseIn = true; float sg = along < 0 ? -1 : 1, turn = Turned(MathF.Atan2(h.X * sg, h.Z * sg) - heading) + (off ? (r ? -.06f : .06f) * sg : 0), light = off ? 1 : Math.Clamp(1.7f - Math.Abs(turn) * Mix(5, spec.arcAlign, hands), 0, 1);
             if (Math.Abs(turn) < 1.2f && forward > 0) torque += new Vector3(0, spec.inertiaYaw * (Math.Clamp(turn * 45, -30, 30) * light - yawRate * 9), 0);
             if (into > .6f) { wallHit = into; wallSide = r ? 1 : -1; } wallScrape = Math.Abs(along);
         }

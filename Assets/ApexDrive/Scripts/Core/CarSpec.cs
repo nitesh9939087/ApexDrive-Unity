@@ -64,10 +64,14 @@ namespace ApexDrive
 
         // The heavy car that the person drives alone (ArcadeDrive.cs). Pull of the tyres to the side and of the brakes, m/s², slow and fast; most push of the engine, m/s², and how much better the wheels bring it to the road than those of the others; radians at which front and rear tyres hold best;
         // what is left of the grip in a slide; how much further a full wheel turns the front than they need, radians; share of the front tyres; how much brakes and gas take from the side; full turns of the wheel in a second, in and back.
-        public float arcSlow = 18f, arcFast = 33f, arcBrakeSlow = 15f, arcBrakeFast = 27f, arcStart = 12.5f, arcPull = 1.1f, arcPeakFront = .14f, arcPeakRear = .08f, arcFall = .86f, arcOver = .025f, arcFront = .95f, arcTrail = .72f, arcPower = .8f, arcTurn = 3.6f, arcBack = 5.5f;
+        public float arcSlow = 21f, arcFast = 37f, arcBrakeSlow = 18f, arcBrakeFast = 31f, arcStart = 14f, arcPull = 1.3f, arcPeakFront = .14f, arcPeakRear = .08f, arcFall = .86f, arcOver = .025f, arcFront = .95f, arcTrail = .72f, arcPower = .8f, arcTurn = 5.5f, arcBack = 8f;
         // How softly the body stops turning, 1/s; the slide that the driver has to catch himself, radians; seconds that the handbrake acts and how far the rear hangs out then, slow and fast; what is left then of the grip of the rear tyres, what the engine loses, and what a wide slide takes, m/s²; what a hit takes for each m/s into the wall
         // and what rubbing along it takes, m/s²; how much of the lean and of the nodding is taken away; how far full gas throws the rear out in a slow bend, radians, and the speed from which it does not any more, m/s.
-        public float arcSteady = 3f, arcLoose = .2f, arcHandTime = .5f, arcHangSlow = .6f, arcHangFast = .32f, arcHandHold = .65f, arcHandGas = .45f, arcScrub = 8f, arcCrash = .035f, arcRub = 11f, arcCalm = .35f, arcDive = .3f, arcTail = .19f, arcTailFast = 44f;
+        public float arcSteady = 3f, arcLoose = .2f, arcHandTime = .5f, arcHangSlow = .6f, arcHangFast = .32f, arcHandHold = .65f, arcHandGas = .45f, arcScrub = 8f, arcCrash = .012f, arcRub = 6f, arcCalm = .35f, arcDive = .3f, arcTail = .15f, arcTailFast = 38f;
+
+        // With the wheel at its end: share of the gas that the engine keeps back, and what the scrubbing tyres take, m/s². Walls: how much of a hit throws the car back, most that one takes, metres per second into the wall that cost nothing, from where the engine is away for a moment and for how long, how soon the car lies along the wall.
+        // Boost: push, m/s², seconds that a full store lasts, highest speed, m/s. Guard: how far ahead it looks, seconds, and how hard the car can be stopped on its way to the side, m/s².
+        public float arcSpare = .4f, arcBite = 5f, arcBounce = .25f, arcCrashMost = .8f, arcBoost = 8f, arcBoostTime = 4.5f, arcBoostTop = 101f, arcSee = .18f, arcRoom = 1f, arcTouch = 2f, arcStunFrom = 12f, arcStun = .7f, arcAlign = 2.5f;
 
         public float power = 1f, aero = 1f;         // upgrades of the garage
 

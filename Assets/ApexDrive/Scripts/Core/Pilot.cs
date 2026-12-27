@@ -54,7 +54,7 @@ namespace ApexDrive
             float reach = Math.Clamp(5.5f + v * .185f, 7, 24); float bend = SteerTo(me, reach, lateral); float steer = bend / me.TightestBend(v);
             steer -= Math.Clamp(me.slide, -.3f, .3f) * -.6f * 0; steer = Math.Clamp(steer, -1, 1);
             // --- Speed: what the line allows here and a moment later. Beside the line the bends are tighter.
-            float pace = skill * push * (heavy ? 1 : MathF.Sqrt(Math.Max(.4f, 1 - .27f * me.wet) * me.gripScale)) * (1 - .012f * Math.Min(4, Math.Abs(me.x - line))); float line_ = heavy ? Math.Min(me.ArcadePace(me.s + v * .05f), me.ArcadePace(me.s + v * .16f)) : Math.Min(c.LineSpeed(me.s + v * .05f), c.LineSpeed(me.s + v * .16f)); pace += Math.Max(0, .97f * push - pace) * .75f * Math.Clamp((line_ - 60) / 18, 0, 1); float allow = line_ * pace;
+            if (heavy) { me.bendShare = skill; me.brakeShare = 1.05f; me.launch = 3; } float pace = (heavy ? 1 : skill) * push * (heavy ? 1 : MathF.Sqrt(Math.Max(.4f, 1 - .27f * me.wet) * me.gripScale)) * (1 - .012f * Math.Min(4, Math.Abs(me.x - line))); float line_ = heavy ? Math.Min(me.ArcadePace(me.s + v * .05f), me.ArcadePace(me.s + v * .16f)) : Math.Min(c.LineSpeed(me.s + v * .05f), c.LineSpeed(me.s + v * .16f)); pace += Math.Max(0, .97f * push - pace) * .75f * Math.Clamp((line_ - 60) / 18, 0, 1); float allow = line_ * pace;
             if (ahead != null && near < 9 + Math.Max(0, slower) * .55f && Math.Abs(ahead.x - me.x) < 1.9f) allow = Math.Min(allow, ahead.forward - (near < 6.5f ? 1.5f : 0));
             float off = allow - v; var k = new Controls { steer = steer };
             if (!go) { k.brake = 1; return k; }
@@ -65,6 +65,9 @@ namespace ApexDrive
             stuck = v < 2.5f && k.throttle > .3f ? stuck + dt : Math.Max(0, stuck - dt * 2);
             return k;
         }
+
+        /// <summary>The field stays near the person: who is far ahead eases off a little, who is far behind pushes on. behind: metres that this driver is behind the person, below 0 ahead. strong: 0 to 1.</summary>
+        public static float Band(float behind, float strong) => behind < 0 ? 1 - Math.Clamp((-behind - 15) / 190, 0, 1) * .15f * strong : 1 + Math.Clamp((behind - 10) / 170, 0, 1) * .10f * strong;
 
         public bool Stuck => stuck > 3.5f;
         public void Free() { stuck = 0; want = 0; }

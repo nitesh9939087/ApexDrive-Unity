@@ -83,9 +83,10 @@ namespace ApexDrive
         /// <summary>Metres from the beginning of the circuit to the painted start line.</summary>
         public const float Line = 196.5f;
 
+        Vector3 before;
         void FixedUpdate()
         {
-            float dt = Time.fixedDeltaTime; if (Sim == null) return; beat++;
+            float dt = Time.fixedDeltaTime; if (Sim == null) return; beat++; before = Velocity;
             // Who is far away from the player gets new forces only every second step.
             bool far = pilot != null && Player && Mathf.Abs(Sim.circuit.Ahead(Player.Sim.s, Sim.s)) > 220 && (beat + number & 1) == 0;
             if (!far)
@@ -118,7 +119,15 @@ namespace ApexDrive
 
         void OnCollisionEnter(Collision c)
         {
-            if (c.contactCount == 0) return; float power = Vector3.Dot(c.relativeVelocity, c.GetContact(0).normal); power = Mathf.Abs(power); if (power > hit) { hit = power * .8f; hitAt = c.GetContact(0).point; hitSide = Vector3.Dot(c.GetContact(0).normal, transform.right) > 0 ? -1 : 1; }
+            if (c.contactCount == 0) return; float power = Vector3.Dot(c.relativeVelocity, c.GetContact(0).normal); power = Mathf.Abs(power); if (power > hit) { hit = power * .8f; hitAt = c.GetContact(0).point; hitSide = Vector3.Dot(c.GetContact(0).normal, transform.right) > 0 ? -1 : 1; } Forgive(c, true);
+        }
+        void OnCollisionStay(Collision c) { if (c.contactCount > 0) Forgive(c, false); }
+
+        // Cars touch in every race. With the heavy car a touch from the side costs hardly any speed, and nobody is turned round by it; who drives into the back of another still loses.
+        void Forgive(Collision c, bool first)
+        {
+            if (!Player || !Player.Sim.Arcade || !c.rigidbody) return; var ahead = transform.forward; float had = Vector3.Dot(before, ahead), has = Vector3.Dot(Velocity, ahead); bool front = Vector3.Dot(c.GetContact(0).normal, ahead) < -.6f;
+            if (has < had && had > 5 && Sim.brake < .05f) Velocity += ahead * ((had - has) * (front ? first ? .35f : 0 : .8f)); var spin = Body.angularVelocity; spin.y *= first ? .4f : .85f; Body.angularVelocity = spin;
         }
     }
 }

@@ -27,7 +27,7 @@ namespace ApexDrive
         {
             if (!car || !cam) return; float dt = Mathf.Min(Time.deltaTime, .05f); if (show) { Around(Time.unscaledDeltaTime); return; } if (dt <= 0 && !fresh) return; clock += dt; hitTime += dt;
             var sim = car.Sim; var t = car.transform; float v = sim.forward, fast = Mathf.Clamp01((v * 3.6f - 90) / 230); float push = hitTime < .7f ? Mathf.Exp(-7 * hitTime) * Mathf.Sin(hitTime * 31) * hitPower : 0; bool onKerb = false; for (int i = 0; i < 4; i++) onKerb |= sim.wheels[i].surface == Surface.Kerb; kerb = Ease(kerb, onKerb && v > 8 ? 1 : 0, 14, dt);
-            float want; if (view <= View.Far) Behind(sim, t, v, fast, push, dt, out want); else On(sim, t, v, fast, push, dt, out want); want += sim.boosting ? view <= View.Far ? 5 : 3 : 0; fov = fresh ? want : Ease(fov, want, 5, dt); cam.fieldOfView = Mathf.Clamp(fov, 20, 100); fresh = false;
+            float want; if (view <= View.Far) Behind(sim, t, v, fast, push, dt, out want); else On(sim, t, v, fast, push, dt, out want); want += sim.boosting ? view <= View.Far ? sim.Arcade ? 11 : 5 : sim.Arcade ? 6 : 3 : 0; fov = fresh ? want : Ease(fov, want, 5, dt); cam.fieldOfView = Mathf.Clamp(fov, 20, 100); fresh = false;
         }
 
         void Behind(CarSim sim, Transform t, float v, float fast, float push, float dt, out float want)
@@ -43,7 +43,7 @@ namespace ApexDrive
             float up = Rise(sim, 9); slope = fresh ? up : Ease(slope, up, 5, dt);
             // The camera is thrown back when the car pulls away and comes close when it brakes.
             float g = Mathf.Clamp(-sim.accelForward * (sim.Arcade ? .27f : .16f), -.42f, sim.Arcade ? .5f : .7f) * -1; swing = fresh ? 0 : Ease(swing, sim.Arcade ? Mathf.Clamp(sim.accelSide * .2f, -.55f, .55f) : 0, 3.5f, dt); backV += ((g - back) * 42 - backV * 9.5f) * dt; back = fresh ? 0 : back + backV * dt; if (fresh) backV = 0;
-            float rough = fast * fast * .0065f + kerb * .017f; peeked = fresh ? Vector2.zero : Vector2.Lerp(peeked, peek, 1 - Mathf.Exp(-14 * dt)); var turnQ = Quaternion.Euler(-slope + peeked.y, yaw + peeked.x, 0); var from = t.position; seenY = fresh ? from.y : Ease(seenY, from.y, 22, dt); from.y = seenY;
+            float rough = fast * fast * .0065f + kerb * .017f + (sim.boosting && sim.Arcade ? .011f : 0); peeked = fresh ? Vector2.zero : Vector2.Lerp(peeked, peek, 1 - Mathf.Exp(-14 * dt)); var turnQ = Quaternion.Euler(-slope + peeked.y, yaw + peeked.x, 0); var from = t.position; seenY = fresh ? from.y : Ease(seenY, from.y, 22, dt); from.y = seenY;
             var at = from + turnQ * new Vector3(beside + swing + push * .17f + Mathf.Sin(clock * 71) * rough, high + push * .12f + Mathf.Sin(clock * 89 + 2) * rough, -(far + back + sim.drift * .4f));
             // Never inside a wall, never below the road.
             var n = new System.Numerics.Vector3(at.x, at.y, at.z); if (fresh) camS = sim.s; c.Locate(n, ref camS, out float x); float l = -c.WallLeft(camS) + .5f, r = c.WallRight(camS) - .5f, inside = Mathf.Clamp(x, l, r); if (inside != x) { var h = F1Car.V(c.Heading(camS)); at += new Vector3(h.z, 0, -h.x) * (inside - x); } float ground = c.Height(camS, Mathf.Clamp(inside, -9, 9)); at.y = Mathf.Max(at.y, ground + .8f);

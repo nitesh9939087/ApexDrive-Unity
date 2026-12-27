@@ -39,13 +39,22 @@ namespace ApexDrive
 
         void LateUpdate()
         {
-            if (!car || car.Sim == null || !cam || smoke == null) return; float dt = Mathf.Min(.05f, Time.deltaTime); var look = cam.transform; Rain(dt, look); Guide(); if (dt <= 0) return;
+            if (!car || car.Sim == null || !cam || smoke == null) return; float dt = Mathf.Min(.05f, Time.deltaTime); var look = cam.transform; Rain(dt, look); Guide(); if (dt <= 0) return; Push(dt, look);
             foreach (var c in F1Car.All) { float d = (c.transform.position - look.position).sqrMagnitude; if (d < (c == car ? 1e9f : 90 * 90)) Tyres(c, dt, c == car); } if (marksNew) { marks.vertices = mv; marks.colors32 = mc; marksNew = false; }
             // Walls and hits.
             float power = car.hit; if (power > 1.2f) Sparks(car.hitAt, car.Velocity, Mathf.Min(40, 6 + power * 3), -car.hitSide); if (car.scrape > 4) { spark += dt * Mathf.Min(120, car.scrape * 6); if (spark > 1) { int n = (int)spark; spark -= n; Sparks(car.transform.position + car.transform.right * (car.Sim.wallSide * .97f) + car.transform.forward * Random.Range(-1.6f, 2.2f) + Vector3.up * .25f, car.Velocity, n, -car.Sim.wallSide); } }
             // The plank below the floor touches the road at speed.
             var s = car.Sim; if (s.forward > 62 && Mathf.Abs(s.accelForward) < 3) { float press = Mathf.Max(s.wheels[2].spring.compression, s.wheels[3].spring.compression); if (press > .058f && Random.value < dt * 26) Sparks(car.transform.TransformPoint(new Vector3(Random.Range(-.3f, .3f), .04f, -1.2f)), car.Velocity * .82f, 5, 0); }
         }
+
+        // The boost: fire from the exhaust, and streaks of air that rush past.
+        void Push(float dt, Transform eye)
+        {
+            var s = car.Sim; if (!racing || !s.Arcade) return; var v = car.Velocity; float hot = s.boosting ? 1 : 0; fire += dt * 90 * hot * amount; var tail = car.transform.TransformPoint(new Vector3(0, .42f, -2.35f)); var back = -car.transform.forward;
+            while (fire > 1) { fire--; var e = none; e.position = tail + Random.insideUnitSphere * .07f + v * (Random.value * dt); e.velocity = v + back * Random.Range(5f, 13f) + Random.insideUnitSphere * .7f; e.startLifetime = Random.Range(.05f, .13f); e.startSize = Random.Range(.12f, .24f); e.startColor = Color.Lerp(new Color(.35f, .6f, 1, .9f), new Color(1, .55f, .15f, .9f), Random.value); sparks.Emit(e, 1); }
+            float rush = Mathf.Max(hot, Mathf.Clamp01((s.speed - 72) / 22) * .5f); streak += dt * 60 * rush * amount; while (streak > 1) { streak--; float a = Random.value * Mathf.PI * 2, far = Random.Range(2.6f, 6.5f); var e = none; e.position = eye.position + eye.forward * Random.Range(12f, 34f) + eye.right * (Mathf.Cos(a) * far * 1.5f) + eye.up * (Mathf.Abs(Mathf.Sin(a)) * far + .2f); e.velocity = v * .25f; e.startLifetime = .3f; e.startSize = .022f; e.startColor = new Color(.9f, .95f, 1, .16f + .16f * hot); rain.Emit(e, 1); }
+        }
+        float fire, streak;
 
         void Sparks(Vector3 at, Vector3 v, float n, int side)
         {
@@ -62,7 +71,7 @@ namespace ApexDrive
                 {
                     float a = wet ? 0 : slip * .8f; run[i] += v * dt; if (a > .04f || was[i] && a > .02f) { var l = at - right; var r = at + right; if (was[i] && (l - lastL[i]).sqrMagnitude < 25) { if (run[i] > .35f) { int k = markAt * 4; mv[k] = lastL[i]; mv[k + 1] = lastR[i]; mv[k + 2] = l; mv[k + 3] = r; mc[k] = mc[k + 1] = new Color32(0, 0, 0, (byte)(lastA[i] * 255)); mc[k + 2] = mc[k + 3] = new Color32(0, 0, 0, (byte)(a * 255)); markAt = (markAt + 1) % Marks; marksNew = true; lastL[i] = l; lastR[i] = r; lastA[i] = a; run[i] = 0; } } else { lastL[i] = l; lastR[i] = r; lastA[i] = a; run[i] = 0; } was[i] = true; } else was[i] = false;
                 }
-                if (slip > .3f && !wet && Random.value < dt * 34 * slip * amount) { var e = none; e.position = at + up * .12f + Random.insideUnitSphere * .1f; e.velocity = c.Velocity * .22f + up * Random.Range(.4f, 1.3f) + Random.insideUnitSphere * .5f; e.startLifetime = Random.Range(.7f, 1.6f); e.startSize = Random.Range(1.1f, 2.4f); e.rotation = Random.value * 360; e.startColor = new Color(.8f, .8f, .82f, .32f * slip); smoke.Emit(e, 1); }
+                if (slip > (s.Arcade ? .5f : .3f) && !wet && Random.value < dt * (s.Arcade ? 22 : 34) * slip * amount) { var e = none; e.position = at + up * .12f + Random.insideUnitSphere * .1f; e.velocity = c.Velocity * .22f + up * Random.Range(.4f, 1.3f) + Random.insideUnitSphere * .5f; e.startLifetime = Random.Range(.7f, 1.6f); e.startSize = Random.Range(1.1f, 2.4f); e.rotation = Random.value * 360; e.startColor = new Color(.8f, .8f, .82f, .32f * slip); smoke.Emit(e, 1); }
                 if (wet && w.grounded && v > 14 && i > 1 && Random.value < dt * Mathf.Min(44, v * .8f) * amount * (mine ? 1 : .6f)) { var e = none; e.position = at + up * .2f - t.forward * .4f + Random.insideUnitSphere * .2f; e.velocity = c.Velocity * Random.Range(.35f, .6f) + up * Random.Range(1.2f, 3.4f) + t.right * Random.Range(-1f, 1f); e.startLifetime = Random.Range(.5f, 1.15f); e.startSize = Random.Range(1.2f, 3f) * (.6f + v / 90); e.rotation = Random.value * 360; e.startColor = new Color(.82f, .87f, .92f, .13f); spray.Emit(e, 1); }
             }
         }

@@ -14,11 +14,11 @@ namespace ApexDrive
     [Serializable]
     public struct Helpers
     {
-        public bool traction, antiLock, automatic; public float stability, steering, keep, even, easy, arcade;   // keep: with gas a bend takes no speed away; even: half the wheel gives half the bend; easy: see EasyDrive.cs; arcade: see ArcadeDrive.cs
+        public bool traction, antiLock, automatic; public float stability, steering, keep, even, easy, arcade, guard;   // keep: with gas a bend takes no speed away; even: half the wheel gives half the bend; easy: see EasyDrive.cs; arcade: see ArcadeDrive.cs; guard: a turned wheel does not throw the heavy car into the wall on that side
         public static Helpers Easy => new Helpers { traction = true, antiLock = true, automatic = true, stability = 1f, steering = 1f };
         public static Helpers Mine => new Helpers { traction = true, antiLock = true, automatic = true, stability = 1f, steering = 1f, keep = 1f, even = 1f };
         public static Helpers Thumbs => new Helpers { traction = true, antiLock = true, automatic = true, stability = 1f, steering = 1f, keep = 1f, even = 1f, easy = 1f };
-        public static Helpers Arcade => new Helpers { traction = true, antiLock = true, automatic = true, stability = 1f, arcade = 1f };
+        public static Helpers Arcade => new Helpers { traction = true, antiLock = true, automatic = true, stability = 1f, arcade = 1f, guard = 1f };
         public static Helpers Pro => new Helpers { traction = false, antiLock = true, automatic = true, stability = .25f, steering = .5f };
     }
 
@@ -54,7 +54,7 @@ namespace ApexDrive
         public float wallHit, wallScrape; public int wallSide;    // of this step: metres per second into the wall, along it
         public float accelForward, accelSide;                     // felt by the driver, in g
         public float slipstream;                                  // 0 to 1, less air behind another car
-        public float gripScale = 1f; public bool walls = true;
+        public float gripScale = 1f, launch; public bool walls = true;
         public float drift;                                       // 0 to 1: the driver asks the rear to step out
 
         // The answer of a step, for the Rigidbody.
@@ -172,8 +172,9 @@ namespace ApexDrive
             float down = shiftWait > 0 ? 0 : spec.downshift * (1 + .1325f * brake);
             var d2 = Drivetrain.Step(ref drive, e, spec.gearbox, gas, omega, helpers.automatic, spec.upshift, down, false, dt); if (drive.gear != before) shiftWait = drive.gear < before ? .13f : .3f;
             float engine = d2.wheelTorque * (d2.wheelTorque > 0 ? spec.power : 1); engineLoad = d2.engineTorque > 0 ? gas : 0;
-            boosting = c.boost && charge > .002f && forward > 12 && gas > .5f; flapOpen = c.flap && brake < .05f;
-            if (boosting) { engine += Math.Min(spec.boostPower * spec.power / Math.Max(Math.Abs(omega), 60f), spec.boostPush); charge = Math.Max(0, charge - spec.boostPower / spec.boostStore * dt); }
+            boosting = c.boost && charge > .002f && forward > (Arcade ? 4 : 12) && gas > .5f; flapOpen = c.flap && brake < .05f;
+            if (Arcade) ArcadeStore(dt);
+            else if (boosting) { engine += Math.Min(spec.boostPower * spec.power / Math.Max(Math.Abs(omega), 60f), spec.boostPush); charge = Math.Max(0, charge - spec.boostPower / spec.boostStore * dt); }
             else if (brake > .1f && forward > 12) charge = Math.Min(1, charge + spec.boostHarvest * brake / spec.boostStore * dt);
             else charge = Math.Min(1, charge + spec.boostHarvest * .09f / spec.boostStore * dt);
             if (reversing) engine = -spec.mass * 3.2f * spec.radiusRear * Math.Clamp(1 + forward / spec.reverse, 0, 1);
@@ -224,6 +225,8 @@ namespace ApexDrive
                 var way = velocity / speed; way.Y = 0; float net = Vector3.Dot(force, way), bent = Math.Clamp(Math.Abs(accelSide) * 1.6f - .15f, 0, 1);
                 if (net < 0) force -= way * (net * bent * helpers.keep * Math.Min(1, gas * 1.1f) * Math.Clamp(1.6f - Math.Abs(slide) * 2.2f, 0, 1));
             }
+
+            if (launch > 0 && gas > .5f && !Arcade) force += ahead * (spec.mass * launch * Math.Clamp((24 - forward) / 10, 0, 1));   // the others leave the grid like the heavy car
 
             if (wounded > 0) force -= new Vector3(velocity.X, 0, velocity.Z) * (spec.mass * 2.2f * wounded);
 
