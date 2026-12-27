@@ -16,7 +16,7 @@ namespace ApexDrive
 
         void OnlinePages()
         {
-            var home = pages["Home"].transform; Ui.Button(home, "ONLINE", BL, BL, 48, 362, 330, 78, () => { on.wanted = true; on.Connect(); Open("Online"); }, false, 40).word.font = Ui.assets.title;
+            var home = pages["Home"].transform; Ui.Button(home, "ONLINE", BL, BL, 390, 262, 214, 88, () => { on.wanted = true; on.Connect(); Open("Online"); }, false, 40).word.font = Ui.assets.title;
             OnlineHome(); LobbyPage(); BoardPage(); OnlinePausePage(); OnlineResultPage(); on.Fresh += OnlineFresh; line.BoardCame += (sky, rows) => { if (sky == boardSky) { board = rows; OnlineFresh(); } }; area.gameObject.AddComponent<Every>().call = OnlineTick;
         }
 
@@ -26,7 +26,10 @@ namespace ApexDrive
             switch (now) { case "OnlinePause": g.Pause(false); return true; case "OnlineResult": g.ToMenu(); return true; case "Lobby": on.Leave(); Open("Online"); return true; case "Board": Open("Online"); return true; case "Online": on.wanted = false; line.Close(); on.note = ""; Open("Home"); return true; default: return false; }
         }
         // Settings may have moved the wheel and the pedals.
-        void OnlineOpens(string name) { if (name == "OnlinePause" && now == "Settings") g.hud.Fresh(); }
+        void OnlineOpens(string name)
+        {
+            if (name == "OnlinePause" && now == "Settings") g.hud.Fresh(); if (name == "Board") { board = null; boardSky = g.save.weather; line.AskBoard((byte)boardSky); }
+        }
 
         void OnlineFresh()
         {
@@ -45,11 +48,11 @@ namespace ApexDrive
         // --- ONLINE ------------------------------------------------------------------------------------------------
         void OnlineHome()
         {
-            var p = Page("Online"); Side(p, 760); Title(p, "ONLINE", null); status = Ui.Label(p, "", 23, Ui.Text, TL, 48, -110, 700, 30, TextAnchor.UpperLeft, Ui.Face.Bold, TL);
+            var p = Page("Online"); Side(p, 820); Ui.Panel(Ui.Box(p, "Plate", TL, TL, 26, -20, 606, 550), new Color(.03f, .035f, .045f, .78f), 14, 0); Title(p, "ONLINE", null); status = Ui.Label(p, "", 23, Ui.Text, TL, 48, -110, 700, 30, TextAnchor.UpperLeft, Ui.Face.Bold, TL);
             Ui.Label(p, "YOUR NAME", 18, Ui.Muted, TL, 51, -152, 300, 24, TextAnchor.UpperLeft, Ui.Face.Bold, TL); nameField = Field(p, "Name", "YOUR NAME", 48, -178, 276, 56, Wire.NameMost, InputField.ContentType.Standard, () => on.Name, v => on.Name = v); rankLine = Ui.Label(p, "", 22, Ui.Text, TL, 344, -178, 270, 56, TextAnchor.MiddleLeft, Ui.Face.Bold, TL);
             Ui.Button(p, "QUICK RACE", TL, TL, 48, -254, 560, 92, () => { if (Ready()) line.Quick(); }, true, 46); Ui.Label(p, "Finds other people. Computers take the free places.", 19, Ui.Muted, TL, 51, -352, 560, 26, TextAnchor.UpperLeft, Ui.Face.Text, TL);
             Ui.Button(p, "MAKE A ROOM", TL, TL, 48, -392, 276, 68, () => { if (Ready()) line.Create(MyRules()); }, false, 28); codeField = Field(p, "Code", "ROOM CODE", 332, -392, 168, 68, 5, InputField.ContentType.IntegerNumber, () => codeField ? codeField.text : "", v => { }, 28); Ui.Button(p, "JOIN", TL, TL, 508, -392, 100, 68, () => { if (!Ready()) return; if (codeField.text.Length < 5) { on.note = "THE CODE OF A ROOM HAS 5 NUMBERS"; Status(); return; } on.note = ""; line.Join(codeField.text); }, false, 26);
-            Ui.Button(p, "BEST LAPS", TL, TL, 48, -478, 276, 56, () => { if (Ready()) { board = null; boardSky = g.save.weather; line.AskBoard((byte)boardSky); Open("Board"); } }, false, 25); placeField = Field(p, "Server", "SERVER ADDRESS", 332, -478, 276, 56, 80, InputField.ContentType.Standard, () => on.Address, v => { if (v.Trim() != on.Address || line.link == Link.Off) on.Address = v; Fresh(); }, 22); Ui.Label(p, "Address of the server", 16, Ui.Muted, TL, 336, -537, 276, 22, TextAnchor.UpperLeft, Ui.Face.Text, TL);
+            Ui.Button(p, "BEST LAPS", TL, TL, 48, -478, 276, 56, () => { if (Ready()) Open("Board"); }, false, 25); placeField = Field(p, "Server", "SERVER ADDRESS", 332, -478, 276, 56, 80, InputField.ContentType.Standard, () => on.Address, v => { if (v.Trim() != on.Address || line.link == Link.Off) on.Address = v; Fresh(); }, 22); Ui.Label(p, "Address of the server", 16, Ui.Muted, TL, 336, -537, 276, 22, TextAnchor.UpperLeft, Ui.Face.Text, TL);
             Ui.Button(p, "BACK", BL, BL, 48, 34, 150, 62, () => OnlineBack(), false, 26); refresh.Add(Status);
         }
         bool Ready() { if (line.link == Link.On) { on.note = ""; return true; } on.Connect(); Status(); return false; }
@@ -124,7 +127,7 @@ namespace ApexDrive
 
         void OnlineResultPage()
         {
-            var p = Page("OnlineResult"); resultHead = Ui.Label(p, "", 92, Ui.Accent, TL, 48, -26, 500, 100, TextAnchor.UpperLeft, Ui.Face.Title, TL); resultLines = Ui.Label(p, "", 25, Ui.Text, TL, 52, -132, 480, 200, TextAnchor.UpperLeft, Ui.Face.Text, TL); resultLines.lineSpacing = 1.15f; for (int i = 0; i < Wire.MostCars; i++) Line(p, i, 0, 600, 49, results).box.GetComponent<RectTransform>().anchoredPosition = new Vector2(-48, -44 - i * 49);
+            var p = Page("OnlineResult"); Side(p, 700); resultHead = Ui.Label(p, "", 92, Ui.Accent, TL, 48, -26, 500, 100, TextAnchor.UpperLeft, Ui.Face.Title, TL); resultLines = Ui.Label(p, "", 25, Ui.Text, TL, 52, -132, 480, 200, TextAnchor.UpperLeft, Ui.Face.Text, TL); resultLines.lineSpacing = 1.15f; for (int i = 0; i < Wire.MostCars; i++) Line(p, i, 0, 600, 49, results).box.GetComponent<RectTransform>().anchoredPosition = new Vector2(-48, -44 - i * 49);
             toRoom = Ui.Button(p, "TO THE ROOM", BL, BL, 48, 116, 330, 84, () => g.ToMenu(), true, 36); Ui.Button(p, "LEAVE", BL, BL, 48, 40, 330, 62, () => { on.Leave(); g.ToMenu(); }, false, 27); refresh.Add(() => { if (now == "OnlineResult") ShowResult(); });
         }
         void ResultState() { var r = line.room; double left = r == null || r.phase == Phase.Racing || r.startsAt == 0 ? 0 : (r.startsAt - line.ServerNow) / 1000; toRoom.Say(r != null && r.phase == Phase.Waiting && r.open && left > 0 ? "NEXT RACE " + Mathf.CeilToInt((float)left) : "TO THE ROOM"); }

@@ -66,8 +66,8 @@ namespace ApexDrive
             return k;
         }
 
-        /// <summary>The field stays near the person: who is far ahead eases off a little, who is far behind pushes on. behind: metres that this driver is behind the person, below 0 ahead. strong: 0 to 1.</summary>
-        public static float Band(float behind, float strong) => behind < 0 ? 1 - Math.Clamp((-behind - 15) / 190, 0, 1) * .15f * strong : 1 + Math.Clamp((behind - 10) / 100, 0, 1) * .20f * strong;
+        /// <summary>The field stays near the person: who is far ahead eases off a little, who is far behind pushes on. behind: metres that this driver is behind the person, below 0 ahead. strong: 0 to 1. wait: how much the ones ahead wait, more for beginners.</summary>
+        public static float Band(float behind, float strong, float wait = 1) => behind < 0 ? 1 - Math.Clamp((-behind - 15) / 190, 0, 1) * .15f * strong * wait : 1 + Math.Clamp((behind - 10) / 100, 0, 1) * .20f * strong;
 
         public bool Stuck => stuck > 3.5f;
         public void Free() { stuck = 0; want = 0; }

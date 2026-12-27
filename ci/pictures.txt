@@ -7,8 +7,7 @@ online create 1 12 1
 wait 7
 shot
 online start
-wait 2.5
-shot
+film 5
 online racing
 online how
 person .95 .2
@@ -27,11 +26,12 @@ online room
 online how
 wait 2
 shot
-online leave
 menu Board
+wait 1
+shot
+online leave
 online quick
 wait 6
 shot
 online ready
 wait 3
-menu Settings

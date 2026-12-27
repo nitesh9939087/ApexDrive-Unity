@@ -8,14 +8,18 @@ namespace ApexDrive
     public sealed class Goals
     {
         public sealed class Goal { public string word; public Func<Game, bool> done; public bool early, won; }   // early: counts as soon as it is reached, not only at the flag
-        public readonly List<Goal> all = new List<Goal>(3); public int won, prize; float look;
+        public readonly List<Goal> all = new List<Goal>(3); public int won, prize, from; float look;
         const string Key = "apex-stars"; public static int Stars { get => PlayerPrefs.GetInt(Key, 0); private set => PlayerPrefs.SetInt(Key, value); }
         /// <summary>What the stars make of a driver.</summary>
-        public static string Rank { get { int s = Stars; return s < 6 ? "NEWCOMER" : s < 18 ? "TALENT" : s < 36 ? "PRO" : s < 60 ? "STAR" : s < 100 ? "MASTER" : "LEGEND"; } }
+        static readonly string[] Ranks = { "NEWCOMER", "TALENT", "PRO", "STAR", "MASTER", "LEGEND" }; static readonly int[] From = { 0, 6, 18, 36, 60, 100 };
+        static int Step_ { get { int i = From.Length - 1; while (i > 0 && Stars < From[i]) i--; return i; } }
+        public static string Rank => Ranks[Step_];
+        /// <summary>How far it is to the next rank: 0 to 1, and the stars it takes. 0 stars at the last one.</summary>
+        public static float Way(out int next) { int i = Step_; next = i < From.Length - 1 ? From[i + 1] : 0; return next == 0 ? 1 : (Stars - From[i]) / (float)(next - From[i]); }
 
         public void Fresh(Game g)
         {
-            all.Clear(); won = prize = 0; look = 0; var s = g.save; int level = Mathf.Clamp(s.level, 0, 3), laps = Mathf.Max(1, g.laps), cars = Mathf.Max(2, g.order.Count), turn = s.races; bool heavy = s.handling == 0;
+            all.Clear(); won = prize = 0; look = 0; from = g.order.IndexOf(g.me) + 1; var s = g.save; int level = Mathf.Clamp(s.level, 0, 3), laps = Mathf.Max(1, g.laps), cars = Mathf.Max(2, g.order.Count), turn = s.races; bool heavy = s.handling == 0;
             void Add(string word, Func<Game, bool> done, bool early) => all.Add(new Goal { word = word, done = done, early = early });
             // A place: easier for beginners, and every third race for a real win.
             int place = Mathf.Clamp(turn % 3 == 2 ? 1 : turn % 3 == 1 ? 2 + level / 2 : 3 + level, 1, Mathf.Max(1, cars - 1)); Add(place == 1 ? "WIN THE RACE" : "FINISH IN THE TOP " + place, x => x.me.place <= place, false);
@@ -40,10 +44,10 @@ namespace ApexDrive
         }
 
         /// <summary>A star, full or empty.</summary>
-        public static void Star(Transform to, Vector2 anchor, float x, float y, float size, bool full)
+        public static RectTransform Star(Transform to, Vector2 anchor, float x, float y, float size, bool full)
         {
-            Shape One(float r, float thick, Color tone) { var b = Ui.Box(to, "Star", anchor, new Vector2(.5f, .5f), x, y, size, size); var s = b.gameObject.AddComponent<Shape>(); s.kind = Shape.Kind.Path; s.closed = true; s.thick = thick; s.color = tone; s.raycastTarget = false; var p = new Vector2[10]; for (int i = 0; i < 10; i++) { float a = i * Mathf.PI / 5, q = i % 2 == 0 ? r : r * .46f; p[i] = new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * q; } s.path = p; return s; }
-            float h = size * .5f; if (!full) { One(h * .9f, 2, new Color(1, 1, 1, .4f)); return; } One(h * .86f, size * .16f, Ui.Accent); One(h * .52f, size * .26f, Ui.Accent); One(h * .2f, size * .2f, Ui.Accent);
+            var all = Ui.Box(to, "Star", anchor, new Vector2(.5f, .5f), x, y, size, size); Vector2 mid = new Vector2(.5f, .5f); Shape One(float r, float thick, Color tone) { var b = Ui.Box(all, "Line", mid, mid, 0, 0, size, size); var s = b.gameObject.AddComponent<Shape>(); s.kind = Shape.Kind.Path; s.closed = true; s.thick = thick; s.color = tone; s.raycastTarget = false; var p = new Vector2[10]; for (int i = 0; i < 10; i++) { float a = i * Mathf.PI / 5, q = i % 2 == 0 ? r : r * .46f; p[i] = new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * q; } s.path = p; return s; }
+            float h = size * .5f; if (!full) { One(h * .9f, 2, new Color(1, 1, 1, .4f)); return all; } One(h * .86f, size * .16f, Ui.Accent); One(h * .52f, size * .26f, Ui.Accent); One(h * .2f, size * .2f, Ui.Accent); return all;
         }
     }
 }
