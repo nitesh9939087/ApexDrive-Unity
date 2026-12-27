@@ -28,7 +28,7 @@ namespace ApexDrive
         // Settings may have moved the wheel and the pedals.
         void OnlineOpens(string name)
         {
-            if (name == "OnlinePause" && now == "Settings") g.hud.Fresh(); if (name == "Online") on.Tell(); if (name == "OnlineResult") resultPhone.text = g.save.meter ? g.quality.Race : ""; if (name == "Board") { board = null; boardSky = g.save.weather; line.AskBoard((byte)boardSky); }
+            if (name == "OnlinePause" && now == "Settings") g.hud.Fresh(); if (name == "Online") on.Tell(); if (name == "OnlineResult") resultPhone.text = g.save.meter ? g.quality.Race : ""; if (name == "Board") { board = null; boardSky = on.LastSky >= 0 ? on.LastSky : g.save.weather; line.AskBoard((byte)boardSky); }
         }
 
         void OnlineFresh()

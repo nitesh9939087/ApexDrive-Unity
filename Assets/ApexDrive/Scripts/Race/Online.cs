@@ -47,7 +47,9 @@ namespace ApexDrive
         /// <summary>The race is no longer on the screen. Who has not driven it to the end leaves the room; the others wait there for the next one.</summary>
         public void Off() { if (!racing) return; racing = false; others.Clear(); Home(); if (net.room != null && net.room.phase == Phase.Racing && !g.me.finished) net.Leave(); }
         void Broken() { note = net.trouble != "" ? net.trouble.ToUpperInvariant() : note; racing = false; others.Clear(); Home(); g.ToMenu(); }
-        void Home() { if (homeSky >= 0) g.Sky(homeSky); homeSky = -1; }
+        void Home() { if (homeSky >= 0) { LastSky = g.save.weather; g.Sky(homeSky); } homeSky = -1; }
+        /// <summary>The sky of the last race here, -1 before the first. The best laps open with it.</summary>
+        public int LastSky { get; private set; } = -1;
 
         // --- Time ------------------------------------------------------------------------------------------------
         // The physics may do two steps in one picture and none in the next. They count in the time of the game, which is tied softly to that of the server.

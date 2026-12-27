@@ -65,7 +65,10 @@ def by(table, default='black'):
         return default
     return f
 
-def goblin(q): return by([('car_paint', 'paint'), ('car_body', 'gloss'), ('car_mirror', 'chrome'), ('car_metal', 'steel'), ('car_headlights', 'front'), ('car_taillights', 'rear'), ('car_glass', 'glass'), ('metal', 'rim'), ('tire', 'tyre')])(q)
+def goblin(q):
+    # The dark glass over its rear lamps goes: glass is not see-through here, and one could not see it brake.
+    if q['mat'] == 'car_glass': q['t'] = q['t'][q['v'][q['t']][:, :, 2].mean(1) > -1.9]
+    return by([('car_paint', 'paint'), ('car_body', 'gloss'), ('car_mirror', 'chrome'), ('car_metal', 'steel'), ('car_headlights', 'front'), ('car_taillights', 'rear'), ('car_glass', 'glass'), ('metal', 'rim'), ('tire', 'tyre')])(q)
 def abyss(q):
     if q['mat'] == 'CarPaintMain': return 'paint' if q['name'].rsplit('_', 1)[-1] in ('48', '55', '67', '78') else 'carbon'
     return by([('CarPaintSecondary', 'second'), ('Carbon', 'carbon'), ('Glass', 'glass'), ('RedTint', 'rear'), ('TailLight', 'rear'), ('Headlight', 'front'), ('ReverseLight', 'white'), ('Chrome', 'chrome'), ('Mirror', 'chrome'), ('AluminumInterior', None), ('Interior', None), ('SteeringWheel', None), ('Sticker', None), ('Aluminum', 'steel'), ('EngineMetal', 'engine'), ('DarkMetal', 'steel'), ('LightMetal', 'alu'), ('EngineCover', 'black'), ('Radiator', 'matt'), ('Suspension', None), ('RimAccent', 'second'), ('RimMain', 'silver'), ('RimSecondary', 'gloss'), ('TireTread', 'tyre'), ('Black', 'black')])(q)
