@@ -74,12 +74,12 @@ namespace ApexDrive
 
         void Guide()
         {
-            bool on = line && racing && car.pilot == null && car.Sim.city == null; if (guideAt.gameObject.activeSelf != on) guideAt.gameObject.SetActive(on); if (!on) return; var s = car.Sim; var c = s.circuit; float v = s.forward, first = Mathf.Ceil((s.s + 9) / 5) * 5; float pace = Mathf.Sqrt(Mathf.Max(.4f, 1 - .27f * s.wet));
+            bool on = line && racing && car.pilot == null && car.Sim.city == null; if (guideAt.gameObject.activeSelf != on) guideAt.gameObject.SetActive(on); if (!on) return; var s = car.Sim; var c = s.circuit; float v = s.forward, first = Mathf.Ceil((s.s + 9) / 5) * 5;
             for (int i = 0; i < Dashes; i++)
             {
                 float a = first + i * 5, z = a + 2.6f, gap = a - s.s; float x0 = c.Line(c.Wrap(a)), x1 = c.Line(c.Wrap(z)); var p = V(c.Point(c.Wrap(a), x0)); var q = V(c.Point(c.Wrap(z), x1)); p.y = c.Height(c.Wrap(a), x0) + .035f; q.y = c.Height(c.Wrap(z), x1) + .035f; var r = Vector3.Cross(Vector3.up, (q - p).normalized) * .3f; int k = i * 4; gv[k] = p - r; gv[k + 1] = p + r; gv[k + 2] = q - r; gv[k + 3] = q + r;
                 // Green: full power. Red: here the car is still too fast for what follows.
-                float allow = c.LineSpeed(c.Wrap(a)) * pace, can = Mathf.Sqrt(Mathf.Max(0, v * v - 2 * 34 * gap)), late = Mathf.Clamp01((Mathf.Max(can, 0) - allow + 6) / 9), slow = Mathf.Clamp01((v - allow) / 14); var tone = Color.Lerp(new Color(.1f, .85f, .35f), new Color(1, .75f, .08f), slow); tone = Color.Lerp(tone, new Color(1, .12f, .06f), late); float fade = Mathf.Clamp01(gap / 14) * Mathf.Clamp01((Dashes * 5 - gap) / 60); tone.a = fade * .7f; gc[k] = gc[k + 1] = gc[k + 2] = gc[k + 3] = tone;
+                float allow = s.Allowed(c.Wrap(a)), can = Mathf.Sqrt(Mathf.Max(0, v * v - 2 * (s.helpers.easy > 0 ? 46 : 34) * gap)), late = Mathf.Clamp01((Mathf.Max(can, 0) - allow + 6) / 9), slow = Mathf.Clamp01((v - allow) / 14); var tone = Color.Lerp(new Color(.1f, .85f, .35f), new Color(1, .75f, .08f), slow); tone = Color.Lerp(tone, new Color(1, .12f, .06f), late); float fade = Mathf.Clamp01(gap / 14) * Mathf.Clamp01((Dashes * 5 - gap) / 60); tone.a = fade * .7f; gc[k] = gc[k + 1] = gc[k + 2] = gc[k + 3] = tone;
             }
             guide.vertices = gv; guide.colors = gc;
         }

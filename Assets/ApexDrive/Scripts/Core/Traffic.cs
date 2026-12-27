@@ -13,7 +13,7 @@ namespace ApexDrive
         public enum Way { Off, Lane, Cross, Loose }
         public sealed class Car
         {
-            public Way way; public int model, tone, own; public Vector3 at; public float heading, pitch, roll, speed, wheel, brake, blink, half, nose, tail; public bool parked, alarm;
+            public Way way; public int model, tone, own; public Vector3 at; public float heading, pitch, roll, speed, wheel, brake, blink, half, nose, tail; public bool parked, alarm; public float along = -99;
             internal int i, j, d, lane, turn; internal float t, len, wait, stuck, angry, vx, vz, spin, rest; internal bool stopped; internal Vector2 p0, p1, p2, p3;   // node it drives to, way 0 north 1 east 2 south 3 west
         }
         public readonly Car[] cars; public readonly List<Car> loose = new List<Car>(); public float clock; readonly City city; readonly Random dice; readonly int NX, NZ; readonly int[] crossing; public readonly bool[] gone; readonly City.Thing[] parked; readonly Dictionary<int, List<int>> stand = new Dictionary<int, List<int>>(); readonly List<int> near = new List<int>(); float look; public int wanted;
@@ -88,6 +88,17 @@ namespace ApexDrive
         static Vector2 Curve(Car c, float u) { float w = 1 - u; return c.p0 * (w * w * w) + c.p1 * (3 * w * w * u) + c.p2 * (3 * w * u * u) + c.p3 * (u * u * u); }
 
         // --- Each step --------------------------------------------------------------------------------------------------------
+        /// <summary>How many cars did the player just pass by a hand's breadth, fast? Asked once a picture.</summary>
+        public int Close(in You you, out float gap)
+        {
+            int n = 0; gap = 9; var f = new Vector3(MathF.Sin(you.heading), 0, MathF.Cos(you.heading)); foreach (var c in cars)
+            {
+                if (c.way == Way.Off) { c.along = -99; continue; } var d = c.at - you.at; float along = Vector3.Dot(d, f), before = c.along; c.along = along; if (before <= 0 || along > 0 || before - along > 6 || c.way == Way.Loose) continue; float side = MathF.Abs(d.X * f.Z - d.Z * f.X), room = side - you.half - c.half; var v = you.velocity - new Vector3(MathF.Sin(c.heading), 0, MathF.Cos(c.heading)) * c.speed;
+                if (room > 0 && room < 1.15f && MathF.Abs(MathF.Sin(c.heading - you.heading)) < .5f && v.Length() > 9 && you.velocity.Length() > 15) { n++; gap = Math.Min(gap, room); }
+            }
+            return n;
+        }
+
         /// <summary>A body that the player's car is, for the others: place, heading, speed, size.</summary>
         public struct You { public Vector3 at, velocity, change; public float heading, spin, mass, inertia, half, nose, tail, spinChange; public Vector3 push; }
 

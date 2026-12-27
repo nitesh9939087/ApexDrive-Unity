@@ -59,6 +59,9 @@ namespace ApexDrive
         public float reverse = 7f;                  // metres per second backwards
         public float voiceLow = 4200f, voiceHigh = 13200f; public float voicePitch = 1f; // the engine sounds like the recordings between these revs
 
+        // Driving for thumbs (EasyDrive.cs): pull of the tyres to the side in m/s², slow and fast; metres per second to the side of the road; tightest circle; more brake, m/s².
+        public float easySlow = 42f, easyFast = 58f, easyMore = 1f, asideSlow = 9.4f, asideFast = 7.2f, easyRound = 6.5f, easyBrake = 15f;
+
         public float power = 1f, aero = 1f;         // upgrades of the garage
 
         /// <summary>A sports car for the street: 460 hp behind the seats, seven gears, soft springs, road tyres.</summary>
@@ -69,7 +72,7 @@ namespace ApexDrive
             gripFront = 1.16f, gripRear = 1.26f, gripAlong = 1.42f, gripFade = .04f, peakAngleFront = .125f, peakAngleRear = .120f, wheelInertia = 1.5f, rolling = .013f, down = .55f, drag = .43f, balance = .42f,
             engine = new EngineParams { idleRpm = 950f, limiterRpm = 8400f, inertia = .12f, frictionBase = 22f, frictionPerRpm = .0052f, curveRpm = new[] { 900f, 2000f, 3200f, 4500f, 5600f, 6600f, 7600f, 8500f }, curveTorque = new[] { 330f, 470f, 560f, 610f, 620f, 600f, 545f, 430f } },
             gearbox = new GearboxParams { primaryRatio = 1.866f, gears = new[] { 3.05f, 2.12f, 1.60f, 1.27f, 1.04f, .87f, .74f }, frontSprocketTeeth = 20, rearSprocketTeeth = 50, chainPitch = .0159f, efficiency = .93f, launchRpm = 5200f, shiftTime = .09f, primaryShaftInertia = .01f, secondaryShaftInertia = .015f },
-            upshift = 7700f, downshift = 3900f, brakeTorque = 2900f, brakeFront = .575f, mechanicalLock = .56f, differential = 700f, tightest = .205f, boostPower = 110000f, boostStore = 1.5e6f, boostHarvest = 1.2e5f, boostPush = 2600f, reverse = 11f, voiceLow = 950f, voiceHigh = 8400f, voicePitch = .56f
+            upshift = 7700f, downshift = 3900f, brakeTorque = 2900f, brakeFront = .575f, mechanicalLock = .56f, differential = 700f, tightest = .205f, boostPower = 110000f, boostStore = 1.5e6f, boostHarvest = 1.2e5f, boostPush = 2600f, reverse = 11f, easySlow = 21f, easyFast = 23f, easyRound = 5.6f, easyBrake = 6f, voiceLow = 950f, voiceHigh = 8400f, voicePitch = .56f
         };
 
         public float Wheelbase => frontAxle - rearAxle;

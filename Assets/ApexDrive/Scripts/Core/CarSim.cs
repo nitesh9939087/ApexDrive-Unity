@@ -14,9 +14,10 @@ namespace ApexDrive
     [Serializable]
     public struct Helpers
     {
-        public bool traction, antiLock, automatic; public float stability, steering, keep, even;   // keep: with gas a bend takes no speed away; even: half the wheel gives half the bend
+        public bool traction, antiLock, automatic; public float stability, steering, keep, even, easy;   // keep: with gas a bend takes no speed away; even: half the wheel gives half the bend; easy: see EasyDrive.cs
         public static Helpers Easy => new Helpers { traction = true, antiLock = true, automatic = true, stability = 1f, steering = 1f };
         public static Helpers Mine => new Helpers { traction = true, antiLock = true, automatic = true, stability = 1f, steering = 1f, keep = 1f, even = 1f };
+        public static Helpers Thumbs => new Helpers { traction = true, antiLock = true, automatic = true, stability = 1f, steering = 1f, keep = 1f, even = 1f, easy = 1f };
         public static Helpers Pro => new Helpers { traction = false, antiLock = true, automatic = true, stability = .25f, steering = .5f };
     }
 
@@ -26,7 +27,7 @@ namespace ApexDrive
     /// Unity's Rigidbody moves the body; this class works out the forces on it, one step at a time.
     /// Tyres, springs, gearbox and air come from the library Pacejka Physics (Packages/com.parozudev.pacejkaphysics).
     /// </summary>
-    public sealed class CarSim
+    public sealed partial class CarSim
     {
         public struct Wheel
         {
@@ -58,7 +59,7 @@ namespace ApexDrive
         // The answer of a step, for the Rigidbody.
         public Vector3 force, torque;
 
-        public float PressTime = .07f; Vector3 lastVelocity; TireModelParams front, rear; float shiftWait, calmYaw, stunned, wounded, loose, steerWant;   // stunned: seconds without engine after a hard knock
+        public float PressTime = .07f; Vector3 lastVelocity, position0; TireModelParams front, rear; float shiftWait, calmYaw, stunned, wounded, loose, steerWant;   // stunned: seconds without engine after a hard knock
 
         public CarSim(CarSpec spec, Circuit circuit)
         {
@@ -95,7 +96,7 @@ namespace ApexDrive
             {
                 ref var w = ref wheels[i]; w.tyre = TireState.Rolling(speed, w.radius); w.spring = new SuspensionState { compression = i < 2 ? spec.sagFront : spec.sagRear }; w.s = s; w.x = x; w.load = w.press = spec.mass * 2.375f;
             }
-            drive = new DrivetrainState { gear = 1, engineRpm = spec.engine.idleRpm }; lastVelocity = h * speed; steerAngle = 0; throttle = brake = 0; boosting = flapOpen = false; wallHit = wallScrape = 0; stunned = wounded = calmYaw = 0;
+            drive = new DrivetrainState { gear = 1, engineRpm = spec.engine.idleRpm }; lastVelocity = h * speed; steerAngle = 0; throttle = brake = 0; boosting = flapOpen = false; wallHit = wallScrape = 0; stunned = wounded = calmYaw = 0; EasyFresh();
             if (speed > 5) { drive.gear = spec.gearbox.gears.Length; while (drive.gear > 1 && Rpm(speed, drive.gear) < spec.downshift * 1.14f) drive.gear--; drive.clutch = ClutchState.Locked; drive.engineRpm = Rpm(speed, drive.gear); }
         }
 
@@ -114,20 +115,24 @@ namespace ApexDrive
         {
             float g = 9.81f + spec.down * spec.aero * v * v / spec.mass; return Math.Min(spec.tightest, GripNow * spec.gripFront * .93f * g / Math.Max(v * v, 9f));
         }
+        /// <summary>The bend that a full turn of the wheel gives at this speed, 1/metres.</summary>
+        public float FullBend(float v) { if (helpers.easy <= 0) return TightestBend(v); v = Math.Max(v, 3); return Math.Min(1 / spec.easyRound, EasyGrip(v) * .95f / (v * v)); }
+        /// <summary>How fast this car can be at a place of the circuit when it wants to stay on the road.</summary>
+        public float Allowed(float at) { float v = circuit.LineSpeed(at) * MathF.Sqrt(Math.Max(.4f, 1 - .27f * wet)); return helpers.easy <= 0 ? v : v * Mix(1.42f, 1.12f, Math.Clamp((v - 22) / 48, 0, 1)); }
         float GripNow => gripScale * (1 - .27f * wet);
 
         /// <summary>One step. position: middle of the car on the ground.</summary>
         public void Step(Controls c, Vector3 position, Quaternion rotation, Vector3 velocity, Vector3 spin, float dt)
         {
             Vector3 right = Vector3.Transform(Vector3.UnitX, rotation), up = Vector3.Transform(Vector3.UnitY, rotation), ahead = Vector3.Transform(Vector3.UnitZ, rotation);
-            Vector3 com = position + up * spec.massY + ahead * spec.massZ; force = torque = Vector3.Zero;
+            Vector3 com = position + up * spec.massY + ahead * spec.massZ; force = torque = Vector3.Zero; position0 = position;
             if (city == null) circuit.Locate(position, ref s, out x);
             speed = velocity.Length(); forward = Vector3.Dot(velocity, ahead); sideways = Vector3.Dot(velocity, right); yawRate = Vector3.Dot(spin, up);
             heading = MathF.Atan2(ahead.X, ahead.Z);
             slide = Math.Abs(forward) > 3 ? MathF.Atan2(sideways, Math.Abs(forward)) : 0;
             var a = (velocity - lastVelocity) / dt; lastVelocity = velocity; accelForward += (Vector3.Dot(a, ahead) / 9.81f - accelForward) * .2f; accelSide += (Vector3.Dot(a, right) / 9.81f - accelSide) * .2f;
 
-            Steer(c, dt); Pedals(c, dt); reversing = c.back && forward < 1.5f; if (reversing) { brake = throttle = 0; }
+            easy = helpers.easy <= 0 ? 0 : Math.Clamp((forward - 1.5f) / 3.5f, 0, 1); Steer(c, dt); Pedals(c, dt); reversing = c.back && forward < 1.5f; if (reversing) { brake = throttle = 0; }
             // Brake and wheel together let the rear come round a little: the nose bites into the bend.
             if (helpers.keep > 0) { float ask = c.hand && forward > 7 ? 1 : forward > 16 ? .42f * Math.Clamp((brake - .3f) * 2.5f, 0, 1) * Math.Clamp((Math.Abs(c.steer) - .45f) * 2.5f, 0, 1) * Math.Clamp(1.9f - Math.Abs(slide) * 9f, 0, 1) : 0; drift += Math.Clamp(ask - drift, -3.4f * dt, 6 * dt); handbrake = c.hand && forward > 1; }
 
@@ -200,7 +205,7 @@ namespace ApexDrive
                 w.side = -o.Fy; w.along = o.Fx; w.slipAngle = -o.alpha; w.slipRatio = o.kappa; w.locked = o.wheelStopped && vf > 3;
                 float ka = o.kappa / .11f, kb = o.alpha / (f ? spec.peakAngleFront : spec.peakAngleRear); w.use = MathF.Sqrt(ka * ka + kb * kb);
                 w.temperature += (Math.Clamp(Math.Abs(w.side) * Math.Abs(vr) + Math.Abs(w.along) * Math.Abs(w.tyre.omega * w.radius - vf), 0, 90000) / 90000f * 2.2f - w.temperature * .35f) * dt;
-                AddAt(fw * w.along + rt * w.side, at, com);
+                if (easy > 0) { var straight = velocity / Math.Max(speed, 1); AddAt((fw * (1 - easy) + straight * easy) * w.along + rt * (w.side * (1 - easy)), at, com); } else AddAt(fw * w.along + rt * w.side, at, com);
                 // Turning wheels push the body back against its pitch.
             }
 
@@ -219,7 +224,8 @@ namespace ApexDrive
 
             if (wounded > 0) force -= new Vector3(velocity.X, 0, velocity.Z) * (spec.mass * 2.2f * wounded);
 
-            Steady(right, up, spin, dt); Walls(position, com, right, ahead, velocity, spin, dt);
+            if (easy > 0) EasySide(c, com, up, ahead, velocity, spin, dt); else if (helpers.easy > 0) EasyIdle(up, dt);
+            if (easy < 1) { var t = torque; Steady(right, up, spin, dt); torque = t + (torque - t) * (1 - easy); } if (helpers.easy > 0 && city == null) EasyWalls(position, com, right, ahead, velocity, dt); else Walls(position, com, right, ahead, velocity, spin, dt);
         }
 
         float Fade(float load) => Math.Clamp(1 - spec.gripFade * (load / 2400f - 1), .72f, 1.06f);
@@ -297,8 +303,10 @@ namespace ApexDrive
             {
                 var arm = at[i] - com; arm.Y = 0; var v = velocity + Vector3.Cross(spin, arm); var w = way[i]; var h = new Vector3(w.Z, 0, -w.X); float into = -Vector3.Dot(v, w), along = Vector3.Dot(v, h), ry = arm.Z * w.X - arm.X * w.Z, share = 1 / (1 / spec.mass + ry * ry / spec.inertiaYaw) / Math.Max(1, n * .6f);
                 float push = Math.Clamp(into * share * 1.12f / dt * .55f + Math.Min(deep[i], .4f) * share * 260f, 0, spec.mass * 520f); if (push <= 0) continue;
-                float rub = push * .22f + spec.mass * 1.5f; var f = w * push; force += f - h * (Math.Sign(along) * Math.Min(rub, Math.Abs(along) * share / dt * .3f)); torque += new Vector3(0, (arm.Z * f.X - arm.X * f.Z) * .8f, 0);
-                if (into > 8) stunned = Math.Max(stunned, Math.Min(.7f, into * .02f)); if (into > wallHit) { wallHit = into; wallSide = Vector3.Dot(arm, right) > 0 ? 1 : -1; } wallScrape = Math.Max(wallScrape, Math.Abs(along));
+                float rub = push * (helpers.easy > 0 ? .07f : .22f) + spec.mass * 1.5f; var f = w * push; force += f - h * (Math.Sign(along) * Math.Min(rub, Math.Abs(along) * share / dt * .3f)); torque += new Vector3(0, (arm.Z * f.X - arm.X * f.Z) * .8f, 0);
+                // Who comes slantwise is turned along the wall.
+                if (helpers.easy > 0 && Math.Abs(along) > 2) { float turn = Turned(MathF.Atan2(h.X * Math.Sign(along), h.Z * Math.Sign(along)) - heading); if (Math.Abs(turn) < 1.1f && forward > 0) torque += new Vector3(0, spec.inertiaYaw * Math.Clamp(turn * 26 - yawRate * 6, -22, 22) / n, 0); }
+                else if (into > 8) stunned = Math.Max(stunned, Math.Min(.7f, into * .02f)); if (into > wallHit) { wallHit = into; wallSide = Vector3.Dot(arm, right) > 0 ? 1 : -1; } wallScrape = Math.Max(wallScrape, Math.Abs(along));
             }
         }
 

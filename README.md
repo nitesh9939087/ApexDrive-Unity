@@ -34,7 +34,7 @@ The speed is yours: the car never brakes by itself, and with gas a bend takes no
 
 ## Free drive
 
-The city has no race and no rules. Take the sports car or the formula car, choose the sky and how much traffic there is. The other cars keep their lane, stop at red lights and stop signs, and slide away when they are hit. Slides give points, points give credits. RESET puts the car back into the nearest lane.
+The city has no race and no rules. Take the sports car or the formula car, choose the sky and how much traffic there is. The other cars keep their lane, stop at red lights and stop signs, and slide away when they are hit. People walk on the pavements and step aside in time. Slides give points, points give credits. RESET puts the car back into the nearest lane.
 
 Only what is near is drawn in full: the city consists of 77 pieces, houses further away become plain boxes with the same pictures, and lamps, trees, standing cars and traffic are drawn many at once. The city is worked out by `Tools/plan.py` and `Tools/city.py`; change the numbers there for another one.
 
@@ -77,6 +77,7 @@ These have to be named wherever the game is published:
 - "2021 Redbull RB16B" by [Dave Love SketchFab](https://sketchfab.com/Tyler_Dave), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: fewer triangles, own liveries without the original names and logos, parts that nobody sees left out, a driver added.
 - The road car: "Car Concept" by Eric Chadwick, copyright 2024 Darmstadt Graphics Group GmbH, from the [glTF sample assets](https://github.com/KhronosGroup/glTF-Sample-Assets), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: far fewer triangles, no interior, no logos, own colours, shade worked into its corners.
 - The traffic: "Rally Cars Low Poly" by [Kayque Rotondo (kayquer)](https://github.com/kayquer), CC0. Changed: one picture for all cars, own paints, light versions for far away.
+- People: the mannequins and their steps of the "Universal Animation Library" 1 and 2 by [Quaternius](https://quaternius.com), CC0. Changed: far fewer triangles, clothes, hair, frozen in steps.
 - House fronts of the city: rendered from pieces of the "Downtown City MegaKit" by [Quaternius](https://quaternius.com/packs/downtowncitymegakit.html), CC0.
 - The rivals: "F1 2022 concept car" by [The 3D Dude](https://sketchfab.com/The_3D_Dude), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: three light models, wheels, driver and lamps added, own paint with invented team names.
 - Stacks of tyres: "Race Track Assets Pack" by [Cherk](https://sketchfab.com/alex20010804), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: rendered into the trackside picture.

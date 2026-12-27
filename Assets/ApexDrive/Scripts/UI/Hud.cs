@@ -89,7 +89,7 @@ namespace ApexDrive
         }
         void TownInfo()
         {
-            int far = Mathf.RoundToInt(g.metres / 100) * 100000 + Mathf.RoundToInt(g.top); if (far == shownFar) return; shownFar = far; float k = g.save.km ? 1 : .6214f; time.text = (g.metres * .001f * k).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + (g.save.km ? " KM" : " MI"); sub.text = "FASTEST  " + Mathf.RoundToInt(g.top * k) + (g.drift > 0 ? "    DRIFT  " + g.drift : ""); sub.color = Ui.Muted;
+            int far = Mathf.RoundToInt(g.metres / 100) * 100000 + Mathf.RoundToInt(g.top); if (far == shownFar) return; shownFar = far; float k = g.save.km ? 1 : .6214f; time.text = (g.metres * .001f * k).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + (g.save.km ? " KM" : " MI"); sub.text = "FASTEST  " + Mathf.RoundToInt(g.top * k) + (g.drift > 0 ? "    POINTS  " + g.drift : ""); sub.color = Ui.Muted;
         }
         void TownNow() { var t = g.me.transform; var p = t.position; spin.localRotation = Quaternion.Euler(0, 0, t.eulerAngles.y); sheet.anchoredPosition = new Vector2(-p.x, -p.z) * townScale; }
 

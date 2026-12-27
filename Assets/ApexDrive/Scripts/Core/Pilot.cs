@@ -53,7 +53,7 @@ namespace ApexDrive
             float reach = Math.Clamp(5.5f + v * .185f, 7, 24); float bend = SteerTo(me, reach, lateral); float steer = bend / me.TightestBend(v);
             steer -= Math.Clamp(me.slide, -.3f, .3f) * -.6f * 0; steer = Math.Clamp(steer, -1, 1);
             // --- Speed: what the line allows here and a moment later. Beside the line the bends are tighter.
-            float pace = skill * push * MathF.Sqrt(Math.Max(.4f, 1 - .27f * me.wet)) * (1 - .012f * Math.Min(4, Math.Abs(me.x - line))); float allow = Math.Min(c.LineSpeed(me.s + v * .05f), c.LineSpeed(me.s + v * .16f)) * pace;
+            float pace = skill * push * MathF.Sqrt(Math.Max(.4f, 1 - .27f * me.wet) * me.gripScale) * (1 - .012f * Math.Min(4, Math.Abs(me.x - line))); float line_ = Math.Min(c.LineSpeed(me.s + v * .05f), c.LineSpeed(me.s + v * .16f)); pace += Math.Max(0, .97f * push - pace) * .75f * Math.Clamp((line_ - 60) / 18, 0, 1); float allow = line_ * pace;
             if (ahead != null && near < 9 + Math.Max(0, slower) * .55f && Math.Abs(ahead.x - me.x) < 1.9f) allow = Math.Min(allow, ahead.forward - (near < 6.5f ? 1.5f : 0));
             float off = allow - v; var k = new Controls { steer = steer };
             if (!go) { k.brake = 1; return k; }
