@@ -6,7 +6,7 @@ MODELS holds one folder for each source as plain glTF, without Draco (gltf-trans
   wheelF/R     one wheel around its hub, its outer side to the right; holdF/R: the brake, which does not turn
   near mid far the car of another driver in one piece, wheels included
 n.w: sky that a corner sees; colour: root of the light, roughness; look: metal, lacquer, share of the paint, kind / 16.
-kind: 1 front lamp, 2 rear lamp, 3 turn lamp, 4 glass, 5 second paint, 8 9 10 11 wheels front left, front right, rear left, rear right."""
+kind: 1 front lamp, 2 rear lamp, 3 turn lamp, 4 glass, 5 second paint, 8 9 10 11 wheels front left, front right, rear left, rear right, 12 to 15 the same in the second paint."""
 import ctypes, json, math, os, sys
 import numpy as np
 from numba import njit
@@ -148,6 +148,23 @@ def seen(P, T, look, rays=150, S=1100):
         for s in spots: R = s @ M; x = np.clip(((R[:, 0] - lo[0]) * k).astype(int), 0, S - 1); y = np.clip(((R[:, 1] - lo[1]) * k).astype(int), 0, S - 1); hit |= z[y, x] < R[:, 2] + .004
         side = fn @ d; a += hit & (side < 0); b += hit & (side > 0)          # Unity's corners run clockwise: the normal of the cross product points inwards here
     return a, b
+def under(P, T, K, deep=.012, step=.005, sink=.016):
+    """What lies right below another look, such as carbon below a painted panel: with fewer triangles it would come through. Gives the triangles that are hidden as a whole, and the places of all corners, where hidden ones of the rest are pushed further in."""
+    c = P[T]; fn, _ = faces(P, T); q, who = sampled(P, T, step, seed=2); paint = np.isin(K, [ID['paint'], ID['second']]); looks = [(k, np.where(K[who] == k)[0]) for k in np.unique(K)]; trees = {k: cKDTree(q[i]) for k, i in looks}
+    def hidden(p, which, up=1):
+        hit = np.zeros(len(p), bool); n = fn[which] * up
+        for k, of in looks:
+            mine = np.where((K[which] != k) & ~hit)[0]
+            if not len(mine): continue
+            m = n[mine]; d, i = trees[k].query(p[mine] + m * deep * .5, k=24, distance_upper_bound=deep * .5 + step * 2, workers=-1); ok = np.isfinite(d); i = of[np.minimum(i, len(of) - 1)]; g = q[i] - p[mine][:, None]; h = (g * m[:, None]).sum(-1); side = np.linalg.norm(g - h[..., None] * m[:, None], axis=-1); same = (fn[who[i]] * m[:, None]).sum(-1) > .75
+            hit[mine] = (ok & same & (side < step * 2.2) & ((h > .0004) | (h > -.0004) & paint[who[i]] & ~paint[which[mine]][:, None])).any(1)
+        return hit
+    gone = np.arange(len(T))
+    for w in ((1 / 3, 1 / 3, 1 / 3), (.94, .03, .03), (.03, .94, .03), (.03, .03, .94), (.48, .48, .04), (.04, .48, .48), (.48, .04, .48)): gone = gone[hidden(np.einsum('i,nij->nj', w, c[gone]), gone)]
+    low = np.zeros(len(T), bool); low[gone] = True; rest = np.repeat(np.where(~low)[0], 3); at = T[~low].ravel(); at_ = np.bincount(at, minlength=len(P)); way = np.zeros_like(P); np.add.at(way, at, fn[rest]); way /= np.maximum(np.linalg.norm(way, axis=1, keepdims=True), 1e-9); P0, P = P, P.copy()
+    # The inner side of a panel looks inwards, so the layer above it is behind it.
+    for up in (1, -1): some = np.bincount(at, hidden(P0[at], rest, up), len(P)); move = (some > 0) & (some >= at_ * .5); P[move] -= way[move] * sink * up
+    return low, P
 def shade(P, T, v, n, rays=110, S=420):
     """How much of the sky each corner sees; the road below counts for a little."""
     q = len(P); P = np.r_[P, [[-7, 0, -7], [7, 0, -7], [7, 0, 7], [-7, 0, 7]]]; T = np.r_[T, [[q, q + 1, q + 2], [q, q + 2, q + 3]]]; got, all_, at = np.zeros(len(v)), np.zeros(len(v)), v + n * .014
@@ -170,6 +187,35 @@ def lighter(P, N, T, K, want, error=.05, weight=.35):
     if len(t) > want: t = simplify(t, p, even(p, t, *faces(p, t)), [weight] * 3, want, error, 0)
     fn, size = faces(p, t); t, fn = t[size > 1e-9], fn[size > 1e-9]; c = p[t].reshape(-1, 3); return c, directions(P, N, T, c, np.repeat(fn, 3, 0), .0003), np.repeat(look[t[:, 0]], 3)
 
+def sampled(P, T, step, most=20000, seed=1):
+    """Points spread over triangles, and the triangle of each."""
+    c = P[T]; size = np.linalg.norm(np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0]), axis=1) / 2; many = np.clip(np.ceil(size / step ** 2).astype(int), 1, most); who = np.repeat(np.arange(len(T)), many); rnd = np.random.default_rng(seed); a, b = rnd.random(len(who)), rnd.random(len(who)); over = a + b > 1; a[over], b[over] = 1 - a[over], 1 - b[over]
+    return c[who, 0] * (1 - a - b)[:, None] + c[who, 1] * a[:, None] + c[who, 2] * b[:, None], who
+def ring(P, T, K, parts, side, tread):
+    """The tyre as an even ring with the outline of the real one: round with few triangles. Gives its corners and which triangles it stands for, None if there is no whole ring."""
+    is_ = K == ID['tyre']; q, who = sampled(P, T[is_], .004); r = np.hypot(q[:, 1], q[:, 2]); R = r.max(); turn = ((np.arctan2(q[:, 2], q[:, 1]) / (2 * np.pi) + .5) * 36).astype(int) % 36; lo, hi = q[r > R * .9][:, 0].min(), q[r > R * .9][:, 0].max(); mid = (lo + hi) / 2
+    # Height by height: how far the tyre stands out on both sides, as long as it goes all the way round.
+    edges = np.linspace(.45 * R, R, 45); out, inn, heights = [], [], []
+    for a, b in zip(edges[:-1][::-1], edges[1:][::-1]):
+        m = (r >= a) & (r < b); o, i = m & (q[:, 0] > mid), m & (q[:, 0] <= mid)
+        if len(np.unique(turn[o])) < 34: break
+        heights.append((a + b) / 2); out.append(np.median([q[o & (turn == k), 0].max() for k in np.unique(turn[o])])); inn.append(np.median([q[i & (turn == k), 0].min() for k in np.unique(turn[i])]) if i.any() else lo)
+    if len(heights) < 5: return None
+    heights, out, inn = np.array(heights)[::-1], np.array(out)[::-1], np.array(inn)[::-1]; low = heights[0]; wall = np.linspace(low, R * .965, side); flat = [(x, np.quantile(r[np.abs(q[:, 0] - x) < (hi - lo) * .06], .98)) for x in np.linspace(hi - (hi - lo) * .10, lo + (hi - lo) * .10, tread)]
+    line = np.array([(np.interp(h, heights, out), h) for h in wall] + flat + [(np.interp(h, heights, inn), h) for h in (R * .965, low)]); d = np.gradient(line, axis=0); m = np.c_[d[:, 1], -d[:, 0]]; m /= np.linalg.norm(m, axis=1, keepdims=True); m *= -1 if m[side + tread // 2, 1] < 0 else 1
+    c, n, a = [], [], np.arange(parts + 1) / parts * 2 * np.pi; at = lambda l, k: np.array([l[0], l[1] * math.cos(a[k]), l[1] * math.sin(a[k])])
+    for i in range(len(line) - 1):
+        for k in range(parts):
+            for x, y, z in (((i, k), (i, k + 1), (i + 1, k)), ((i + 1, k), (i, k + 1), (i + 1, k + 1))): c += [at(line[x[0]], x[1]), at(line[y[0]], y[1]), at(line[z[0]], z[1])]; n += [at(m[x[0]], x[1]), at(m[y[0]], y[1]), at(m[z[0]], z[1])]
+    c, n = np.array(c), np.array(n); f, _ = faces(c, np.arange(len(c)).reshape(-1, 3)); f = np.repeat(f, 3, 0)
+    if (f * n).sum() < 0: c, n = (v.reshape(-1, 3, 3)[:, ::-1].reshape(-1, 3) for v in (c, n))
+    deep = np.hypot(P[T][:, :, 1], P[T][:, :, 2]).max(1); return c, n, is_ & (deep > low * .99)
+def wheel(w, want, error, weight, parts, side, tread):
+    """A wheel with fewer triangles: the tyre as an even ring, the rest simplified."""
+    P, N, T, K = w; got = ring(P, T, K, parts, side, tread)
+    if got is None: print('  the tyre is no whole ring'); return lighter(P, N, T, K, want, error, weight)
+    c, n, own = got; p, m, k = lighter(P, N, T[~own], K[~own], want - len(c) // 3, error, weight); return np.r_[c, p], np.r_[n, m], np.r_[np.full(len(c), ID['tyre']), k]
+
 def shell(P, N, T, K, hubs, radius, cell=.02):
     """The skin of the car as one closed shape, for cars that are far away: it can lose nearly all its triangles without holes."""
     from scipy import ndimage; from skimage.measure import marching_cubes
@@ -189,7 +235,7 @@ def far(S, want, weight):
 
 def write(f, name, P, N, K, A, kind=None, grow=.03):
     """Joins equal corners. kind: replaces the kind, for the wheels of the others. The shader turns the light round on the back of a triangle, so the corners go clockwise here."""
-    C = TABLE[K]; own = C[:, 7] if kind is None else np.where(kind > 0, kind, C[:, 7]); col = np.c_[np.sqrt(C[:, :3]), C[:, 3]]; look = np.c_[C[:, 4], C[:, 5], C[:, 6], own / 16]
+    C = TABLE[K]; own = C[:, 7] if kind is None else np.where(kind > 0, kind + 4 * (C[:, 7] == 5), C[:, 7]); col = np.c_[np.sqrt(C[:, :3]), C[:, 3]]; look = np.c_[C[:, 4], C[:, 5], C[:, 6], own / 16]
     row = np.concatenate([np.round(P * 8192), np.round(N * 63), np.round(A * 63)[:, None], np.round(col * 255), np.round(look * 255)], 1); _, one_, inv = np.unique(row, axis=0, return_index=True, return_inverse=True); t = inv.reshape(-1, 3); t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]
     idx = np.zeros(t.size, np.uint32); mo.optimize_vertex_cache(idx, t.astype(np.uint32).ravel(), vertex_count=len(one_)); f.mesh(name, [('Position', 'f4', P[one_]), ('Normal', 's1', np.c_[N, A][one_]), ('Color', 'u1', col[one_]), ('TexCoord0', 'u1', look[one_])], idx.reshape(-1, 3)[:, ::-1], grow); print(f'  {name:18s} {len(t):6d} triangles {len(one_):6d} points', flush=True)
 
@@ -234,6 +280,7 @@ def make(f, name, src):
     WP, WT = np.concatenate(allP), np.concatenate(allT).astype(np.int64); a, b = seen(WP, WT, None); a, b = a[:len(T)], b[:len(T)]; flip = b > a; T = np.where(flip[:, None], T[:, ::-1], T); many = a + b; keep = many > 1
     # Corners of a turned part need turned directions of their own.
     n0 = len(P); T = np.where(flip[:, None], T + n0, T); P2, N2 = np.r_[P, P], np.r_[N, -N]; fn = -np.cross(P2[T[:, 1]] - P2[T[:, 0]], P2[T[:, 2]] - P2[T[:, 0]]); T, K, many = T[keep], K[keep], many[keep]
+    low, P2 = under(P2, T, K); T, K, many = T[~low], K[~low], many[~low]; print(f'  {low.sum()} triangles lie right under another layer')
     if 'edges' in c: P2, N2, T = rounded(P2, T, c['edges'])
     lo, hi = P2[np.unique(T)].min(0), P2[np.unique(T)].max(0); print(f'{name}: {full} triangles, seen {len(T)}; size {np.round(hi - lo, 3)}, wheels at {[np.round(h, 3).tolist() for h in hubs]}, radius {np.round(radius, 3)}', flush=True)
     info = dict(half=[round(float(max(-lo[0], hi[0])), 3), round(float(hi[1]), 3), round(float(max(-lo[2], hi[2])), 3)], front=[round(float(v), 4) for v in hubs[0]], rear=[round(float(v), 4) for v in hubs[1]], radius=[round(r, 4) for r in radius])
@@ -246,9 +293,9 @@ def make(f, name, src):
     dish = lambda P_, K_: np.clip(.32 + .68 * np.clip(np.hypot(P_[:, 1], P_[:, 2]) / (r * .72), 0, 1), 0, 1) * np.where(P_[:, 0] < P_[:, 0].max() - .16, .55, 1)
     small = []
     for i, tag in enumerate('FR'):
-        w, r = wheels[i], radius[i]; p, n, q = lighter(*w, wheel_budget[0], .02); write(f, f'{name}/wheel{tag}', p, n, q, dish(p, q))
+        w, r = wheels[i], radius[i]; p, n, q = wheel(w, wheel_budget[0], .02, .35, 36, 4, 3); write(f, f'{name}/wheel{tag}', p, n, q, dish(p, q))
         if holds: p, n, q = lighter(*holds[i], 260, .05); write(f, f'{name}/hold{tag}', p, n, q, np.full(len(p), .7))
-        small.append([lighter(*w, wheel_budget[1], .1, .3), disk(w, r, 12), disk(w, r, 8)])
+        small.append([wheel(w, wheel_budget[1], .1, .3, 18, 2, 2), disk(w, r, 12), disk(w, r, 8)])
     skin = shell(P2, N2, TN, KN, hubs, radius)
     for step, tag in enumerate(('near', 'mid', 'far')):
         p, n, q = far(skin, budget[1 + step], (0, .06, .03)[step]) if step else lighter(P2, N2, TN, KN, budget[1], .03, .25); A = shade(WP, WT, p, n); kinds = np.zeros(len(p))
