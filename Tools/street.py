@@ -1,9 +1,8 @@
-"""What stands along the streets of the city (Street.apx: lamps, traffic lights, hydrants...) and its trees (CityTrees.apx, pictures that turn
-to the viewer, from the same sheet as those of the circuit). python3 street.py CITY_BYTES PLANTS_SHEET_INFO OUT"""
+"""Lamps and traffic lights of the city, and some more (Street.apx). python3 street.py OUT"""
 import json, math, struct, sys
 import numpy as np
-import apx, plan
-BYTES, SHEET, OUT = sys.argv[1:4]; WHITE = (990.5 / 1024, 1 - 990.5 / 1024); f = apx.File(); root = lambda *c: tuple(math.sqrt(v) for v in c)
+import apx
+OUT = sys.argv[1]; WHITE = (990.5 / 1024, 1 - 990.5 / 1024); f = apx.File(); root = lambda *c: tuple(math.sqrt(v) for v in c)
 
 class Shape:
     def __init__(self): self.v, self.n, self.c, self.o, self.t, self.m = [], [], [], [], [], 0
@@ -58,24 +57,3 @@ for k, letter in enumerate(([(.1, .2, 0, .2), (0, .2, 0, .1), (0, .1, .1, .1), (
 s.save('stop')
 s = Shape(); s.box(-.62, 0, -.62, .62, .62, .62, root(.42, .40, .37), skip='BT', rough=.75).box(-.62, .62, -.62, .62, .621, .62, root(.05, .035, .025), skip='BEWNS', rough=.9); s.save('planter')
 f.save(OUT + '/Street.apx')
-
-# --- Trees ---------------------------------------------------------------------------------------------------------------------------
-b = open(BYTES, 'rb').read(); at = 4; parts = []
-def nxt():
-    global at
-    n = struct.unpack_from('<i', b, at)[0]; v = np.frombuffer(b, np.float32, n, at + 4); at += 4 + n * 4; return v
-for _ in range(15): parts.append(nxt())
-assert struct.unpack_from('<i', b, at)[0] == 12, struct.unpack_from('<i', b, at); at += 4; T = {k: nxt().reshape(-1, 6) for k in ('lamp', 'lamp2', 'light', 'tree', 'tree2', 'palm', 'hydrant', 'bin', 'bench', 'stop', 'parked', 'planter')}
-m = json.load(open(SHEET)); names, cells = m['names'], m['cells']; W, H = m['sheet']; corner = np.array([[0, 0], [1, 0], [1, 1], [0, 1]], float); heap = {}; rng = np.random.default_rng(5); X, Z = plan.X, plan.Z; palms = [[], []]; NQZ = -(-(len(Z) - 1) // 3)
-def quarter(x, z): i = int(np.clip(np.searchsorted(X, x, 'right') - 1, 0, len(X) - 2)); j = int(np.clip(np.searchsorted(Z, z, 'right') - 1, 0, len(Z) - 2)); return i // 3 * NQZ + j // 3
-def plant(name, x, y, z, high, own):
-    cx, cy, cw, ch, x0, y0, x1, y1 = cells[name]; k = high / y1; q = corner; l = heap.setdefault(quarter(x, z), []); flip = own * 7 % 1 < .5; u = 1 - q[:, 0] if flip else q[:, 0]; mx = (x0 + (x1 - x0) * u) * (k * (-1 if flip else 1)) if flip else (x0 + (x1 - x0) * u) * k; my = (y0 + (y1 - y0) * q[:, 1]) * k
-    if flip: mx = -mx
-    l.append((np.tile([x, y, z], (4, 1)), np.tile([(names.index(name) + .5) / 32, own * 11 % 1, (int(own * 5) + .5) / 8, float(name[:4] in ('date', 'wash'))], (4, 1)), np.stack([(cx + cw * u) / W, 1 - (cy + ch * (1 - q[:, 1])) / H], 1), np.stack([mx, my, (y1 - y0) * k * q[:, 1] ** 2 * .007, np.full(4, own)], 1)))
-for x, y, z, turn, size, own in T['tree']: plant('oak0' if own < .5 else 'oak1', x, y - .05, z, 8.4 * size, own)
-for x, y, z, turn, size, own in T['tree2']: plant(('pine0', 'pine1', 'cypress')[int(own * 3)], x, y - .05, z, (9.5, 9., 10.)[int(own * 3)] * size, own)
-for x, y, z, turn, size, own in T['palm']: k = int(own < .5); n = ('date', 'wash')[k] + str(int(own * 20) % 2); c = cells[n]; hi = (7.6, 11.)[k] * size; plant(n, x, y - .05, z, hi, own); palms[k].append([float(x), float(y - .05), float(z), float(hi / c[7]), int(n[4]), float(own), float(own * 11 % 1 * 2 - 1), names.index(n), 0.])
-for x, y, z, turn, size, own in T['planter']: plant('oleander', x, y + .55, z, 1.7 * size, own)
-f = apx.File(); n = 0
-for q, l in sorted(heap.items()):
-    P, C, U, E = (np.concatenate([a[k] for a in l]) for k in range(4)); t = np.concatenate([np.array([[0, 2, 1], [0, 3, 2]]) + i * 4 for i in range(len(l))]); f.mesh(f'trees/{q:03d}', [('Position', 'f4', P), ('Color', 'u1', C), ('TexCoord0', 'f4', U), ('TexCoord1', 'f4', E)], t, 12.); n += len(l)

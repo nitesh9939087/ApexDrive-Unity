@@ -47,17 +47,7 @@ namespace ApexDrive
 
         void Load()
         {
-            if (city != null)
-            {
-                palms = new Matrix4x4[2][]; looks = new Vector4[2][]; spots = new Vector3[2][]; block = new MaterialPropertyBlock(); var all = city.Things["palm"];
-                for (int k = 0; k < 2; k++)
-                {
-                    // The same choice as in Tools/street.py: date palms and fan palms, two pictures of each.
-                    var a = System.Array.FindAll(all, t => (t.own < .5f ? 1 : 0) == k); int n = a.Length; palms[k] = new Matrix4x4[n]; looks[k] = new Vector4[n]; spots[k] = new Vector3[n];
-                    for (int i = 0; i < n; i++) { float size = (k == 1 ? 11f / 15.181f : 7.6f / 11.15f) * a[i].size; spots[k][i] = F1Car.V(a[i].at) + Vector3.down * .05f; palms[k][i] = Matrix4x4.TRS(spots[k][i], Quaternion.Euler(0, a[i].own * 720, 0), Vector3.one * size); looks[k][i] = new Vector4((k == 1 ? 8 : 6) + (int)(a[i].own * 20) % 2, a[i].own * 11 % 1 * 2 - 1, a[i].own, 0); }
-                }
-                return;
-            }
+            if (city != null) { palms = new Matrix4x4[2][]; looks = new Vector4[2][]; spots = new Vector3[2][]; block = new MaterialPropertyBlock(); for (int k = 0; k < 2; k++) { palms[k] = new Matrix4x4[0]; looks[k] = new Vector4[0]; spots[k] = new Vector3[0]; } return; }
             var d = PlantData.Read(assets.plants.text); palms = new Matrix4x4[2][]; looks = new Vector4[2][]; spots = new Vector3[2][]; block = new MaterialPropertyBlock();
             for (int k = 0; k < 2; k++)
             {

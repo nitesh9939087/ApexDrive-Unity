@@ -1,34 +1,29 @@
 # What GitHub looks at, see Editor/CI.cs
-menu Home
-menu Setup
 sky 0
-race 0 0 12 1
-wait 8.6
-novice 1.5
-to 1420
-film 3
-shot
-to 2370
-shot
-to 3470
-film 3
-to 4500
-shot
-novice 0
-menuend
-free 22 0 240 -470 0 0
-wait 3
-shot
-film 4
-wait 5
-shot
-stand 236 -500 1.7 25 -2
-sky 3
+free 0 0 236 -500 -47 0
 wait 1
 shot
-free 0 1 240 -300 0 0
+stand -300 300 1.8 130 -3
+stand -308 292 12 40 8 60
+stand 0 -300 60 -40 22 60
+stand 236 -520 1.7 -47 -4
+down 236 -500 -47 0
+steer 0 1
+wait 4
+shot
+steer .8 1
+hand 1
+wait .8
+shot
+hand 0
+steer 0 0
+sky 4
+down -300 300 130 0
 wait 1
 shot
-free 20 0 240 -100 0 4
-wait 5
+stand 200 -460 1.7 45 -2
+sky 1
+down -300 300 130 0
+wait 1
 shot
+stand -300 300 1.8 40 -3

@@ -39,12 +39,25 @@ namespace ApexDrive
 
         void LateUpdate()
         {
-            if (!car || car.Sim == null || !cam || smoke == null) return; float dt = Mathf.Min(.05f, Time.deltaTime); var look = cam.transform; Rain(dt, look); Guide(); if (dt <= 0) return;
+            if (!car || car.Sim == null || !cam || smoke == null) return; float dt = Mathf.Min(.05f, Time.deltaTime); var look = cam.transform; Rain(dt, look); Guide(); if (dt <= 0) return; Water(dt);
             foreach (var c in F1Car.All) { float d = (c.transform.position - look.position).sqrMagnitude; if (d < (c == car ? 1e9f : 90 * 90)) Tyres(c, dt, c == car); } if (marksNew) { marks.vertices = mv; marks.colors32 = mc; marksNew = false; }
             // Walls and hits.
             float power = car.hit; if (power > 1.2f) Sparks(car.hitAt, car.Velocity, Mathf.Min(40, 6 + power * 3), -car.hitSide); if (car.scrape > 4) { spark += dt * Mathf.Min(120, car.scrape * 6); if (spark > 1) { int n = (int)spark; spark -= n; Sparks(car.transform.position + car.transform.right * (car.Sim.wallSide * .97f) + car.transform.forward * Random.Range(-1.6f, 2.2f) + Vector3.up * .25f, car.Velocity, n, -car.Sim.wallSide); } }
             // The plank below the floor touches the road at speed.
             var s = car.Sim; bool c_street = car.street; if (!c_street && s.forward > 62 && Mathf.Abs(s.accelForward) < 3) { float press = Mathf.Max(s.wheels[2].spring.compression, s.wheels[3].spring.compression); if (press > .058f && Random.value < dt * 26) Sparks(car.transform.TransformPoint(new Vector3(Random.Range(-.3f, .3f), .04f, -1.2f)), car.Velocity * .82f, 5, 0); }
+        }
+
+        /// <summary>Water from a broken hydrant, for a while.</summary>
+        public Vector3 fountain { set { waterAt = value; water = 9; } } Vector3 waterAt; float water;
+        /// <summary>Something breaks: sparks and dust.</summary>
+        public void Burst(Vector3 at, Vector3 v, bool wet, bool metal)
+        {
+            if (metal) for (int i = 0; i < 14 * amount; i++) { var e = none; e.position = at + Random.insideUnitSphere * .3f; e.velocity = v * Random.Range(.4f, 1f) + Random.insideUnitSphere * 4 + Vector3.up * 2; e.startLifetime = Random.Range(.2f, .6f); e.startSize = Random.Range(.02f, .05f); e.startColor = new Color(1, .7f, .3f); sparks.Emit(e, 1); }
+            for (int i = 0; i < 5 * amount; i++) { var e = none; e.position = at + Random.insideUnitSphere * .4f; e.velocity = v * .3f + Random.insideUnitSphere * 1.2f; e.startLifetime = Random.Range(.5f, 1f); e.startSize = Random.Range(.8f, 1.6f); e.rotation = Random.value * 360; e.startColor = new Color(.72f, .70f, .66f, .28f); smoke.Emit(e, 1); }
+        }
+        void Water(float dt)
+        {
+            if (water <= 0) return; water -= dt; if ((waterAt - cam.transform.position).sqrMagnitude > 120 * 120) return; float n = dt * 70 * amount; int k = (int)n + (Random.value < n % 1 ? 1 : 0); for (int i = 0; i < k; i++) { var e = none; e.position = waterAt + Vector3.up * .3f; e.velocity = new Vector3(Random.Range(-1.3f, 1.3f), Random.Range(5f, 8.5f), Random.Range(-1.3f, 1.3f)); e.startLifetime = Random.Range(.7f, 1.3f); e.startSize = Random.Range(.9f, 2f); e.rotation = Random.value * 360; e.startColor = new Color(.86f, .92f, .97f, .38f); spray.Emit(e, 1); }
         }
 
         void Sparks(Vector3 at, Vector3 v, float n, int side)

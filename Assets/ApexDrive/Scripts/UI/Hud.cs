@@ -84,14 +84,18 @@ namespace ApexDrive
         void TownMap()
         {
             if (townMap) return; const float show = 190, across = 460; var r = Ui.Box(area, "City map", TR, TR, -18, -84, show, 168); townMap = r.gameObject; Ui.Panel(Ui.Fill(r, "Edge", -4, -4, -4, -4), new Color(.03f, .04f, .05f, .8f), 12); var clip = Ui.Fill(r, "Clip"); clip.gameObject.AddComponent<RectMask2D>();
-            townScale = show / across; float size = 2 * (g.city.HalfZ + 60) * townScale; spin = Ui.Box(clip, "Turn", M, M, 0, -26, 10, 10); sheet = Ui.Box(spin, "Sheet", M, M, 0, 0, size, size); var i = sheet.gameObject.AddComponent<RawImage>(); i.texture = Ui.assets.cityMap; i.raycastTarget = false; i.color = new Color(1, 1, 1, .95f);
+            townScale = show / across; float size = g.city.MapSpan * townScale; spin = Ui.Box(clip, "Turn", M, M, 0, -26, 10, 10); sheet = Ui.Box(spin, "Sheet", M, M, 0, 0, size, size); var i = sheet.gameObject.AddComponent<RawImage>(); i.texture = Ui.assets.cityMap; i.raycastTarget = false; i.color = new Color(1, 1, 1, .95f);
+            RectTransform Spot_(string n, Color c, float w) { var o = Ui.Box(sheet, n, M, M, 0, 0, w, w); Ui.Ring(o, new Color(0, 0, 0, .75f), 20); Ui.Ring(Ui.Fill(o, "Tone", 2, 2, 2, 2), c, 20); return o; } starts = new RectTransform[g.rush.starts.Length]; for (int k = 0; k < starts.Length; k++) { starts[k] = Spot_("Start", Ui.Accent, 15); starts[k].anchoredPosition = OnMap(g.rush.starts[k]); } gate = Spot_("Gate", Ui.Green, 18);
             arrow = Ui.Box(clip, "You", M, M, 0, -26, 22, 22); var a = arrow.gameObject.AddComponent<Shape>(); a.kind = Shape.Kind.Path; a.closed = true; a.thick = 6; a.color = Ui.Accent; a.raycastTarget = false; a.path = new[] { new Vector2(0, 8), new Vector2(5, -5), new Vector2(0, -2), new Vector2(-5, -5) };
         }
+        RectTransform[] starts; RectTransform gate; Vector2 OnMap(System.Numerics.Vector2 p) => new Vector2(p.X - g.city.MapMid.X, p.Y - g.city.MapMid.Y) * townScale;
         void TownInfo()
         {
+            var run = g.rush; foreach (var o in starts) if (o.gameObject.activeSelf == run.on) o.gameObject.SetActive(!run.on); if (gate.gameObject.activeSelf != run.on) gate.gameObject.SetActive(run.on);
+            if (run.on) { gate.anchoredPosition = OnMap(run.gates[run.next]); time.text = run.left.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture); time.color = run.left < 5 ? Ui.Red : Ui.Text; sub.text = "GATE " + (run.next + 1) + " / " + run.gates.Count; sub.color = Ui.Green; shownFar = -1; return; } time.color = Ui.Text;
             int far = Mathf.RoundToInt(g.metres / 100) * 100000 + Mathf.RoundToInt(g.top); if (far == shownFar) return; shownFar = far; float k = g.save.km ? 1 : .6214f; time.text = (g.metres * .001f * k).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + (g.save.km ? " KM" : " MI"); sub.text = "FASTEST  " + Mathf.RoundToInt(g.top * k) + (g.drift > 0 ? "    POINTS  " + g.drift : ""); sub.color = Ui.Muted;
         }
-        void TownNow() { var t = g.me.transform; var p = t.position; spin.localRotation = Quaternion.Euler(0, 0, t.eulerAngles.y); sheet.anchoredPosition = new Vector2(-p.x, -p.z) * townScale; }
+        void TownNow() { var t = g.me.transform; var p = t.position; spin.localRotation = Quaternion.Euler(0, 0, t.eulerAngles.y); sheet.anchoredPosition = new Vector2(g.city.MapMid.X - p.x, g.city.MapMid.Y - p.z) * townScale; }
 
         public void Fresh()
         {

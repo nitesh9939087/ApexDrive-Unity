@@ -62,7 +62,7 @@ namespace ApexDrive
             if (assets.sky) assets.sky.SetTexture(Main, assets.skyPictures[w]);
             if (assets.town) { assets.town.SetColor(Street, new Color(1, .64f, .34f) * l.street); assets.town.SetVector(Rooms, new Vector4(l.rooms, l.dull)); }
             if (assets.far) assets.far.SetVector(FarHaze, new Vector4(l.farHaze, l.name == "Rain" ? .3f : 1, l.farLamps));
-            foreach (var m in new[] { assets.cityHouse, assets.cityFar }) if (m) m.SetVector(Rooms, new Vector4(l.rooms * 1.15f, l.lit * .8f, l.dull, 0));
+            if (assets.cityHouse) assets.cityHouse.SetVector(Rooms, new Vector4(l.rooms * 1.15f, l.lit * .8f, l.dull, 0));
             Lamps(); Clocks(0, 0, 0); CarSees(new Vector3(0, 0, 1), 0, 0);
         }
 

@@ -5,7 +5,7 @@ using System.Numerics;
 namespace ApexDrive
 {
     /// <summary>
-    /// The other cars of the free city: a small number of them, always near the player. They keep their lane, their distance, stop at red
+    /// The other cars of the free city: a small number of them, always near the player. They follow the lanes of the map, keep their distance, stop at red
     /// lights and stop signs, turn at crossings, and slide away when they are hit. The cars that stand at the kerb belong here, too.
     /// </summary>
     public sealed class Traffic
@@ -14,9 +14,9 @@ namespace ApexDrive
         public sealed class Car
         {
             public Way way; public int model, tone, own; public Vector3 at; public float heading, pitch, roll, speed, wheel, brake, blink, half, nose, tail; public bool parked, alarm; public float along = -99;
-            internal int i, j, d, lane, turn; internal float t, len, wait, stuck, angry, vx, vz, spin, rest; internal bool stopped; internal Vector2 p0, p1, p2, p3;   // node it drives to, way 0 north 1 east 2 south 3 west
+            internal int path, next = -1, turn; internal float t, len, wait, stuck, angry, vx, vz, spin, rest; internal bool stopped; internal Vector2 rear; internal bool fresh;   // its lane, metres along it, the lane after it
         }
-        public readonly Car[] cars; public readonly List<Car> loose = new List<Car>(); public float clock; readonly City city; readonly Random dice; readonly int NX, NZ; readonly int[] crossing; public readonly bool[] gone; readonly City.Thing[] parked; readonly Dictionary<int, List<int>> stand = new Dictionary<int, List<int>>(); readonly List<int> near = new List<int>(); float look; public int wanted;
+        public readonly Car[] cars; public readonly List<Car> loose = new List<Car>(); public float clock; readonly City city; readonly Random dice; public readonly bool[] gone; readonly City.Thing[] parked; readonly Dictionary<int, List<int>> stand = new Dictionary<int, List<int>>(); readonly List<int> near = new List<int>(); float look; public int wanted;
         /// <summary>Half lengths and widths of the models.</summary>
         public readonly Vector3[] sizes; public const int Tones = 12;
         /// <summary>A hit: place, how hard. Someone sounds the horn.</summary>
@@ -25,32 +25,15 @@ namespace ApexDrive
 
         public Traffic(City city, Vector3[] sizes, int most, int seed = 7)
         {
-            this.city = city; this.sizes = sizes; dice = new Random(seed); NX = city.X.Length; NZ = city.Z.Length; cars = new Car[most]; wanted = most; for (int k = 0; k < most; k++) cars[k] = new Car { own = k }; crossing = new int[NX * NZ]; Array.Fill(crossing, -1);
-            for (int k = 0; k < city.Crossings.Length; k++) { ref var c = ref city.Crossings[k]; crossing[c.i * NZ + c.j] = k; } parked = city.Things["parked"]; gone = new bool[parked.Length]; for (int k = 0; k < parked.Length; k++) { int key = Key(parked[k].at.X, parked[k].at.Z); if (!stand.TryGetValue(key, out var l)) stand[key] = l = new List<int>(); l.Add(k); }
+            this.city = city; this.sizes = sizes; dice = new Random(seed); cars = new Car[most]; wanted = most; for (int k = 0; k < most; k++) cars[k] = new Car { own = k };
+            parked = city.Things["parked"]; gone = new bool[parked.Length]; for (int k = 0; k < parked.Length; k++) { int key = Key(parked[k].at.X, parked[k].at.Z); if (!stand.TryGetValue(key, out var l)) stand[key] = l = new List<int>(); l.Add(k); }
         }
         static int Key(float x, float z) => ((int)MathF.Floor(x / Wall) + 512) * 1024 + (int)MathF.Floor(z / Wall) + 512;
         float Rnd => (float)dice.NextDouble();
         public static int ModelOf(float own, int models) => Math.Min(models - 1, (int)(own * 7.13f % 1 * models)); public static int ToneOf(float own) => (int)(own * 31.7f % 1 * Tones);
 
-        // --- The net of streets ---------------------------------------------------------------------------------------------
-        static readonly int[] DX = { 0, 1, 0, -1 }, DZ = { 1, 0, -1, 0 };
-        bool Road(int i, int j, int d)
-        {
-            if (i < 1 || j < 1 || i > NX - 2 || j > NZ - 2) return false; int a = i + DX[d], b = j + DZ[d]; if (a < 1 || b < 1 || a > NX - 2 || b > NZ - 2) return false;
-            return d == 0 ? city.Avenue(i, j) : d == 2 ? city.Avenue(i, j - 1) : d == 1 ? city.Street(i, j) : city.Street(i - 1, j);
-        }
-        float Half(int i, int j, int d) => (d & 1) == 0 ? city.WideX[i] : city.WideZ[j];
-        static int Lanes(float half) => half > 10 ? 3 : half > 7 ? 2 : 1;
-        float Side(int i, int j, int d, int lane) { float h = Half(i, j, d); int n = Lanes(h); return n == 1 ? 1.75f : (Math.Min(lane, n - 1) + .5f) * h / n; }
-        // Where a lane meets a crossing: far from its middle by the width of the other road and the round corner.
-        float Mouth(int i, int j, int d) => ((d & 1) == 0 ? city.WideZ[j] : city.WideX[i]) + city.Corner;
-        Vector2 Spot(int i, int j, int d, int lane, float ahead) { float s = Side(i, j, d, lane); return new Vector2(city.X[i] + DX[d] * ahead + DZ[d] * s, city.Z[j] + DZ[d] * ahead - DX[d] * s); }
-
-        /// <summary>0 red, 1 amber, 2 green for who comes along the avenue (false) or the street (true).</summary>
-        public int Light(int k, bool street)
-        {
-            float t = (clock + k * 7.7f) % 26; if (street) t = (t + 13) % 26; return t < 9.8f ? 2 : t < 12f ? 1 : 0;
-        }
+        /// <summary>The lights of a junction. 0 red, 1 amber, 2 green for the first road (0) or the one that crosses it (1).</summary>
+        public int Light(int junction, int phase) { float t = (clock + junction * 7.7f) % 26; if (phase == 1) t = (t + 13) % 26; return t < 9.8f ? 2 : t < 12f ? 1 : 0; }
 
         // --- Setting out ----------------------------------------------------------------------------------------------------
         public void Clear() { foreach (var c in cars) c.way = Way.Off; loose.Clear(); Array.Clear(gone, 0, gone.Length); near.Clear(); look = 0; }
@@ -59,33 +42,22 @@ namespace ApexDrive
 
         bool Set(Car c, Vector3 eye, Vector3 ahead, float from, float to)
         {
-            for (int q = 0; q < 6; q++)
+            for (int q = 0; q < 7; q++)
             {
-                float a = Rnd * 6.2832f, r = from + (to - from) * Rnd; float x = eye.X + MathF.Sin(a) * r, z = eye.Z + MathF.Cos(a) * r; int i = city.CellX(x) + (Rnd < .5f ? 1 : 0), j = city.CellZ(z) + (Rnd < .5f ? 1 : 0), d = dice.Next(4); int bi = i - DX[d], bj = j - DZ[d]; if (!Road(bi, bj, d)) continue;
-                int lane = dice.Next(Lanes(Half(i, j, d))); Leave(c, bi, bj, d, lane); c.t = Rnd * MathF.Max(0, c.len - 6); var p = c.p0 + (c.p1 - c.p0) * (c.t / c.len); var off = new Vector3(p.X - eye.X, 0, p.Y - eye.Z); float gap = off.Length(); if (gap < from * .8f || gap < 130 && Vector3.Dot(off, ahead) > gap * .35f) continue;
+                float a = Rnd * 6.2832f, r = from + (to - from) * Rnd; int k = city.Nearest(eye.X + MathF.Sin(a) * r, eye.Z + MathF.Cos(a) * r, Rnd * 6.2832f, 3); if (k < 0) continue; ref var s = ref city.Spots[k]; ref var path = ref city.Paths[s.path]; if (path.inside >= 0 || path.next.Length == 0 || path.length < 14) continue;
+                var p = s.at; var off = new Vector3(p.X - eye.X, 0, p.Y - eye.Z); float gap = off.Length(); if (gap < from * .8f || gap < 130 && Vector3.Dot(off, ahead) > gap * .35f) continue;
                 bool free = true; foreach (var o in cars) if (o != c && o.way != Way.Off && (o.at.X - p.X) * (o.at.X - p.X) + (o.at.Z - p.Y) * (o.at.Z - p.Y) < 196) { free = false; break; } if (!free) continue;
-                c.model = dice.Next(sizes.Length); c.tone = dice.Next(Tones); Shape(c); c.speed = 8 + Rnd * 4; c.stuck = c.wait = c.angry = 0; c.parked = c.alarm = false; Move(c, 0); return true;
+                c.model = dice.Next(sizes.Length); c.tone = dice.Next(Tones); Shape(c); c.speed = 8 + Rnd * 4; c.stuck = c.wait = c.angry = 0; c.parked = c.alarm = false; c.fresh = true; Take(c, s.path, Math.Min(s.t, path.length - 7)); Move(c, 0); return true;
             }
             c.way = Way.Off; return false;
         }
         void Shape(Car c) { var s = sizes[c.model]; c.half = s.X; c.nose = s.Y; c.tail = s.Z; }
-        // Starts along the road from node (i, j) in direction d.
-        void Leave(Car c, int i, int j, int d, int lane)
+        // Drives on along this lane and chooses the one after it: mostly straight on.
+        void Take(Car c, int path, float t)
         {
-            c.way = Way.Lane; c.i = i + DX[d]; c.j = j + DZ[d]; c.d = d; c.lane = lane; c.p0 = Spot(i, j, d, lane, Mouth(i, j, d)); c.p1 = Spot(c.i, c.j, d, lane, -Mouth(c.i, c.j, d)); c.len = Vector2.Distance(c.p0, c.p1); c.t = 0; c.stopped = false; Choose(c);
+            ref var p = ref city.Paths[path]; c.path = path; c.t = t; c.len = p.length; c.way = p.inside >= 0 ? Way.Cross : Way.Lane; c.turn = p.turn; c.stopped = false; c.wait = 0; c.next = -1; if (p.next.Length == 0) return; float best = -1; foreach (int k in p.next) { float w = (city.Paths[k].turn == 1 ? 1f : .42f) * (.15f + Rnd); if (w > best) { best = w; c.next = k; } }
+            int n = p.inside >= 0 ? path : c.next, turn = city.Paths[n].turn; c.blink = turn == 3 ? 1 : turn == 2 ? -1 : 0;
         }
-        // Which way at the next crossing: mostly straight on, right from the right lane, left from the left one.
-        void Choose(Car c)
-        {
-            bool s = Road(c.i, c.j, c.d), r = Road(c.i, c.j, (c.d + 1) & 3), l = Road(c.i, c.j, (c.d + 3) & 3); int n = Lanes(Half(c.i, c.j, c.d)); float a = Rnd; bool right = c.lane == n - 1, left = c.lane == 0;
-            c.turn = s && (a < .62f || !(r && right) && !(l && left)) ? 0 : r && (right || !l) && (a < .82f || !(l && left)) ? 1 : l ? 3 : r ? 1 : s ? 0 : 2; c.blink = c.turn == 1 ? 1 : c.turn == 3 ? -1 : 0;
-        }
-        void Enter(Car c)
-        {
-            int d = (c.d + c.turn) & 3, i = c.i, j = c.j; if (c.turn == 2 || !Road(i, j, d)) { c.way = Way.Off; return; } int n = Lanes(Half(i, j, d)), lane = c.turn == 1 ? n - 1 : c.turn == 3 ? 0 : Math.Min(c.lane, n - 1);
-            var a = c.p1; var b = Spot(i, j, d, lane, Mouth(i, j, d)); float far = Vector2.Distance(a, b), k = c.turn == 0 ? .33f : .38f; c.p0 = a; c.p3 = b; c.p1 = a + new Vector2(DX[c.d], DZ[c.d]) * (far * k); c.p2 = b - new Vector2(DX[d], DZ[d]) * (far * k); c.len = c.turn == 0 ? far : far * 1.09f; c.d = d; c.lane = lane; c.t = Math.Max(0, c.t - 0); c.way = Way.Cross; c.wait = 0;
-        }
-        static Vector2 Curve(Car c, float u) { float w = 1 - u; return c.p0 * (w * w * w) + c.p1 * (3 * w * w * u) + c.p2 * (3 * w * u * u) + c.p3 * (u * u * u); }
 
         // --- Each step --------------------------------------------------------------------------------------------------------
         /// <summary>How many cars did the player just pass by a hand's breadth, fast? Asked once a picture.</summary>
@@ -131,18 +103,18 @@ namespace ApexDrive
 
         void Think(Car c, in You you, float dt)
         {
-            float half = Half(c.i, c.j, c.d), top = (half > 10 ? 17f : half > 7 ? 15f : 11.5f) * (.88f + .24f * (c.own * 37 % 10) / 10f), want = top; bool cross = c.way == Way.Cross; float left = c.len - c.t;
-            if (cross) want = c.turn == 0 ? Math.Min(top, 13) : 6.2f + (c.turn == 3 ? 1.2f : 0);
-            else
+            ref var path = ref city.Paths[c.path]; float own = .88f + .24f * (c.own * 37 % 10) / 10f, top = 14.5f * own, want = top; bool cross = c.way == Way.Cross; float left = c.len - c.t;
+            if (cross) want = path.turn == 1 ? Math.Min(top, 12.5f) : 6.4f;
+            else if (c.next >= 0)
             {
-                float turn = c.turn == 0 ? 13 : 6.4f; want = Math.Min(want, MathF.Sqrt(turn * turn + 2 * 2.6f * Math.Max(0, left - 1)));
-                int k = crossing[c.i * NZ + c.j]; float line = left - 5.4f - c.nose; bool go = true;
-                if (k >= 0)
+                ref var n = ref city.Paths[c.next]; float turn = n.turn == 1 ? 12.5f : 6.4f; want = Math.Min(want, MathF.Sqrt(turn * turn + 2 * 2.6f * Math.Max(0, left - 1)));
+                if (path.stop >= 0)
                 {
-                    bool street = (c.d & 1) == 1; if (city.Crossings[k].light) { int l = Light(k, street); go = l == 2 || l == 1 && (line < c.speed * c.speed / 8f - 1 || line < -.5f) || line < -1.5f; if (go && line < 4 && line > -1.5f && (c.turn == 3 && Oncoming(c) || Athwart(c) || Full(c))) go = false; }
+                    float line = left - .8f - c.nose; bool go = true;
+                    if (city.Junctions[path.stop].light) { int l = Light(path.stop, path.phase); go = l == 2 || l == 1 && (line < c.speed * c.speed / 8f - 1 || line < -.5f) || line < -1.5f; if (go && line < 4 && line > -1.5f && (n.turn != 1 && Oncoming(c) || Athwart(c) || Full(c))) go = false; }
                     else { if (line < 1.2f && c.speed < .7f && !c.stopped) { c.stopped = true; c.wait = 0; } if (c.stopped) c.wait += dt; go = c.stopped && c.wait > .5f && !Busy(c, you) && !Full(c) || line < -2; }
+                    if (!go) want = Math.Min(want, line < .3f ? 0 : MathF.Sqrt(2 * 2.8f * Math.Max(0, line - .2f)));
                 }
-                if (!go) want = Math.Min(want, line < .3f ? 0 : MathF.Sqrt(2 * 2.8f * Math.Max(0, line - .2f)));
             }
             // Room to whoever is in front.
             float s = MathF.Sin(c.heading), z = MathF.Cos(c.heading), reach = 7 + c.speed * 2.1f; float gap = 1e9f, their = 0;
@@ -155,29 +127,29 @@ namespace ApexDrive
             if (gap < 1e8f) { float allow = gap < 1.6f ? 0 : their + (gap - 1.6f) * .55f; want = Math.Min(want, allow); } float a = Math.Clamp((want - c.speed) * 2.2f, -7.5f, 2.3f); c.speed = Math.Max(0, c.speed + a * dt); c.brake += ((a < -.7f || c.speed < .3f ? 1 : 0) - c.brake) * Math.Min(1, dt * 14);
             if (c.speed < .4f) c.stuck += dt; else c.stuck = 0; if (person && c.speed < .4f && their < .5f) { c.angry += dt; if (c.angry > 2.6f) { c.angry = -3 - Rnd * 4; onHorn?.Invoke(c.at, 1); } } else if (!person) c.angry = 0; Move(c, dt);
         }
-        // Someone from the other side while turning left.
+        // Someone from the other side while turning.
         bool Oncoming(Car c)
         {
-            int d = (c.d + 2) & 3; foreach (var o in cars) { if (o == c || o.i != c.i || o.j != c.j) continue; if (o.way == Way.Lane && o.d == d && o.turn != 3 && o.speed > 1.5f && o.len - o.t < 30) return true; } return CrossedBy(c, d);
+            int j = city.Paths[c.path].stop; foreach (var o in cars) { if (o == c || o.way == Way.Off || o.way == Way.Loose || MathF.Cos(o.heading - c.heading) > -.6f) continue; ref var p = ref city.Paths[o.path]; if (o.way == Way.Lane && p.stop == j && o.next >= 0 && city.Paths[o.next].turn == 1 && o.speed > 1.5f && o.len - o.t < 30 || o.way == Way.Cross && p.inside == j && p.turn == 1) return true; } return false;
         }
         // Someone of the other road is still on the crossing.
-        bool Athwart(Car c) { foreach (var o in cars) if (o != c && o.way == Way.Cross && o.i == c.i && o.j == c.j && Math.Abs(MathF.Sin(o.heading - c.heading)) > .3f && o.len - o.t > 3) return true; return false; }
+        bool Athwart(Car c) { int j = city.Paths[c.path].stop; foreach (var o in cars) if (o != c && o.way == Way.Cross && city.Paths[o.path].inside == j && Math.Abs(MathF.Sin(o.heading - c.heading)) > .3f && o.len - o.t > 3) return true; return false; }
         // No room on the other side: who drives in now would block the crossing.
         bool Full(Car c)
         {
-            int d = (c.d + c.turn) & 3, n = Lanes(Half(c.i, c.j, d)), lane = c.turn == 1 ? n - 1 : c.turn == 3 ? 0 : Math.Min(c.lane, n - 1); var p = Spot(c.i, c.j, d, lane, Mouth(c.i, c.j, d) + 4.5f); foreach (var o in cars) if (o != c && o.way != Way.Off && o.speed < 3 && Math.Abs(o.at.X - p.X) < (DX[d] != 0 ? 6 : 1.8f) && Math.Abs(o.at.Z - p.Y) < (DZ[d] != 0 ? 6 : 1.8f)) return true; return false;
+            var n = city.Paths[c.next].next; if (n.Length == 0) return false; city.At(n[0], 4.5f, out var p, out _); foreach (var o in cars) if (o != c && o.way != Way.Off && o.speed < 3 && Math.Abs(o.at.X - p.X) < 5 && Math.Abs(o.at.Z - p.Y) < 5 && MathF.Abs(MathF.Sin(o.heading - c.heading)) < 2) { city.At(n[0], 4.5f, out _, out var w); float dx = o.at.X - p.X, dz = o.at.Z - p.Y; if (Math.Abs(dx * w.Y - dz * w.X) < 1.7f) return true; } return false;
         }
-        bool CrossedBy(Car c, int d) { foreach (var o in cars) if (o != c && o.way == Way.Cross && o.i == c.i && o.j == c.j && o.turn == 0 && o.d == d) return true; return false; }
         bool Busy(Car c, in You you)
         {
-            float x = city.X[c.i], z = city.Z[c.j], w = city.WideX[c.i] + 1, h = city.WideZ[c.j] + 1; foreach (var o in cars) if (o != c && o.way != Way.Off && o.way != Way.Lane && Math.Abs(o.at.X - x) < w && Math.Abs(o.at.Z - z) < h) return true; return Math.Abs(you.at.X - x) < w && Math.Abs(you.at.Z - z) < h;
+            int j = city.Paths[c.path].stop; foreach (var o in cars) if (o != c && o.way == Way.Cross && city.Paths[o.path].inside == j) return true; var m = city.Junctions[j].at; return Math.Abs(you.at.X - m.X) < 9 && Math.Abs(you.at.Z - m.Y) < 9;
         }
 
+        const float Base = 2.7f;
         void Move(Car c, float dt)
         {
-            float go = c.speed * dt; c.t += go; if (c.t >= c.len) { float over = c.t - c.len; if (c.way == Way.Lane) { Enter(c); if (c.way == Way.Off) return; c.t = over; } else { Leave(c, c.i, c.j, c.d, c.lane); c.t = over; } }
-            Vector2 p, h; if (c.way == Way.Lane) { h = (c.p1 - c.p0) / c.len; p = c.p0 + h * c.t; } else { float u = Math.Min(1, c.t / c.len); p = Curve(c, u); h = Curve(c, Math.Min(1, u + .02f)) - Curve(c, Math.Max(0, u - .02f)); }
-            Lay(c, p.X, p.Y, MathF.Atan2(h.X, h.Y)); c.wheel = (c.wheel + go / .29f) % 6.28318f;
+            float go = c.speed * dt; c.t += go; int guard = 0; while (c.t >= c.len && guard++ < 4) { if (c.next < 0) { c.way = Way.Off; return; } Take(c, c.next, c.t - c.len); }
+            // The front follows the lane, the rear is drawn after it: no jerk where two pieces of a lane meet.
+            city.At(c.path, c.t, out var p, out var w); if (c.fresh || (c.rear - p).LengthSquared() > 25) { c.fresh = false; c.rear = p - w * Base; } var d = p - c.rear; float l = d.Length(); d = l > .01f ? d / l : w; c.rear = p - d * Base; var m = p - d * (Base * .5f); Lay(c, m.X, m.Y, MathF.Atan2(d.X, d.Y)); c.wheel = (c.wheel + go / .29f) % 6.28318f;
         }
         void Lay(Car c, float x, float z, float heading)
         {

@@ -34,9 +34,16 @@ The speed is yours: the car never brakes by itself, and with gas a bend takes no
 
 ## Free drive
 
-The city has no race and no rules. Take the sports car or the formula car, choose the sky and how much traffic there is. The other cars keep their lane, stop at red lights and stop signs, and slide away when they are hit. People walk on the pavements and step aside in time. Slides give points, points give credits. RESET puts the car back into the nearest lane.
+Downtown San Francisco, 1.7 by 1.7 km, with its real streets, 822 houses, traffic lights, signs and trees. Take the sports car or the formula car, choose the sky and how much traffic there is.
 
-Only what is near is drawn in full: the city consists of 77 pieces, houses further away become plain boxes with the same pictures, and lamps, trees, standing cars and traffic are drawn many at once. The city is worked out by `Tools/plan.py` and `Tools/city.py`; change the numbers there for another one.
+- **Runs:** drive into a yellow light. Green gates along the streets, against the clock; each run you make is longer and pays more.
+- **Jumps:** 26 yellow ramps. Metres and time in the air count.
+- **Smash:** cones, meters, letter boxes, tables, lamps and hydrants fly when you hit them. Several in a row count more.
+- **Slides and near misses** give points, points give credits. RESET puts the car back into the nearest lane.
+
+The other cars follow the lanes of the map, stop at red lights, and slide away when they are hit. People walk on the pavements and step aside in time.
+
+Houses near by have deep windows, those further away are the same houses flat, with the same pictures. Lamps, trees, meters and traffic are drawn many at once. `Tools/sanfrancisco` turns the original scene into the files of the game: `load.py` (the scene), `lanes.py`, `houses.py`, `streets.py`, `things.py`, `citynum.py`, `sea.py`, in this order.
 
 ## How the car works
 
@@ -46,7 +53,8 @@ Nothing is faked with animation: Unity's `Rigidbody` carries the car, and 100 ti
 - **Suspension:** spring, bump and rebound damping, anti-roll bars and the spring of the tyre itself.
 - **Drive:** torque curve up to 13,200 rpm, eight gears, clutch, limited slip, electric motor with a battery that fills up under braking.
 - **Air:** downforce and drag with speed, slipstream, a flap that opens.
-- **EASY handling (the default):** `EasyDrive` works out what the tyres do to the side for the player's car. On the circuit the wheel says how fast the car goes to the side of the road, and the road itself is followed; in the city it says how fast the car turns. The nose turns first, the car follows, it never spins, and a wall turns it along instead of stopping it. Gas and brake stay with the player: too fast for a bend means wide.
+- **ARCADE handling (the default):** `ArcadeDrive` is Sergey Makeev's Arcade Car Physics, made for games like GTA, on the springs and the engine of this car. Every wheel takes its slip to the side away at once, up to a limit, the front wheels turn less at speed, the handbrake makes the rear slide under gas, and in the air the car keeps itself level.
+- **EASY handling:** `EasyDrive` works out what the tyres do to the side for the player's car. On the circuit the wheel says how fast the car goes to the side of the road, and the road itself is followed; in the city it says how fast the car turns. The nose turns first, the car follows, it never spins, and a wall turns it along instead of stopping it. Gas and brake stay with the player: too fast for a bend means wide.
 - **REAL and PRO handling:** all forces from the tyre model. `WheelHelp` turns the wheel on the screen into a way across the road (REAL), or nothing helps (PRO). To choose in SETTINGS.
 - **Others:** the rivals sit in the same car with the full tyre model and only have steering, gas and brake.
 
@@ -71,11 +79,13 @@ The game that was here before is on the branch `backup-shatter-pulse`.
 Libraries:
 
 - [Pacejka Physics](https://github.com/parozu/Pacejka-Physics) by Pablo Rodríguez Zuriaga (parozu), MIT licence
+- [Arcade Car Physics](https://github.com/SergeyMakeev/ArcadeCarPhysics) by Sergey Makeev, MIT licence (`Licences/ArcadeCarPhysics.txt`): the handling, ported in `ArcadeDrive.cs`
 - [Vehicle Noise Synthesizer](https://github.com/ATG-Simulator/VehicleNoiseSynthesizer) by ATG Simulator, MIT licence
 
 These have to be named wherever the game is published:
 
 - "2021 Redbull RB16B" by [Dave Love SketchFab](https://sketchfab.com/Tyler_Dave), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: fewer triangles, own liveries without the original names and logos, parts that nobody sees left out, a driver added.
+- The city: [SanFrancisco](https://github.com/lgsvl/SanFrancisco), copyright 2020 LG Electronics, Inc., copyright 2016 Jaguar Land Rover, [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/) (`Licences/SanFrancisco.txt`). Changed: made light for phones by `Tools/sanfrancisco`, own poster and newspaper instead of the original ones, own light. These files are part of it and stay under that licence: `World/Houses.apx`, `World/houses.bytes`, `World/CityGround.apx`, `World/CityThings.apx`, `World/CitySea.apx`, `World/city.bytes`, `Textures/sf_*`, `Textures/city_map.png`.
 - The road car: "Car Concept" by Eric Chadwick, copyright 2024 Darmstadt Graphics Group GmbH, from the [glTF sample assets](https://github.com/KhronosGroup/glTF-Sample-Assets), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: far fewer triangles, no interior, no logos, own colours, shade worked into its corners.
 - The traffic: "Rally Cars Low Poly" by [Kayque Rotondo (kayquer)](https://github.com/kayquer), CC0. Changed: one picture for all cars, own paints, light versions for far away.
 - People: the mannequins and their steps of the "Universal Animation Library" 1 and 2 by [Quaternius](https://quaternius.com), CC0. Changed: far fewer triangles, clothes, hair, frozen in steps.
