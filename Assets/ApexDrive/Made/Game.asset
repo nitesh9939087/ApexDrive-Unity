@@ -58,6 +58,7 @@ MonoBehaviour:
   palm: {fileID: 2100000, guid: d45bb0698e8d30b37b8578b457ae5185, type: 2}
   smoke: {fileID: 2100000, guid: 43f98a20ceacee59dbfc8f166b4a8b18, type: 2}
   glow: {fileID: 2100000, guid: 2c3292af3b357b10e8a07cecb9fa8dec, type: 2}
+  ghost: {fileID: 2100000, guid: 2d3476a4e67ee1385a24376f4033468d, type: 2}
   skid: {fileID: 2100000, guid: 8f19e19618e396459918811f79d66eb3, type: 2}
   film: {fileID: 4800000, guid: 90df5c44464c3ea42bf58def32d44a1a, type: 3}
   text: {fileID: 12800000, guid: e991ed1de2cc2fb55b6852dc23b8a135, type: 3}
