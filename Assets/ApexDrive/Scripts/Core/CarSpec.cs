@@ -64,7 +64,10 @@ namespace ApexDrive
 
         // Driving like in a game of Arcade Car Physics (ArcadeDrive.cs): pull to the side in m/s², slow and fast; wheels at speed, radians; how quickly they turn and come back, full turns a second;
         // seconds that the handbrake acts; most pull at the start and of the brakes, m/s²; how much of the lean and of the nodding is taken away.
-        public float arcSlow = 56f, arcFast = 86f, arcLockFast = .085f, arcTurn = 5.2f, arcBack = 8f, arcHandTime = 1.5f, arcStart = 15f, arcBrake = 42f, arcCalm = .55f, arcDive = .5f;
+        public float arcSlow = 56f, arcFast = 86f, arcLockFast = .085f, arcTurn = 5.2f, arcBack = 8f, arcHandTime = .7f, arcStart = 15f, arcBrake = 42f, arcCalm = .55f, arcDive = .5f;
+        // The same on the circuit: metres per second to the side at a full turn of the wheel, slow and fast; how quickly the nose follows, 1/s; part of a bend that needs no hand; metres per second for each metre of room
+        // before a wall; how much sooner the wheels turn. DRIFT: how far the rear hangs out, slow and fast, radians; what a wide slide takes away, m/s².
+        public float arcAsideSlow = 10f, arcAsideFast = 11f, arcQuick = 7f, arcShare = .3f, arcRoom = 3.2f, arcSwift = 1.7f, arcHangSlow = .55f, arcHangFast = .32f, arcScrub = 9f;
 
         public float power = 1f, aero = 1f;         // upgrades of the garage
 

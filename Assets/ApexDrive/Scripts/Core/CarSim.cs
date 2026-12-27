@@ -119,7 +119,7 @@ namespace ApexDrive
         /// <summary>The bend that a full turn of the wheel gives at this speed, 1/metres.</summary>
         public float FullBend(float v) { if (Arcade) { v = Math.Max(Math.Abs(v), 1); return MathF.Tan(ArcadeLock(v)) / spec.Wheelbase; } if (helpers.easy <= 0) return TightestBend(v); v = Math.Max(v, 3); return Math.Min(1 / spec.easyRound, EasyGrip(v) * .95f / (v * v)); }
         /// <summary>How fast this car can be at a place of the circuit when it wants to stay on the road.</summary>
-        public float Allowed(float at) { float v = circuit.LineSpeed(at) * MathF.Sqrt(Math.Max(.4f, 1 - .27f * wet)); return helpers.easy <= 0 && !Arcade ? v : v * Mix(1.42f, 1.12f, Math.Clamp((v - 22) / 48, 0, 1)); }
+        public float Allowed(float at) { float v = circuit.LineSpeed(at) * MathF.Sqrt(Math.Max(.4f, 1 - .27f * wet)); return Arcade ? v * Mix(1.70f, 1.34f, Math.Clamp((v - 22) / 48, 0, 1)) : helpers.easy <= 0 ? v : v * Mix(1.42f, 1.12f, Math.Clamp((v - 22) / 48, 0, 1)); }
         float GripNow => gripScale * (1 - .27f * wet);
 
         /// <summary>One step. position: middle of the car on the ground.</summary>
