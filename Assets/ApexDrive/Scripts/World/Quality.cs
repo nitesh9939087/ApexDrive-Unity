@@ -36,12 +36,17 @@ namespace ApexDrive
         void Reach() { if (view) view.reach = (Now == 0 ? .6f : Now == 1 ? .8f : Now == 2 ? 1 : 1.3f) * cut; if (effects) effects.amount = (Now == 0 ? .5f : Now == 1 ? .7f : 1) * (cut < .9f ? .6f : 1); }
         void Size(float s) { Scale = Mathf.Round(s * 100) / 100; if (urp) urp.renderScale = Scale; Shader.SetGlobalFloat(Sharp, Mathf.Clamp01((.95f - Scale) * 2.2f) * .55f); }
         void Again(float wait) { sum = longest = chipSum = workSum = 0; n = chipN = late = 0; rest = wait; }
+        /// <summary>For the result page with the meter on: which phone, and how the whole race ran.</summary>
+        public void Fresh() { raceTime = 0; raceN = raceLate = 0; }
+        public string Race => SystemInfo.deviceModel + "   " + SystemInfo.graphicsDeviceName + "   " + Names[Mathf.Clamp(Now, 0, 3)] + " " + Mathf.RoundToInt(Scale * 100) + "%\n" + (raceTime > 0 ? raceN / raceTime : 0).ToString("0.0") + " of " + Frames + " FPS in the race, " + (raceTime > 0 ? raceLate / raceTime : 0).ToString("0.0") + " late a second   CPU " + Work.ToString("0") + "   GPU " + Chip.ToString("0");
+        float raceTime; int raceN, raceLate;
         /// <summary>Remembers the size for the next race.</summary>
         public void Keep() { if (Now >= 0 && urp) PlayerPrefs.SetFloat(Key, Scale); }
 
         void Update()
         {
             float dt = Time.unscaledDeltaTime; if (dt > .25f) return; FrameTimingManager.CaptureFrameTimings(); if (FrameTimingManager.GetLatestTimings(1, timing) > 0) { if (timing[0].gpuFrameTime > 0) { chipSum += (float)timing[0].gpuFrameTime; chipN++; } workSum += (float)(timing[0].cpuMainThreadFrameTime + 0); }
+            if (measure && Time.timeScale > 0) { raceTime += dt; raceN++; if (dt * Frames > 1.5f) raceLate++; }
             sum += dt; n++; longest = Mathf.Max(longest, dt); if (dt * Frames > 1.5f) late++; if (sum < 1) return;
             // Once a second.
             float mean = sum / n, goal = 1f / Frames, chip = chipN > n / 2 ? chipSum / chipN * .001f : 0; Fps = 1 / mean; Chip = chip * 1000; Work = workSum / n; bool wait = rest > 0; float past = sum; bool uneven = late > n * .07f; sum = longest = chipSum = workSum = 0; n = chipN = late = 0; if (wait) { rest -= past; return; } if (!measure || !urp || Now < 0) return;

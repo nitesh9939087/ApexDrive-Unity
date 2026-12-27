@@ -12,7 +12,7 @@ namespace ApexDrive
     {
         sealed class Row { public GameObject box; public Shape back; public Text a, b, c, d; }
         static readonly byte[] CarChoice = { 4, 8, 12 }; Online on => g.online; NetClient line => g.online.net;
-        Text status, rankLine, roomTitle, roomState, resultHead, resultLines, boardNote; InputField nameField, codeField, placeField; Tap start, toRoom; readonly List<Row> people = new List<Row>(), results = new List<Row>(), laps = new List<Row>(); GameObject ruleBox, openBox; readonly List<Tap> phrases = new List<Tap>(); int boardSky = -1; List<BoardRow> board;
+        Text status, rankLine, roomTitle, roomState, resultHead, resultLines, resultPhone, boardNote; InputField nameField, codeField, placeField; Tap start, toRoom; readonly List<Row> people = new List<Row>(), results = new List<Row>(), laps = new List<Row>(); GameObject ruleBox, openBox; readonly List<Tap> phrases = new List<Tap>(); int boardSky = -1; List<BoardRow> board;
 
         void OnlinePages()
         {
@@ -28,7 +28,7 @@ namespace ApexDrive
         // Settings may have moved the wheel and the pedals.
         void OnlineOpens(string name)
         {
-            if (name == "OnlinePause" && now == "Settings") g.hud.Fresh(); if (name == "Online") on.Tell(); if (name == "Board") { board = null; boardSky = g.save.weather; line.AskBoard((byte)boardSky); }
+            if (name == "OnlinePause" && now == "Settings") g.hud.Fresh(); if (name == "Online") on.Tell(); if (name == "OnlineResult") resultPhone.text = g.save.meter ? g.quality.Race : ""; if (name == "Board") { board = null; boardSky = g.save.weather; line.AskBoard((byte)boardSky); }
         }
 
         void OnlineFresh()
@@ -127,7 +127,7 @@ namespace ApexDrive
 
         void OnlineResultPage()
         {
-            var p = Page("OnlineResult"); Side(p, 700); resultHead = Ui.Label(p, "", 92, Ui.Accent, TL, 48, -26, 500, 100, TextAnchor.UpperLeft, Ui.Face.Title, TL); resultLines = Ui.Label(p, "", 25, Ui.Text, TL, 52, -132, 480, 200, TextAnchor.UpperLeft, Ui.Face.Text, TL); resultLines.lineSpacing = 1.15f; for (int i = 0; i < Wire.MostCars; i++) Line(p, i, 0, 600, 49, results).box.GetComponent<RectTransform>().anchoredPosition = new Vector2(-48, -44 - i * 49);
+            var p = Page("OnlineResult"); Side(p, 700); resultHead = Ui.Label(p, "", 92, Ui.Accent, TL, 48, -26, 500, 100, TextAnchor.UpperLeft, Ui.Face.Title, TL); resultLines = Ui.Label(p, "", 25, Ui.Text, TL, 52, -132, 480, 200, TextAnchor.UpperLeft, Ui.Face.Text, TL); resultLines.lineSpacing = 1.15f; resultPhone = Ui.Label(p, "", 17, Ui.Muted, BR, -48, 14, 760, 48, TextAnchor.LowerRight, Ui.Face.Text, BR); for (int i = 0; i < Wire.MostCars; i++) Line(p, i, 0, 600, 49, results).box.GetComponent<RectTransform>().anchoredPosition = new Vector2(-48, -44 - i * 49);
             toRoom = Ui.Button(p, "TO THE ROOM", BL, BL, 48, 116, 330, 84, () => g.ToMenu(), true, 36); Ui.Button(p, "LEAVE", BL, BL, 48, 40, 330, 62, () => { on.Leave(); g.ToMenu(); }, false, 27); refresh.Add(() => { if (now == "OnlineResult") ShowResult(); });
         }
         void ResultState() { var r = line.room; double left = r == null || r.phase == Phase.Racing || r.startsAt == 0 ? 0 : (r.startsAt - line.ServerNow) / 1000; toRoom.Say(r != null && r.phase == Phase.Waiting && r.open && left > 0 ? "NEXT RACE " + Mathf.CeilToInt((float)left) : "TO THE ROOM"); }
