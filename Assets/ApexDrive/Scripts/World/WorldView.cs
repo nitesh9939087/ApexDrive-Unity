@@ -27,9 +27,10 @@ namespace ApexDrive
         {
             var cam = Camera.main; if (!cam) return; var p = cam.transform.position; float zoom = Mathf.Min(1.6f, 55f / Mathf.Max(20, cam.fieldOfView));
             // A sixth of the world is looked at in each picture.
-            Step(near, p, 125 * zoom, turn); Step(mid, p, 220 * zoom, turn); Step(net, p, 330 * zoom, turn); Step(people, p, 700 * zoom, turn); Step(plants, p, 520 * zoom, turn); Coast(p, zoom, turn); turn = (turn + 1) % 6; Palms(p);
+            if (city == null) { Step(near, p, 125 * zoom, turn); Step(mid, p, 220 * zoom, turn); Step(net, p, 330 * zoom, turn); Step(people, p, 700 * zoom, turn); Step(plants, p, 520 * zoom, turn); Coast(p, zoom, turn); turn = (turn + 1) % 6; }
+            Palms(p);
         }
-        public void All(Vector3 p) { for (int i = 0; i < 6; i++) { Step(near, p, 125, i); Step(mid, p, 220, i); Step(net, p, 330, i); Step(people, p, 700, i); Step(plants, p, 520, i); Coast(p, 1, i); } }
+        public void All(Vector3 p) { if (city != null) return; for (int i = 0; i < 6; i++) { Step(near, p, 125, i); Step(mid, p, 220, i); Step(net, p, 330, i); Step(people, p, 700, i); Step(plants, p, 520, i); Coast(p, 1, i); } }
 
         void Step(Renderer[] all, Vector3 p, float far, int from)
         {
@@ -40,8 +41,23 @@ namespace ApexDrive
             float far = 150 * zoom * reach; for (int i = from; coastFine != null && i < coastFine.Length; i += 6) { if (!coastFine[i]) continue; bool on = coastFine[i].bounds.SqrDistance(p) < far * far; coastFine[i].enabled = on; if (coastPlain[i]) coastPlain[i].enabled = !on; }
         }
 
+        City city; public Transform[] parts;
+        /// <summary>The circuit goes, the city comes, or the other way round. Only its palms and its sky are looked after here.</summary>
+        public void Show(City c) { if (city == c && palms != null) return; city = c; palms = null; if (parts != null) foreach (var t in parts) if (t) t.gameObject.SetActive(c == null); }
+
         void Load()
         {
+            if (city != null)
+            {
+                palms = new Matrix4x4[2][]; looks = new Vector4[2][]; spots = new Vector3[2][]; block = new MaterialPropertyBlock(); var all = city.Things["palm"];
+                for (int k = 0; k < 2; k++)
+                {
+                    // The same choice as in Tools/street.py: date palms and fan palms, two pictures of each.
+                    var a = System.Array.FindAll(all, t => (t.own < .5f ? 1 : 0) == k); int n = a.Length; palms[k] = new Matrix4x4[n]; looks[k] = new Vector4[n]; spots[k] = new Vector3[n];
+                    for (int i = 0; i < n; i++) { float size = (k == 1 ? 11f / 15.181f : 7.6f / 11.15f) * a[i].size; spots[k][i] = F1Car.V(a[i].at) + Vector3.down * .05f; palms[k][i] = Matrix4x4.TRS(spots[k][i], Quaternion.Euler(0, a[i].own * 720, 0), Vector3.one * size); looks[k][i] = new Vector4((k == 1 ? 8 : 6) + (int)(a[i].own * 20) % 2, a[i].own * 11 % 1 * 2 - 1, a[i].own, 0); }
+                }
+                return;
+            }
             var d = PlantData.Read(assets.plants.text); palms = new Matrix4x4[2][]; looks = new Vector4[2][]; spots = new Vector3[2][]; block = new MaterialPropertyBlock();
             for (int k = 0; k < 2; k++)
             {

@@ -54,7 +54,23 @@ namespace ApexDrive
         public float boostPower = 120000f;          // electric power, watts
         public float boostStore = 4.0e6f, boostHarvest = 2.4e5f;
 
+        public float tightest = .16f;               // hardest bend at walking speed, 1/metres
+        public float boostPush = 2200f;             // most torque of the electric power, Nm
+        public float reverse = 7f;                  // metres per second backwards
+        public float voiceLow = 4200f, voiceHigh = 13200f; public float voicePitch = 1f; // the engine sounds like the recordings between these revs
+
         public float power = 1f, aero = 1f;         // upgrades of the garage
+
+        /// <summary>A sports car for the street: 460 hp behind the seats, seven gears, soft springs, road tyres.</summary>
+        public static CarSpec Street() => new CarSpec
+        {
+            mass = 1380f, inertiaPitch = 1950f, inertiaYaw = 2050f, inertiaRoll = 520f, frontAxle = 1.4835f, rearAxle = -1.3145f, frontTrack = .982f, rearTrack = .982f, radiusFront = .3835f, radiusRear = .3835f, massZ = -.08f, massY = .40f, halfLength = 2.2f, halfWidth = 1.08f, noseZ = 2.36f, tailZ = -1.92f,
+            front = new SuspensionParams { stiffness = 52000f, bumpDamping = 3400f, reboundDamping = 5000f, travel = .17f }, rear = new SuspensionParams { stiffness = 60000f, bumpDamping = 3800f, reboundDamping = 5600f, travel = .17f }, sagFront = .062f, sagRear = .066f, ride = .0f, rollBarFront = 26000f, rollBarRear = 17000f,
+            gripFront = 1.16f, gripRear = 1.26f, gripAlong = 1.42f, gripFade = .04f, peakAngleFront = .125f, peakAngleRear = .120f, wheelInertia = 1.5f, rolling = .013f, down = .55f, drag = .43f, balance = .42f,
+            engine = new EngineParams { idleRpm = 950f, limiterRpm = 8400f, inertia = .12f, frictionBase = 22f, frictionPerRpm = .0052f, curveRpm = new[] { 900f, 2000f, 3200f, 4500f, 5600f, 6600f, 7600f, 8500f }, curveTorque = new[] { 330f, 470f, 560f, 610f, 620f, 600f, 545f, 430f } },
+            gearbox = new GearboxParams { primaryRatio = 1.866f, gears = new[] { 3.05f, 2.12f, 1.60f, 1.27f, 1.04f, .87f, .74f }, frontSprocketTeeth = 20, rearSprocketTeeth = 50, chainPitch = .0159f, efficiency = .93f, launchRpm = 5200f, shiftTime = .09f, primaryShaftInertia = .01f, secondaryShaftInertia = .015f },
+            upshift = 7700f, downshift = 3900f, brakeTorque = 2900f, brakeFront = .575f, mechanicalLock = .56f, differential = 700f, tightest = .205f, boostPower = 110000f, boostStore = 1.5e6f, boostHarvest = 1.2e5f, boostPush = 2600f, reverse = 11f, voiceLow = 950f, voiceHigh = 8400f, voicePitch = .56f
+        };
 
         public float Wheelbase => frontAxle - rearAxle;
     }

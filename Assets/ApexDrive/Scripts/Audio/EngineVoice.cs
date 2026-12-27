@@ -7,16 +7,16 @@ namespace ApexDrive
     /// <summary>The player's engine: the Vehicle Noise Synthesizer blends ten recordings under load and six without, by revs.</summary>
     public sealed class EngineVoice : MonoBehaviour
     {
-        VehicleNoiseSynthesizer voice; F1Car car; Save save; int gear; float gas; public float duck = 1;
+        VehicleNoiseSynthesizer voice; F1Car car; float low = 4200, high = 13200, map = 1; Save save; int gear; float gas; public float duck = 1;
 
         public static EngineVoice Make(GameAssets a, F1Car car, Save save)
         {
             var o = new GameObject("Engine voice"); o.SetActive(false); o.transform.SetParent(car.transform, false); o.transform.localPosition = new Vector3(0, .5f, -1.5f); var t = new GameObject("Template").AddComponent<AudioSource>(); t.transform.SetParent(o.transform, false); t.playOnAwake = false; t.spatialBlend = 0; t.dopplerLevel = 0; t.priority = 10; t.loop = true;
-            var v = o.AddComponent<VehicleNoiseSynthesizer>(); v.audioSourceTemplate = t; v.acceleratingSounds = Bank(a.engineOn); v.deceleratingSounds = Bank(a.engineOff); v.cylinderCount = 6; v.maximumTheoricalRPM = 13500; v.rpmdeviation = 1000; v.masterVolume = 1; v.maxVolumeAcc = 1f; v.maxVolumeDcc = .72f; v.idleVolume = .45f; v.loadCrossoverPoint = .22f; v.loadBlendWidth = .3f; v.loadVolumeChangerMinValue = .45f; v.loadEffectivenessOnPitch = 0; v.pitchCurve = AnimationCurve.Constant(0, 1, 1); v.volumeCurve = AnimationCurve.Linear(0, .62f, 1, 1);
+            var v = o.AddComponent<VehicleNoiseSynthesizer>(); v.audioSourceTemplate = t; v.acceleratingSounds = Bank(a.engineOn); v.deceleratingSounds = Bank(a.engineOff); v.cylinderCount = 6; v.maximumTheoricalRPM = 13500; v.rpmdeviation = 1000; v.masterVolume = 1; v.maxVolumeAcc = 1f; v.maxVolumeDcc = .72f; v.idleVolume = .45f; v.loadCrossoverPoint = .22f; v.loadBlendWidth = .3f; v.loadVolumeChangerMinValue = .45f; v.loadEffectivenessOnPitch = 0; v.pitchCurve = AnimationCurve.Constant(0, 1, car.Sim.spec.voicePitch); v.volumeCurve = AnimationCurve.Linear(0, .62f, 1, 1);
             v.distortionIntensity = 0; v.mufflingIntensity = 0; v.lowPassIntensity = 0; v.autoBlip = false; v.rpmResponseTime = .018f; v.loadResponseTime = .05f; v.pairHysteresisRpm = 60; v.useSharedMixerReverb = false; v.debug = false;
             AudioClip[] Some(params string[] n) { var l = new List<AudioClip>(); foreach (var x in n) { var c = a.Sound(x); if (c) l.Add(c); } return l.ToArray(); }
             v.enableExhaustBurble = true; v.burbleSounds = Some("pop_0", "pop_1", "pop_2", "pop_3", "crackle_0", "crackle_1"); v.burbleMinRPM = 8200; v.burbleVolume = .5f; v.burbleProbability = .4f; v.minBurbleDelay = .07f; v.maxBurbleDelay = .24f; v.enableDctShiftBurble = true; v.dctShiftBurbleSound = a.Sound("shift_0"); v.dctShiftBurbleVolume = .55f; v.dctShiftBurbleMinRPM = 6000; v.enableThrottleBody = true; v.intakeRoarSounds = new AudioClip[0]; v.throttleFlutterSounds = Some("flutter_0"); v.throttleFlutterVolume = .22f; v.enableRedlineEffect = false; v.redlineSounds = new AudioClip[0];
-            var e = o.AddComponent<EngineVoice>(); e.voice = v; e.car = car; e.save = save; o.SetActive(true); return e;
+            var e = o.AddComponent<EngineVoice>(); e.voice = v; e.car = car; e.save = save; e.low = car.Sim.spec.voiceLow; e.high = car.Sim.spec.voiceHigh; e.map = 9000 / (e.high - e.low); o.SetActive(true); return e;
         }
 
         static List<VehicleNoiseSynthesizer.EngineAudioClipData> Bank(AudioClip[] clips)
@@ -26,8 +26,8 @@ namespace ApexDrive
 
         void Update()
         {
-            if (!car || car.Sim == null) return; var s = car.Sim; float load = Mathf.Clamp01(s.throttle); voice.masterVolume = 1f * save.engine * duck * (Time.timeScale > 0 ? 1 : 0); voice.SetEngineState(Mathf.Clamp(s.drive.engineRpm, 4200, 13200), load, true);
-            if (s.drive.gear != gear) { if (gear > 0 && s.speed > 8) voice.OnGearShift(); gear = s.drive.gear; } if (gas > .6f && load < .2f) voice.OnThrottleTipOut(s.drive.engineRpm, load); gas = Mathf.Lerp(gas, load, 1 - Mathf.Exp(-14 * Time.deltaTime));
+            if (!car || car.Sim == null) return; var s = car.Sim; float load = Mathf.Clamp01(s.throttle); voice.masterVolume = 1f * save.engine * duck * (Time.timeScale > 0 ? 1 : 0); float turns = 4200 + (Mathf.Clamp(s.drive.engineRpm, low, high) - low) * map; voice.SetEngineState(turns, load, true);
+            if (s.drive.gear != gear) { if (gear > 0 && s.speed > 8) voice.OnGearShift(); gear = s.drive.gear; } if (gas > .6f && load < .2f) voice.OnThrottleTipOut(turns, load); gas = Mathf.Lerp(gas, load, 1 - Mathf.Exp(-14 * Time.deltaTime));
         }
     }
 

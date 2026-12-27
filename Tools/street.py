@@ -79,4 +79,3 @@ for x, y, z, turn, size, own in T['planter']: plant('oleander', x, y + .55, z, 1
 f = apx.File(); n = 0
 for q, l in sorted(heap.items()):
     P, C, U, E = (np.concatenate([a[k] for a in l]) for k in range(4)); t = np.concatenate([np.array([[0, 2, 1], [0, 3, 2]]) + i * 4 for i in range(len(l))]); f.mesh(f'trees/{q:03d}', [('Position', 'f4', P), ('Color', 'u1', C), ('TexCoord0', 'f4', U), ('TexCoord1', 'f4', E)], t, 12.); n += len(l)
-json.dump(dict(palms=palms), open(OUT + '/city_palms.json', 'w')); print('trees', n, 'pieces', len(heap), round(f.save(OUT + '/CityTrees.apx') / 1e6, 2), 'MB', 'palms', [len(p) for p in palms])

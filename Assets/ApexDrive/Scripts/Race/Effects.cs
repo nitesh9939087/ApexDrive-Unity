@@ -44,7 +44,7 @@ namespace ApexDrive
             // Walls and hits.
             float power = car.hit; if (power > 1.2f) Sparks(car.hitAt, car.Velocity, Mathf.Min(40, 6 + power * 3), -car.hitSide); if (car.scrape > 4) { spark += dt * Mathf.Min(120, car.scrape * 6); if (spark > 1) { int n = (int)spark; spark -= n; Sparks(car.transform.position + car.transform.right * (car.Sim.wallSide * .97f) + car.transform.forward * Random.Range(-1.6f, 2.2f) + Vector3.up * .25f, car.Velocity, n, -car.Sim.wallSide); } }
             // The plank below the floor touches the road at speed.
-            var s = car.Sim; if (s.forward > 62 && Mathf.Abs(s.accelForward) < 3) { float press = Mathf.Max(s.wheels[2].spring.compression, s.wheels[3].spring.compression); if (press > .058f && Random.value < dt * 26) Sparks(car.transform.TransformPoint(new Vector3(Random.Range(-.3f, .3f), .04f, -1.2f)), car.Velocity * .82f, 5, 0); }
+            var s = car.Sim; bool c_street = car.street; if (!c_street && s.forward > 62 && Mathf.Abs(s.accelForward) < 3) { float press = Mathf.Max(s.wheels[2].spring.compression, s.wheels[3].spring.compression); if (press > .058f && Random.value < dt * 26) Sparks(car.transform.TransformPoint(new Vector3(Random.Range(-.3f, .3f), .04f, -1.2f)), car.Velocity * .82f, 5, 0); }
         }
 
         void Sparks(Vector3 at, Vector3 v, float n, int side)
@@ -57,7 +57,7 @@ namespace ApexDrive
             var s = c.Sim; var t = c.transform; float v = s.speed; bool wet = s.wet > .5f; var up = Vector3.up;
             for (int i = 0; i < 4; i++)
             {
-                ref var w = ref s.wheels[i]; float slip = Mathf.Max((Mathf.Abs(w.slipAngle) - .13f) * 5, (Mathf.Abs(w.slipRatio) - .17f) * 3.2f); slip = w.grounded && v > 4 ? Mathf.Clamp01(slip) : 0; var at = t.TransformPoint(new Vector3(w.mount.X, 0, w.mount.Z)); s.circuit.Ground(w.s, w.x, out float y, out var n); at.y = y + .012f; var right = t.right * (i < 2 ? .17f : .2f);
+                ref var w = ref s.wheels[i]; float slip = Mathf.Max((Mathf.Abs(w.slipAngle) - .13f) * 5, (Mathf.Abs(w.slipRatio) - .17f) * 3.2f); slip = w.grounded && v > 4 ? Mathf.Clamp01(slip) : 0; var at = t.TransformPoint(new Vector3(w.mount.X, 0, w.mount.Z)); float y; if (s.city != null) y = s.city.Height(at.x, at.z); else s.circuit.Ground(w.s, w.x, out y, out _); at.y = y + .014f; var right = t.right * (i < 2 ? .17f : .2f);
                 if (mine)
                 {
                     float a = wet ? 0 : slip * .8f; run[i] += v * dt; if (a > .04f || was[i] && a > .02f) { var l = at - right; var r = at + right; if (was[i] && (l - lastL[i]).sqrMagnitude < 25) { if (run[i] > .35f) { int k = markAt * 4; mv[k] = lastL[i]; mv[k + 1] = lastR[i]; mv[k + 2] = l; mv[k + 3] = r; mc[k] = mc[k + 1] = new Color32(0, 0, 0, (byte)(lastA[i] * 255)); mc[k + 2] = mc[k + 3] = new Color32(0, 0, 0, (byte)(a * 255)); markAt = (markAt + 1) % Marks; marksNew = true; lastL[i] = l; lastR[i] = r; lastA[i] = a; run[i] = 0; } } else { lastL[i] = l; lastR[i] = r; lastA[i] = a; run[i] = 0; } was[i] = true; } else was[i] = false;
@@ -69,12 +69,12 @@ namespace ApexDrive
 
         void Rain(float dt, Transform eye)
         {
-            if (car.Sim.wet < .5f || car.Sim.circuit.InTunnel(car.Sim.s)) return; var v = car.Velocity; float n = dt * 780 * amount; int k = (int)n + (Random.value < n % 1 ? 1 : 0); for (int i = 0; i < k; i++) { var e = none; var p = eye.position + eye.forward * Random.Range(2f, 22f) + eye.right * Random.Range(-11f, 11f) + Vector3.up * Random.Range(1f, 9f); e.position = p + v * .1f; e.velocity = new Vector3(1.2f, -15, .5f) + v * .02f; e.startLifetime = .55f; e.startSize = .014f; e.startColor = new Color(.62f, .7f, .8f, .33f); rain.Emit(e, 1); }
+            if (car.Sim.wet < .5f || car.Sim.city == null && car.Sim.circuit.InTunnel(car.Sim.s)) return; var v = car.Velocity; float n = dt * 780 * amount; int k = (int)n + (Random.value < n % 1 ? 1 : 0); for (int i = 0; i < k; i++) { var e = none; var p = eye.position + eye.forward * Random.Range(2f, 22f) + eye.right * Random.Range(-11f, 11f) + Vector3.up * Random.Range(1f, 9f); e.position = p + v * .1f; e.velocity = new Vector3(1.2f, -15, .5f) + v * .02f; e.startLifetime = .55f; e.startSize = .014f; e.startColor = new Color(.62f, .7f, .8f, .33f); rain.Emit(e, 1); }
         }
 
         void Guide()
         {
-            bool on = line && racing && car.pilot == null; if (guideAt.gameObject.activeSelf != on) guideAt.gameObject.SetActive(on); if (!on) return; var s = car.Sim; var c = s.circuit; float v = s.forward, first = Mathf.Ceil((s.s + 9) / 5) * 5; float pace = Mathf.Sqrt(Mathf.Max(.4f, 1 - .27f * s.wet));
+            bool on = line && racing && car.pilot == null && car.Sim.city == null; if (guideAt.gameObject.activeSelf != on) guideAt.gameObject.SetActive(on); if (!on) return; var s = car.Sim; var c = s.circuit; float v = s.forward, first = Mathf.Ceil((s.s + 9) / 5) * 5; float pace = Mathf.Sqrt(Mathf.Max(.4f, 1 - .27f * s.wet));
             for (int i = 0; i < Dashes; i++)
             {
                 float a = first + i * 5, z = a + 2.6f, gap = a - s.s; float x0 = c.Line(c.Wrap(a)), x1 = c.Line(c.Wrap(z)); var p = V(c.Point(c.Wrap(a), x0)); var q = V(c.Point(c.Wrap(z), x1)); p.y = c.Height(c.Wrap(a), x0) + .035f; q.y = c.Height(c.Wrap(z), x1) + .035f; var r = Vector3.Cross(Vector3.up, (q - p).normalized) * .3f; int k = i * 4; gv[k] = p - r; gv[k + 1] = p + r; gv[k + 2] = q - r; gv[k + 3] = q + r;

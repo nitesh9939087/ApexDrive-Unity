@@ -40,7 +40,7 @@ namespace ApexDrive
         {
             var p = Page("Home"); Side(p, 620); Ui.Label(p, "APEX", 112, Ui.Text, TL, 44, -26, 400, 120, TextAnchor.UpperLeft, Ui.Face.Title, TL); Ui.Label(p, "DRIVE", 112, Ui.Accent, TL, 44, -118, 400, 120, TextAnchor.UpperLeft, Ui.Face.Title, TL);
             var sub = Ui.Label(p, "", 22, Ui.Muted, TL, 50, -238, 460, 30, TextAnchor.UpperLeft, Ui.Face.Text, TL); refresh.Add(() => { float b = g.save.best[g.save.weather]; sub.text = "Best lap  " + (b > 0 ? Ui.Clock(b) : "none yet") + "     Wins  " + g.save.wins; });
-            Ui.Button(p, "RACE", BL, BL, 48, 262, 330, 88, () => { g.save.races += 0; mode = Mode.Race; Open("Setup"); }, true, 44); Ui.Button(p, "TIME ATTACK", BL, BL, 48, 186, 330, 62, () => { mode = Mode.TimeAttack; Open("Setup"); }, false, 29); Ui.Button(p, "GARAGE", BL, BL, 48, 112, 159, 62, () => Open("Garage"), false, 27); Ui.Button(p, "SETTINGS", BL, BL, 219, 112, 159, 62, () => Open("Settings"), false, 27); leave = Ui.Label(p, "Press back once more to leave", 20, Ui.Text, BL, 50, 66, 400, 30, TextAnchor.MiddleLeft, Ui.Face.Text, BL); refresh.Add(() => leave.gameObject.SetActive(false));
+            Ui.Button(p, "RACE", BL, BL, 48, 330, 330, 84, () => { mode = Mode.Race; Open("Setup"); }, true, 44); Ui.Button(p, "FREE DRIVE", BL, BL, 48, 252, 330, 68, () => { mode = Mode.Free; Open("Setup"); }, true, 34); Ui.Button(p, "TIME ATTACK", BL, BL, 48, 182, 330, 60, () => { mode = Mode.TimeAttack; Open("Setup"); }, false, 28); Ui.Button(p, "GARAGE", BL, BL, 48, 112, 159, 60, () => Open("Garage"), false, 27); Ui.Button(p, "SETTINGS", BL, BL, 219, 112, 159, 60, () => Open("Settings"), false, 27); leave = Ui.Label(p, "Press back once more to leave", 20, Ui.Text, BL, 50, 66, 400, 30, TextAnchor.MiddleLeft, Ui.Face.Text, BL); refresh.Add(() => leave.gameObject.SetActive(false));
         }
         Mode mode;
 
@@ -55,7 +55,8 @@ namespace ApexDrive
         {
             var p = Page("Setup"); Side(p, 760); var title = Ui.Label(p, "RACE", 74, Ui.Text, TL, 44, -26, 500, 80, TextAnchor.UpperLeft, Ui.Face.Title, TL); var note = Ui.Label(p, "", 22, Ui.Muted, TL, 47, -106, 460, 30, TextAnchor.UpperLeft, Ui.Face.Text, TL); int[] laps = { 1, 2, 3, 5, 8 }, cars = { 4, 8, 12 };
             Choice(p, "SKY", Skies, 48, -150, 560, () => g.save.weather, i => g.Sky(i)); var a = Choice(p, "LAPS", new[] { "1", "2", "3", "5", "8" }, 48, -242, 560, () => Mathf.Max(0, Array.IndexOf(laps, g.save.laps)), i => g.save.laps = laps[i]); var b = Choice(p, "OTHER DRIVERS", Game.Levels, 48, -334, 560, () => g.save.level, i => g.save.level = i); var c = Choice(p, "CARS", new[] { "4", "8", "12" }, 48, -426, 270, () => Mathf.Max(0, Array.IndexOf(cars, g.save.cars)), i => g.save.cars = cars[i]);
-            refresh.Add(() => { bool race = mode == Mode.Race; title.text = race ? "RACE" : "TIME ATTACK"; a.gameObject.SetActive(race); b.gameObject.SetActive(race); c.gameObject.SetActive(race); float t = g.save.best[g.save.weather]; note.text = race ? "Harbour circuit, 4.8 km, 21 corners" : "Alone on the circuit.  Best lap  " + (t > 0 ? Ui.Clock(t) : "none yet"); });
+            var d = Choice(p, "CAR", new[] { "SPORTS CAR", "FORMULA CAR" }, 48, -242, 560, () => g.save.cityCar, i => g.save.cityCar = i); var e = Choice(p, "PAINT", RoadLook.Names, 48, -334, 560, () => g.save.cityPaint, i => g.save.cityPaint = i, null, 52, 20); var f = Choice(p, "TRAFFIC", Game.Traffics, 48, -426, 560, () => g.save.traffic, i => g.save.traffic = i);
+            refresh.Add(() => { bool race = mode == Mode.Race, free = mode == Mode.Free; d.gameObject.SetActive(free); e.gameObject.SetActive(free && g.save.cityCar == 0); f.gameObject.SetActive(free); title.text = race ? "RACE" : free ? "FREE DRIVE" : "TIME ATTACK"; a.gameObject.SetActive(race); b.gameObject.SetActive(race); c.gameObject.SetActive(race); float t = g.save.best[g.save.weather]; note.text = free ? "An island with a whole city: no race, no rules" : race ? "Harbour circuit, 4.8 km, 21 corners" : "Alone on the circuit.  Best lap  " + (t > 0 ? Ui.Clock(t) : "none yet"); });
             Ui.Button(p, "START", BL, BL, 168, 38, 300, 84, () => { g.save.Keep(); g.Begin(mode); }, true, 42); Ui.Button(p, "BACK", BL, BL, 48, 38, 108, 84, () => { g.save.Keep(); Open("Home"); }, false, 24);
         }
 
@@ -88,7 +89,7 @@ namespace ApexDrive
 
         void PausePage()
         {
-            var p = Page("Pause"); Ui.Label(p, "PAUSED", 84, Ui.Text, M, 0, 190, 500, 90, TextAnchor.MiddleCenter, Ui.Face.Title); Ui.Button(p, "GO ON", M, M, 0, 82, 360, 82, () => g.Pause(false), true, 40); Ui.Button(p, "START AGAIN", M, M, 0, 0, 360, 62, () => { g.Pause(false); g.Begin(g.mode); }, false, 27); Ui.Button(p, "SETTINGS", M, M, 0, -72, 360, 62, () => Open("Settings"), false, 27); Ui.Button(p, "END RACE", M, M, 0, -144, 360, 62, () => { g.Pause(false); g.ToMenu(); }, false, 27);
+            var p = Page("Pause"); Ui.Label(p, "PAUSED", 84, Ui.Text, M, 0, 190, 500, 90, TextAnchor.MiddleCenter, Ui.Face.Title); Ui.Button(p, "GO ON", M, M, 0, 82, 360, 82, () => g.Pause(false), true, 40); Ui.Button(p, "START AGAIN", M, M, 0, 0, 360, 62, () => { g.Pause(false); g.Begin(g.mode); }, false, 27); Ui.Button(p, "SETTINGS", M, M, 0, -72, 360, 62, () => Open("Settings"), false, 27); var stop = Ui.Button(p, "END RACE", M, M, 0, -144, 360, 62, () => { g.Pause(false); g.ToMenu(); }, false, 27); refresh.Add(() => stop.Say(g.mode == Mode.Race ? "END RACE" : "MENU"));
         }
 
         void ResultPage()

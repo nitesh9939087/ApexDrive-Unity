@@ -1,26 +1,42 @@
 # What GitHub looks at, see Editor/CI.cs
-menu Settings
-race 0 0 12 1
-wait 8.6
-thumb DRIFT .5 down
-thumb DRIFT .5 up
-thumb ERS .5 down
-thumb ERS .5 up
-record race
-person .92 .2 1
-to 775
-film 3
-to 1200
-turn 180
-wait 1
-wait 1.2
+menu Home
+menu Setup
+sky 0
+free 0 0 240 -470 0 0
 shot
+around 215 10 6.5
+stand 243 -520 1.8 0 -4
+stand -20 40 2.2 90 -3
+stand 111 300 26 200 14 64
+stand -1146 -200 3 0 0
+free 22 0 240 -470 0 0
+wait 5
+shot
+wait 6
+shot
+wait 8
+film 6
+wait 10
+shot
+sky 3
 wait 1
 shot
-person .92 .2 1
-to 2385
-film 3
-person .92 .2
-finish
-record off
+stand 243 -520 1.8 0 -4
+wait 5
+shot
+sky 1
+wait 3
+shot
+sky 4
+wait 3
+shot
+down 1146 0 0 40
+wait 1
+shot
+free 20 1 240 -300 0
+wait 5
+shot
+menuend
+race .9 1 8 1
+wait 8
 shot

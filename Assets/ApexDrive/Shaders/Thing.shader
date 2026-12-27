@@ -5,7 +5,7 @@ Shader "Apex/Thing"
     Properties
     {
         [NoScaleOffset] _Main ("Picture of the cars, alpha is paint", 2D) = "white" {}
-        _Paint ("Paint", Color) = (1, 1, 1, 1)
+        _Paint ("Paint", Vector) = (1, 1, 1, 1)
         _State ("Front lamps, rear lamps, turn of the wheels, traffic light", Vector) = (0, 0, 0, 0)
     }
     SubShader

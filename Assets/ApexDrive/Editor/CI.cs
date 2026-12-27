@@ -104,8 +104,13 @@ namespace ApexDrive.Build
                     case "place": { var c = g.circuit; float s = c.Wrap(F(1)); var q = c.Point(s, F(2)); var h = c.Heading(s); eye.transform.position = new Vector3(q.X, c.Height(s, Mathf.Clamp(F(2), -9, 9)) + F(3, 2.3f), q.Z); eye.transform.rotation = Quaternion.LookRotation(new Vector3(h.X, 0, h.Z)) * Quaternion.Euler(F(5, 4), F(4), 0); eye.fieldOfView = F(6, 54); eye.nearClipPlane = .3f; g.view.All(eye.transform.position); Shoot(eye, name, false); g.view.All(cam.transform.position); break; }
                     // race SKILL LEVEL CARS LAPS: the computer drives the person's car
                     case "race": g.save.level = (int)F(2, 1); g.save.cars = (int)F(3, 12); g.save.laps = (int)F(4, 1); g.Begin(Mode.Race); yield return null; { var p = Wait(1.2f); while (p.MoveNext()) yield return null; } if (F(1) > 0) g.Ghost(F(1)); break;
+                    // free PACE CAR X Z TURN: into the city; the computer drives through its streets
+                    case "free": g.save.cityCar = (int)F(2, 0); if (w.Length > 6) g.save.cityPaint = (int)F(6); g.Begin(Mode.Free); yield return null; while (g.stage != Stage.Racing) yield return null; if (w.Length > 5) g.Down(F(3), F(4), F(5) * Mathf.Deg2Rad, 0); g.rig.Fresh(); if (F(1) > 0) g.wander = new Wander(g.city, 3) { pace = F(1) }; { var p = Wait(.6f); while (p.MoveNext()) yield return null; } break;
+                    case "down": g.Down(F(1), F(2), F(3) * Mathf.Deg2Rad, F(4)); g.rig.Fresh(); { var p = Wait(.6f); while (p.MoveNext()) yield return null; } break;
+                    // stand X Z HIGH TURN TILT FOV: a camera standing in the city
+                    case "stand": { eye.transform.position = new Vector3(F(1), g.city.Level(F(1), F(2)) + F(3, 1.7f), F(2)); eye.transform.rotation = Quaternion.Euler(F(5, 2), F(4), 0); eye.fieldOfView = F(6, 58); eye.nearClipPlane = .2f; g.cityView.All(eye.transform.position); g.cityView.Draw(eye); Shoot(eye, name, false); g.cityView.All(cam.transform.position); break; }
                     case "attack": g.Begin(Mode.TimeAttack); { var p = Wait(1f); while (p.MoveNext()) yield return null; } if (F(1) > 0) g.Ghost(F(1)); break;
-                    case "view": g.rig.view = (View)(int)F(1); g.save.view = (int)F(1); g.rig.Fresh(); Game.Look(g.me).Close(g.rig.view >= View.Cockpit); Game.Look(g.me).Inside(g.rig.view == View.Cockpit); yield return null; yield return null; break;
+                    case "view": g.rig.view = (View)(int)F(1); g.save.view = (int)F(1); g.rig.Fresh(); Game.Look(g.me)?.Close(g.rig.view >= View.Cockpit); Game.Look(g.me)?.Inside(g.rig.view == View.Cockpit); yield return null; yield return null; break;
                     case "wait": { var p = Wait(F(1, 1)); while (p.MoveNext()) yield return null; Report(g); break; }
                     // to S: until the car is at this place of the circuit
                     case "to": { float end = Time.time + 120; while (Mathf.Abs(g.circuit.Ahead(F(1), g.me.Sim.s)) > 4 && Time.time < end) yield return null; Report(g); break; }
@@ -132,6 +137,7 @@ namespace ApexDrive.Build
 
         static void Report(Game g)
         {
+            if (g.roaming) { var q = g.me.transform.position; int loose = 0, on = 0; foreach (var c in g.traffic.cars) { if (c.way != Traffic.Way.Off) on++; if (c.way == Traffic.Way.Loose) loose++; } Note("city " + q.x.ToString("0") + "," + q.z.ToString("0") + "  " + g.me.KmH.ToString("0") + " km/h  driven " + g.metres.ToString("0") + "  fastest " + g.top.ToString("0") + "  drift " + g.drift + "  traffic " + on + " loose " + (loose + g.traffic.loose.Count) + "  calls " + g.cityView.calls + " copies " + g.cityView.copies + "  y " + (q.y - g.city.Height(q.x, q.z)).ToString("0.000")); return; }
             var s = g.me.Sim; var t = new StringBuilder(); if (person) t.Append("knocks ").Append(knocks).Append("  "); t.Append("t ").Append(g.me.raceTime.ToString("0.0")).Append("  s ").Append(s.s.ToString("0")).Append("  x ").Append(s.x.ToString("0.0")).Append("  ").Append(g.me.KmH.ToString("0")).Append(" km/h  gear ").Append(s.drive.gear).Append("  rpm ").Append(s.drive.engineRpm.ToString("0")).Append("  lap ").Append(g.me.lap).Append("  place ").Append(g.me.place).Append("  best ").Append(g.me.bestLap.ToString("0.00")).Append("  y ").Append((g.me.transform.position.y - s.circuit.Height(s.s, s.x)).ToString("0.000")).Append(" | "); foreach (var c in g.order) t.Append(c.driver).Append(' ').Append(c.progress.ToString("0")).Append('/').Append(c.KmH.ToString("0")).Append("  "); Note(t.ToString());
         }
 

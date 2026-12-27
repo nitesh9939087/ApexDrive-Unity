@@ -93,10 +93,10 @@ namespace ApexDrive
             var right = Vector3.Normalize(Vector3.Cross(up, h)); h = Vector3.Cross(right, up); rotation = Look(right, up, h);
             for (int i = 0; i < 4; i++)
             {
-                ref var w = ref wheels[i]; w.tyre = TireState.Rolling(speed, w.radius); w.spring = new SuspensionState { compression = i < 2 ? spec.sagFront : spec.sagRear }; w.s = s; w.x = x; w.load = w.press = 1900;
+                ref var w = ref wheels[i]; w.tyre = TireState.Rolling(speed, w.radius); w.spring = new SuspensionState { compression = i < 2 ? spec.sagFront : spec.sagRear }; w.s = s; w.x = x; w.load = w.press = spec.mass * 2.375f;
             }
             drive = new DrivetrainState { gear = 1, engineRpm = spec.engine.idleRpm }; lastVelocity = h * speed; steerAngle = 0; throttle = brake = 0; boosting = flapOpen = false; wallHit = wallScrape = 0; stunned = wounded = calmYaw = 0;
-            if (speed > 5) { drive.gear = 8; while (drive.gear > 1 && Rpm(speed, drive.gear) < 9500) drive.gear--; drive.clutch = ClutchState.Locked; drive.engineRpm = Rpm(speed, drive.gear); }
+            if (speed > 5) { drive.gear = spec.gearbox.gears.Length; while (drive.gear > 1 && Rpm(speed, drive.gear) < spec.downshift * 1.14f) drive.gear--; drive.clutch = ClutchState.Locked; drive.engineRpm = Rpm(speed, drive.gear); }
         }
 
         /// <summary>Puts the car somewhere in the city, looking along turn (0 is north).</summary>
@@ -112,7 +112,7 @@ namespace ApexDrive
         /// <summary>Hardest bend that the tyres can follow at this speed, 1/metres.</summary>
         public float TightestBend(float v)
         {
-            float g = 9.81f + spec.down * spec.aero * v * v / spec.mass; return Math.Min(.16f, GripNow * spec.gripFront * .93f * g / Math.Max(v * v, 9f));
+            float g = 9.81f + spec.down * spec.aero * v * v / spec.mass; return Math.Min(spec.tightest, GripNow * spec.gripFront * .93f * g / Math.Max(v * v, 9f));
         }
         float GripNow => gripScale * (1 - .27f * wet);
 
@@ -137,7 +137,7 @@ namespace ApexDrive
             {
                 ref var w = ref wheels[i]; bool f = i < 2; var sp = f ? spec.front : spec.rear; var ty = f ? spec.tyreFront : spec.tyreRear;
                 // The spring is pressed by its sag when the car stands: then the wheel touches the ground.
-                float sag = f ? spec.sagFront : spec.sagRear, rest = 1900f / ty.stiffness;
+                float sag = f ? spec.sagFront : spec.sagRear, rest = spec.mass * 2.375f / ty.stiffness;
                 hub[i] = position + right * w.mount.X + ahead * w.mount.Z + up * (w.radius - sag - rest - spec.ride);
                 float ground; if (city != null) city.Ground(hub[i].X, hub[i].Z, out ground, out normal[i], out w.surface); else { circuit.Locate(hub[i], ref w.s, out w.x); circuit.Ground(w.s, w.x, out ground, out normal[i]); w.surface = circuit.On(w.s, w.x); }
                 float cos = Math.Max(.4f, Vector3.Dot(up, normal[i])), high = (hub[i].Y - ground) * normal[i].Y;
@@ -161,17 +161,17 @@ namespace ApexDrive
 
             // --- Engine and gearbox. The two rear wheels share one shaft, with a differential.
             float omega = Math.Max(0, (wheels[2].tyre.omega + wheels[3].tyre.omega) * .5f); if (stunned > 0) stunned -= dt; else wounded = 0; float gas = stunned > 0 ? 0 : throttle * (1 - loose); var e = spec.engine; int before = drive.gear;
-            if (c.shift != 0 && !helpers.automatic && drive.shiftTimer <= 0) { drive.gear = Math.Clamp(drive.gear + c.shift, 1, 8); drive.shiftTimer = spec.gearbox.shiftTime; }
+            if (c.shift != 0 && !helpers.automatic && drive.shiftTimer <= 0) { drive.gear = Math.Clamp(drive.gear + c.shift, 1, spec.gearbox.gears.Length); drive.shiftTimer = spec.gearbox.shiftTime; }
             if (shiftWait > 0) shiftWait -= dt;
             // Two gears down in one bend, but not at once.
-            float down = shiftWait > 0 ? 0 : spec.downshift + 1100f * brake;
+            float down = shiftWait > 0 ? 0 : spec.downshift * (1 + .1325f * brake);
             var d2 = Drivetrain.Step(ref drive, e, spec.gearbox, gas, omega, helpers.automatic, spec.upshift, down, false, dt); if (drive.gear != before) shiftWait = drive.gear < before ? .13f : .3f;
             float engine = d2.wheelTorque * (d2.wheelTorque > 0 ? spec.power : 1); engineLoad = d2.engineTorque > 0 ? gas : 0;
             boosting = c.boost && charge > .002f && forward > 12 && gas > .5f; flapOpen = c.flap && brake < .05f;
-            if (boosting) { engine += Math.Min(spec.boostPower * spec.power / Math.Max(Math.Abs(omega), 60f), 2200f); charge = Math.Max(0, charge - spec.boostPower / spec.boostStore * dt); }
+            if (boosting) { engine += Math.Min(spec.boostPower * spec.power / Math.Max(Math.Abs(omega), 60f), spec.boostPush); charge = Math.Max(0, charge - spec.boostPower / spec.boostStore * dt); }
             else if (brake > .1f && forward > 12) charge = Math.Min(1, charge + spec.boostHarvest * brake / spec.boostStore * dt);
             else charge = Math.Min(1, charge + spec.boostHarvest * .09f / spec.boostStore * dt);
-            if (reversing) engine = -spec.mass * 3.2f * spec.radiusRear * Math.Clamp(1 + forward / 7f, 0, 1);
+            if (reversing) engine = -spec.mass * 3.2f * spec.radiusRear * Math.Clamp(1 + forward / spec.reverse, 0, 1);
             float hold = Math.Clamp((wheels[2].tyre.omega - wheels[3].tyre.omega) * spec.differential * (gas > .1f ? 1f : .45f), -1400, 1400);
 
             // --- Tyres.

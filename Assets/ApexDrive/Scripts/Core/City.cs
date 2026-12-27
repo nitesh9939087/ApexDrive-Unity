@@ -73,6 +73,12 @@ namespace ApexDrive
             normal = Vector3.Normalize(new Vector3(Level(x - d, z) - Level(x + d, z), 2 * d, Level(x, z - d) - Level(x, z + d)));
         }
 
+        /// <summary>Is this place in a house, or closer to it than margin?</summary>
+        public bool Solid(Vector3 p, float margin)
+        {
+            int b = (int)cell[Find(X, p.X) * (NZ - 1) + Find(Z, p.Z)]; if (b < 0) return false; for (int k = (int)first[b] * 5; k < (int)first[b + 1] * 5; k += 5) if (p.X > box[k] - margin && p.X < box[k + 2] + margin && p.Z > box[k + 1] - margin && p.Z < box[k + 3] + margin && p.Y < box[k + 4] + margin) return true; return false;
+        }
+
         /// <summary>What a car's outline touches: up to a few places with the way out and how deep it is in.</summary>
         public int Touch(Vector3 middle, Vector3 right, Vector3 ahead, float halfWidth, float nose, float tail, Span<Vector3> at, Span<Vector3> way, Span<float> deep)
         {
