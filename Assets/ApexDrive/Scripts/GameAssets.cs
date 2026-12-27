@@ -22,9 +22,6 @@ namespace ApexDrive
         [Header("Palms with real leaves")]
         public Mesh[] palms; public Material palm;
 
-        [Header("Free city")]
-        public TextAsset city, citySeen; public Material cityHouse, cityGround, cityThing, cityLeaf, beacon, thing; public Mesh[] cityThings; public Mesh roadBody, roadBodyFar, roadWheel; public Mesh[] traffic, trafficFar, street, people; public Material person, roadCar; public Texture2D cityMap;
-
         [Header("Effects")]
         public Material smoke, glow, ghost, skid; public Shader film;
 

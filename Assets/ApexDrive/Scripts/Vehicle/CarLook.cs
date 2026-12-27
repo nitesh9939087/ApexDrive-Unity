@@ -65,7 +65,7 @@ namespace ApexDrive
 
         public static void Ground(CarSim sim, Transform shade, Transform car)
         {
-            var p = car.position; float y; System.Numerics.Vector3 n; if (sim.city != null) sim.city.Ground(p.x, p.z, out y, out n, out _); else sim.circuit.Ground(sim.s, sim.x, out y, out n); var up = F1Car.V(n); shade.SetPositionAndRotation(new Vector3(p.x, y + .012f, p.z), Quaternion.LookRotation(Vector3.ProjectOnPlane(car.forward, up).normalized, up));
+            sim.circuit.Ground(sim.s, sim.x, out float y, out var n); var p = car.position; var up = F1Car.V(n); shade.SetPositionAndRotation(new Vector3(p.x, y + .012f, p.z), Quaternion.LookRotation(Vector3.ProjectOnPlane(car.forward, up).normalized, up));
         }
 
         /// <summary>The driver sees his own hands, not his own helmet.</summary>

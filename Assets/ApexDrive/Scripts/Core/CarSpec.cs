@@ -68,17 +68,6 @@ namespace ApexDrive
 
         public float power = 1f, aero = 1f;         // upgrades of the garage
 
-        /// <summary>A sports car for the street: 460 hp behind the seats, seven gears, soft springs, road tyres.</summary>
-        public static CarSpec Street() => new CarSpec
-        {
-            mass = 1380f, inertiaPitch = 1950f, inertiaYaw = 2050f, inertiaRoll = 520f, frontAxle = 1.4835f, rearAxle = -1.3145f, frontTrack = .982f, rearTrack = .982f, radiusFront = .3835f, radiusRear = .3835f, massZ = -.08f, massY = .40f, halfLength = 2.2f, halfWidth = 1.08f, noseZ = 2.36f, tailZ = -1.92f,
-            front = new SuspensionParams { stiffness = 31000f, bumpDamping = 2700f, reboundDamping = 3700f, travel = .17f }, rear = new SuspensionParams { stiffness = 36000f, bumpDamping = 3000f, reboundDamping = 4100f, travel = .17f }, sagFront = .062f, sagRear = .066f, ride = .0f, rollBarFront = 9000f, rollBarRear = 5000f,
-            gripFront = 1.16f, gripRear = 1.26f, gripAlong = 1.42f, gripFade = .04f, peakAngleFront = .125f, peakAngleRear = .120f, wheelInertia = 1.5f, rolling = .013f, down = .55f, drag = .43f, balance = .42f,
-            engine = new EngineParams { idleRpm = 950f, limiterRpm = 8400f, inertia = .12f, frictionBase = 22f, frictionPerRpm = .0052f, curveRpm = new[] { 900f, 2000f, 3200f, 4500f, 5600f, 6600f, 7600f, 8500f }, curveTorque = new[] { 330f, 470f, 560f, 610f, 620f, 600f, 545f, 430f } },
-            gearbox = new GearboxParams { primaryRatio = 1.866f, gears = new[] { 3.05f, 2.12f, 1.60f, 1.27f, 1.04f, .87f, .74f }, frontSprocketTeeth = 20, rearSprocketTeeth = 50, chainPitch = .0159f, efficiency = .93f, launchRpm = 5200f, shiftTime = .09f, primaryShaftInertia = .01f, secondaryShaftInertia = .015f },
-            upshift = 7700f, downshift = 3900f, brakeTorque = 2900f, brakeFront = .575f, mechanicalLock = .56f, differential = 700f, tightest = .205f, boostPower = 110000f, boostStore = 1.5e6f, boostHarvest = 1.2e5f, boostPush = 2600f, reverse = 11f, easySlow = 21f, easyFast = 23f, easyRound = 5.6f, easyBrake = 6f, arcSlow = 25f, arcFast = 30f, arcLockFast = .075f, arcTurn = 4.4f, arcBack = 7f, arcHandTime = 1.6f, arcStart = 11f, arcBrake = 15f, arcCalm = .42f, arcDive = 1.2f, voiceLow = 950f, voiceHigh = 8400f, voicePitch = .56f
-        };
-
         public float Wheelbase => frontAxle - rearAxle;
     }
 }
