@@ -155,7 +155,21 @@ namespace ApexDrive.Build
             view.sky = light.skyRing = Put(world.transform, SkyRing(), a.sky, false).transform; view.sky.name = "Sky"; view.farLand = Put(world.transform, FarLand(), a.far, false).transform; view.farLand.name = "Far land"; view.sky.GetComponent<Renderer>().allowOcclusionWhenDynamic = false;
             var cam = new GameObject("Camera", typeof(Camera), typeof(AudioListener)).GetComponent<Camera>(); cam.tag = "MainCamera"; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.black; cam.nearClipPlane = .12f; cam.farClipPlane = 4200; cam.fieldOfView = 54; cam.allowMSAA = true; cam.allowHDR = true; cam.useOcclusionCulling = false; var extra = cam.gameObject.AddComponent<UniversalAdditionalCameraData>(); extra.renderPostProcessing = false; extra.antialiasing = AntialiasingMode.None; extra.requiresColorOption = CameraOverrideOption.Off; extra.requiresDepthOption = CameraOverrideOption.Off; extra.allowHDROutput = false; cam.transform.position = new Vector3(0, 2.4f, 180);
             world.SetActive(true); var game = new GameObject("Game"); game.SetActive(false); var g2 = game.AddComponent<Game>(); g2.assets = a; g2.light_ = light; g2.view = view; g2.cityView = streets; g2.cam = cam; game.SetActive(true);
-            EditorSceneManager.SaveScene(scene, ScenePath); EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+            EditorSceneManager.SaveScene(scene, ScenePath); streets.hides = Hide(town, flat); EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene, ScenePath); EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+        }
+
+        /// <summary>Works out what the houses hide, so that the phone does not draw the streets behind them.</summary>
+        static bool Hide(GameObject town, Renderer[] houses)
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew(); var own = new Mesh[houses.Length]; var plain = new Dictionary<Mesh, Mesh>(); town.SetActive(true); bool good = false;
+            try
+            {
+                // The baker wants ordinary points; ours are packed.
+                for (int i = 0; i < houses.Length; i++) { var f = houses[i].GetComponent<MeshFilter>(); var m = own[i] = f.sharedMesh; if (!plain.TryGetValue(m, out var q)) { plain[m] = q = new Mesh { name = m.name, indexFormat = m.indexFormat }; q.vertices = m.vertices; q.triangles = m.triangles; q.RecalculateBounds(); } f.sharedMesh = q; GameObjectUtility.SetStaticEditorFlags(houses[i].gameObject, StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic); }
+                StaticOcclusionCulling.smallestOccluder = 9; StaticOcclusionCulling.smallestHole = .6f; StaticOcclusionCulling.backfaceThreshold = 100; StaticOcclusionCulling.Compute(); good = StaticOcclusionCulling.umbraDataSize > 0;
+            }
+            catch (Exception e) { Debug.Log("No hiding: " + e.Message); }
+            for (int i = 0; i < houses.Length; i++) if (own[i]) houses[i].GetComponent<MeshFilter>().sharedMesh = own[i]; foreach (var q in plain.Values) UnityEngine.Object.DestroyImmediate(q); town.SetActive(false); Debug.Log("Houses hide what is behind them: " + good + ", " + StaticOcclusionCulling.umbraDataSize / 1024 + " kB, " + clock.Elapsed.TotalSeconds.ToString("0") + " s"); return good;
         }
     }
 }

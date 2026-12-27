@@ -78,7 +78,7 @@ namespace ApexDrive
         IEnumerator Starting(Mode m)
         {
             fadeTo = 1; while (fade < 1) yield return null;
-            if (m == Mode.Free) { Town(true); yield return null; SetFree(); yield return WarmTown(); fadeTo = 0; stage = Stage.Racing; hud.Say("FREE DRIVE", me.street ? "DRIFT: slide. NITRO: more power" : null, 2.8f); yield break; }
+            if (m == Mode.Free) { Town(true); yield return null; SetFree(); yield return WarmTown(); fadeTo = 0; stage = Stage.Racing; hud.Say("FREE DRIVE", "Yellow lights start a run against the clock", 3.4f); yield break; }
             Leave(); Set(m); fadeTo = 0; yield return null;
             if (m == Mode.TimeAttack) { stage = Stage.Racing; hud.Say("OUT LAP", "The clock starts at the line", 2.6f); yield break; }
             stage = Stage.Lights; if (save.races == 0) hud.Say(save.autoGas ? "YOU BRAKE" : "GAS AND BRAKE ARE YOURS", "Red line on the road: brake there. ERS: more power", 5.2f); yield return new WaitForSeconds(1.5f); for (int i = 1; i <= 5; i++) { lights = light_.startLights = i; sounds.Play("light_0", .8f); yield return new WaitForSeconds(.85f); }

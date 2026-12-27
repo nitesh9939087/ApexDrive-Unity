@@ -11,7 +11,7 @@ namespace ApexDrive
     [DefaultExecutionOrder(90)]
     public sealed class CityView : MonoBehaviour
     {
-        public GameAssets assets; public Renderer[] fine, flat, ground, still, sea; public float reach = 1; public Traffic traffic; public People people; public Debris debris; public City city; public bool night;
+        public GameAssets assets; public Renderer[] fine, flat, ground, still, sea; public float reach = 1; public bool hides; public Traffic traffic; public People people; public Debris debris; public City city; public bool night;
         /// <summary>For the meter and the tests: calls and copies of the last picture.</summary>
         public int calls { get; private set; } public int copies { get; private set; }
 

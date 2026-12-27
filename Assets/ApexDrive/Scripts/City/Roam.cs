@@ -15,7 +15,7 @@ namespace ApexDrive
         void Town(bool on)
         {
             if (on && city == null) { city = new City(assets.city.bytes); var sizes = new N.Vector3[assets.traffic.Length]; for (int i = 0; i < sizes.Length; i++) { var b = assets.traffic[i].bounds; sizes[i] = new N.Vector3(Mathf.Min(.86f, b.extents.x - .1f), b.max.z - .1f, b.min.z + .1f); } traffic = new Traffic(city, sizes, 42) { onHit = Bang, onHorn = Horn, onPolice = Cops, Patroller = 2 }; cityView.assets = assets; cityView.debris = debris = new Debris(city) { onBreak = Broken }; rush = new Rush(city); cityView.Begin(city); cityView.traffic = traffic; cityView.people = people = new People(city, 44); Beacons(); }
-            roaming = on; if (cityView) cityView.gameObject.SetActive(on); view.Show(on ? city : null); light_.town = on;
+            roaming = on; cam.useOcclusionCulling = on && cityView && cityView.hides; if (cityView) cityView.gameObject.SetActive(on); view.Show(on ? city : null); light_.town = on;
         }
         void Bang(N.Vector3 at, float power) { var p = F1Car.V(at); float d = (p - me.transform.position).magnitude; if (d < 4) { if (power > me.hit) { me.hit = power; me.hitAt = p; me.hitSide = Vector3.Dot(p - me.transform.position, me.transform.right) > 0 ? 1 : -1; } } else if (d < 60) sounds.Play("wall_0", Mathf.Clamp01(power / 12) * (1 - d / 60), .8f); }
         void Horn(N.Vector3 at, float power) { var o = F1Car.V(at) - cam.transform.position; float d = o.magnitude; if (d < 60) sounds.Play("horn_0", .55f * (1 - d / 70), .92f + Random.value * .2f, Mathf.Clamp(Vector3.Dot(o, cam.transform.right) / 20, -.8f, .8f)); }
@@ -28,8 +28,8 @@ namespace ApexDrive
             rig.show = false; rig.view = save.view == 1 ? View.Far : View.Chase; rig.turning = false; rig.Fresh(); ViewSet(); effects.Clear(); effects.line = false; effects.racing = true; sounds.racing = true; input.Free(); input.Level(); brakeHint = 0; ghost.Stop(); menuCanvas.gameObject.SetActive(false); hudCanvas.gameObject.SetActive(true); hud.Fresh(); quality.measure = true; AudioDuck(1); driven = 0;
         }
         void Count() { people.wanted = Walkers[Mathf.Clamp(quality.Now, 0, 3)]; traffic.wanted = Mathf.Min(traffic.cars.Length, Mathf.RoundToInt(Many[Mathf.Clamp(quality.Now, 0, 3)] * TrafficShare[Mathf.Clamp(save.traffic, 0, 3)])); }
-        // The Embarcadero, towards the towers.
-        static readonly Vector2 Home = new Vector2(236, -500);
+        // Market Street, towards the towers.
+        static readonly Vector2 Home = new Vector2(122, -384);
         /// <summary>Sets the car down in the nearest lane.</summary>
         public void Down(float x, float z, float heading, float speed) { city.Lane(x, z, heading, out var at, out float turn); me.go = true; debris.Free(at, 7); me.Put(at.X, at.Z, turn, speed); me.StartRace(); lastAt = me.transform.position; cityView.All(lastAt); }
 
