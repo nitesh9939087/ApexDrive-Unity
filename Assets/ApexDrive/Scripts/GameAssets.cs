@@ -19,6 +19,9 @@ namespace ApexDrive
         [Header("The others")]
         public Mesh[] rivals; public Material rival;
 
+        [Header("Closed cars, in the order of Cars.cs without the Formula car")]
+        public RacerShapes[] racers; public Material racer;
+
         [Header("Palms with real leaves")]
         public Mesh[] palms; public Material palm;
 

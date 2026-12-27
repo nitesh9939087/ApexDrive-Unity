@@ -11,7 +11,7 @@ namespace ApexDrive
         const float Beat = .05f; const int Size = 7;
         public GameAssets assets; List<float> now = new List<float>(16384); float[] best; Material mine; GameObject body; float show; static readonly int Show = Shader.PropertyToID("_Show");
 
-        static string File_(int sky) => Path.Combine(Application.persistentDataPath, "ghost5-" + sky + ".bin");
+        static string File_(int sky, int car) => Path.Combine(Application.persistentDataPath, "ghost5-" + sky + (car > 0 ? "-" + Cars.Of(car).id : "") + ".bin");
         public bool There => best != null;
 
         void Awake() { enabled = false; }
@@ -21,17 +21,17 @@ namespace ApexDrive
         }
 
         /// <summary>A new try under this sky.</summary>
-        public void Begin(int sky)
+        public void Begin(int sky, int car)
         {
-            Build(); now.Clear(); best = null; show = 0; enabled = true; body.SetActive(false);
-            try { var p = File_(sky); if (File.Exists(p)) { var raw = File.ReadAllBytes(p); if (raw.Length >= Size * 4 * 40 && raw.Length % (Size * 4) == 0) { best = new float[raw.Length / 4]; Buffer.BlockCopy(raw, 0, best, 0, raw.Length); } } } catch (Exception e) { Debug.LogWarning("Ghost: " + e.Message); best = null; }
+            Build(); bool closed = car > 0 && car <= assets.racers.Length; body.GetComponent<MeshFilter>().sharedMesh = closed ? assets.racers[car - 1].mid : assets.rivals[1]; body.transform.localPosition = new Vector3(0, 0, closed ? 0 : .14f); now.Clear(); best = null; show = 0; enabled = true; body.SetActive(false);
+            try { var p = File_(sky, car); if (File.Exists(p)) { var raw = File.ReadAllBytes(p); if (raw.Length >= Size * 4 * 40 && raw.Length % (Size * 4) == 0) { best = new float[raw.Length / 4]; Buffer.BlockCopy(raw, 0, best, 0, raw.Length); } } } catch (Exception e) { Debug.LogWarning("Ghost: " + e.Message); best = null; }
         }
         public void Stop() { enabled = false; now.Clear(); if (body) body.SetActive(false); }
 
         /// <summary>The lap is over. Was it the best one?</summary>
-        public void Lap(bool keep, int sky)
+        public void Lap(bool keep, int sky, int car)
         {
-            if (keep && now.Count >= Size * 40) { best = now.ToArray(); try { var raw = new byte[best.Length * 4]; Buffer.BlockCopy(best, 0, raw, 0, raw.Length); File.WriteAllBytes(File_(sky), raw); } catch (Exception e) { Debug.LogWarning("Ghost: " + e.Message); } } now.Clear();
+            if (keep && now.Count >= Size * 40) { best = now.ToArray(); try { var raw = new byte[best.Length * 4]; Buffer.BlockCopy(best, 0, raw, 0, raw.Length); File.WriteAllBytes(File_(sky, car), raw); } catch (Exception e) { Debug.LogWarning("Ghost: " + e.Message); } } now.Clear();
         }
 
         /// <summary>Once for each picture: writes down where the car is and shows where the best lap was at this time.</summary>

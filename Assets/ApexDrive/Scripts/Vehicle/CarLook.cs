@@ -7,6 +7,9 @@ namespace ApexDrive
     {
         protected F1Car car; public Transform hull { get; protected set; }
         public abstract void Build(GameAssets a, F1Car car, int skin);
+        // What only the player's car can do. Eye, Roof, Nose: places of the cameras on the car.
+        public virtual void Paint(int s) { } public virtual void Close(bool on) { } public virtual void Inside(bool on) { } [System.NonSerialized] public float hall;
+        public virtual Vector3 Eye => new Vector3(0, .765f, .06f); public virtual Vector3 Roof => new Vector3(0, 1.17f, -.34f); public virtual Vector3 Nose => new Vector3(0, .56f, 1.95f);
 
         protected static Transform Part(Transform to, string name, Mesh m, Material mat, UnityEngine.Rendering.ShadowCastingMode shadow)
         {
@@ -26,9 +29,8 @@ namespace ApexDrive
     public sealed class PlayerLook : CarLook
     {
         static readonly Vector3[] Pivots = { Vector3.zero, new Vector3(0, 1.048f, -2.366f), new Vector3(-.7769f, .3123f, 1.4162f), new Vector3(.7769f, .3123f, 1.4162f), new Vector3(0, .625f, -.075f), new Vector3(0, .595f, .43f) };
-        public static readonly Vector3 Eye = new Vector3(0, .765f, .06f);
         readonly Matrix4x4[] bones = new Matrix4x4[6]; readonly Transform[] hubs = new Transform[4], wheels = new Transform[4]; readonly float[] turned = new float[4], sag = new float[4];
-        MeshFilter[] shapes; MeshRenderer[] coats; GameAssets a; Transform shade; bool close, wantClose; float flap, heat, clock, look, tilt, sway, swayV, nod, nodV; public float hall; MaterialPropertyBlock block; Texture2D skin; Color band = Color.white; GameObject bodyPart, glassPart;
+        MeshFilter[] shapes; MeshRenderer[] coats; GameAssets a; Transform shade; bool close, wantClose; float flap, heat, clock, look, tilt, sway, swayV, nod, nodV; MaterialPropertyBlock block; Texture2D skin; Color band = Color.white; GameObject bodyPart, glassPart;
         static readonly Color[] Bands = { new Color(1, .8f, .05f), new Color(.9f, .03f, .03f), new Color(.9f, .03f, .03f), new Color(1, .8f, .05f), new Color(.95f, .95f, .95f) };
 
         public override void Build(GameAssets assets, F1Car c, int s)
@@ -41,10 +43,10 @@ namespace ApexDrive
         }
 
         static readonly int Skin = Shader.PropertyToID("_Skin"), Band = Shader.PropertyToID("_Band");
-        public void Paint(int s) { s = Mathf.Clamp(s, 0, a.skins.Length - 1); skin = a.skins[s]; band = Bands[s % Bands.Length]; foreach (var m in new[] { a.carBody, a.carWheel, a.carBodyClose, a.carWheelClose }) { m.SetTexture(Skin, skin); m.SetColor(Band, band); } }
+        public override void Paint(int s) { s = Mathf.Clamp(s, 0, a.skins.Length - 1); skin = a.skins[s]; band = Bands[s % Bands.Length]; foreach (var m in new[] { a.carBody, a.carWheel, a.carBodyClose, a.carWheelClose }) { m.SetTexture(Skin, skin); m.SetColor(Band, band); } }
 
         /// <summary>The finest shape and fibres of the carbon, for the garage and for cameras on the car.</summary>
-        public void Close(bool on) { wantClose = on; }
+        public override void Close(bool on) { wantClose = on; }
 
         void LateUpdate()
         {
@@ -71,7 +73,7 @@ namespace ApexDrive
         }
 
         /// <summary>The driver sees his own hands, not his own helmet.</summary>
-        public void Inside(bool on) { inside = on; if (glassPart) glassPart.SetActive(!on); if (on && !screen) screen = WheelScreen.Make(hull); if (screen) screen.gameObject.SetActive(on); }
+        public override void Inside(bool on) { inside = on; if (glassPart) glassPart.SetActive(!on); if (on && !screen) screen = WheelScreen.Make(hull); if (screen) screen.gameObject.SetActive(on); }
         bool inside; WheelScreen screen; public Matrix4x4 WheelBone => bones[5];
     }
 

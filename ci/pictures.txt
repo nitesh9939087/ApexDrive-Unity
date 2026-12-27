@@ -1,16 +1,53 @@
 # What GitHub looks at, see Editor/CI.cs
-menu Home
 sky 0
-race 0 0 12 1 1
-person 99 .27 0 1
-film 7
-wait 14
-smooth 15
-garbage
-to 1380
-film 5
-smooth 15
-finish 0
-film 4
-wait 1
+menu Home
+menu Cars
+car 1
+menu Cars
+car 2
+menu Cars
+car 3
+menu Cars
+car 4
+menu Cars
+car 5
+menu Cars
+menu Garage
+car 6
+menu Cars
+around 325 9 6.4 40
+car 7
+menu Cars
+around 215 12 6.4 40
+car 5
+race .95 1 12 2
 shot
+around 150 7 6 46
+wait 9
+shot
+around 140 10 6.5 44
+view 2
+shot
+view 3
+shot
+view 4
+shot
+view 0
+sky 1
+car 2
+race .95 1 12 1
+wait 11
+shot
+around 60 9 6.5 44
+sky 3
+car 6
+race .95 1 12 1
+wait 11
+shot
+around 200 9 6.5 44
+sky 4
+car 3
+race .95 1 12 1
+wait 14
+shot
+around 330 9 6.5 44

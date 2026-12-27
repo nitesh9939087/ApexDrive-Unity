@@ -103,6 +103,9 @@ namespace ApexDrive.Build
                 {
                     case "menu": if (g.stage != Stage.Menu) g.ToMenu(); g.menus.Open(w[1]); { var p = Wait(1.6f); while (p.MoveNext()) yield return null; } Shoot(cam, name, true); break;
                     case "sky": g.Sky((int)F(1)); yield return null; break;
+                    // car N: the person drives this car, see Cars.cs; coat N: its paint
+                    case "car": g.save.car = (int)F(1); g.save.bought[g.save.car] = true; g.pick = -1; g.Renew(); yield return null; break;
+                    case "coat": g.save.coats[g.save.car] = (int)F(1) + 1; Game.Look(g.me).Paint((int)F(1)); yield return null; break;
                     case "livery": g.save.livery = (int)F(1); Game.Look(g.me).Paint((int)F(1)); yield return null; break;
                     // place S X HEIGHT TURN TILT FOV: a camera standing at the road
                     case "place": { var c = g.circuit; float s = c.Wrap(F(1)); var q = c.Point(s, F(2)); var h = c.Heading(s); eye.transform.position = new Vector3(q.X, c.Height(s, Mathf.Clamp(F(2), -9, 9)) + F(3, 2.3f), q.Z); eye.transform.rotation = Quaternion.LookRotation(new Vector3(h.X, 0, h.Z)) * Quaternion.Euler(F(5, 4), F(4), 0); eye.fieldOfView = F(6, 54); eye.nearClipPlane = .3f; g.view.All(eye.transform.position); Shoot(eye, name, false); g.view.All(cam.transform.position); break; }
