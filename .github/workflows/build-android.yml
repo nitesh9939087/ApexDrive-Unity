@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     outputs:
-      apk: ${{ steps.apk.outcome }}
+      phone: ${{ steps.apk.outcome == 'success' && steps.todo.outputs.phone == 'yes' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -67,11 +67,13 @@ jobs:
       - name: APK
         id: apk
         if: steps.todo.outputs.apk == 'yes'
+        env:
+          PHONE: ${{ steps.todo.outputs.phone }}
         run: |
           mkdir -p ci-out
           "$UNITY_EDITOR_PATH" -batchmode -nographics -quit -projectPath . -buildTarget Android \
             -executeMethod ApexDrive.Build.CI.Apk -logFile ci-out/apk.log || { grep -n "error CS\|Exception\|Error building\|Shader error" ci-out/apk.log | head -40; exit 1; }
-          ls -l build/Android
+          ls -l build/Android build/Phone
 
       - name: Keep the APK
         if: steps.apk.outcome == 'success'
@@ -79,6 +81,14 @@ jobs:
         with:
           name: ApexDrive-APK
           path: build/Android/ApexDrive.apk
+
+      - name: Keep the APK for the emulator
+        if: steps.apk.outcome == 'success' && steps.todo.outputs.phone == 'yes'
+        uses: actions/upload-artifact@v4
+        with:
+          name: only-for-the-emulator
+          path: build/Phone/ApexDrive.apk
+          retention-days: 1
 
       - name: Send logs and pictures back
         if: always() && steps.todo.outputs.report == 'yes'
@@ -96,14 +106,14 @@ jobs:
   phone:
     name: Try it on an emulator
     needs: build
-    if: needs.build.outputs.apk == 'success'
+    if: needs.build.outputs.phone == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     continue-on-error: true
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: ApexDrive-APK
+          name: only-for-the-emulator
       - name: Fast emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

@@ -34,11 +34,12 @@ Shader "Apex/Fx"
             }
             half4 frag(Mid i) : SV_Target
             {
-                float2 p = i.uv * 2.0 - 1.0; float r = dot(p, p);
                 #if defined(APEX_GLOW)
+                float2 p = i.uv * 2.0 - 1.0; float r = dot(p, p);
                 return half4(i.colour.rgb * exp(-r * 4.0) * (1.0 - smoothstep(0.7, 1.0, r)) * (1.0 - ApexThick(i.air.w)), i.colour.a);
                 #else
-                float t = SAMPLE_TEXTURE2D(_Main, sampler_Main, i.uv).r; return half4(ApexThrough(i.colour.rgb, i.air), i.colour.a * t * (1.0 - smoothstep(0.55, 1.0, r)));
+// The picture holds 8 x 8 steps of a cloud: red is the light from above, green from the right, blue how thick it is.
+                half3 t = sqrt(max(SAMPLE_TEXTURE2D(_Main, sampler_Main, i.uv).rgb, 0.0)); return half4(ApexThrough(i.colour.rgb * (0.62 + 0.5 * t.r + 0.14 * t.g), i.air), i.colour.a * smoothstep(0.03, 0.85, t.b));
                 #endif
             }
             ENDHLSL

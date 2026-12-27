@@ -121,11 +121,13 @@ namespace ApexDrive
             return ax > wall - .3f ? Surface.Gutter : Surface.Road;
         }
 
+        /// <summary>How much of the small bumps is there.</summary>
+        public float Rough = .5f;
         /// <summary>The ground under a wheel: height, direction, and the small bumps that a tyre feels.</summary>
         public void Ground(float s, float x, out float height, out Vector3 normal)
         {
             float up = Soft(UP, s, out float slope), bank = At(BANK, s); var h = Heading(s);
-            float bumps = .0022f * MathF.Sin(s * .83f + x * .9f) + .0016f * MathF.Sin(s * 1.91f - x * 1.7f + 1) + .003f * MathF.Sin(s * .237f + x * .31f + 2);
+            float bumps = Rough * (.0022f * MathF.Sin(s * .83f + x * .9f) + .0016f * MathF.Sin(s * 1.91f - x * 1.7f + 1) + .003f * MathF.Sin(s * .237f + x * .31f + 2));
             height = up - bank * Math.Clamp(x, -11, 11) + bumps + KerbLift(s, x);
             float side = Math.Abs(x) < 11 ? -bank : 0;                  // rise for each metre to the right
             var right = new Vector3(h.Z, 0, -h.X);

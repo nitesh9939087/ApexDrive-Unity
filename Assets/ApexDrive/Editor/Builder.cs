@@ -51,13 +51,19 @@ namespace ApexDrive.Build
 
         static void Player()
         {
-            PlayerSettings.colorSpace = ColorSpace.Linear; PlayerSettings.companyName = "Apex"; PlayerSettings.productName = "Apex Drive"; PlayerSettings.bundleVersion = "1.0"; PlayerSettings.Android.bundleVersionCode = Math.Max(1, Version()); PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.apexdrive.game");
+            PlayerSettings.colorSpace = ColorSpace.Linear; PlayerSettings.companyName = "Apex"; PlayerSettings.productName = "Apex Drive"; PlayerSettings.bundleVersion = "1.1"; PlayerSettings.Android.bundleVersionCode = Math.Max(1, Version()); PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.apexdrive.game");
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP); PlayerSettings.SetIl2CppCompilerConfiguration(NamedBuildTarget.Android, Il2CppCompilerConfiguration.Release); PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Android, ManagedStrippingLevel.Low);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64; PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26; PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false); PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan, GraphicsDeviceType.OpenGLES3 });
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation; PlayerSettings.allowedAutorotateToLandscapeLeft = PlayerSettings.allowedAutorotateToLandscapeRight = true; PlayerSettings.allowedAutorotateToPortrait = PlayerSettings.allowedAutorotateToPortraitUpsideDown = false; PlayerSettings.statusBarHidden = true; PlayerSettings.Android.renderOutsideSafeArea = true;
             PlayerSettings.gcIncremental = true; PlayerSettings.MTRendering = true; PlayerSettings.SetMobileMTRendering(NamedBuildTarget.Android, true); PlayerSettings.runInBackground = false; PlayerSettings.Android.optimizedFramePacing = true; PlayerSettings.SplashScreen.showUnityLogo = false; PlayerSettings.SplashScreen.show = false; PlayerSettings.SplashScreen.backgroundColor = new Color(.02f, .025f, .035f);
             var t = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TimeManager.asset")[0]); var step = t.FindProperty("Fixed Timestep"); if (step != null) { if (step.propertyType == SerializedPropertyType.Float) step.floatValue = .01f; else { var c = step.FindPropertyRelative("m_Count"); if (c != null) c.longValue = (long)(.01 * 141120000); } } Set(t, "Maximum Allowed Timestep", .06f); t.ApplyModifiedPropertiesWithoutUndo();
-            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(Home + "Icon/icon.png"); if (icon) { PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any); }
+            Texture2D Look(string n) => AssetDatabase.LoadAssetAtPath<Texture2D>(Home + "Icon/" + n + ".png"); var icon = Look("icon"); var back = Look("icon_back"); var front = Look("icon_front");
+            if (icon)
+            {
+                PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
+                // Two layers for launchers that cut icons round, one picture for all others.
+                if (back && front) foreach (var kind in PlayerSettings.GetSupportedIconKinds(NamedBuildTarget.Android)) { var all = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, kind); foreach (var one in all) if (one.maxLayerCount > 1) one.SetTextures(back, front); else one.SetTextures(icon); PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, kind, all); }
+            }
         }
         static int Version() { var n = Environment.GetEnvironmentVariable("GITHUB_RUN_NUMBER"); return int.TryParse(n, out int v) ? v : 1; }
 

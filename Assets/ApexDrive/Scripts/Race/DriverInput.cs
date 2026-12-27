@@ -6,10 +6,10 @@ namespace ApexDrive
     /// <summary>What the person wants: round wheel or buttons on the screen, keys, gamepad.</summary>
     public sealed class DriverInput
     {
-        public float wheel; public bool wheelHeld, left, right, gas, brake, boost, flap;       // set by the buttons on the screen
+        public float wheel, gas, brake; public bool wheelHeld, left, right, boost, flap;       // set by the wheel, pedals and buttons on the screen
         public bool cameraTap, pauseTap, resetTap, startTap; public int shift;
         public float Steer { get; private set; } public bool Touched { get; private set; }
-        float tiltBase; bool tiltOn; float raw, button;
+        float tiltBase, still; bool tiltOn; float raw, button;
 
         /// <summary>The curve of the wheel: fine near the middle, full at the end.</summary>
         public static float Curve(float v) => v * (.55f + .45f * Mathf.Abs(v));
@@ -27,7 +27,9 @@ namespace ApexDrive
             // Buttons turn the wheel step by step, a thumb on the wheel turns it at once.
             if (wheelHeld) { raw = Curve(wheel); hand = true; } else if (!hand) { button = Mathf.MoveTowards(button, side, dt * (side == 0 || side * button < 0 ? 7 : 3.4f)); raw = Mathf.Abs(button) > .001f ? button * (.6f + .4f * Mathf.Abs(button)) : 0; if (s.steering == 2) { raw = Tilt(); hand = true; } } else button = 0;
             float want = Mathf.Clamp(raw * s.feel, -1, 1); Steer = Mathf.Lerp(Steer, want, 1 - Mathf.Exp(-dt * (hand ? Mathf.Lerp(30, 22, sim.forward / 80) : 15))); if (Mathf.Abs(Steer) < .002f && want == 0) Steer = 0; c.steer = Steer; Touched = wheelHeld || side != 0;
-            if (gas) gas01 = 1; if (brake) brake01 = 1; c.brake = brake01; c.throttle = s.autoGas && brake01 < .05f ? 1 : gas01; c.shift = shift; shift = 0; return c;
+            gas01 = Mathf.Max(gas01, gas); brake01 = Mathf.Max(brake01, brake); c.brake = brake01; c.throttle = s.autoGas && brake01 < .05f ? 1 : gas01; c.shift = shift; shift = 0;
+            // The brake held in a standing car rolls it backwards.
+            still = brake01 > .2f && gas01 < .05f && sim.forward < .8f ? still + dt : sim.reversing && brake01 > .2f ? still : 0; c.back = still > .3f; return c;
             void boolean(ref Controls o) { o.boost = boost; o.flap = flap; }
         }
 
@@ -36,7 +38,7 @@ namespace ApexDrive
             var a = Accelerometer.current; if (a == null) return 0; if (!a.enabled) InputSystem.EnableDevice(a); var v = a.acceleration.ReadValue(); float now = Mathf.Atan2(v.x, Mathf.Sqrt(v.y * v.y + v.z * v.z)) * Mathf.Rad2Deg; if (!tiltOn) { tiltOn = true; tiltBase = Mathf.Clamp(now, -8, 8); } float t = (now - tiltBase) / 26; return Mathf.Clamp(t * (.6f + .4f * Mathf.Abs(t)), -1, 1);
         }
         public void Level() { tiltOn = false; }
-        public void Free() { wheel = 0; wheelHeld = left = right = gas = brake = boost = flap = false; raw = button = 0; Steer = 0; cameraTap = pauseTap = resetTap = startTap = false; shift = 0; }
+        public void Free() { wheel = gas = brake = still = 0; wheelHeld = left = right = boost = flap = false; raw = button = 0; Steer = 0; cameraTap = pauseTap = resetTap = startTap = false; shift = 0; }
     }
 
     /// <summary>Brakes for the person where the bend ahead asks for it, if they want this help.</summary>

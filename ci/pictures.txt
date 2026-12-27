@@ -1,52 +1,50 @@
 # What GitHub looks at, see Editor/CI.cs
-menu Home
 menu Garage
-place 2620 0
-place 2620 0
-livery 1
-around 152 5 5.4 34
-around 28 8 5.4 34
-livery 2
-around 200 7 5.6 32
-livery 0
-race 0.9 0 12 2
+menu Settings
+race 0 0 12 2
 shot
-wait 8
+wait 8.6
+thumb GAS .8 down
+thumb GAS .8 up
+thumb GAS .1 down
+thumb GAS .1 up
+thumb BRAKE .7 down
 shot
+thumb BRAKE .7 up
+thumb ERS .5 down
+thumb ERS .5 up
+thumb Touch .4 down
+thumb Touch .4 up
+person .92 .2
+to 300
 to 560
 shot
-view 2
-to 700
+to 745
 shot
 to 1500
 shot
-view 4
-to 1900
+to 2400
 shot
-view 1
-to 2300
-shot
-view 0
-sky 3
-to 2750
-shot
-to 3300
-shot
-sky 4
-to 4300
-wait 2
-shot
-record race
 finish
-record off
-shot
+person 0
+attack .985
+to 190
+to 210
+to 180
+wait 2
 attack 0
-steer 0
-wait 6
+person .97 .2
+to 190
+to 210
+to 180
+wait 2
+to 900
+steer .55 1 0
+film 2
+person 0
+sky 4
+race .9 0 12 1
+wait 26
 shot
-wait 10
-shot
-wait 15
-shot
-wait 20
+wait 5
 shot

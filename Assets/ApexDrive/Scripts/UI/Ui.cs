@@ -75,6 +75,33 @@ namespace ApexDrive
         }
     }
 
+    /// <summary>Gas and brake for a thumb: near the lower edge a little, from the middle on all of it. A thumb may slide from one to the other.</summary>
+    public sealed class PedalPad : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IDragHandler, IInitializePotentialDragHandler
+    {
+        public DriverInput input; public RectTransform gas, brake; public Shape gasFill, brakeFill; public Action buzz; readonly System.Collections.Generic.Dictionary<int, Vector2> thumbs = new System.Collections.Generic.Dictionary<int, Vector2>(); float shownGas, shownBrake; int last; Camera eye;
+        public void OnInitializePotentialDrag(PointerEventData e) => e.useDragThreshold = false;
+        public void OnPointerDown(PointerEventData e) { eye = e.pressEventCamera; thumbs[e.pointerId] = e.position; Press(); }
+        public void OnDrag(PointerEventData e) { if (thumbs.ContainsKey(e.pointerId)) { thumbs[e.pointerId] = e.position; Press(); } }
+        public void OnPointerUp(PointerEventData e) { thumbs.Remove(e.pointerId); Press(); }
+        void Press()
+        {
+            float g = 0, b = 0; foreach (var p in thumbs.Values)
+            {
+                float far = 1e9f; bool stop = true; float much = 0; foreach (var pedal in new[] { brake, gas })
+                {
+                    if (!pedal || !RectTransformUtility.ScreenPointToLocalPointInRectangle(pedal, p, eye, out var at)) continue; var r = pedal.rect; float off = Mathf.Abs(at.x - r.center.x) / r.width; if (off >= far) continue; far = off; stop = pedal == brake; much = .3f + .7f * Mathf.Clamp01(((at.y - r.yMin) / r.height - .06f) / .40f);
+                }
+                if (stop) b = Mathf.Max(b, much); else g = Mathf.Max(g, much);
+            }
+            input.gas = g; input.brake = b; int now = b > 0 ? 2 : g > 0 ? 1 : 0; if (now != last) { last = now; if (now > 0) buzz?.Invoke(); }
+        }
+        void Free() { thumbs.Clear(); last = 0; if (input != null) input.gas = input.brake = 0; }
+        void OnDisable() { Free(); shownGas = shownBrake = 0; Fill(gasFill, 0); Fill(brakeFill, 0); }
+        void OnApplicationFocus(bool on) { if (!on) Free(); }
+        void Update() { float k = 1 - Mathf.Exp(-22 * Time.unscaledDeltaTime); if (Mathf.Abs(input.gas - shownGas) > .004f) Fill(gasFill, shownGas = Mathf.Lerp(shownGas, input.gas, k)); if (Mathf.Abs(input.brake - shownBrake) > .004f) Fill(brakeFill, shownBrake = Mathf.Lerp(shownBrake, input.brake, k)); }
+        static void Fill(Shape s, float v) { if (!s) return; var r = s.rectTransform; var whole = ((RectTransform)r.parent).rect.height - 10; bool on = v > .02f; if (s.enabled != on) s.enabled = on; r.sizeDelta = new Vector2(r.sizeDelta.x, whole * v); }
+    }
+
     /// <summary>Keeps a screen inside the part of the display without holes and round corners.</summary>
     public sealed class SafeArea : MonoBehaviour
     {

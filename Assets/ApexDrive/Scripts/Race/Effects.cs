@@ -13,7 +13,7 @@ namespace ApexDrive
 
         public void Begin()
         {
-            smoke = Make("Smoke", assets.smoke, 260, ParticleSystemRenderMode.Billboard, 0, .9f); sparks = Make("Sparks", assets.glow, 240, ParticleSystemRenderMode.Stretch, 1.1f, 0); spray = Make("Spray", assets.smoke, 420, ParticleSystemRenderMode.Billboard, 0, 1.6f); rain = Make("Rain", assets.glow, 900, ParticleSystemRenderMode.Stretch, 0, 0); var rr = rain.GetComponent<ParticleSystemRenderer>(); rr.velocityScale = .022f; rr.lengthScale = 1;
+            smoke = Make("Smoke", assets.smoke, 260, ParticleSystemRenderMode.Billboard, 0, .9f, 0, 34); sparks = Make("Sparks", assets.glow, 240, ParticleSystemRenderMode.Stretch, 1.1f, 0); spray = Make("Spray", assets.smoke, 420, ParticleSystemRenderMode.Billboard, 0, 1.6f, 40, 55); rain = Make("Rain", assets.glow, 900, ParticleSystemRenderMode.Stretch, 0, 0); var rr = rain.GetComponent<ParticleSystemRenderer>(); rr.velocityScale = .022f; rr.lengthScale = 1;
             marks = Quads("Rubber", assets.skid, mv, mu, Marks, out _); var mr = guideMat = new Material(assets.glow) { name = "Line" }; mr.renderQueue = 2990; guide = Quads("Braking line", mr, gv, new Vector2[Dashes * 4], Dashes, out guideAt);
         }
 
@@ -23,11 +23,12 @@ namespace ApexDrive
             mesh.vertices = v; mesh.uv = u; mesh.colors = new Color[n * 4]; mesh.triangles = t; mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 6000); var o = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer)); o.transform.SetParent(transform, false); at = o.transform; o.GetComponent<MeshFilter>().sharedMesh = mesh; var r = o.GetComponent<MeshRenderer>(); r.sharedMaterial = m; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; return mesh;
         }
 
-        ParticleSystem Make(string name, Material mat, int most, ParticleSystemRenderMode mode, float gravity, float grow)
+        ParticleSystem Make(string name, Material mat, int most, ParticleSystemRenderMode mode, float gravity, float grow, int first = 0, int last = 0)
         {
             var o = new GameObject(name); o.SetActive(false); o.transform.SetParent(transform, false); var p = o.AddComponent<ParticleSystem>(); p.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear); var m = p.main; m.playOnAwake = true; m.loop = true; m.maxParticles = most; m.simulationSpace = ParticleSystemSimulationSpace.World; m.gravityModifier = gravity; m.startSpeed = 0; m.startLifetime = 1; var e = p.emission; e.enabled = false; var s = p.shape; s.enabled = false;
             if (grow > 0) { var z = p.sizeOverLifetime; z.enabled = true; z.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, .35f, 0, 2.2f), new Keyframe(1, 1, .3f, 0))); var c = p.colorOverLifetime; c.enabled = true; var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, .08f), new GradientAlphaKey(.55f, .45f), new GradientAlphaKey(0, 1) }); c.color = g; var d = p.limitVelocityOverLifetime; d.enabled = true; d.dampen = .06f; d.limit = 1.5f; }
-            var r = o.GetComponent<ParticleSystemRenderer>(); r.renderMode = mode; r.sharedMaterial = mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.velocityScale = .035f; r.lengthScale = 1; r.sortMode = mode == ParticleSystemRenderMode.Billboard ? ParticleSystemSortMode.OldestInFront : ParticleSystemSortMode.None; r.minParticleSize = 0; r.maxParticleSize = 3; o.SetActive(true); p.Play(); return p;
+            if (last > first) { var a = p.textureSheetAnimation; a.enabled = true; a.numTilesX = a.numTilesY = 8; a.animation = ParticleSystemAnimationType.WholeSheet; a.cycleCount = 1; a.frameOverTime = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, (first + .1f) / 64, 1, (last + .9f) / 64)); }
+            var r = o.GetComponent<ParticleSystemRenderer>(); r.renderMode = mode; r.sharedMaterial = mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.velocityScale = .035f; r.lengthScale = 1; r.sortMode = mode == ParticleSystemRenderMode.Billboard ? ParticleSystemSortMode.OldestInFront : ParticleSystemSortMode.None; r.minParticleSize = 0; r.maxParticleSize = .6f; o.SetActive(true); p.Play(); return p;
         }
 
         public void Clear() { smoke.Clear(); sparks.Clear(); spray.Clear(); rain.Clear(); System.Array.Clear(mc, 0, mc.Length); marksNew = true; for (int i = 0; i < 4; i++) was[i] = false; }

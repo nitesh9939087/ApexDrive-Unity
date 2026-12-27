@@ -33,10 +33,19 @@ namespace ApexDrive.Build
             PlayerPrefs.DeleteAll(); EditorSettings.enterPlayModeOptionsEnabled = true; EditorSettings.enterPlayModeOptions = EnterPlayModeOptions.DisableDomainReload; EditorApplication.playModeStateChanged += s => { if (s == PlayModeStateChange.EnteredPlayMode) { run = Tour(); started = Time.realtimeSinceStartup; EditorApplication.update += Step; } }; EditorApplication.EnterPlaymode();
         }
 
+        static bool person; static float pace, late, shaky, knocks; static readonly Queue<Vector2> seen2 = new Queue<Vector2>();
+        static void Person(Game g)
+        {
+            if (!person || !g || g.stage != Stage.Racing || g.paused) return; var m = g.me.Sim; var c = m.circuit; float dt = Time.deltaTime, v = Mathf.Max(0, m.forward), line = Mathf.Clamp(c.Line(c.Wrap(m.s + v * .42f)), -5.4f, 5.4f); var h = c.Heading(m.s); if (m.wallHit > 1) knocks++;
+            shaky += ((UnityEngine.Random.value - .5f) * 2.2f - shaky) * Mathf.Min(1, dt * 5); float side = (line - m.x) * 1.6f + c.Bend(c.Wrap(m.s + v * .2f)) * v * v * .28f / 5.2f, want = Mathf.Clamp(side / 9.5f + shaky * .25f, -1, 1); want = Mathf.Sign(want) * (-.55f + Mathf.Sqrt(.3025f + 1.8f * Mathf.Abs(want))) / .9f;
+            float allow = Mathf.Min(c.LineSpeed(c.Wrap(m.s + v * .05f)), c.LineSpeed(c.Wrap(m.s + v * .2f))) * pace * Mathf.Sqrt(1 - .27f * m.wet); foreach (var o in F1Car.Sims) { float gap = c.Ahead(m.s, o.s); if (o != m && gap > 0 && gap < 9 + Mathf.Max(0, v - o.forward) * .6f && Mathf.Abs(o.x - m.x) < 1.9f) allow = Mathf.Min(allow, o.forward - 1); }
+            seen2.Enqueue(new Vector2(want, v > allow ? Mathf.Clamp((v - allow) * .3f, .25f, 1) : 0)); if (seen2.Count < late / dt) return; var now = seen2.Dequeue(); g.input.wheelHeld = true; g.input.wheel = now.x; g.input.brake = now.y; g.input.gas = now.y > 0 ? 0 : 1;
+        }
+
         static int lastFrame = -1;
         static void Step()
         {
-            if (Time.frameCount == lastFrame) return; lastFrame = Time.frameCount; Tape(); bool more; try { more = run.MoveNext(); } catch (Exception e) { Note("Tour failed: " + e); more = false; failed = true; }
+            if (Time.frameCount == lastFrame) return; lastFrame = Time.frameCount; Tape(); Person(Game.I); bool more; try { more = run.MoveNext(); } catch (Exception e) { Note("Tour failed: " + e); more = false; failed = true; }
             if (!more) { EditorApplication.update -= Step; Shaders(); Note("Done after " + (Time.realtimeSinceStartup - started).ToString("0") + " s, problems: " + failed); EditorApplication.Exit(0); }
         }
 
@@ -102,7 +111,11 @@ namespace ApexDrive.Build
                     case "to": { float end = Time.time + 120; while (Mathf.Abs(g.circuit.Ahead(F(1), g.me.Sim.s)) > 4 && Time.time < end) yield return null; Report(g); break; }
                     case "shot": Shoot(cam, name, w.Length < 2 || w[1] != "plain"); break;
                     case "around": { var t = g.me.transform; eye.transform.position = t.TransformPoint(Quaternion.Euler(F(2), F(1), 0) * Vector3.back * F(3, 6)) + Vector3.up * .5f; eye.transform.LookAt(t.position + Vector3.up * .5f); eye.fieldOfView = F(4, 40); eye.nearClipPlane = .05f; g.view.All(eye.transform.position); Shoot(eye, name, false); break; }
-                    case "steer": g.me.pilot = null; g.input.wheel = F(1); g.input.wheelHeld = true; break;
+                    case "steer": g.me.pilot = null; g.input.wheel = F(1); g.input.wheelHeld = true; g.input.gas = F(2, 1); g.input.brake = F(3, 0); break;
+                    // person PACE LATE: somebody with slow eyes and a shaky thumb drives through the wheel and the pedals of the game
+                    case "person": g.me.pilot = null; person = F(1) > 0; pace = F(1, .95f); late = F(2, .2f); seen2.Clear(); knocks = 0; if (!person) g.input.Free(); break;
+                    // thumb NAME HIGH up|down: touches a thing on the screen the way a finger does
+                    case "thumb": { var o = g.hudCanvas.GetComponentsInChildren<RectTransform>().FirstOrDefault(r => r.name == w[1]); if (!o) { Note("No " + w[1]); break; } var at = RectTransformUtility.WorldToScreenPoint(letters, o.TransformPoint(new Vector3(o.rect.center.x, Mathf.Lerp(o.rect.yMin, o.rect.yMax, F(2, .5f))))); var e = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current) { pointerId = 5, position = at, pressPosition = at }; var hits = new List<UnityEngine.EventSystems.RaycastResult>(); UnityEngine.EventSystems.EventSystem.current.RaycastAll(e, hits); if (hits.Count == 0) { Note("Nothing under the thumb on " + w[1]); break; } e.pointerPressRaycast = hits[0]; var got = w.Length > 3 && w[3] == "up" ? UnityEngine.EventSystems.ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, e, UnityEngine.EventSystems.ExecuteEvents.pointerUpHandler) : UnityEngine.EventSystems.ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, e, UnityEngine.EventSystems.ExecuteEvents.pointerDownHandler); { var p = Wait(.4f); while (p.MoveNext()) yield return null; } Note("Thumb on " + w[1] + " meets " + (got ? got.name : "nobody") + ": gas " + g.input.gas.ToString("0.00") + " brake " + g.input.brake.ToString("0.00") + " wheel " + g.input.wheel.ToString("0.00") + " held " + g.input.wheelHeld + " ers " + g.input.boost); break; }
                     case "film": { int frames = (int)(F(1, 5) * 15); Directory.CreateDirectory(Out + "/film"); for (int i = 0; i < frames; i++) { Shoot(cam, "film/" + n.ToString("00") + "-" + i.ToString("0000"), true, 80); yield return null; yield return null; } break; }
                     case "finish": { float end = Time.time + 400; float next = 0; while (g.stage != Stage.Over && Time.time < end) { if (Time.time > next) { next = Time.time + 15; Report(g); } yield return null; } { var p = Wait(4.2f); while (p.MoveNext()) yield return null; } Report(g); break; }
                     case "record": if (w[1] == "off") TapeOff(); else TapeOn(w[1]); break;
@@ -115,13 +128,17 @@ namespace ApexDrive.Build
 
         static void Report(Game g)
         {
-            var s = g.me.Sim; var t = new StringBuilder(); t.Append("t ").Append(g.me.raceTime.ToString("0.0")).Append("  s ").Append(s.s.ToString("0")).Append("  x ").Append(s.x.ToString("0.0")).Append("  ").Append(g.me.KmH.ToString("0")).Append(" km/h  gear ").Append(s.drive.gear).Append("  rpm ").Append(s.drive.engineRpm.ToString("0")).Append("  lap ").Append(g.me.lap).Append("  place ").Append(g.me.place).Append("  best ").Append(g.me.bestLap.ToString("0.00")).Append("  y ").Append((g.me.transform.position.y - s.circuit.Height(s.s, s.x)).ToString("0.000")).Append(" | "); foreach (var c in g.order) t.Append(c.driver).Append(' ').Append(c.progress.ToString("0")).Append('/').Append(c.KmH.ToString("0")).Append("  "); Note(t.ToString());
+            var s = g.me.Sim; var t = new StringBuilder(); if (person) t.Append("knocks ").Append(knocks).Append("  "); t.Append("t ").Append(g.me.raceTime.ToString("0.0")).Append("  s ").Append(s.s.ToString("0")).Append("  x ").Append(s.x.ToString("0.0")).Append("  ").Append(g.me.KmH.ToString("0")).Append(" km/h  gear ").Append(s.drive.gear).Append("  rpm ").Append(s.drive.engineRpm.ToString("0")).Append("  lap ").Append(g.me.lap).Append("  place ").Append(g.me.place).Append("  best ").Append(g.me.bestLap.ToString("0.00")).Append("  y ").Append((g.me.transform.position.y - s.circuit.Height(s.s, s.x)).ToString("0.000")).Append(" | "); foreach (var c in g.order) t.Append(c.driver).Append(' ').Append(c.progress.ToString("0")).Append('/').Append(c.KmH.ToString("0")).Append("  "); Note(t.ToString());
         }
 
         public static void Apk()
         {
-            if (!File.Exists(Builder.ScenePath) || Environment.GetEnvironmentVariable("KEEP_SCENE") != "yes") Builder.All(); Directory.CreateDirectory("build/Android"); EditorUserBuildSettings.buildAppBundle = false; EditorUserBuildSettings.androidBuildSystem = AndroidBuildSystem.Gradle;
-            var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Builder.ScenePath }, locationPathName = "build/Android/ApexDrive.apk", target = BuildTarget.Android, options = BuildOptions.CompressWithLz4HC }); Debug.Log("CI build: " + r.summary.result + " " + r.summary.totalSize); if (r.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
+            if (!File.Exists(Builder.ScenePath) || Environment.GetEnvironmentVariable("KEEP_SCENE") != "yes") Builder.All(); Directory.CreateDirectory("build/Android"); Directory.CreateDirectory("build/Phone"); EditorUserBuildSettings.buildAppBundle = false; EditorUserBuildSettings.androidBuildSystem = AndroidBuildSystem.Gradle;
+            // The same test key each time: a new APK then installs over the old one and keeps the records. Take your own key for a store.
+            PlayerSettings.Android.useCustomKeystore = true; PlayerSettings.Android.keystoreName = Path.GetFullPath("ci/test.keystore"); PlayerSettings.Android.keystorePass = "android"; PlayerSettings.Android.keyaliasName = "androiddebugkey"; PlayerSettings.Android.keyaliasPass = "android";
+            var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Builder.ScenePath }, locationPathName = "build/Android/ApexDrive.apk", target = BuildTarget.Android, options = BuildOptions.CompressWithLz4HC }); Debug.Log("CI build: " + r.summary.result + " " + r.summary.totalSize); if (r.summary.result != BuildResult.Succeeded) { EditorApplication.Exit(1); return; }
+            // The emulator of GitHub is a PC: it needs its own kind of APK, only for the test.
+            if (Environment.GetEnvironmentVariable("PHONE") != "yes") return; var kind = PlayerSettings.Android.targetArchitectures; PlayerSettings.Android.targetArchitectures = AndroidArchitecture.X86_64; try { r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Builder.ScenePath }, locationPathName = "build/Phone/ApexDrive.apk", target = BuildTarget.Android, options = BuildOptions.CompressWithLz4 }); Debug.Log("CI test build: " + r.summary.result); } finally { PlayerSettings.Android.targetArchitectures = kind; }
         }
     }
 }
