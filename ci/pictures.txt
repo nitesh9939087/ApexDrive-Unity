@@ -4,9 +4,10 @@ wait .5
 menu Home
 menu Setup
 sky 0
-race 0 1 12 2
+race 0 1 12 1
 person 1 .2 0
 wait 14
 shot
 to 1420
 film 6
+finish

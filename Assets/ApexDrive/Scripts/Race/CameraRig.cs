@@ -42,7 +42,7 @@ namespace ApexDrive
             float open = Mathf.Tan(shot.w * .5f * Mathf.Deg2Rad) / Mathf.Tan(Mathf.Max(shot.w, fov) * .5f * Mathf.Deg2Rad), far = sim.Arcade ? shot.y * Mathf.Lerp(1, open, .7f) : shot.y + fast * .35f, high = shot.x - fast * (sim.Arcade ? .38f : .16f);
             float up = Rise(sim, 9); slope = fresh ? up : Ease(slope, up, 5, dt);
             // The camera is thrown back when the car pulls away and comes close when it brakes.
-            float g = Mathf.Clamp(-sim.accelForward * (sim.Arcade ? .27f : .16f), -.42f, .7f) * -1; swing = fresh ? 0 : Ease(swing, sim.Arcade ? Mathf.Clamp(sim.accelSide * .2f, -.55f, .55f) : 0, 3.5f, dt); backV += ((g - back) * 42 - backV * 9.5f) * dt; back = fresh ? 0 : back + backV * dt; if (fresh) backV = 0;
+            float g = Mathf.Clamp(-sim.accelForward * (sim.Arcade ? .27f : .16f), -.42f, sim.Arcade ? .5f : .7f) * -1; swing = fresh ? 0 : Ease(swing, sim.Arcade ? Mathf.Clamp(sim.accelSide * .2f, -.55f, .55f) : 0, 3.5f, dt); backV += ((g - back) * 42 - backV * 9.5f) * dt; back = fresh ? 0 : back + backV * dt; if (fresh) backV = 0;
             float rough = fast * fast * .0065f + kerb * .017f; peeked = fresh ? Vector2.zero : Vector2.Lerp(peeked, peek, 1 - Mathf.Exp(-14 * dt)); var turnQ = Quaternion.Euler(-slope + peeked.y, yaw + peeked.x, 0); var from = t.position; seenY = fresh ? from.y : Ease(seenY, from.y, 22, dt); from.y = seenY;
             var at = from + turnQ * new Vector3(beside + swing + push * .17f + Mathf.Sin(clock * 71) * rough, high + push * .12f + Mathf.Sin(clock * 89 + 2) * rough, -(far + back + sim.drift * .4f));
             // Never inside a wall, never below the road.

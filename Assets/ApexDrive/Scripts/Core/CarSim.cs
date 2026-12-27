@@ -159,7 +159,8 @@ namespace ApexDrive
                 wheels[l].load = Math.Max(0, wheels[l].load + d); wheels[r].load = Math.Max(0, wheels[r].load - d);
             }
 
-            for (int i = 0; i < 4; i++) { ref var w = ref wheels[i]; w.press = w.grounded ? w.press + (w.load - w.press) * Math.Min(1, dt / PressTime) : w.press * (1 - Math.Min(1, dt / PressTime) * .5f); }
+            // A wheel that has been in the air for a second presses with nothing: ever smaller numbers would end as no number at all in the tyre model.
+            for (int i = 0; i < 4; i++) { ref var w = ref wheels[i]; w.press = w.grounded ? w.press + (w.load - w.press) * Math.Min(1, dt / PressTime) : w.press * (1 - Math.Min(1, dt / PressTime) * .5f); if (w.press < 1) w.press = 0; }
 
             // --- Engine and gearbox. The two rear wheels share one shaft, with a differential.
             float omega = Math.Max(0, (wheels[2].tyre.omega + wheels[3].tyre.omega) * .5f); if (stunned > 0) stunned -= dt; else wounded = 0; float gas = stunned > 0 ? 0 : throttle * (1 - loose); var e = spec.engine; int before = drive.gear;
