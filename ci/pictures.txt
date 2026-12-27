@@ -1,23 +1,12 @@
 # What GitHub looks at, see Editor/CI.cs
+menu Home
+wait .5
+menu Home
+menu Setup
 sky 0
-attack 0
-person 1 .25 0
-to 700
-film 5
-to 1890
-film 4
-to 100
-wait 3
-race 0 0 12 1
-person 1 .25 0
-to 690
-film 4
-finish
-race 0 2 12 1
-person 1 .22 0
-finish
-race 0 0 12 1
-steer 0 1 0
-to 700
-film 5
-wait 40
+race 0 1 12 2
+person 1 .2 0
+wait 14
+shot
+to 1420
+film 3

@@ -165,6 +165,8 @@ namespace ApexDrive
             float omega = Math.Max(0, (wheels[2].tyre.omega + wheels[3].tyre.omega) * .5f); if (stunned > 0) stunned -= dt; else wounded = 0; float gas = stunned > 0 ? 0 : throttle * (1 - loose); var e = spec.engine; int before = drive.gear;
             if (c.shift != 0 && !helpers.automatic && drive.shiftTimer <= 0) { drive.gear = Math.Clamp(drive.gear + c.shift, 1, spec.gearbox.gears.Length); drive.shiftTimer = spec.gearbox.shiftTime; }
             if (shiftWait > 0) shiftWait -= dt;
+            // A knock can take most of the speed at once. The clutch then keeps the engine turning, and the gearbox alone would stay in a high gear without pull.
+            if (helpers.automatic) while (drive.gear > 1 && Rpm(Math.Max(forward, omega * spec.radiusRear), drive.gear) < spec.downshift * .62f) drive.gear--;
             // Two gears down in one bend, but not at once.
             float down = shiftWait > 0 ? 0 : spec.downshift * (1 + .1325f * brake);
             var d2 = Drivetrain.Step(ref drive, e, spec.gearbox, gas, omega, helpers.automatic, spec.upshift, down, false, dt); if (drive.gear != before) shiftWait = drive.gear < before ? .13f : .3f;
