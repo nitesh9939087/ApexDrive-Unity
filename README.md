@@ -34,6 +34,8 @@ The car is yours alone: it does not steer or follow the road by itself, and with
 
 CARS on the first page shows all eight cars, what each can do, and its paints. TEST DRIVE takes any of them round the track alone, also one that is not bought yet. Two closed cars are free, the others cost credits from races. Every car has its own upgrades in the GARAGE, its own best laps and its own ghost. Who races the formula car meets formula cars; who races a closed car meets a mixed field of all seven, as quick as the own car, so that every car can win.
 
+CHAMPIONSHIP on the first page is five races, each under another sky, against the same eleven drivers. The first ten of each race get 25, 18, 15, 12, 10, 8, 6, 4, 2 and 1 points, the next race starts from the place where the last one ended (4th at best), and the table at the end decides about the title and the prize. It can be left after any race and goes on where it stopped (`Season.cs`).
+
 ## How the car works
 
 Nothing is faked with animation: Unity's `Rigidbody` carries the car, and 100 times a second `CarSim` works out what the ground, the engine and the air do to it.
