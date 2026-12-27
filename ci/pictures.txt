@@ -2,38 +2,15 @@
 sky 0
 pick 1
 menu Cars
-pick 2
-menu Cars
-pick 3
-menu Cars
-around 325 9 6.4 40
-pick 4
-menu Cars
-around 325 9 6.4 40
-pick 5
-menu Cars
-pick 6
-menu Cars
-around 325 9 6.4 40
-around 200 9 5 40
 pick 7
 menu Cars
 around 325 9 6.4 40
-car 6
+around 200 9 5 40
+car 4
+sky 2
 race .95 1 12 1
-film 6
-wait 6
-shot
-around 150 7 6 46
-around 330 12 9 50
-to 800
 film 5
-finish 0
-wait 4
-shot
-sky 3
-car 2
-race .95 1 12 1
-wait 12
+wait 8
 shot
 around 200 9 6.5 44
+around 330 12 9 50
