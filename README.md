@@ -9,7 +9,7 @@ GitHub builds it, no Unity on your own computer is needed.
 1. Open **Actions**, choose the newest green run of "Apex Drive APK".
 2. Below **Artifacts** download `ApexDrive-APK`, unpack it, copy `ApexDrive.apk` to the phone and open it. Android asks once whether it may install apps from this source.
 
-Every push to `main` makes a new one. The run needs two secrets of a free Unity account (**Settings > Secrets and variables > Actions**): `UNITY_USERNAME` and `UNITY_PASSWORD`. What a run does stands in `ci/steps.env`: `apk`, `pictures` (the game drives by itself and takes the pictures listed in `ci/pictures.txt`) and `report` (sends pictures and logs to the branch `ci-out`).
+Every push to `main` makes a new one. It is signed with the open test key `ci/test.keystore`, so a new APK goes over the old one and the records stay. For a store, take a key of your own and keep it secret. The run needs two secrets of a free Unity account (**Settings > Secrets and variables > Actions**): `UNITY_USERNAME` and `UNITY_PASSWORD`. What a run does stands in `ci/steps.env`: `apk`, `phone` (tries the game on an emulator), `pictures` (the game drives by itself and takes the pictures listed in `ci/pictures.txt`) and `report` (sends pictures and logs to the branch `ci-out`).
 
 ## Open it in Unity
 
@@ -20,14 +20,15 @@ Unity **6000.3.31f1** with Android Build Support. Open the folder, wait for the 
 | | Phone | Keyboard | Gamepad |
 |---|---|---|---|
 | Steer | round wheel at the lower left: pull the thumb to the side | A D or arrows | left stick |
-| Brake | BRAKE | S or down | left trigger |
-| Gas | by itself (Settings), or GAS | W or up | right trigger |
+| Gas | GAS: the higher the thumb on the pedal, the more | W or up | right trigger |
+| Brake | BRAKE, or slide over from GAS | S or down | left trigger |
+| Backwards | hold BRAKE in a standing car | S or down | left trigger |
 | ERS, electric power | hold ERS | Space or Shift | A |
 | Camera, five views | CAM | C | View |
 | Back on the road | RESET | R | |
 | Pause | II | P or Esc | Menu |
 
-The line on the road is green where you can stay on full power, yellow and red where you have to brake. DRS opens by itself behind the green lines on the ground when another car is close ahead. Buttons and tilt instead of the wheel, help with braking, easy or pro handling, graphics and sounds are in Settings.
+The speed is yours: the car never brakes by itself, and with gas a bend takes no speed away. Too fast, and it runs wide. The line on the road is green where full power is fine and red where it is time to brake; the brake pedal lights up as well. DRS opens by itself behind the green lines on the ground when another car is close ahead. Buttons or tilt instead of the wheel, how much the steering helps, gas and brake by themselves, easy or pro handling, graphics and sounds are in Settings.
 
 ## How the car works
 
@@ -37,6 +38,7 @@ Nothing is faked with animation: Unity's `Rigidbody` carries the car, and 100 ti
 - **Suspension:** spring, bump and rebound damping, anti-roll bars and the spring of the tyre itself.
 - **Drive:** torque curve up to 13,200 rpm, eight gears, clutch, limited slip, electric motor with a battery that fills up under braking.
 - **Air:** downforce and drag with speed, slipstream, a flap that opens.
+- **Steering for a thumb:** `WheelHelp` turns the wheel on the screen into a way across the road and straightens the car when the thumb lets go. Half a turn gives half the bend that the tyres can do, at any speed.
 - **Others:** the rivals sit in the same car with the same physics and only have steering, gas and brake.
 
 Weight, springs, grip and power stand in `Assets/ApexDrive/Scripts/Core/CarSpec.cs`.

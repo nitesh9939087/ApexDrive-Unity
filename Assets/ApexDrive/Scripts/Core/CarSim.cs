@@ -231,7 +231,7 @@ namespace ApexDrive
             float bend = TightestBend(v) * (1 + .1f * drift), free = MathF.Atan(spec.Wheelbase * bend) + spec.peakAngleFront * 1.02f * Math.Clamp(v / 12f, 0, 1);
             float most = spec.mechanicalLock + (Math.Min(free, spec.mechanicalLock) - spec.mechanicalLock) * helpers.steering;
             float target = want * most;
-            if (helpers.even > 0) { float w = Math.Abs(want), slip = spec.peakAngleFront * 1.02f * Math.Clamp(v / 12f, 0, 1), exact = MathF.Atan(spec.Wheelbase * bend * w) + slip * (.10f * w + .90f * w * w * w * w); target += (MathF.CopySign(Math.Min(exact, spec.mechanicalLock), want) - target) * helpers.even; }
+            if (helpers.even > 0) { float w = Math.Abs(want), slip = spec.peakAngleFront * 1.02f * Math.Clamp(v / 12f, 0, 1), exact = MathF.Atan(spec.Wheelbase * bend * w) + slip * (.10f * w + .90f * w * w * w * w); target += (Math.Sign(want) * Math.Min(exact, spec.mechanicalLock) - target) * helpers.even; }
             // The front wheels keep pointing where the car goes when the rear steps out.
             if (v > 8) target += Math.Clamp(slide, -.35f, .35f) * .55f * helpers.stability * Math.Clamp((Math.Abs(slide) - .05f) * 9f, 0, 1);
             target = Math.Clamp(target, -spec.mechanicalLock, spec.mechanicalLock);

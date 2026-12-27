@@ -106,9 +106,16 @@ namespace ApexDrive
                     if (me.pilot == null) { var c = input.Read(save, me.Sim, dt); if (stage == Stage.Racing) c.steer = help.Steer(me.Sim, c.steer, save.pro ? 0 : HelpShare[Mathf.Clamp(save.steerHelp, 0, 2)]); else c.back = false; float need = stage == Stage.Racing ? BrakeHelp.Need(me.Sim, 1) : 0; brakeHint = c.brake > .05f ? 0 : Mathf.Clamp01(need * 6); if (save.autoBrake && stage == Stage.Racing) { need = BrakeHelp.Need(me.Sim); if (need > .02f) { c.brake = Mathf.Max(c.brake, need); c.throttle *= 1 - Mathf.Clamp01(need * 5); } } Flap(ref c); me.controls = c; }
                 }
             }
-            if (stage == Stage.Racing && !paused) Racing(dt);
+            if (stage == Stage.Racing && !paused) { Racing(dt); Feel(dt); }
             var s = me.Sim; driven += s.forward * dt; float inside = Tunnel(s); light_.Clocks(dt, driven, s.speed, save.blur && !rig.show && rig.view != View.Cockpit ? .034f : 0); light_.CarSees(me.transform.forward, driven, inside); Look(me).hall = inside; if (me.hit > 1.2f) { rig.Hit(me.hit); if (me.hit > 3) Buzz((int)Mathf.Min(90, 20 + me.hit * 5)); }
         }
+        // What the hands feel: kerbs, gears, tyres that let go.
+        void Feel(float dt)
+        {
+            var s = me.Sim; int g = s.drive.gear; if (g != feltGear) { if (g > feltGear && feltGear > 0 && s.forward > 10) { rig.Nod(.55f); Buzz(9); } feltGear = g; } rumble -= dt; if (rumble > 0 || s.forward < 8) return; bool kerb = false; float loose = 0; for (int i = 0; i < 4; i++) { ref var w = ref s.wheels[i]; kerb |= w.grounded && w.surface == Surface.Kerb; if (w.grounded) loose = Mathf.Max(loose, w.use); }
+            if (kerb || me.scrape > 3) { Buzz(14); rumble = .085f; } else if (loose > 1.7f) { Buzz(6); rumble = .11f; }
+        }
+        int feltGear; float rumble;
         void LateUpdate() { showNew = true; }
         void FixedUpdate() { if (showNew) { showNew = false; foreach (var c in F1Car.All) c.hit = 0; } if (stage == Stage.Racing || stage == Stage.Over) Air(); }
 

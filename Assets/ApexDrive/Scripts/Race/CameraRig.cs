@@ -18,6 +18,8 @@ namespace ApexDrive
 
         public void Fresh() { fresh = true; }
         public void Hit(float power) { if (power < 1.2f) return; hitTime = 0; hitPower = Mathf.Clamp01(power / 11); }
+        /// <summary>A gear goes in: the head nods.</summary>
+        public void Nod(float power) { backV += power; }
         static float Ease(float a, float b, float rate, float dt) => Mathf.Lerp(a, b, 1 - Mathf.Exp(-rate * dt));
 
         void LateUpdate()
