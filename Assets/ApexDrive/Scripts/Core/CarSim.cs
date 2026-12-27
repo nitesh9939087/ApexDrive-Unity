@@ -58,7 +58,7 @@ namespace ApexDrive
         // The answer of a step, for the Rigidbody.
         public Vector3 force, torque;
 
-        public float PressTime = .07f; Vector3 lastVelocity; TireModelParams front, rear; float shiftWait, calmYaw, stunned, wounded, loose;   // stunned: seconds without engine after a hard knock
+        public float PressTime = .07f; Vector3 lastVelocity; TireModelParams front, rear; float shiftWait, calmYaw, stunned, wounded, loose, steerWant;   // stunned: seconds without engine after a hard knock
 
         public CarSim(CarSpec spec, Circuit circuit)
         {
@@ -227,13 +227,13 @@ namespace ApexDrive
         // Full lock is the hardest bend that the tyres can hold: a thumb on a glass cannot feel where they let go.
         void Steer(Controls c, float dt)
         {
-            float v = Math.Max(Math.Abs(forward), 2f), want = Math.Clamp(c.steer, -1, 1);
+            float v = Math.Max(Math.Abs(forward), 2f), want = steerWant = Math.Clamp(c.steer, -1, 1);
             float bend = TightestBend(v) * (1 + .1f * drift), free = MathF.Atan(spec.Wheelbase * bend) + spec.peakAngleFront * 1.02f * Math.Clamp(v / 12f, 0, 1);
             float most = spec.mechanicalLock + (Math.Min(free, spec.mechanicalLock) - spec.mechanicalLock) * helpers.steering;
             float target = want * most;
             if (helpers.even > 0) { float w = Math.Abs(want), slip = spec.peakAngleFront * 1.02f * Math.Clamp(v / 12f, 0, 1), exact = MathF.Atan(spec.Wheelbase * bend * w) + slip * (.10f * w + .90f * w * w * w * w); target += (Math.Sign(want) * Math.Min(exact, spec.mechanicalLock) - target) * helpers.even; }
             // The front wheels keep pointing where the car goes when the rear steps out.
-            if (v > 8) target += Math.Clamp(slide, -.35f, .35f) * .55f * helpers.stability * Math.Clamp((Math.Abs(slide) - .05f) * 9f, 0, 1);
+            if (v > 8) target += Math.Clamp(slide, -.45f, .45f) * (.55f + .4f * drift) * helpers.stability * Math.Clamp((Math.Abs(slide) - .05f) * 9f, 0, 1);
             target = Math.Clamp(target, -spec.mechanicalLock, spec.mechanicalLock);
             float rate = (2.6f + 34f / (v + 9f)) * dt; steerAngle += Math.Clamp(target - steerAngle, -rate, rate);
         }
@@ -251,7 +251,13 @@ namespace ApexDrive
             // A car that turns round is no fun on a phone: from a certain angle on, the nose is pulled back to where the car goes.
             loose = 0; if (helpers.keep > 0 && speed > 4 && forward > -2)
             {
-                float most_ = (.20f + .20f * drift) * (2 - helpers.stability), over = Math.Abs(slide) - most_; if (over > 0) { loose = Math.Min(.8f, over * 3); float back = Math.Sign(slide) * Math.Min(over, .8f) * 30000f - yawRate * 5200f * Math.Min(1, over * 6); torque += up * Math.Clamp(back, -15000f, 15000f) * Math.Min(1, speed / 9); }
+                // DRIFT: the wheel says how far the rear hangs out, less of it at speed; the car follows that angle and comes back from it by itself.
+                if (drift > .02f && forward > 5)
+                {
+                    float hang = drift * Math.Clamp(.70f - speed * .0080f, .14f, .56f) * Math.Clamp((Math.Abs(steerWant) - .12f) * 1.7f, 0, 1), way = Math.Clamp(accelSide / Math.Max(speed, 5), -2.5f, 2.5f);
+                    float turn = way + (slide + Math.Sign(steerWant) * hang) * 5.5f; torque += up * Math.Clamp((turn - yawRate) * 9000f, -14000f, 14000f) * Math.Min(1, drift * 2);
+                }
+                float most_ = (.17f + .42f * drift) * (2 - helpers.stability), over = Math.Abs(slide) - most_; if (over > 0) { loose = Math.Min(.8f, over * 3); float back = Math.Sign(slide) * Math.Min(over, .8f) * 30000f - yawRate * 5200f * Math.Min(1, over * 6); torque += up * Math.Clamp(back, -15000f, 15000f) * Math.Min(1, speed / 9); }
             }
             calmYaw += (yawRate - calmYaw) * Math.Min(1, dt / .16f); if (forward > 6) torque += up * Math.Clamp((calmYaw - yawRate) * 9000f, -4200f, 4200f);
             if (helpers.stability <= 0 || forward < 6) return; float want = steerAngle / spec.Wheelbase * forward, most = TightestBend(forward) * forward * (1.04f + .5f * drift); want = Math.Clamp(want, -most, most);
