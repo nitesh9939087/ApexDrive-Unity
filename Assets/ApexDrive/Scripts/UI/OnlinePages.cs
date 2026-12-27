@@ -70,12 +70,26 @@ namespace ApexDrive
         void LobbyPage()
         {
             var p = Page("Lobby"); roomTitle = Ui.Label(p, "", 74, Ui.Text, TL, 44, -26, 700, 80, TextAnchor.UpperLeft, Ui.Face.Title, TL); roomState = Ui.Label(p, "", 23, Ui.Text, TL, 48, -108, 640, 30, TextAnchor.UpperLeft, Ui.Face.Bold, TL);
-            var box = Ui.Fill(p, "Rules"); ruleBox = box.gameObject; Rules R0() => line.room?.rules ?? Rules.Default;
+            var box = Ui.Fill(p, "Rules"); ruleBox = box.gameObject; Ui.Button(box, "SEND CODE", TL, TL, 448, -44, 160, 50, SendCode, false, 22); Rules R0() => line.room?.rules ?? Rules.Default;
             Choice(box, "SKY", Skies, 48, -152, 560, () => R0().sky, i => Rule(r => { r.sky = (byte)i; return r; })); Choice(box, "LAPS", new[] { "1", "2", "3", "5", "8" }, 48, -240, 560, () => Array.IndexOf(Wire.Laps, (int)R0().laps), i => Rule(r => { r.laps = (byte)Wire.Laps[i]; return r; })); Choice(box, "COMPUTERS ON FREE PLACES", new[] { "NO", "YES" }, 48, -328, 210, () => R0().bots ? 1 : 0, i => Rule(r => { r.bots = i == 1; return r; })); Choice(box, "CARS", new[] { "4", "8", "12" }, 278, -328, 330, () => R0().cars <= 4 ? 0 : R0().cars <= 8 ? 1 : 2, i => Rule(r => { r.cars = CarChoice[i]; return r; })); Choice(box, "COMPUTERS DRIVE LIKE", Game.Levels, 48, -416, 560, () => R0().level, i => Rule(r => { r.level = (byte)i; return r; }));
             var note = Ui.Fill(p, "Open"); openBox = note.gameObject; Ui.Label(note, "2 laps, the sky changes from race to race.\nEverybody drives the same car with ARCADE handling.\nPoints for everybody you beat.\n\nPress READY to start sooner.", 25, Ui.Text, TL, 48, -170, 560, 260, TextAnchor.UpperLeft, Ui.Face.Text, TL).lineSpacing = 1.25f;
             for (int i = 0; i < Wire.MostPlayers; i++) Line(p, i, -92 - i * 41, 500, 41, people).box.GetComponent<RectTransform>().anchoredPosition = new Vector2(-48, -34 - i * 41);
             for (int i = 0; i < Wire.Phrases.Length; i++) { byte k = (byte)i; phrases.Add(Ui.Button(p, Wire.Phrases[i], BR, BR, -48 - (2 - i % 3) * 168, 88 - i / 3 * 54, 160, 47, () => line.Say(k), false, 20)); }
             Ui.Button(p, "LEAVE", BL, BL, 48, 34, 130, 84, () => OnlineBack(), false, 25); start = Ui.Button(p, "READY", BL, BL, 190, 34, 300, 84, Go, true, 42); refresh.Add(() => { if (line.room != null) Room(); });
+        }
+        /// <summary>Opens the list of apps that can take a line of text, with the code in it.</summary>
+        void SendCode()
+        {
+            if (line.room == null) return; string text = "Race with me in Apex Drive: ONLINE, room code " + line.room.code;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using var kind = new AndroidJavaClass("android.content.Intent"); using var send = new AndroidJavaObject("android.content.Intent", kind.GetStatic<string>("ACTION_SEND")); send.Call<AndroidJavaObject>("setType", "text/plain")?.Dispose(); send.Call<AndroidJavaObject>("putExtra", kind.GetStatic<string>("EXTRA_TEXT"), text)?.Dispose();
+                using var choose = kind.CallStatic<AndroidJavaObject>("createChooser", send, "Room " + line.room.code); using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"); using var phone = player.GetStatic<AndroidJavaObject>("currentActivity"); phone.Call("startActivity", choose); return;
+            }
+            catch (AndroidJavaException e) { Debug.LogWarning("Share: " + e.Message); }
+#endif
+            GUIUtility.systemCopyBuffer = text;
         }
         Member Me() => line.room?.members.Find(m => m.id == line.id);
         void Go() { var r = line.room; if (r == null) return; if (!r.open && r.host == line.id) { if (r.members.Count > 1 || r.rules.bots) line.Start(); return; } var me = Me(); if (me != null) { me.ready = !me.ready; line.Ready(me.ready); Room(); } }
