@@ -161,15 +161,15 @@ namespace ApexDrive.Build
         /// <summary>Works out what the houses hide, so that the phone does not draw the streets behind them.</summary>
         static bool Hide(GameObject town, Renderer[] houses)
         {
-            var clock = System.Diagnostics.Stopwatch.StartNew(); var own = new Mesh[houses.Length]; var plain = new Dictionary<Mesh, Mesh>(); town.SetActive(true); bool good = false;
+            var clock = System.Diagnostics.Stopwatch.StartNew(); var own = new Mesh[houses.Length]; var plain = new Dictionary<Mesh, Mesh>(); town.SetActive(true); bool good = false; string baked = ScenePath.Substring(0, ScenePath.Length - 6) + "/OcclusionCullingData.asset";
             try
             {
                 // The baker wants ordinary points; ours are packed.
                 for (int i = 0; i < houses.Length; i++) { var f = houses[i].GetComponent<MeshFilter>(); var m = own[i] = f.sharedMesh; if (!plain.TryGetValue(m, out var q)) { plain[m] = q = new Mesh { name = m.name, indexFormat = m.indexFormat }; q.vertices = m.vertices; q.triangles = m.triangles; q.RecalculateBounds(); } f.sharedMesh = q; GameObjectUtility.SetStaticEditorFlags(houses[i].gameObject, StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic); }
-                StaticOcclusionCulling.smallestOccluder = 9; StaticOcclusionCulling.smallestHole = .6f; StaticOcclusionCulling.backfaceThreshold = 100; StaticOcclusionCulling.Compute(); good = StaticOcclusionCulling.umbraDataSize > 0;
+                StaticOcclusionCulling.smallestOccluder = 9; StaticOcclusionCulling.smallestHole = .6f; StaticOcclusionCulling.backfaceThreshold = 100; StaticOcclusionCulling.Compute(); good = File.Exists(baked);
             }
             catch (Exception e) { Debug.Log("No hiding: " + e.Message); }
-            for (int i = 0; i < houses.Length; i++) if (own[i]) houses[i].GetComponent<MeshFilter>().sharedMesh = own[i]; foreach (var q in plain.Values) UnityEngine.Object.DestroyImmediate(q); town.SetActive(false); Debug.Log("Houses hide what is behind them: " + good + ", " + StaticOcclusionCulling.umbraDataSize / 1024 + " kB, " + clock.Elapsed.TotalSeconds.ToString("0") + " s"); return good;
+            for (int i = 0; i < houses.Length; i++) if (own[i]) houses[i].GetComponent<MeshFilter>().sharedMesh = own[i]; foreach (var q in plain.Values) UnityEngine.Object.DestroyImmediate(q); town.SetActive(false); Debug.Log("Houses hide what is behind them: " + good + ", " + (good ? new FileInfo(baked).Length / 1024 : 0) + " kB, " + clock.Elapsed.TotalSeconds.ToString("0") + " s"); return good;
         }
     }
 }

@@ -6,30 +6,34 @@ shot
 stand 0 -300 60 -40 22 60
 free 26 0 122 -384 -47 0
 police 3
+wait 11
+look 170 0
+shot
+wait 4
+shot
+look 0 0
 wait 8
-around 180 12 9 60
-wait 3
-around 160 8 7 60
-wait 6
 shot
 free 0 0 -515 464 131 24
+steer .3 1
+wait .5
+steer -.3 1
+wait .5
 steer 0 1
-wait 1.5
+wait .3
 shot
-wait .7
+wait .5
 shot
-around 60 6 9 55
-free 0 0 46 -127 0 0 3
-wait 1
+wait .5
 shot
-steer 0 1
-wait 2
+sky 3
+free 24 0 -300 300 130 0 2
+police 2
+wait 9
+look 175 0
 shot
-free 0 0 -300 300 130 0 2
-wait 1
+wait 12
+sky 0
+attack 0
+wait 3
 shot
-race 0 1 12 1
-person 1 .2 0
-wait 14
-shot
-wait 30
