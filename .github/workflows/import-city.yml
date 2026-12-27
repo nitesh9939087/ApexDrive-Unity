@@ -29,7 +29,7 @@ jobs:
           python3 -m pip install -q pillow
           python3 pics.py sf out/tex
           python3 lay.py sf proj/Assets/SF
-          cp ci-manifest.json proj/Packages/manifest.json
+          mkdir -p proj/Packages && cp ci-manifest.json proj/Packages/manifest.json
 
       - name: Unity
         uses: RageAgainstThePixel/unity-setup@v3
