@@ -1,6 +1,6 @@
 // The closed cars (Cars.apx), the player's own and those of the others. No pictures: every corner knows its own colour.
 // n.w: sky that a corner sees; colour: root of the light, roughness; look: metal, lacquer, share of the paint, kind / 16
-// (1 front lamp, 2 rear lamp, 3 turn lamp, 4 glass, 5 second paint, 8 9 10 11 the wheels: front left, front right, rear left, rear right).
+// (1 front lamp, 2 rear lamp, 3 turn lamp, 4 glass, 5 second paint, 8 9 10 11 the wheels: front left, front right, rear left, rear right, 12 to 15 the same in the second paint).
 Shader "Apex/Racer"
 {
     Properties
@@ -27,9 +27,10 @@ Shader "Apex/Racer"
         void Placed(In v, out float3 p, out float3 n, out float4 own, out float kind)
         {
             p = v.at.xyz; n = v.n.xyz; kind = floor(v.look.w * 16.0 + 0.5); own = float4(p, _Alone * _Front.w); if (kind < 7.5) return;
+            float dye = kind > 11.5 ? 5.0 : 0.0; if (dye > 0.0) kind -= 4.0;
             bool front = kind < 9.5; float4 at = front ? _Front : _Rear; float3 hub = float3(fmod(kind, 2.0) > 0.5 ? at.x : -at.x, at.yz), q = p - hub; float s, c; sincos(_Motion.x, s, c);
             q.yz = float2(q.y * c - q.z * s, q.y * s + q.z * c); n.yz = float2(n.y * c - n.z * s, n.y * s + n.z * c); own = float4(q, at.w);
-            if (front) { sincos(_Motion.y, s, c); q.xz = float2(q.x * c + q.z * s, q.z * c - q.x * s); n.xz = float2(n.x * c + n.z * s, n.z * c - n.x * s); } p = hub + q; kind = 0.0;
+            if (front) { sincos(_Motion.y, s, c); q.xz = float2(q.x * c + q.z * s, q.z * c - q.x * s); n.xz = float2(n.x * c + n.z * s, n.z * c - n.x * s); } p = hub + q; kind = dye;
         }
         ENDHLSL
         Pass
