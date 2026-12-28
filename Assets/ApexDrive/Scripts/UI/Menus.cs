@@ -35,6 +35,9 @@ namespace ApexDrive
         }
         RectTransform Page(string name) { var p = Ui.Fill(area, name); pages[name] = p.gameObject; p.gameObject.SetActive(false); return p; }
 
+        /// <summary>The page that is open.</summary>
+        public string Here => now;
+
         public void Open(string name)
         {
             if (name == "Home" && g.stage == Stage.Over) { g.ToMenu(); return; }
@@ -61,9 +64,17 @@ namespace ApexDrive
             // Who drives here: rank, the way to the next one, best lap and wins.
             var who = Ui.Box(p, "Driver", TL, TL, 48, -250, 330, 92); Ui.Panel(who, new Color(.03f, .035f, .045f, .78f), 10, 10); Goals.Star(who, TL, 28, -26, 28, true); var rank = Ui.Label(who, "", 25, Ui.Text, TL, 52, -26, 170, 30, TextAnchor.MiddleLeft, Ui.Face.Bold, L); var count = Ui.Label(who, "", 20, Ui.Accent, TR, -18, -26, 120, 30, TextAnchor.MiddleRight, Ui.Face.Bold, R); var way = Ui.Box(who, "Way", TL, L, 18, -50, 294, 6); Ui.Panel(way, Ui.Line, 3); var done = Ui.Box(way, "Done", L, L, 0, 0, 6, 6); Ui.Panel(done, Ui.Accent, 3);
             var sub = Ui.Label(who, "", 19, Ui.Muted, TL, 18, -72, 300, 28, TextAnchor.MiddleLeft, Ui.Face.Text, L); refresh.Add(() => { float b = g.Best, to = Goals.Way(out int next); rank.text = Goals.Rank; count.text = next > 0 ? Goals.Stars + " / " + next : Goals.Stars.ToString(); done.sizeDelta = new Vector2(Mathf.Max(6, 294 * to), 6); sub.text = "Best lap  " + (b > 0 ? Ui.Clock(b) : "none yet") + "      Wins  " + g.save.wins; });
-            Ui.Button(p, "RACE", BL, BL, 48, 262, 330, 88, () => { mode = Mode.Race; Open("Setup"); }, true, 44); Ui.Button(p, "TIME ATTACK", BL, BL, 48, 186, 330, 62, () => { mode = Mode.TimeAttack; Open("Setup"); }, false, 29); Ui.Button(p, "CARS", BL, BL, 48, 112, 102, 62, () => Open("Cars"), false, 27); Ui.Button(p, "GARAGE", BL, BL, 162, 112, 102, 62, () => Open("Garage"), false, 25); Ui.Button(p, "SETTINGS", BL, BL, 276, 112, 102, 62, () => Open("Settings"), false, 25); leave = Ui.Label(p, "Press back once more to leave", 20, Ui.Text, BL, 50, 66, 400, 30, TextAnchor.MiddleLeft, Ui.Face.Text, BL); refresh.Add(() => leave.gameObject.SetActive(false));
+            MapCards(p); Ui.Button(p, "RACE", BL, BL, 48, 262, 330, 88, () => { mode = Mode.Race; Open("Setup"); }, true, 44); Ui.Button(p, "TIME ATTACK", BL, BL, 48, 186, 330, 62, () => { mode = Mode.TimeAttack; Open("Setup"); }, false, 29); Ui.Button(p, "CARS", BL, BL, 48, 112, 102, 62, () => Open("Cars"), false, 27); Ui.Button(p, "GARAGE", BL, BL, 162, 112, 102, 62, () => Open("Garage"), false, 25); Ui.Button(p, "SETTINGS", BL, BL, 276, 112, 102, 62, () => Open("Settings"), false, 25); leave = Ui.Label(p, "Press back once more to leave", 20, Ui.Text, BL, 50, 66, 400, 30, TextAnchor.MiddleLeft, Ui.Face.Text, BL); refresh.Add(() => leave.gameObject.SetActive(false));
         }
         Mode mode;
+
+        /// <summary>One card with a picture for each circuit, at the lower right: a tap brings its world behind the menu.</summary>
+        void MapCards(Transform p)
+        {
+            const float w = 262, h = 148, gap = 14; int n = Tracks.All.Length; Ui.Label(p, "CHOOSE YOUR MAP", 20, Ui.Text, BR, -28 - (n * (w + gap) - gap) + 3, 30 + h + 6, 300, 26, TextAnchor.LowerLeft, Ui.Face.Title, BL);
+            for (int i = 0; i < n; i++) { int k = i; var say = Maps.Card(p, BR, -28 - (n - 1 - i) * (w + gap), 30, w, h, g.Way, () => Take(k)); refresh.Add(() => say(k, g.save.track == k, k > 0 && g.save.Untouched(k))); }
+        }
+        void Take(int track) { g.save.track = track; g.save.Keep(); g.Change(); Fresh(); }
 
         /// <summary>A row of choices, one of them taken.</summary>
         RectTransform Choice(Transform to, string title, string[] names, float x, float y, float w, Func<int> get, Action<int> set, Vector2? at = null, float h = 52, int size = 23)
@@ -75,7 +86,7 @@ namespace ApexDrive
         void Setup()
         {
             var p = Page("Setup"); Side(p, 760); var title = Ui.Label(p, "RACE", 74, Ui.Text, TL, 44, -26, 500, 80, TextAnchor.UpperLeft, Ui.Face.Title, TL); var note = Ui.Label(p, "", 22, Ui.Muted, TL, 47, -106, 620, 30, TextAnchor.UpperLeft, Ui.Face.Text, TL); int[] laps = { 1, 2, 3, 5, 8 }, cars = { 4, 8, 12 };
-            Choice(p, "TRACK", Array.ConvertAll(Tracks.All, t => t.short_), 48, -142, 560, () => g.save.track, i => { g.save.track = i; g.Change(); }); Choice(p, "SKY", Skies, 48, -226, 560, () => g.save.weather, i => g.Sky(i)); var a = Choice(p, "LAPS", new[] { "1", "2", "3", "5", "8" }, 48, -310, 560, () => Mathf.Max(0, Array.IndexOf(laps, g.save.laps)), i => g.save.laps = laps[i]); var b = Choice(p, "OTHER DRIVERS", Game.Levels, 48, -394, 560, () => g.save.level, i => g.save.level = i); var c = Choice(p, "CARS", new[] { "4", "8", "12" }, 48, -478, 270, () => Mathf.Max(0, Array.IndexOf(cars, g.save.cars)), i => g.save.cars = cars[i]);
+            MapCards(p); Choice(p, "SKY", Skies, 48, -148, 560, () => g.save.weather, i => g.Sky(i)); var a = Choice(p, "LAPS", new[] { "1", "2", "3", "5", "8" }, 48, -242, 560, () => Mathf.Max(0, Array.IndexOf(laps, g.save.laps)), i => g.save.laps = laps[i]); var b = Choice(p, "OTHER DRIVERS", Game.Levels, 48, -336, 560, () => g.save.level, i => g.save.level = i); var c = Choice(p, "CARS", new[] { "4", "8", "12" }, 48, -430, 270, () => Mathf.Max(0, Array.IndexOf(cars, g.save.cars)), i => g.save.cars = cars[i]);
             refresh.Add(() => { bool race = mode == Mode.Race; title.text = race ? "RACE" : "TIME ATTACK"; a.gameObject.SetActive(race); b.gameObject.SetActive(race); c.gameObject.SetActive(race); float t = g.Best; string car = Cars.Of(g.save.car).name; note.text = race ? car + ".  " + Tracks.Of(g.save.track).words + (Tracks.Of(g.save.track).by != null ? ", course by " + Tracks.Of(g.save.track).by : "") : car + ".  Best lap  " + (t > 0 ? Ui.Clock(t) : "none yet"); });
             Ui.Button(p, "START", BL, BL, 168, 38, 300, 84, () => { g.save.Keep(); g.Begin(mode); }, true, 42); Ui.Button(p, "BACK", BL, BL, 48, 38, 108, 84, () => { g.save.Keep(); Open("Home"); }, false, 24);
         }
@@ -114,6 +125,8 @@ namespace ApexDrive
             // Below the car, so that nothing lies over it.
             var steps = Ui.Box(p, "Steps", new Vector2(.695f, 0), B, 0, 34, 290, 74); Ui.Button(steps, "<", L, L, 0, 0, 84, 74, () => Show(-1), false, 44); Ui.Button(steps, ">", R, R, 0, 0, 84, 74, () => Show(1), false, 44); var count = Ui.Label(steps, "", 28, Ui.Text, M, 0, 0, 110, 40); refresh.Add(() => count.text = Place() + 1 + " / " + Cars.Shelf.Length);
             Ui.Button(p, "BACK", BL, BL, 48, 34, 120, 66, Back, false, 26); var take = Ui.Button(p, "", BL, BL, 180, 34, 210, 66, null, true, 30); Ui.Button(p, "TEST DRIVE", BL, BL, 402, 34, 150, 66, () => { g.save.Keep(); g.Begin(Mode.TimeAttack); }, false, 25);
+            // Where the test drive goes: a tap takes the next circuit.
+            var where = Maps.Card(p, BR, -26, 34, 190, 108, g.Way, () => Take((g.save.track + 1) % Tracks.All.Length)); Ui.Label(p, "MAP: TAP TO CHANGE", 17, Ui.Text, BR, -26 - 187, 34 + 108 + 5, 200, 22, TextAnchor.LowerLeft, Ui.Face.Bold, BL); refresh.Add(() => where(g.save.track, true, false));
             take.click = () =>
             {
                 int k = g.Car, price = Cars.Of(k).price; if (!g.save.Has(k)) { if (g.save.credits < price) { g.sounds.Play("back_0", .6f); return; } g.save.credits -= price; g.save.bought[k] = true; g.sounds.Play("cash_0", .8f); } g.save.car = k; g.save.Keep(); Fresh();

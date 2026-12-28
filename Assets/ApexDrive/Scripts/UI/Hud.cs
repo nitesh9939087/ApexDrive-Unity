@@ -86,14 +86,15 @@ namespace ApexDrive
 
         void Map()
         {
-            map = Ui.Box(area, "Map", TR, TR, -18, -84, 200, 178); var c = g.circuit; const int n = 220; var at = new Vector2[n]; Vector2 lo = Vector2.one * 1e9f, hi = -lo; for (int i = 0; i < n; i++) { var p = c.Point(c.Length * i / n, 0); at[i] = new Vector2(p.X, p.Z); lo = Vector2.Min(lo, at[i]); hi = Vector2.Max(hi, at[i]); } mapMid = (lo + hi) * .5f; var size = hi - lo; mapScale = Mathf.Min(182 / size.x, 160 / size.y); for (int i = 0; i < n; i++) at[i] = (at[i] - mapMid) * mapScale;
-            Shape Way(string name, float thick, Color tone) { var s = Ui.Fill(map, name).gameObject.AddComponent<Shape>(); s.kind = Shape.Kind.Path; s.closed = true; s.path = at; s.thick = thick; s.color = tone; s.raycastTarget = false; return s; } Way("Edge", 9, new Color(0, 0, 0, .55f)); mapLine = Way("Way", 4.5f, new Color(.92f, .94f, .95f, .95f)); var st = c.Point(F1Car.Line, 0); var sl = Ui.Box(map, "Line", M, M, (st.X - mapMid.x) * mapScale, (st.Z - mapMid.y) * mapScale, 13, 4); Ui.Panel(sl, Ui.Accent, 1); dotBox = Ui.Box(map, "Cars", M, M, 0, 0, 10, 10); Ui.Alone(dotBox);
+            // On a dark panel, so that it is seen before clouds and buildings too.
+            var c = g.circuit; var at = Maps.Way(c, 190, 192, out mapMid, out mapScale); float w = 0, h = 0; foreach (var a in at) { w = Mathf.Max(w, Mathf.Abs(a.x) * 2); h = Mathf.Max(h, Mathf.Abs(a.y) * 2); }
+            map = Ui.Box(area, "Map", TR, TR, -16, -82, w + 40, h + 40); Ui.Panel(map, new Color(.03f, .04f, .055f, .62f), 14); Maps.Draw(map, "Edge", at, 12, new Color(0, 0, 0, .75f)); mapLine = Maps.Draw(map, "Way", at, 6, new Color(.95f, .96f, .97f)); var st = c.Point(F1Car.Line, 0); var sl = Ui.Box(map, "Line", M, M, (st.X - mapMid.x) * mapScale, (st.Z - mapMid.y) * mapScale, 13, 4); Ui.Panel(sl, Ui.Accent, 1); dotBox = Ui.Box(map, "Cars", M, M, 0, 0, 10, 10); Ui.Alone(dotBox);
         }
 
         public void Fresh()
         {
             Hands(); shownSpeed = shownPlace = shownLap = shownLit = -1; shownGear = -9; shownErs = -1; shownTenth = -1; shownDelta = -1; rowTurn = -1; for (int i = 0; i < 5; i++) rowCar[i] = null; messageEnd = 0; unit.text = g.save.km ? "KM/H" : "MPH"; message.gameObject.SetActive(false); toastBox.gameObject.SetActive(false); bool race = g.mode == Mode.Race; placeBar.gameObject.SetActive(race); rows.SetActive(race); foreach (var d in dots) Destroy(d.gameObject); dots.Clear(); dotCars.Clear(); dotCars.AddRange(g.order);
-            foreach (var c in g.order) { bool mine = c == g.me; var r = Ui.Box(dotBox, "Car", M, M, 0, 0, mine ? 17 : 11, mine ? 17 : 11); Ui.Ring(r, new Color(0, 0, 0, .8f), 20); Ui.Ring(Ui.Fill(r, "Tone", 2, 2, 2, 2), mine ? Ui.Accent : TeamColor(c.team), 20); if (mine) r.SetAsLastSibling(); dots.Add(r); } placeOf.text = "/" + g.order.Count;
+            foreach (var c in g.order) { bool mine = c == g.me; var r = Ui.Box(dotBox, "Car", M, M, 0, 0, mine ? 24 : 13, mine ? 24 : 13); if (mine) { Maps.Draw(r, "Edge", Nose, 9, new Color(0, 0, 0, .9f)); Maps.Draw(r, "Tone", Nose, 5.5f, Ui.Accent); own = r; } else { Ui.Ring(r, new Color(0, 0, 0, .8f), 20); Ui.Ring(Ui.Fill(r, "Tone", 2, 2, 2, 2), TeamColor(c.team), 20); } dots.Add(r); } if (own) own.SetAsLastSibling(); placeOf.text = "/" + g.order.Count;
         }
         static readonly Color[] Teams = { new Color(1, .32f, .05f), new Color(.2f, .75f, .95f), new Color(.98f, .80f, .10f), new Color(.35f, .42f, .5f), new Color(.85f, .1f, .12f), new Color(.95f, .45f, .08f), new Color(.92f, .92f, .92f), new Color(.2f, .35f, .85f), new Color(.2f, .75f, .4f), new Color(.85f, .62f, .20f) };
         public static Color TeamColor(int t) => t >= 10 ? Coats.Seen(Coats.First[(t - 10) % Coats.First.Length]) : Teams[t];   // from 10 on: the paint of a closed car
@@ -123,11 +124,11 @@ namespace ApexDrive
             }
             if (toastBox.gameObject.activeSelf) { float left = toastEnd - Time.unscaledTime, age = Time.unscaledTime - toastShown; if (left <= 0 || g.stage != Stage.Racing) toastBox.gameObject.SetActive(false); else toastBox.localScale = Vector3.one * ((1 + .35f * Mathf.Exp(-age * 14)) * Mathf.Clamp01(left * 8)); }
         }
-        readonly List<F1Car> dotCars = new List<F1Car>();
+        readonly List<F1Car> dotCars = new List<F1Car>(); RectTransform own; static readonly Vector2[] Nose = { new Vector2(0, 9), new Vector2(-3.4f, .5f), new Vector2(-6, -7), new Vector2(0, -4), new Vector2(6, -7), new Vector2(3.4f, .5f) };
 
         void Dots()
         {
-            for (int i = 0; i < dots.Count && i < dotCars.Count; i++) { var c = dotCars[i]; if (!c) continue; var p = c.transform.position; dots[i].anchoredPosition = new Vector2((p.x - mapMid.x) * mapScale, (p.z - mapMid.y) * mapScale); }
+            for (int i = 0; i < dots.Count && i < dotCars.Count; i++) { var c = dotCars[i]; if (!c) continue; var p = c.transform.position; dots[i].anchoredPosition = new Vector2((p.x - mapMid.x) * mapScale, (p.z - mapMid.y) * mapScale); if (dots[i] == own) own.localRotation = Quaternion.Euler(0, 0, -c.transform.eulerAngles.y); }
         }
 
         // The five rows around the person. New names show at once; the gaps are written one row at a time, so that no picture has to wait for all of them.

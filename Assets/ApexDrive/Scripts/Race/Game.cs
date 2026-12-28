@@ -49,17 +49,20 @@ namespace ApexDrive
         public int Track { get; private set; } = -1;
         Circuit[] circuits; bool[] driven_; RectTransform bringing;
 
+        /// <summary>The numbers of a circuit, also of one that is not on the screen.</summary>
+        public Circuit Way(int track) { if (circuits == null) { circuits = new Circuit[assets.tracks.Length]; driven_ = new bool[circuits.Length]; } return circuits[track] ??= new Circuit(assets.tracks[track].circuit.bytes); }
+
         /// <summary>Puts another circuit there: its world, its numbers, its map. Cars of the old one are gone afterwards, the own one stands on the grid.</summary>
         public void Show(int track)
         {
-            track = track >= 0 && track < assets.tracks.Length ? track : 0; if (track == Track) return; Track = track; if (circuits == null) { circuits = new Circuit[assets.tracks.Length]; driven_ = new bool[circuits.Length]; }
-            circuit = circuits[track] ??= new Circuit(assets.tracks[track].circuit.bytes); for (int i = 0; i < views.Length; i++) if (i != track) views[i].gameObject.SetActive(false); view = views[track]; view.gameObject.SetActive(true); quality.view = view; quality.Reach(); light_.Show(track);
+            track = track >= 0 && track < assets.tracks.Length ? track : 0; if (track == Track) return; Track = track;
+            circuit = Way(track); for (int i = 0; i < views.Length; i++) if (i != track) views[i].gameObject.SetActive(false); view = views[track]; view.gameObject.SetActive(true); quality.view = view; quality.Reach(); light_.Show(track);
             if (!me) return; ClearRivals(); ghost.Stop(); effects.Clear(); MakeMine(); order.Clear(); order.Add(me); me.go = false; me.Place(F1Car.Line - 11.2f, 2); me.StartRace(); rig.Fresh(); if (hud) hud.NewMap();
         }
 
         /// <summary>From the menu: brings the circuit that has just been chosen, behind a dark picture.</summary>
         public void Change() { if (stage != Stage.Menu || save.track == Track) return; StartCoroutine(Changing()); }
-        IEnumerator Changing() { black.raycastTarget = true; fadeTo = 1; while (fade < 1) yield return null; var b = Bring(save.track); while (b.MoveNext()) yield return b.Current; ToMenu("Setup"); }
+        IEnumerator Changing() { black.raycastTarget = true; fadeTo = 1; while (fade < 1) yield return null; var b = Bring(save.track); while (b.MoveNext()) yield return b.Current; ToMenu(menus.Here); }
 
         // The picture is dark. A circuit that was not there yet since the game began is drawn once all round, see Warm.
         IEnumerator Bring(int track)
