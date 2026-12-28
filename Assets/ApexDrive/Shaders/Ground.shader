@@ -1,18 +1,19 @@
 // The land beside the road (Ground.apx). colour: shade, mix, the two tiles; uv: metres along and across.
 Shader "Apex/Ground"
 {
-    Properties { [NoScaleOffset] _Tiles ("Paving, slabs, concrete, sand, grass, rock, scrub, tarmac", 2DArray) = "" {} }
+    Properties { [NoScaleOffset] _Tiles ("Paving, slabs, concrete, sand, grass, rock, scrub, tarmac", 2DArray) = "" {} [NoScaleOffset] _Relief ("Lean and hollows of the same", 2DArray) = "" {} }
     SubShader
     {
         Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry+40" }
         HLSLINCLUDE
         #include "Apex.hlsl"
-        TEXTURE2D_ARRAY(_Tiles); SAMPLER(sampler_Tiles);
+        TEXTURE2D_ARRAY(_Tiles); SAMPLER(sampler_Tiles); TEXTURE2D_ARRAY(_Relief); SAMPLER(sampler_Relief);
         CBUFFER_START(UnityPerMaterial)
             float4 _Spare;
         CBUFFER_END
         struct In { float4 at : POSITION; float3 n : NORMAL; float4 colour : COLOR; float2 uv : TEXCOORD0; float4 own : TEXCOORD1; };
         static const float2 SIZES[8] = { float2(0.33333, 0.33333), float2(0.26667, 0.26667), float2(0.20833, 0.20833), float2(0.25, 0.16), float2(0.2, 0.13333), float2(0.078125, 0.053333), float2(0.033333, 0.023333), float2(0.25, 0.25) };
+        static const float ROUGH[8] = { 0.72, 0.7, 0.72, 0.95, 0.85, 0.95, 1.0, 0.78 };
         ENDHLSL
         Pass
         {
@@ -30,15 +31,23 @@ Shader "Apex/Ground"
             }
             half4 frag(Mid i) : SV_Target
             {
-                int a = (int)(i.uv.z + 0.5), b = (int)(i.uv.w + 0.5); float2 at = i.uv.xy; if (a == 5) at.x *= 0.5;
-                float3 one = SAMPLE_TEXTURE2D_ARRAY(_Tiles, sampler_Tiles, at * SIZES[a].x, a).rgb;
-                float3 two = SAMPLE_TEXTURE2D_ARRAY(_Tiles, sampler_Tiles, (b > 2 && b < 7 ? at.yx + float2(3.7, 1.9) : at) * SIZES[b].y, b).rgb;
+                int a = (int)(i.uv.z + 0.5), b = (int)(i.uv.w + 0.5); float2 at = i.uv.xy; if (a == 5) at.x *= 0.5; float2 at1 = at * SIZES[a].x, at2 = (b > 2 && b < 7 ? at.yx + float2(3.7, 1.9) : at) * SIZES[b].y;
+                half3 one = SAMPLE_TEXTURE2D_ARRAY(_Tiles, sampler_Tiles, at1, a).rgb, two = SAMPLE_TEXTURE2D_ARRAY(_Tiles, sampler_Tiles, at2, b).rgb;
                 // The brighter one of both comes through first, with a torn edge.
-                float3 c = lerp(one, two, smoothstep(0.32, 0.68, i.shade.y + (two.g - one.g) * 0.55));
-                if (a == 4) c *= 0.94 + 0.12 * smoothstep(-0.12, 0.12, sin((i.uv.x + i.uv.y * 0.5) * 0.5236)); if (a == 5) c *= float3(0.62, 0.60, 0.60);
+                half mix_ = smoothstep(0.32, 0.68, i.shade.y + (two.g - one.g) * 0.55); half3 c = lerp(one, two, mix_); bool over = mix_ > 0.5; int top = over ? b : a;
+                // Grass: mown in stripes, and never the same green for long.
+                if (top == 4) { float2 m = i.uv.xy; float far = 0.5 * sin(m.x * 0.113 + 1.7 * sin(m.y * 0.071)) + 0.5 * sin(m.y * 0.157 + 1.3 * sin(m.x * 0.047 + 2.0)); c *= (1.03 + 0.16 * smoothstep(-0.12, 0.12, sin((m.x + m.y * 0.5) * 0.5236))) * (1.0 + float3(0.16, 0.09, 0.05) * far); }
+                if (a == 5) c *= float3(0.80, 0.77, 0.76);
                 // Damp and dark where waves reach, and in the rain.
-                float damp = 1.0 - smoothstep(0.06, 0.55, i.world.y + 1.6 + (one.g - 0.3) * 0.5); c *= lerp(1.0, float3(0.5, 0.52, 0.5), max(damp, 0.55 * _ApexMood.z)); c *= i.shade.x;
-                float3 n = normalize(i.n); float3 light = ApexMatt(c, n, ApexShadow(i.world), i.flood) + c * _ApexBounce.rgb * (1.0 - max(0.0, n.y));
+                float damp = 1.0 - smoothstep(0.06, 0.55, i.world.y + 1.6 + (one.g - 0.3) * 0.5), wet = max(damp, 0.55 * _ApexMood.z); c *= lerp(1.0, float3(0.5, 0.52, 0.5), wet); c *= i.shade.x;
+                float3 n = normalize(i.n); half3 light; half shadow = ApexShadow(i.world);
+                if (_ApexFine > 0.5)
+                {
+                    float2 uv = over ? at2 : at1; half3 r = SAMPLE_TEXTURE2D_ARRAY(_Relief, sampler_Relief, uv, top).rgb; if (over && b > 2 && b < 7) { r.xy = r.yx; uv = uv.yx; }
+                    n = ApexLean(n, i.world, uv, (r.rg - 0.5) * 2.0); light = ApexLit(c, n, normalize(_WorldSpaceCameraPos - i.world), ROUGH[top] * (1.0 - 0.45 * wet), 0.0, r.b, shadow, i.flood);
+                }
+                else light = ApexMatt(c, n, shadow, i.flood);
+                light += c * _ApexBounce.rgb * (1.0 - max(0.0, n.y));
                 return half4(ApexThrough(light, i.air), 1);
             }
             ENDHLSL

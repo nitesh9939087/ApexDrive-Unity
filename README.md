@@ -65,6 +65,16 @@ Weight, springs, grip and power stand in `Assets/ApexDrive/Scripts/Core/CarSpec.
 
 **A car in the colours of its team**, like the MERCEDES W17, wears a picture: `Tools/painted.py` makes a light shape and bakes paint and logos of the full model onto it (`python3 Tools/painted.py <folder with the models> Assets/ApexDrive`). It cannot be painted in the game.
 
+## How it looks
+
+Light works on every surface as in nature (PBR): how rough it is, whether it is metal, and how its small bumps lean decide how sun, sky and floodlights come back from it.
+
+- **Road:** `Tools/pbr.py` works out the stones, cracks, seams of tar and the rubber on the racing line, all from numbers. The sun glints on the stones, and rain makes a mirror of the low places first.
+- **Reflections:** paint, glass, chrome and the wet road mirror what really stands beside the road at that place. `Tools/view/around.py` draws it once for the whole lap (`Textures/around_0.png`, `around_1.png`). Run it again when much of a track's scenery changes.
+- **Walls, rails, boards, grass, gravel and rock** have maps for bumps, roughness and metal (`trackside_n.png`, `ground_n.jpg`). The picture quality LOW leaves these out for weak phones.
+
+**See it without Unity:** `python3 Tools/view/view.py` draws the game's own shaders on this computer in seconds; `view.py check` compiles all of them and prints what each costs per pixel.
+
 ## What is where
 
 | Folder | |
@@ -77,7 +87,7 @@ Weight, springs, grip and power stand in `Assets/ApexDrive/Scripts/Core/CarSpec.
 | `Assets/ApexDrive/World`, `Textures`, `Audio` | shapes, pictures, sounds |
 | `Assets/ApexDrive/Editor` | import rules, builder of the scene, what GitHub runs |
 | `Packages/com.parozudev.pacejkaphysics`, `Packages/com.atgsimulator.vehiclenoisesynthesizer` | the two libraries, with their licences |
-| `Tools` | Python scripts that made the circuit, the world and the music (`Tools/audio/music.py menu out.wav`) |
+| `Tools` | Python scripts that made the circuit, the world, the materials and the music (`Tools/audio/music.py menu out.wav`) |
 
 The game that was here before is on the branch `backup-shatter-pulse`.
 
