@@ -12,6 +12,7 @@ Shader "Apex/Racer"
         _Rear ("Place of the right rear wheel, its radius", Vector) = (0.85, 0.34, -1.4, 0.34)
         _Rim ("Rims that turn fast: colour, blur 0 to 1", Vector) = (0.2, 0.2, 0.2, 0)
         _Motion ("Turn of the wheels, steering, rear lamps, front lamps", Vector) = (0, 0, 0, 0)
+        _Body ("How the body leans, nods and sinks", Vector) = (0, 0, 0, 0)
         _Alone ("The shape is one wheel around its hub", Float) = 0
         [NoScaleOffset] _Skin ("Picture of the paint", 2D) = "white" {}
     }
@@ -21,7 +22,7 @@ Shader "Apex/Racer"
         HLSLINCLUDE
         #include "Apex.hlsl"
         CBUFFER_START(UnityPerMaterial)
-            float4 _Paint, _Second, _Front, _Rear, _Rim, _Motion; float _Alone;
+            float4 _Paint, _Second, _Front, _Rear, _Rim, _Motion, _Body; float _Alone;
         CBUFFER_END
         float4 _ApexRoadLight;    // light that comes up from the road
         struct In
@@ -34,7 +35,7 @@ Shader "Apex/Racer"
         // Wheels turn round their hubs, the front ones also steer. own: place on the wheel, and its radius (0: not a wheel).
         void Placed(In v, out float3 p, out float3 n, out float4 own, out float kind)
         {
-            p = v.at.xyz; n = v.n.xyz; kind = floor(v.look.w * 16.0 + 0.5); own = float4(p, _Alone * _Front.w); if (kind < 7.5) return;
+            p = v.at.xyz; n = v.n.xyz; kind = floor(v.look.w * 16.0 + 0.5); own = float4(p, _Alone * _Front.w); if (kind < 7.5) { p = ApexLean(p, _Body.xyz); return; }
             float dye = kind > 11.5 ? 5.0 : 0.0; if (dye > 0.0) kind -= 4.0;
             bool front = kind < 9.5; float4 at = front ? _Front : _Rear; float3 hub = float3(fmod(kind, 2.0) > 0.5 ? at.x : -at.x, at.yz), q = p - hub; float s, c; sincos(_Motion.x, s, c);
             q.yz = float2(q.y * c - q.z * s, q.y * s + q.z * c); n.yz = float2(n.y * c - n.z * s, n.y * s + n.z * c); own = float4(q, at.w);

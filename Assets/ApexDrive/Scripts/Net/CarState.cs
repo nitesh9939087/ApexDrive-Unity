@@ -13,7 +13,7 @@ namespace ApexDrive.Net
     public struct CarState
     {
         public int time;                             // ms of the race, 0 is GO
-        public float s, x, high;                     // high: metres above the road
+        public float s, x, high;                     // high: metres above the road, 0 while the body only swings on its springs
         public float yaw, along, aside, spin;        // nose against the way of the road; metres a second along it and to the right; how fast it turns
         public float steer, throttle, brake; public byte gear; public CarFlags flags;
 
@@ -36,11 +36,13 @@ namespace ApexDrive.Net
 
         public static float Round(float a) { while (a > MathF.PI) a -= 2 * MathF.PI; while (a < -MathF.PI) a += 2 * MathF.PI; return a; }
 
+        // A body on soft springs goes some centimetres up and down while its wheels stay on the road. The others see it as one piece with its wheels, which would float or sink, so that is not told.
+        const float Swing = .1f; static float Off(float y) => y - Math.Clamp(y, -Swing, Swing);
         /// <summary>Written down from a car that is simulated here.</summary>
         public static CarState Of(CarSim c, Vector3 position, Vector3 velocity, int time)
         {
-            var h = c.circuit.Heading(c.s); var o = new CarState { time = time, s = c.s, x = c.x, high = position.Y - c.circuit.Height(c.s, c.x), yaw = Round(c.heading - MathF.Atan2(h.X, h.Z)), along = velocity.X * h.X + velocity.Z * h.Z, aside = velocity.X * h.Z - velocity.Z * h.X, spin = c.yawRate, steer = c.steerAngle, throttle = c.throttle, brake = c.brake, gear = (byte)Math.Clamp(c.drive.gear, 0, 9) };
-            if (c.boosting) o.flags |= CarFlags.Boost; if (c.flapOpen) o.flags |= CarFlags.Flap; if (c.handbrake || Math.Abs(c.slide) > .16f && c.speed > 8) o.flags |= CarFlags.Drift; if (c.reversing) o.flags |= CarFlags.Back; if (o.high > .5f) o.flags |= CarFlags.Air; return o;
+            var h = c.circuit.Heading(c.s); var o = new CarState { time = time, s = c.s, x = c.x, high = Off(position.Y - c.circuit.Height(c.s, c.x)), yaw = Round(c.heading - MathF.Atan2(h.X, h.Z)), along = velocity.X * h.X + velocity.Z * h.Z, aside = velocity.X * h.Z - velocity.Z * h.X, spin = c.yawRate, steer = c.steerAngle, throttle = c.throttle, brake = c.brake, gear = (byte)Math.Clamp(c.drive.gear, 0, 9) };
+            if (c.boosting) o.flags |= CarFlags.Boost; if (c.flapOpen) o.flags |= CarFlags.Flap; if (c.handbrake || Math.Abs(c.slide) > .16f && c.speed > 8) o.flags |= CarFlags.Drift; if (c.reversing) o.flags |= CarFlags.Back; if (o.high > .5f - Swing) o.flags |= CarFlags.Air; return o;
         }
 
         /// <summary>The place in the world.</summary>

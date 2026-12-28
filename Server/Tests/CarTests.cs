@@ -19,6 +19,18 @@ public class CarTests
         return double.PositiveInfinity;
     }
 
+    /// <summary>On soft springs the body goes up and down. The others see car and wheels as one piece, so on the road they get 0, and only a real jump arrives.</summary>
+    [Theory, InlineData(0), InlineData(1)] public void Others_see_the_wheels_on_the_road(int track)
+    {
+        var c = World.Circuits[track]; float most = 0, told = 0; foreach (int car in new[] { 0, 2, 18 })
+        {
+            var d = new Driver(c, car, 3, 1, 1, 0, .5f); d.sim.helpers = Helpers.Arcade; d.sim.gripScale = 1; d.pilot.skill = .9f; d.body.Place(c.Length * .5f, c.Line(c.Length * .5f), 30); var all = new[] { d.sim };
+            for (int i = 0; i < 7000; i++) { d.Step(all, .01f, true); most = Math.Max(most, Math.Abs(d.body.Position.Y - c.Height(d.sim.s, d.sim.x))); var a = CarState.Of(d.sim, d.body.Position, d.body.Velocity, i); told = Math.Max(told, Math.Abs(a.high)); Assert.False(a.flags.HasFlag(CarFlags.Air)); }
+            var up = d.body.Position; up.Y += 1; var j = CarState.Of(d.sim, up, d.body.Velocity, 0); Assert.InRange(j.high, .8f, 1); Assert.True(j.flags.HasFlag(CarFlags.Air));
+        }
+        say.WriteLine($"swings {most * 100:0.0} cm, told {told * 100:0.0} cm"); Assert.InRange(most, .01f, .1f); Assert.Equal(0, told);
+    }
+
     [Fact] public void Everybody_shows_the_own_car_and_computers_drive_what_people_drive()
     {
         using var w = new World(); var a = w.Phone("ANNA", car: 3); var b = w.Phone("BEN"); a.net.Create(new Rules { laps = 1, cars = 12, level = 0, bots = true }); w.Until(() => a.net.room != null, 3, "room"); b.net.Join(a.net.room.code); w.Until(() => a.net.room.members.Count == 2, 3, "both"); a.net.Start(); w.Until(() => b.net.race != null, 4, "race"); var g = b.net.race.grid;

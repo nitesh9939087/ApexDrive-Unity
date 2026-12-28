@@ -9,6 +9,7 @@ Shader "Apex/Rival"
         _SkinAt ("Team, tyres", Vector) = (0, 0, 0, 0)
         _Motion ("Wheels, steering, rain light, front lamps", Vector) = (0, 0, 0, 0)
         _Helmet ("Helmet", Color) = (1, 1, 1, 1)
+        _Body ("The body on its springs: lean, nod, lift", Vector) = (0, 0, 0, 0)
     }
     SubShader
     {
@@ -17,7 +18,7 @@ Shader "Apex/Rival"
         #include "Apex.hlsl"
         TEXTURE2D(_Paint); SAMPLER(sampler_Paint); TEXTURE2D(_Shape); SAMPLER(sampler_Shape);
         CBUFFER_START(UnityPerMaterial)
-            float4 _SkinAt, _Motion, _Helmet;
+            float4 _SkinAt, _Motion, _Helmet, _Body;
         CBUFFER_END
         float4 _ApexRoadLight;    // light that comes up from the road
         struct In { float4 at : POSITION; float3 n : NORMAL; float4 part : COLOR; float2 uv : TEXCOORD0; float2 uv2 : TEXCOORD1; };
@@ -30,6 +31,7 @@ Shader "Apex/Rival"
                 float3 hub = float3(sign(p.x) * (kind < 1.5 ? 0.785 : 0.748), 0.35, kind < 1.5 ? 1.223 : -2.162), q = p - hub; turn.xy = float2(cos(_Motion.x), sin(_Motion.x)); q.yz = float2(q.y * turn.x - q.z * turn.y, q.y * turn.y + q.z * turn.x);
                 if (kind < 1.5) { turn.zw = float2(cos(_Motion.y), sin(_Motion.y)); q.xz = float2(q.x * turn.z + q.z * turn.w, q.z * turn.z - q.x * turn.w); } p = hub + q;
             }
+            else p = ApexLean(p, _Body.xyz);
             return p;
         }
         ENDHLSL
