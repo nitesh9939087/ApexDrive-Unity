@@ -146,7 +146,7 @@ def zero(q):
     return 'gloss' if q['mat'] == 'glass' and '/wheel' in q['name'] else by([('paint', 'paint'), ('plastic_smooth', 'black'), ('glass', 'glass'), ('grill', 'matt'), ('blocker', 'matt'), ('lights', 'front'), ('taillights', 'rear'), ('tire_protector', 'tyre'), ('rubber', 'tyre'), ('rims', 'rim')])(q)
 
 one = lambda *names: (lambda q: any(n in q['name'] for n in names))
-BIG = (18000, 10500, 2600, 700)
+BIG = (18000, 14700, 2600, 700)
 CARS = {
     'goblin': dict(body=['goblin_chassis', 'goblin_windows'], look=goblin, edges=38, up=.35, scale=.95, wheels=[('goblin_wheel', (.86, .35, 1.30), -1), ('goblin_rear_wheel', (.95, .35, -1.44), -1)]),
     'abyss': dict(body=['tokii_abyss_chassis', 'tokii_abyss_windows'], look=abyss, edges=36, up=.35, scale=.90, wheels=[('tokii_abyss_front_wheel', (.93, .35, 1.43), -1), ('tokii_abyss_rear_wheel', (.98, .35, -1.53), -1)]),
@@ -155,15 +155,15 @@ CARS = {
     'coupe': dict(body=['gn_gt-coupe'], look=coupe, edges=40, wheel=one('/wheel.front.R', '/wheel.rear.R'), other=one('/wheel.')),
     'vanguard': dict(body=['gn_vanguard'], look=vanguard, edges=38, round=[(.8485, .3485, 1.43, .3485), (.8485, .3485, -1.469, .3485)]),
     'proto': dict(body=['pe_lmp2'], look=proto, edges=34, turn=True, wheel=one('/wheel_fr', '/wheel_rr'), other=one('/wheel_', '/brakes')),
-    'muscle': dict(body=['vin_muscle'], look=vinish, first=lamps, safe=('front', 'rear'), budget=BIG, edges=36, wheel=one('/Wheel_FR', '/Wheel_RR'), other=one('/Wheel_', '/Steering_Wheel')),
-    'volta': dict(body=['vin_electric'], look=vinish, first=lamps, safe=('front', 'rear'), budget=BIG, edges=36, wheel=one('/Wheel_FR', '/Wheel_RR'), other=one('/Wheel_', '/Steering_Wheel')),
-    'regent': dict(body=['vin_tourer'], look=vinish, first=lamps, safe=('front', 'rear'), budget=BIG, edges=36, wheel=one('/Wheel_FR', '/Wheel_RR'), other=one('/Wheel_', '/Steering_Wheel')),
-    'kestrel': dict(body=['vin_rear'], look=vinish, first=lamps, safe=('front', 'rear'), budget=BIG, edges=36, wheel=one('/Wheel_FR', '/Wheel_RR'), other=one('/Wheel_', '/Steering_Wheel')),
-    'talon': dict(body=['vin_mid'], look=vinish, first=lamps, safe=('front', 'rear'), budget=BIG, edges=36, wheel=one('/Wheel_FR', '/Wheel_RR'), other=one('/Wheel_', '/Steering_Wheel')),
-    'azura': dict(body=['gn_azura'], look=azura, safe=('front', 'rear'), edges=36, round=[(.74, .3505, 1.2555, .3505), (.74, .3505, -1.3195, .3505)]),
-    'kiri': dict(body=['gn_kiri'], look=kiri, edges=36, wheel=one('/wheel.front.R', '/wheel.rear.R'), other=one('/wheel.')),
-    'comet': dict(body=['gn_sport-lp'], look=comet, safe=('front', 'rear'), edges=50, wheel=one('/wheel.front.R', '/wheel.rear.R'), other=one('/wheel.')),
-    'zero': dict(body=['velo_050'], look=zero, scale=.95, safe=('front', 'rear', 'second'), budget=(24000, 11500, 2800, 800), edges=36, wheel=one('/wheel.front.R', '/wheel.rear.R'), other=one('/wheel.')),
+    'muscle': dict(body=['vin_muscle'], layers=False, look=vinish, first=lamps, budget=BIG, edges=36, wheel=one('/Wheel_FR', '/Wheel_RR'), other=one('/Wheel_', '/Steering_Wheel')),
+    'volta': dict(body=['vin_electric'], layers=False, look=vinish, first=lamps, budget=BIG, edges=36, wheel=one('/Wheel_FR', '/Wheel_RR'), other=one('/Wheel_', '/Steering_Wheel')),
+    'regent': dict(body=['vin_tourer'], layers=False, look=vinish, first=lamps, budget=BIG, edges=36, wheel=one('/Wheel_FR', '/Wheel_RR'), other=one('/Wheel_', '/Steering_Wheel')),
+    'kestrel': dict(body=['vin_rear'], layers=False, look=vinish, first=lamps, budget=BIG, edges=36, wheel=one('/Wheel_FR', '/Wheel_RR'), other=one('/Wheel_', '/Steering_Wheel')),
+    'talon': dict(body=['vin_mid'], layers=False, look=vinish, first=lamps, budget=BIG, edges=36, wheel=one('/Wheel_FR', '/Wheel_RR'), other=one('/Wheel_', '/Steering_Wheel')),
+    'azura': dict(body=['gn_azura'], layers=False, look=azura, edges=36, round=[(.74, .3505, 1.2555, .3505), (.74, .3505, -1.3195, .3505)]),
+    'kiri': dict(body=['gn_kiri'], layers=False, look=kiri, edges=36, wheel=one('/wheel.front.R', '/wheel.rear.R'), other=one('/wheel.')),
+    'comet': dict(body=['gn_sport-lp'], layers=False, look=comet, edges=50, wheel=one('/wheel.front.R', '/wheel.rear.R'), other=one('/wheel.')),
+    'zero': dict(body=['velo_050'], layers=False, look=zero, scale=.95, budget=(24000, 15000, 2800, 800), edges=36, wheel=one('/wheel.front.R', '/wheel.rear.R'), other=one('/wheel.')),
 }
 
 @njit(cache=True)
@@ -347,8 +347,10 @@ def make(f, name, src):
     WP, WT = np.concatenate(allP), np.concatenate(allT).astype(np.int64); a, b = seen(WP, WT, None); a, b = a[:len(T)], b[:len(T)]; flip = b > a; T = np.where(flip[:, None], T[:, ::-1], T); many = a + b; keep = many > 1
     # Corners of a turned part need turned directions of their own.
     n0 = len(P); T = np.where(flip[:, None], T + n0, T); P2, N2 = np.r_[P, P], np.r_[N, -N]; fn = -np.cross(P2[T[:, 1]] - P2[T[:, 0]], P2[T[:, 2]] - P2[T[:, 0]]); T, K, many = T[keep], K[keep], many[keep]
-    low, P2 = under(P2, T, K, c.get('safe', ())); T, K, many = T[~low], K[~low], many[~low]; print(f'  {low.sum()} triangles lie right under another layer')
-    if 'edges' in c: P2, N2, T = rounded(P2, T, c['edges'])
+    # Pushing hidden layers further in frays the borders of a car that has none: only where it is needed. The directions stay those of the shape as it was.
+    was = P2
+    if c.get('layers', True): low, P2 = under(P2, T, K, c.get('safe', ())); T, K, many = T[~low], K[~low], many[~low]; print(f'  {low.sum()} triangles lie right under another layer')
+    if 'edges' in c: _, N2, loose = rounded(was, T, c['edges']); P2, T = P2[T].reshape(-1, 3), loose
     lo, hi = P2[np.unique(T)].min(0), P2[np.unique(T)].max(0); print(f'{name}: {full} triangles, seen {len(T)}; size {np.round(hi - lo, 3)}, wheels at {[np.round(h, 3).tolist() for h in hubs]}, radius {np.round(radius, 3)}', flush=True)
     info = dict(half=[round(float(max(-lo[0], hi[0])), 3), round(float(hi[1]), 3), round(float(max(-lo[2], hi[2])), 3)], front=[round(float(v), 4) for v in hubs[0]], rear=[round(float(v), 4) for v in hubs[1]], radius=[round(r, 4) for r in radius])
     # Height of the car along its middle, from the nose backwards every 20 cm: for the cameras on it.
@@ -365,7 +367,7 @@ def make(f, name, src):
         small.append([wheel(w, wheel_budget[1], .1, .3, 18, 2, 2), disk(w, r, 12), disk(w, r, 8)])
     skin = shell(P2, N2, TN, KN, hubs, radius)
     for step, tag in enumerate(('near', 'mid', 'far')):
-        p, n, q = far(skin, budget[1 + step], (0, .06, .03)[step]) if step else lighter(P2, N2, TN, KN, budget[1], .03, .25); A = shade(WP, WT, p, n); kinds = np.zeros(len(p))
+        p, n, q = far(skin, budget[1 + step], (0, .06, .03)[step]) if step else lighter(P2, N2, TN, KN, budget[1], .03, .6); A = shade(WP, WT, p, n); kinds = np.zeros(len(p))
         for i in range(2):
             wp, wn, wq = small[i][step]; r = radius[i]; wa = dish(wp, wq)
             for side in (1, -1): s = 1 if side > 0 else -1; q2 = wp if s > 0 else turned(wp); p = np.r_[p, q2 + hubs[i] * [s, 1, 1]]; n = np.r_[n, wn if s > 0 else turned(wn)]; q = np.r_[q, wq]; A = np.r_[A, wa]; kinds = np.r_[kinds, np.full(len(wp), 8 + 2 * i + (s > 0))]
