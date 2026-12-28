@@ -1,11 +1,18 @@
 # What GitHub looks at, see Editor/CI.cs
-menu Home
-menu Sensitivity
 race 0 1 12 2 0
 person .97 .2 0 0
-film 30
+film 24
+view 4
+film 24
+hop .5
+film 3
+view 0
+wait 2
+hop .5
+film 3
+smooth 12
 finish
 race 0 0 12 2 0
 person 99 .27 0 1
-film 30
+film 14
 finish

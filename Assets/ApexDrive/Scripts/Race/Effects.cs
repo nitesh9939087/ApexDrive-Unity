@@ -44,7 +44,7 @@ namespace ApexDrive
             // Walls and hits.
             float power = car.hit; if (power > 1.2f) Sparks(car.hitAt, car.Velocity, Mathf.Min(40, 6 + power * 3), -car.hitSide); if (car.scrape > 4) { spark += dt * Mathf.Min(120, car.scrape * 6); if (spark > 1) { int n = (int)spark; spark -= n; Sparks(car.transform.position + car.transform.right * (car.Sim.wallSide * .97f) + car.transform.forward * Random.Range(-1.6f, 2.2f) + Vector3.up * .25f, car.Velocity, n, -car.Sim.wallSide); } }
             // The plank below the floor touches the road at speed.
-            var s = car.Sim; if (s.forward > 62 && Mathf.Abs(s.accelForward) < 3) { float press = Mathf.Max(s.wheels[2].spring.compression, s.wheels[3].spring.compression); if (press > .058f && Random.value < dt * 26) Sparks(car.transform.TransformPoint(new Vector3(Random.Range(-.3f, .3f), .04f, -1.2f)), car.Velocity * .82f, 5, 0); }
+            var s = car.Sim; if (s.forward > 62 && Mathf.Abs(s.accelForward) < 3) { float press = Mathf.Max(s.wheels[2].spring.compression, s.wheels[3].spring.compression); if (press > (s.Arcade ? s.Sag(2) + s.spec.arcTravel * .6f : .058f) && Random.value < dt * 26) Sparks(car.transform.TransformPoint(new Vector3(Random.Range(-.3f, .3f), .04f, -1.2f)), car.Velocity * .82f, 5, 0); }
         }
 
         // The boost: fire from the exhaust, and streaks of air that rush past.

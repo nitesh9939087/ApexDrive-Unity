@@ -22,13 +22,32 @@ namespace ApexDrive
         }
     }
 
+    /// <summary>
+    /// The cars of the others drive on hard springs or come over the net. This is how their body leans and nods all the same, read from how they move: every car carries its weight.
+    /// </summary>
+    public struct Sway
+    {
+        public static readonly int Id = Shader.PropertyToID("_Body"); float lean, leanV, nod, nodV, speed, pull; bool known;
+        /// <summary>Lean and nod in radians, and how much the body is lifted, metres: for ApexLean in the shaders.</summary>
+        public Vector4 Step(CarSim s, float dt)
+        {
+            if (dt > 0)
+            {
+                dt = Mathf.Min(dt, .03f); if (!known || Mathf.Abs(s.forward - speed) > 6) { known = true; speed = s.forward; } pull += ((s.forward - speed) / dt - pull) * (1 - Mathf.Exp(-9 * dt)); speed = s.forward;
+                var c = s.spec; float side = Mathf.Clamp(s.yawRate * s.forward / s.ArcadeGrip(s.forward), -1.1f, 1.1f), goal = pull < 0 ? Mathf.Min(1, -pull / s.ArcadeStop(s.forward)) * c.arcNod : -Mathf.Min(1, pull / c.arcStart) * c.arcRise, w = 2 * Mathf.PI * c.arcFloat * 1.3f;
+                leanV += ((side * c.arcRoll - lean) * w * w - leanV * w * .9f) * dt; lean += leanV * dt; nodV += ((goal - nod) * w * w - nodV * w * .9f) * dt; nod += nodV * dt;
+            }
+            return new Vector4(lean, nod, 0, 0) * Mathf.Deg2Rad;
+        }
+    }
+
     /// <summary>The player's car: body with moving flap, helmet and steering wheel, four wheels on springs.</summary>
     public sealed class PlayerLook : CarLook
     {
         static readonly Vector3[] Pivots = { Vector3.zero, new Vector3(0, 1.048f, -2.366f), new Vector3(-.7769f, .3123f, 1.4162f), new Vector3(.7769f, .3123f, 1.4162f), new Vector3(0, .625f, -.075f), new Vector3(0, .595f, .43f) };
         public static readonly Vector3 Eye = new Vector3(0, .765f, .06f);
         readonly Matrix4x4[] bones = new Matrix4x4[6]; readonly Transform[] hubs = new Transform[4], wheels = new Transform[4]; readonly float[] turned = new float[4], sag = new float[4];
-        MeshFilter[] shapes; MeshRenderer[] coats; GameAssets a; Transform shade; bool close, wantClose; float flap, heat, clock, look, tilt, sway, swayV, nod, nodV; public float hall; MaterialPropertyBlock block; Texture2D skin; Color band = Color.white; GameObject bodyPart, glassPart;
+        MeshFilter[] shapes; MeshRenderer[] coats; GameAssets a; Transform shade; bool close, wantClose; float flap, heat, clock, look, tilt; public float hall; MaterialPropertyBlock block; Texture2D skin; Color band = Color.white; GameObject bodyPart, glassPart;
         static readonly Color[] Bands = { new Color(1, .8f, .05f), new Color(.9f, .03f, .03f), new Color(.9f, .03f, .03f), new Color(1, .8f, .05f), new Color(.95f, .95f, .95f) };
 
         public override void Build(GameAssets assets, F1Car c, int s)
@@ -53,17 +72,23 @@ namespace ApexDrive
             // Wheels go up and down with the ground, steer and turn. Racing wheels lean inwards at the top.
             for (int i = 0; i < 4; i++)
             {
-                ref var w = ref sim.wheels[i]; bool f = i < 2, r = (i & 1) == 1; float rest = f ? sim.spec.sagFront : sim.spec.sagRear; sag[i] = Mathf.Lerp(sag[i], w.spring.compression - rest * .42f, 1 - Mathf.Exp(-dt * 40)); turned[i] = Mathf.Repeat(turned[i] + w.tyre.omega * Mathf.Rad2Deg * dt, 360);
-                hubs[i].localPosition = new Vector3(w.mount.X, w.radius - .012f + Mathf.Clamp(sag[i], -.05f, .09f), w.mount.Z); hubs[i].localRotation = Quaternion.Euler(0, f ? sim.steerAngle * Mathf.Rad2Deg : 0, (f ? 3.5f : 1.7f) * (r ? 1 : -1)); wheels[i].localRotation = Quaternion.Euler(turned[i], 0, 0) * Quaternion.Euler(0, r ? 180 : 0, 0);
+                ref var w = ref sim.wheels[i]; bool f = i < 2, r = (i & 1) == 1; sag[i] = Mathf.Lerp(sag[i], sim.Up(i) + (sim.Arcade ? 0 : .017f), 1 - Mathf.Exp(-dt * 40)); turned[i] = Mathf.Repeat(turned[i] + w.tyre.omega * Mathf.Rad2Deg * dt, 360);
+                hubs[i].localPosition = new Vector3(w.mount.X, w.radius - .012f + Mathf.Clamp(sag[i], -.07f, .1f), w.mount.Z); hubs[i].localRotation = Quaternion.Euler(0, f ? sim.steerAngle * Mathf.Rad2Deg : 0, (f ? 3.5f : 1.7f) * (r ? 1 : -1)); wheels[i].localRotation = Quaternion.Euler(turned[i], 0, 0) * Quaternion.Euler(0, r ? 180 : 0, 0);
             }
-            // The body sways on its springs: outwards in a bend, nose down under the brakes. The eye sees the weight there.
-            if (dt > 0) { float step = Mathf.Min(dt, .03f), share = inside ? .4f : 1, wantRoll = sim.Arcade ? Mathf.Clamp(sim.accelSide * 1.25f, -2.6f, 2.6f) * share : 0, wantPitch = sim.Arcade ? Mathf.Clamp(-sim.accelForward * .62f, -.9f, 1.3f) * share : 0; swayV += ((wantRoll - sway) * 150 - swayV * 13) * step; sway += swayV * step; nodV += ((wantPitch - nod) * 170 - nodV * 14) * step; nod += nodV * step; hull.localRotation = Quaternion.Euler(nod, 0, sway); hull.localPosition = new Vector3(0, Mathf.Abs(nod) * .012f + Mathf.Abs(sway) * .004f, 0); }
+            // The whole car leans and nods on its springs (CarSim). Its floor is low: when the nose or a side goes down, the body is drawn a little higher, so that nothing sinks into the road.
+            hull.localPosition = new Vector3(0, sim.Arcade ? Lift(sim, transform) : 0, 0);
             float turn = sim.steerAngle * Mathf.Rad2Deg; flap = Mathf.MoveTowards(flap, sim.flapOpen ? 1 : 0, dt * (sim.flapOpen ? 6 : 9)); look = Mathf.Lerp(look, sim.steerAngle * 1.3f * Mathf.Rad2Deg, 1 - Mathf.Exp(-7 * dt)); tilt = Mathf.Lerp(tilt, Mathf.Clamp(-sim.accelSide * 2.2f, -9, 9), 1 - Mathf.Exp(-7 * dt)); float fast = Mathf.Clamp01((v - 190) / 150);
             bones[0] = Matrix4x4.identity; Bone(1, Quaternion.Euler(-41 * flap, 0, 0)); Bone(2, Quaternion.Euler(0, turn, 0)); Bone(3, Quaternion.Euler(0, turn, 0)); Bone(4, Quaternion.Euler(-Mathf.Clamp(sim.accelForward * 1.3f, -6, 4) + Mathf.Sin(clock * 83) * .25f * fast, look, tilt)); Bone(5, Quaternion.Euler(0, 0, -turn * 5.2f)); if (inside) bones[4] = Matrix4x4.Scale(Vector3.zero); WorldLight.CarBones(bones); if (inside && screen) screen.Show(car, bones[5]);
             bool hard = sim.brake > .3f && v > 90; heat = Mathf.Lerp(heat, hard ? 1 : 0, 1 - Mathf.Exp(-(hard ? 2.6f : .75f) * dt)); bool loads = (sim.brake > .1f || sim.throttle < .1f) && v > 40; bool rain = sim.wet > .5f;
             float lamp = loads ? Mathf.Repeat(clock * 9, 1) < .5f ? 1.5f : .1f : rain ? Mathf.Repeat(clock * 3.6f, 1) < .55f ? 1.3f : .06f : 0; WorldLight.CarLamps(lamp, heat < .02f ? 0 : heat, Mathf.Clamp01((v - 45) / 70), hall); Ground(sim, shade, transform);
         }
         void Bone(int i, Quaternion q) => bones[i] = Matrix4x4.Translate(Pivots[i]) * Matrix4x4.Rotate(q) * Matrix4x4.Translate(-Pivots[i]);
+
+        /// <summary>How much higher the body of a flat racing car is drawn while it leans or nods, metres.</summary>
+        public static float Lift(CarSim sim, Transform car)
+        {
+            sim.circuit.Ground(sim.s, sim.x, out _, out var n); var up = F1Car.V(n); float nod = -Vector3.Dot(car.forward, up), lean = Mathf.Abs(Vector3.Dot(car.right, up)); return Mathf.Clamp(Mathf.Max(0, nod) * .9f + lean * .3f, 0, .05f);
+        }
 
         public static void Ground(CarSim sim, Transform shade, Transform car)
         {
@@ -96,7 +121,7 @@ namespace ApexDrive
     {
         static readonly Color[] Helmets = { new Color(1, .32f, .05f), new Color(.95f, .95f, .95f), new Color(.98f, .80f, .10f), new Color(.10f, .12f, .16f), new Color(.90f, .92f, .95f), new Color(.95f, .45f, .08f), new Color(.95f, .95f, .90f), new Color(.12f, .22f, .60f), new Color(.95f, .85f, .10f), new Color(.85f, .62f, .20f), new Color(.16f, .17f, .20f) };
         static readonly int SkinAt = Shader.PropertyToID("_SkinAt"), Motion = Shader.PropertyToID("_Motion"), Helmet = Shader.PropertyToID("_Helmet");
-        Material mine; Transform shade; MeshRenderer near, mid, far, cast; float turned, clock; int level = -1; GameAssets a; int team, tyres; bool fast;
+        Material mine; Transform shade; MeshRenderer near, mid, far, cast; float turned, clock; int level = -1; GameAssets a; int team, tyres; bool fast; Sway sway;
 
         public override void Build(GameAssets assets, F1Car c, int t)
         {
@@ -117,7 +142,7 @@ namespace ApexDrive
         {
             if (car.Sim == null) return; var sim = car.Sim; float dt = Time.deltaTime; clock += dt; var cam = Camera.main; float d = cam ? (cam.transform.position - transform.position).magnitude * (cam.fieldOfView / 60) : 50; Level(d < 30 + (level == 0 ? 4 : 0) ? 0 : d < 110 + (level == 1 ? 8 : 0) ? 1 : 2);
             bool f = car.KmH > 75; if (f != fast) { fast = f; Skin(); } turned = Mathf.Repeat(turned + sim.forward / .35f * dt, Mathf.PI * 2); bool loads = sim.brake > .1f && car.KmH > 40, rain = sim.wet > .5f; float lamp = loads ? Mathf.Repeat(clock * 9, 1) < .5f ? 3 : .1f : rain ? Mathf.Repeat(clock * 3.6f, 1) < .55f ? 2.5f : .1f : .1f;
-            mine.SetVector(Motion, new Vector4(-turned, -sim.steerAngle, lamp, 0)); PlayerLook.Ground(sim, shade, transform);
+            mine.SetVector(Motion, new Vector4(-turned, -sim.steerAngle, lamp, 0)); var body = sway.Step(sim, dt); body.z = Mathf.Max(0, body.y) * .9f + Mathf.Abs(body.x) * .3f; mine.SetVector(Sway.Id, body); PlayerLook.Ground(sim, shade, transform);
         }
     }
 }

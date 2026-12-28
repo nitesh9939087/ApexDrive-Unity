@@ -15,7 +15,7 @@ namespace ApexDrive
         public Controls controls;
         public bool go = true;                      // false: the brakes hold the car
         public string driver = "You"; public int number, team;
-        public float hit, scrape; public int hitSide; public Vector3 hitAt;  // read and cleared by sound, camera and effects
+        public float thud, hit, scrape; public int hitSide; public Vector3 hitAt;  // read and cleared by sound, camera and effects
         public float KmH => Sim == null ? 0 : Mathf.Abs(Sim.forward) * 3.6f;
         public CarLook Look { get; private set; }
 
@@ -95,6 +95,7 @@ namespace ApexDrive
                 Sim.Step(c, V(Body.position), Q(Body.rotation), V(Velocity), V(Body.angularVelocity), dt);
                 if (Sim.wallHit > hit) { hit = Sim.wallHit; hitSide = Sim.wallSide; hitAt = transform.position + transform.right * (Sim.wallSide * .95f) + Vector3.up * .3f; } scrape = Mathf.Max(scrape * .9f, Sim.wallScrape);
             }
+            if (Sim.thud > 0) { thud = Mathf.Max(thud, Sim.thud); Sim.thud = 0; }
             if (!go && Velocity.sqrMagnitude < .3f) { var v = Velocity; Velocity = new Vector3(0, v.y, 0); Body.angularVelocity = Vector3.zero; }
             Body.AddForce(V(Sim.force)); Body.AddTorque(V(Sim.torque)); Laps(dt); Rescue(dt);
         }
