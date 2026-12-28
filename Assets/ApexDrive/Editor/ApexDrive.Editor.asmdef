@@ -1,6 +1,6 @@
 {
   "name": "ApexDrive.Editor",
-  "references": ["ApexDrive", "ApexDrive.Core", "ParozuDev.PacejkaPhysics.Core", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Core.Editor", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Universal.Editor", "Unity.InputSystem", "UnityEngine.UI"],
+  "references": ["ApexDrive", "ApexDrive.Core", "ApexDrive.Net", "ParozuDev.PacejkaPhysics.Core", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Core.Editor", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Universal.Editor", "Unity.InputSystem", "UnityEngine.UI"],
   "includePlatforms": ["Editor"],
   "autoReferenced": false
 }

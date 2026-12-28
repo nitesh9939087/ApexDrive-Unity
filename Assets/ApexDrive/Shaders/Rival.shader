@@ -9,6 +9,7 @@ Shader "Apex/Rival"
         _SkinAt ("Team, tyres", Vector) = (0, 0, 0, 0)
         _Motion ("Wheels, steering, rain light, front lamps", Vector) = (0, 0, 0, 0)
         _Helmet ("Helmet", Color) = (1, 1, 1, 1)
+        _Body ("The body on its springs: lean, nod, lift", Vector) = (0, 0, 0, 0)
     }
     SubShader
     {
@@ -17,8 +18,9 @@ Shader "Apex/Rival"
         #include "Apex.hlsl"
         TEXTURE2D(_Paint); SAMPLER(sampler_Paint); TEXTURE2D(_Shape); SAMPLER(sampler_Shape);
         CBUFFER_START(UnityPerMaterial)
-            float4 _SkinAt, _Motion, _Helmet;
+            float4 _SkinAt, _Motion, _Helmet, _Body;
         CBUFFER_END
+        float4 _ApexRoadLight;    // light that comes up from the road
         struct In { float4 at : POSITION; float3 n : NORMAL; float4 part : COLOR; float2 uv : TEXCOORD0; float2 uv2 : TEXCOORD1; };
         // Wheels turn round their hubs, the front ones also steer. turn: cos and sin of the wheel and of the steering.
         float3 Placed(In v, out float4 turn, out float kind)
@@ -29,6 +31,7 @@ Shader "Apex/Rival"
                 float3 hub = float3(sign(p.x) * (kind < 1.5 ? 0.785 : 0.748), 0.35, kind < 1.5 ? 1.223 : -2.162), q = p - hub; turn.xy = float2(cos(_Motion.x), sin(_Motion.x)); q.yz = float2(q.y * turn.x - q.z * turn.y, q.y * turn.y + q.z * turn.x);
                 if (kind < 1.5) { turn.zw = float2(cos(_Motion.y), sin(_Motion.y)); q.xz = float2(q.x * turn.z + q.z * turn.w, q.z * turn.z - q.x * turn.w); } p = hub + q;
             }
+            else p = ApexLean(p, _Body.xyz);
             return p;
         }
         ENDHLSL
@@ -57,7 +60,7 @@ Shader "Apex/Rival"
                 float len = length(q) + 1e-5, open = min(1.0, len); float3 N = TransformObjectToWorldDir(q / len) * (front ? 1.0 : -1.0), V = normalize(_WorldSpaceCameraPos - i.world), turns = max(abs(ddx(i.n)), abs(ddy(i.n))); float rough = min(i.look.x + max(max(turns.x, turns.y), turns.z), 1.0), nv = dot(N, V), NV = saturate(nv);
                 float3 lit = 0.0, shine = 0.0; float nl = dot(N, _ApexSunWay.xyz), flood = ApexFlood(i.spot, i.world.y);
                 if (nl > 0.0) { float3 H = normalize(_ApexSunWay.xyz + V); float nh = saturate(dot(N, H)), vh = saturate(dot(V, H)), a = rough * rough, a2 = a * a, rest = 1.0 - a2, w = 1.0 - nh * nh * rest; float3 beam = _ApexSun.rgb * (nl * ApexShadow(i.world) * flood); lit = beam * paint * INV_PI; shine = beam * (min(400.0, a2 * (0.5 * INV_PI) / (w * w * max(nl * sqrt(a2 + rest * NV * NV) + NV * sqrt(a2 + rest * nl * nl), 1e-5))) * (0.04 + 0.96 * exp2((-5.55473 * vh - 6.98316) * vh))); }
-                float3 R = normalize(lerp(2.0 * nv * N - V, N, rough * rough)), sky = ApexRound(N) * PI, mirrored = ApexSkyAt(R, rough); float r1 = 1.0 - rough, a4 = min(r1 * r1, exp2(-9.28 * NV)) * r1 + 0.0425 - 0.0275 * rough, fa = 1.04 - 0.572 * rough - 1.04 * a4, fb = 0.022 * rough - 0.04 + 1.04 * a4, once = 0.04 * fa + fb, lost = 1.0 - fa - fb, often = once * 0.085714 / (1.0 - lost * 0.085714) * lost;
+                float3 R = normalize(lerp(2.0 * nv * N - V, N, rough * rough)), sky = ApexRound(N) * PI, mirrored = ApexSkyAt(R, rough); float4 beside = ApexAround(R, ApexAlong(i.world), i.spot.x, rough * rough * 0.5, max(max(turns.x, turns.y), turns.z)); mirrored = lerp(lerp(mirrored, beside.rgb, beside.a), _ApexRoadLight.rgb, 1.0 - smoothstep(-0.2 - rough * 0.3, 0.02, R.y)); float r1 = 1.0 - rough, a4 = min(r1 * r1, exp2(-9.28 * NV)) * r1 + 0.0425 - 0.0275 * rough, fa = 1.04 - 0.572 * rough - 1.04 * a4, fb = 0.022 * rough - 0.04 + 1.04 * a4, once = 0.04 * fa + fb, lost = 1.0 - fa - fb, often = once * 0.085714 / (1.0 - lost * 0.085714) * lost;
                 float3 matte = paint * INV_PI * (lerp(_ApexHemiLow.rgb, _ApexHemiHigh.rgb, 0.5 * N.y + 0.5) + sky * (1.0 - once - often)), back = mirrored * once + sky * (often * INV_PI); float in_ = ApexInside(i.spot, i.world.y);
                 if (in_ > 0.0) { float3 den = ApexDen(float3(i.spot.x, i.world.y - i.spot.y, i.spot.w), N); lit *= 1.0 - in_; shine *= 1.0 - in_; matte = lerp(matte, paint * den, in_); back *= 1.0 - in_ * 0.72; }
                 float3 light = matte * lerp(0.6, 1.0, open) + lit + shine + back * (open * open * i.look.y) + i.glow + paint * (_ApexMood.y * open * (0.34 + 0.2 * N.y + 0.16 * abs(N.x)));

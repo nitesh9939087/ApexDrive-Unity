@@ -53,6 +53,21 @@ jobs:
         if: steps.todo.outputs.pictures == 'yes'
         run: sudo apt-get install -y -q xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers > /dev/null
 
+      - name: .NET for the race server
+        if: steps.todo.outputs.pictures == 'yes'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # The pictures also show a race against other people: a server with some make-believe phones, see Editor/OnlineTest.cs
+      - name: Race server beside the game
+        if: steps.todo.outputs.pictures == 'yes'
+        continue-on-error: true
+        run: |
+          mkdir -p ci-out
+          dotnet publish Server/ApexServer.csproj -c Release -o "$RUNNER_TEMP/stage" -v q
+          nohup "$RUNNER_TEMP/stage/apex-server" stage 7801 7802 7 > ci-out/server.log 2>&1 &
+
       - name: Pictures and test drives
         if: steps.todo.outputs.pictures == 'yes'
         continue-on-error: true
@@ -109,7 +124,7 @@ jobs:
     needs: build
     if: needs.build.outputs.phone == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     continue-on-error: true
     steps:
       - uses: actions/download-artifact@v4
@@ -122,6 +137,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: src
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Race server for the make-believe phone
+        continue-on-error: true
+        run: dotnet publish src/Server/ApexServer.csproj -c Release -o "$RUNNER_TEMP/server" -v q
       - name: Play
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -129,7 +150,7 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
-          ram-size: 6144M
+          ram-size: 4096M
           cores: 4
           disk-size: 6G
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none

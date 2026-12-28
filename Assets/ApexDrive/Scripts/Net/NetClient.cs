@@ -1,0 +1,143 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Net;
+using System.Threading.Tasks;
+using LiteNetLib;
+using LiteNetLib.Utils;
+
+namespace ApexDrive.Net
+{
+    public enum Link { Off, Connecting, On, Lost }
+
+    /// <summary>
+    /// The phone's side of the line to the server: connects, connects again after a hole in the network, keeps the clock
+    /// of the server, and holds what the server last said. Poll() has to be called for each picture; all events come from there.
+    /// </summary>
+    public sealed class NetClient
+    {
+        /// <summary>One clock for tests that run faster than life.</summary>
+        public static double Pace = 1;
+        static readonly Stopwatch watch = Stopwatch.StartNew(); static double Now => Source != null ? Source() : watch.Elapsed.TotalMilliseconds * Pace;
+        /// <summary>Another clock, in ms, for tests that cannot keep up with life.</summary>
+        public static Func<double> Source;
+
+        public Link link { get; private set; } public Refusal refused { get; private set; } public string trouble { get; private set; } = "";
+        public ushort id { get; private set; } public ushort rating { get; private set; } public int races { get; private set; } public int wins { get; private set; } public int crowd { get; private set; }
+        public RoomInfo room { get; private set; } public RaceInfo race { get; private set; } public int ping { get; private set; }
+        public readonly Dictionary<byte, CarNews> cars = new Dictionary<byte, CarNews>();
+        public readonly List<ResultRow> result = new List<ResultRow>(); public bool resultFinal { get; private set; }
+
+        public event Action<RoomInfo> RoomChanged; public event Action<Refusal> Refused; public event Action<RaceInfo> RaceStarts; public event Action<CarNews> CarMoved; public event Action<CarState, int> Resumed; public event Action<byte, int, int> CarFinished; public event Action ResultReady; public event Action<ushort, byte> Said; public event Action<byte, List<BoardRow>> BoardCame; public event Action Changed;
+
+        NetManager net; NetPeer peer; EventBasedNetListener ears; readonly NetDataWriter w = new NetDataWriter(); string host; int port; byte[] token; Profile who; uint circuit; bool wanted; double nextTry, lostAt, nextTime, offset, bestTrip = 1e9; int samples; Task<IPAddress[]> asking; bool wasOn;
+
+        /// <summary>The time of the server in ms.</summary>
+        public double ServerNow => Now + offset;
+        /// <summary>ms since GO, below zero before it.</summary>
+        public double RaceNow => race == null ? 0 : ServerNow - race.goAt;
+        public bool ClockGood => samples >= 3;
+
+        // --- Connection -----------------------------------------------------------------------------------------
+        /// <summary>address: name or number of the server, with ":port" when it is not the usual one.</summary>
+        public void Connect(string address, byte[] token, Profile who, uint circuit)
+        {
+            Close(); if (!Split(address, out host, out port)) { trouble = "This is not an address"; link = Link.Off; Changed?.Invoke(); return; } this.token = token; this.who = who; this.circuit = circuit; wanted = true; wasOn = false; refused = Refusal.None; trouble = ""; lostAt = Now; samples = 0; bestTrip = 1e9;
+            ears = new EventBasedNetListener(); ears.PeerConnectedEvent += p => { peer = p; }; ears.PeerDisconnectedEvent += Gone; ears.NetworkReceiveEvent += (p, r, ch, m) => { try { Hear(r); } catch (Exception e) { trouble = "Strange news: " + e.GetType().Name; } finally { r.Recycle(); } };
+            net = new NetManager(ears) { UpdateTime = 5, DisconnectTimeout = 7000, PingInterval = 1000, ReconnectDelay = 400, MaxConnectAttempts = 8, UnsyncedEvents = false, IPv6Enabled = true, DisconnectOnUnreachable = false }; if (!net.Start()) { trouble = "No network"; link = Link.Off; wanted = false; Changed?.Invoke(); return; } Ask();
+        }
+        public static bool Split(string address, out string host, out int port)
+        {
+            host = (address ?? "").Trim(); port = Wire.Port; int c = host.LastIndexOf(':'); if (c > 0 && host.IndexOf(':') == c) { if (!int.TryParse(host.Substring(c + 1), out port) || port < 1 || port > 65535) return false; host = host.Substring(0, c); }
+            if (host.Length == 0 || host.Length > 200) return false; foreach (char l in host) if (!(char.IsLetterOrDigit(l) || l == '.' || l == '-' || l == ':')) return false; return true;
+        }
+        void Ask() { link = wasOn ? Link.Lost : Link.Connecting; asking = IPAddress.TryParse(host, out var ip) ? Task.FromResult(new[] { ip }) : Dns.GetHostAddressesAsync(host); Changed?.Invoke(); }
+
+        void Dial(IPAddress to)
+        {
+            w.Reset(); w.Put(Wire.Hello); w.Put(Wire.Version); w.Put(circuit); w.Put((byte)token.Length); w.Put(token); who.Write(w); peer = net.Connect(new IPEndPoint(to, port), w) as NetPeer;
+        }
+
+        void Gone(NetPeer p, DisconnectInfo why)
+        {
+            if (p != peer && peer != null) return; peer = null; if (why.AdditionalData != null && why.AdditionalData.AvailableBytes > 0) refused = (Refusal)why.AdditionalData.GetByte();
+            if (refused != Refusal.None) { wanted = false; link = Link.Off; room = null; race = null; Refused?.Invoke(refused); Changed?.Invoke(); return; }
+            if (!wanted) { link = Link.Off; Changed?.Invoke(); return; }
+            if (link == Link.On) { wasOn = true; lostAt = Now; } trouble = why.Reason == DisconnectReason.Timeout || why.Reason == DisconnectReason.ConnectionFailed ? "The server does not answer" : "The line broke";
+            // In a race one tries longer: the computer keeps the car moving until the driver is back.
+            if (Now - lostAt > (wasOn ? 45000 : 12000) * Pace) { wanted = false; link = Link.Off; room = null; race = null; Changed?.Invoke(); return; } link = wasOn ? Link.Lost : Link.Connecting; nextTry = Now + 1200 * Pace; Changed?.Invoke();
+        }
+
+        public void Close()
+        {
+            wanted = false; if (net != null) { peer?.Disconnect(); net.Stop(true); } net = null; peer = null; asking = null; link = Link.Off; room = null; race = null; cars.Clear(); result.Clear(); resultFinal = false; nextTry = 0;
+        }
+
+        public void Poll()
+        {
+            if (net == null) return; net.PollEvents(); if (net == null) return;
+            if (asking != null && asking.IsCompleted)
+            {
+                var a = asking; asking = null; IPAddress to = null; if (a.Status == TaskStatus.RanToCompletion) { foreach (var x in a.Result) if (x.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork) { to = x; break; } if (to == null && a.Result.Length > 0) to = a.Result[0]; }
+                if (to != null) Dial(to); else { var _ = a.Exception; trouble = "Nobody knows this address"; if (Now - lostAt > 12000 * Pace && !wasOn) { wanted = false; link = Link.Off; Changed?.Invoke(); } else nextTry = Now + 2000 * Pace; }
+            }
+            if (wanted && peer == null && asking == null && nextTry > 0 && Now > nextTry) { nextTry = 0; Ask(); }
+            if (link == Link.On && Now > nextTime) { nextTime = Now + (samples < 8 ? 120 : 1000) * Pace; w.Reset(); w.Put((byte)FromPhone.Time); w.Put(Now); peer.Send(w, DeliveryMethod.Unreliable); }
+        }
+
+        // --- What the phone says ---------------------------------------------------------------------------------
+        bool Begin(FromPhone what) { if (link != Link.On || peer == null) return false; w.Reset(); w.Put((byte)what); return true; }
+        void Sure() => peer.Send(w, DeliveryMethod.ReliableOrdered);
+        public void SetProfile(Profile p) { who = p; if (!Begin(FromPhone.Profile)) return; p.Write(w); Sure(); }
+        public void Quick() { if (Begin(FromPhone.Quick)) Sure(); }
+        public void Create(Rules r) { if (!Begin(FromPhone.Create)) return; r.Write(w); Sure(); }
+        public void Join(string code) { if (!Begin(FromPhone.Join)) return; w.Put(code, 8); Sure(); }
+        public void Leave() { if (Begin(FromPhone.Leave)) Sure(); room = null; race = null; cars.Clear(); result.Clear(); resultFinal = false; }
+        public void Ready(bool on) { if (!Begin(FromPhone.Ready)) return; w.Put(on); Sure(); }
+        public void SetRules(Rules r) { if (!Begin(FromPhone.Rules)) return; r.Write(w); Sure(); }
+        public void Start() { if (Begin(FromPhone.Start)) Sure(); }
+        /// <summary>The game was away for a while and asks where its car is now.</summary>
+        public void Back() { if (race == null || !Begin(FromPhone.Back)) return; w.Put(race.race); Sure(); }
+        public void Say(byte phrase) { if (!Begin(FromPhone.Say)) return; w.Put(phrase); Sure(); }
+        public void AskBoard(byte sky) { if (!Begin(FromPhone.Board)) return; w.Put(sky); Sure(); }
+        public void Send(CarState s) { if (race == null || !s.Sound || !Begin(FromPhone.State)) return; w.Put(race.race); s.Write(w); peer.Send(w, DeliveryMethod.Sequenced); }
+
+        // --- What the server says --------------------------------------------------------------------------------
+        void Hear(NetPacketReader r)
+        {
+            switch ((FromServer)r.GetByte())
+            {
+                case FromServer.Time: { double sent = r.GetDouble(), there = r.GetDouble(); Clock(sent, there); break; }
+                case FromServer.Cars:
+                {
+                    byte which = r.GetByte(); int now = r.GetInt(), n = r.GetByte(); if (race == null || which != race.race) break;
+                    for (int i = 0; i < n; i++) { var c = CarNews.Read(r, now); cars[c.car] = c; CarMoved?.Invoke(c); } break;
+                }
+                case FromServer.Welcome:
+                {
+                    id = r.GetUShort(); rating = r.GetUShort(); races = r.GetInt(); wins = r.GetInt(); crowd = r.GetInt(); double there = r.GetDouble(); if (samples == 0) offset = there - Now; samples = 0; bestTrip = 1e9; nextTime = 0; bool still = r.GetBool(); link = Link.On; trouble = ""; if (!still) { room = null; if (race != null) { race = null; cars.Clear(); } } Changed?.Invoke(); break;
+                }
+                case FromServer.Room: { room = RoomInfo.Read(r); RoomChanged?.Invoke(room); break; }
+                case FromServer.NoRoom: { room = null; race = null; cars.Clear(); var why = (Refusal)r.GetByte(); RoomChanged?.Invoke(null); if (why != Refusal.None) Refused?.Invoke(why); break; }
+                case FromServer.Race: { var o = RaceInfo.Read(r); bool same = race != null && race.race == o.race && race.goAt == o.goAt; race = o; if (same) break; cars.Clear(); result.Clear(); resultFinal = false; RaceStarts?.Invoke(o); break; }
+                case FromServer.Resume: { byte which = r.GetByte(); var s = CarState.Read(r); int laps = r.GetSByte(); if (race != null && which == race.race) Resumed?.Invoke(s, laps); break; }
+                case FromServer.Finished: { byte which = r.GetByte(), car = r.GetByte(); int time = r.GetInt(), best = r.GetInt(); if (race != null && which == race.race) CarFinished?.Invoke(car, time, best); break; }
+                case FromServer.Result: { byte which = r.GetByte(); resultFinal = r.GetBool(); rating = r.GetUShort(); races = r.GetInt(); wins = r.GetInt(); int n = r.GetByte(); result.Clear(); for (int i = 0; i < n; i++) result.Add(ResultRow.Read(r)); ResultReady?.Invoke(); break; }
+                case FromServer.Say: { ushort from = r.GetUShort(); Said?.Invoke(from, r.GetByte()); break; }
+                case FromServer.Board: { byte sky = r.GetByte(); int n = r.GetByte(); var rows = new List<BoardRow>(); for (int i = 0; i < n; i++) rows.Add(BoardRow.Read(r)); BoardCame?.Invoke(sky, rows); break; }
+                case FromServer.Refused: { Refused?.Invoke((Refusal)r.GetByte()); break; }
+                case FromServer.Crowd: { crowd = r.GetInt(); Changed?.Invoke(); break; }
+            }
+        }
+
+        // The answer that was quickest tells the time best. The clock is turned softly, so that no car jumps.
+        void Clock(double sent, double there)
+        {
+            double now = Now, trip = now - sent; if (trip < 0 || trip > 5000 * Pace) return; ping = (int)Math.Round(ping == 0 ? trip / Pace : ping * .7 + trip / Pace * .3); double says = there + trip * .5 - now; bestTrip = Math.Min(bestTrip * 1.02 + .1, 1e9); samples++;
+            if (samples == 1 || trip <= bestTrip) { bestTrip = Math.Min(bestTrip, trip); double off = says - offset; offset += samples <= 8 || Math.Abs(off) > 150 * Pace ? off : off * .35; } else if (trip < bestTrip * 1.5) offset += (says - offset) * .06;
+        }
+        /// <summary>The clock of a phone stands still while it sleeps: asks the server for the time again.</summary>
+        public void Resync() { samples = 0; bestTrip = 1e9; nextTime = 0; }
+        public NetStatistics Traffic => net?.Statistics;
+    }
+}

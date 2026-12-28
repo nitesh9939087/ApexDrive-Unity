@@ -58,26 +58,35 @@ namespace ApexDrive
         public float boostPush = 2200f;             // most torque of the electric power, Nm
         public float reverse = 7f;                  // metres per second backwards
         public float voiceLow = 4200f, voiceHigh = 13200f; public float voicePitch = 1f; // the engine sounds like the recordings between these revs
+        public Motor motor;                         // kind of its sound
 
         // Driving for thumbs (EasyDrive.cs): pull of the tyres to the side in m/s², slow and fast; metres per second to the side of the road; tightest circle; more brake, m/s².
         public float easySlow = 42f, easyFast = 58f, easyMore = 1f, asideSlow = 9.4f, asideFast = 7.2f, easyRound = 6.5f, easyBrake = 15f;
 
-        // Driving like in a game of Arcade Car Physics (ArcadeDrive.cs): pull to the side in m/s², slow and fast; wheels at speed, radians; how quickly they turn and come back, full turns a second;
-        // seconds that the handbrake acts; most pull at the start and of the brakes, m/s²; how much of the lean and of the nodding is taken away.
-        public float arcSlow = 56f, arcFast = 86f, arcLockFast = .085f, arcTurn = 5.2f, arcBack = 8f, arcHandTime = 1.5f, arcStart = 15f, arcBrake = 42f, arcCalm = .55f, arcDive = .5f;
+        // The heavy car that the person drives alone (ArcadeDrive.cs). Pull of the tyres to the side and of the brakes, m/s², slow and fast; most push of the engine, m/s², and how much better the wheels bring it to the road than those of the others; radians at which front and rear tyres hold best;
+        // what is left of the grip in a slide; how much further a full wheel turns the front than they need, radians; share of the front tyres; how much brakes and gas take from the side; full turns of the wheel in a second, in and back.
+        public float arcSlow = 22.4f, arcFast = 39.7f, arcBrakeSlow = 18f, arcBrakeFast = 31f, arcStart = 14f, arcPull = 1.3f, arcPeakFront = .15f, arcPeakRear = .11f, arcFall = .86f, arcOver = .025f, arcFront = .98f, arcTrail = .4f, arcPower = 1f, arcTurn = 5.5f, arcBack = 8f;
+        // How softly the body stops turning, 1/s; the slide that the driver has to catch himself, radians; seconds that the handbrake acts and how far the rear hangs out then, slow and fast; what is left then of the grip of the rear tyres, what the engine loses, and what a wide slide takes, m/s²; what a hit takes for each m/s into the wall
+        // and what rubbing along it takes, m/s²; how far full gas throws the rear out in a slow bend, radians, and the speed from which it does not any more, m/s.
+        public float arcSteady = 3f, arcLoose = .2f, arcHandTime = .5f, arcHangSlow = .58f, arcHangFast = .35f, arcHandHold = .65f, arcHandGas = .15f, arcScrub = 4.5f, arcGlide = .45f, arcCrash = .012f, arcRub = 6f, arcTail = .04f, arcTailFast = 42f;
+
+        // With the wheel at its end: share of the gas that the engine keeps back, and what the scrubbing tyres take, m/s², seconds until a turned wheel counts as held there. Walls: how much of a hit throws the car back, most that one takes, metres per second into the wall that cost nothing, from where the engine is away for a moment and for how long, how soon the car lies along the wall.
+        // Boost: push, m/s², seconds that a full store lasts, highest speed, m/s. Guard: how far ahead it looks, seconds, and how hard the car can be stopped on its way to the side, m/s².
+        public float arcSpare = .4f, arcHeld = .12f, arcBite = 5f, arcBounce = .25f, arcCrashMost = .8f, arcBoost = 8f, arcBoostTime = 4.5f, arcBoostTop = 101f, arcSee = .18f, arcRoom = 1f, arcTouch = 2f, arcStunFrom = 12f, arcStun = .7f, arcAlign = 2.5f;
+
+        // The pedals in a bend: how much of the rear tyres the engine takes when the driver lifts, so that the nose tucks in; what is left at speed of arcPower.
+        public float arcLift = .65f, arcPowerFast = .7f;
+        // While DRIFT is not held the car stays behind its nose: what is left at least of the side of a rear tyre whatever the pedals ask; how softly the body stops turning faster than its way does, 1/s; how much the front wheels steer against a slide, and from which slide on, radians.
+        public float arcGrab = .93f, arcCalm = 4f, arcCatch = .9f, arcCatchFrom = .06f;
+
+        // Most torque that both rear wheels get in the other handlings and in the cars of the others, Nm: slow cars leave the line slowly.
+        public float launch = 1e6f;
+
+        // The body of the heavy car on its springs. How often it swings in a second when somebody pushes it down and lets go, and how soon that ends (1: it does not swing at all); how far the wheels can still go up from where they stand, metres.
+        // How far it leans in the hardest bend, how far the nose goes down on the brakes and up on the gas, degrees. How much of the air's pressure goes into the springs. How much the swinging body counts for the tyres, and how much it counts that the whole car gets light over a crest. How far a hit rocks the body.
+        public float arcFloat = 2f, arcDamp = .34f, arcTravel = .08f, arcRoll = 2.6f, arcNod = 1.3f, arcRise = 1.1f, arcSink = .15f, arcShift = .15f, arcLight = .8f, arcJolt = 1f;
 
         public float power = 1f, aero = 1f;         // upgrades of the garage
-
-        /// <summary>A sports car for the street: 460 hp behind the seats, seven gears, soft springs, road tyres.</summary>
-        public static CarSpec Street() => new CarSpec
-        {
-            mass = 1380f, inertiaPitch = 1950f, inertiaYaw = 2050f, inertiaRoll = 520f, frontAxle = 1.4835f, rearAxle = -1.3145f, frontTrack = .982f, rearTrack = .982f, radiusFront = .3835f, radiusRear = .3835f, massZ = -.08f, massY = .40f, halfLength = 2.2f, halfWidth = 1.08f, noseZ = 2.36f, tailZ = -1.92f,
-            front = new SuspensionParams { stiffness = 31000f, bumpDamping = 2700f, reboundDamping = 3700f, travel = .17f }, rear = new SuspensionParams { stiffness = 36000f, bumpDamping = 3000f, reboundDamping = 4100f, travel = .17f }, sagFront = .062f, sagRear = .066f, ride = .0f, rollBarFront = 9000f, rollBarRear = 5000f,
-            gripFront = 1.16f, gripRear = 1.26f, gripAlong = 1.42f, gripFade = .04f, peakAngleFront = .125f, peakAngleRear = .120f, wheelInertia = 1.5f, rolling = .013f, down = .55f, drag = .43f, balance = .42f,
-            engine = new EngineParams { idleRpm = 950f, limiterRpm = 8400f, inertia = .12f, frictionBase = 22f, frictionPerRpm = .0052f, curveRpm = new[] { 900f, 2000f, 3200f, 4500f, 5600f, 6600f, 7600f, 8500f }, curveTorque = new[] { 330f, 470f, 560f, 610f, 620f, 600f, 545f, 430f } },
-            gearbox = new GearboxParams { primaryRatio = 1.866f, gears = new[] { 3.05f, 2.12f, 1.60f, 1.27f, 1.04f, .87f, .74f }, frontSprocketTeeth = 20, rearSprocketTeeth = 50, chainPitch = .0159f, efficiency = .93f, launchRpm = 5200f, shiftTime = .09f, primaryShaftInertia = .01f, secondaryShaftInertia = .015f },
-            upshift = 7700f, downshift = 3900f, brakeTorque = 2900f, brakeFront = .575f, mechanicalLock = .56f, differential = 700f, tightest = .205f, boostPower = 110000f, boostStore = 1.5e6f, boostHarvest = 1.2e5f, boostPush = 2600f, reverse = 11f, easySlow = 21f, easyFast = 23f, easyRound = 5.6f, easyBrake = 6f, arcSlow = 25f, arcFast = 30f, arcLockFast = .075f, arcTurn = 4.4f, arcBack = 7f, arcHandTime = 1.6f, arcStart = 11f, arcBrake = 15f, arcCalm = .42f, arcDive = 1.2f, voiceLow = 950f, voiceHigh = 8400f, voicePitch = .56f
-        };
 
         public float Wheelbase => frontAxle - rearAxle;
     }

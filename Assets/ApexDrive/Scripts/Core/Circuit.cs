@@ -5,7 +5,7 @@ using System.Text;
 
 namespace ApexDrive
 {
-    public enum Surface { Road, Kerb, Paint, Gutter }
+    public enum Surface { Road, Kerb, Paint, Gutter, Grass, Gravel }
 
     /// <summary>
     /// The circuit as numbers (World/circuit.bytes, made by Tools/road.py): its middle line, height, lean,
@@ -16,7 +16,7 @@ namespace ApexDrive
     {
         public struct Corner { public float at, degrees, radius; public string name; }
 
-        const int X = 0, Z = 1, UP = 2, HX = 3, HZ = 4, BANK = 5, WALL_L = 6, WALL_R = 7, LINE = 8, SPEED = 9, BEND = 10, KERB_L = 11, KERB_R = 12, ZONE = 13, BRAKE = 14;
+        const int X = 0, Z = 1, UP = 2, HX = 3, HZ = 4, BANK = 5, WALL_L = 6, WALL_R = 7, LINE = 8, SPEED = 9, BEND = 10, KERB_L = 11, KERB_R = 12, ZONE = 13, BRAKE = 14, SOFT_L = 15, SOFT_R = 16;   // the last two only where there is grass
 
         public const float KerbFrom = 7.24f, KerbTo = 8.1f, KerbHigh = .075f;
 
@@ -68,6 +68,10 @@ namespace ApexDrive
         public float WallLeft(float s) => At(WALL_L, s);
         public float WallRight(float s) => At(WALL_R, s);
         public float Line(float s) => At(LINE, s);
+        /// <summary>What lies between kerb and wall: 0 tarmac, 1 grass, 2 gravel.</summary>
+        public int Beside(float s, bool right) { if (cols <= SOFT_L) return 0; int i = (int)(Wrap(s) / step); return (int)v[(i >= rows ? 0 : i) * cols + (right ? SOFT_R : SOFT_L)]; }
+        /// <summary>How far a driver wants to go to this side: to the wall, or a little over the kerb where grass begins.</summary>
+        public float Edge(float s, bool right) { float wall = right ? WallRight(s) : WallLeft(s); return Beside(s, right) > 0 ? Math.Min(wall, KerbTo + 1) : wall; }
         public float LineSpeed(float s) => At(SPEED, s);
         public float LineBend(float s) => At(BEND, s);
         public float Kerb(float s, bool right) => At(right ? KERB_R : KERB_L, s);
@@ -117,17 +121,25 @@ namespace ApexDrive
         {
             float ax = Math.Abs(x); float wall = x > 0 ? WallRight(s) : WallLeft(s);
             if (ax > KerbFrom && ax < KerbTo && Kerb(s, x > 0) > .3f) return Surface.Kerb;
-            if (ax > KerbTo && wall > KerbTo + .4f) return Surface.Paint;
+            if (ax > KerbTo && wall > KerbTo + .4f) { int soft = Beside(s, x > 0); return soft == 0 ? Surface.Paint : soft > 1 && ax > KerbTo + 2.5f ? Surface.Gravel : Surface.Grass; }
             return ax > wall - .3f ? Surface.Gutter : Surface.Road;
         }
 
         /// <summary>How much of the small bumps is there.</summary>
         public float Rough = .5f;
+        /// <summary>No road is even: long, low waves that nobody sees, and that a car on soft springs rides over. Some stretches have more of them, the last metres before a bend most, where everybody brakes. Metres.</summary>
+        float Waves(float s, float x)
+        {
+            if (Wavy <= 0) return 0; float much = .55f + .3f * MathF.Sin(s * .0131f + 1) + .35f * Math.Clamp(At(BRAKE, s), 0, 1);
+            return Wavy * much * (.010f * MathF.Sin(s * .148f + .22f * x + 1.4f * MathF.Sin(s * .0173f)) + .007f * MathF.Sin(s * .271f - .33f * x + MathF.Sin(s * .031f)) + .004f * MathF.Sin(s * .447f + .52f * x));
+        }
+        /// <summary>How much of the long waves is there.</summary>
+        public float Wavy = 1f;
         /// <summary>The ground under a wheel: height, direction, and the small bumps that a tyre feels.</summary>
         public void Ground(float s, float x, out float height, out Vector3 normal)
         {
             float up = Soft(UP, s, out float slope), bank = At(BANK, s); var h = Heading(s);
-            float bumps = Rough * (.0022f * MathF.Sin(s * .83f + x * .9f) + .0016f * MathF.Sin(s * 1.91f - x * 1.7f + 1) + .003f * MathF.Sin(s * .237f + x * .31f + 2));
+            float bumps = Rough * (.0022f * MathF.Sin(s * .83f + x * .9f) + .0016f * MathF.Sin(s * 1.91f - x * 1.7f + 1) + .003f * MathF.Sin(s * .237f + x * .31f + 2)) + Waves(s, x);
             height = up - bank * Math.Clamp(x, -11, 11) + bumps + KerbLift(s, x);
             float side = Math.Abs(x) < 11 ? -bank : 0;                  // rise for each metre to the right
             var right = new Vector3(h.Z, 0, -h.X);

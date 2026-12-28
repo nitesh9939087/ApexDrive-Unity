@@ -1,0 +1,31 @@
+#if APEX_PHONE_TEST
+using System.Text;
+using ApexDrive.Net;
+using UnityEngine;
+
+namespace ApexDrive
+{
+    /// <summary>
+    /// Only in the APK for the emulator (CI.Apk), never in the one for people. The emulator has no graphics chip and dies when it
+    /// has to draw the world, so nothing but the pages is drawn there. What the game does stands in the log, see ci/phone-online.sh.
+    /// </summary>
+    [DefaultExecutionOrder(32000)]
+    sealed class PhoneTest : MonoBehaviour
+    {
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void Begin() { var o = new GameObject("Phone test"); DontDestroyOnLoad(o); o.AddComponent<PhoneTest>(); }
+
+        float next; int pictures;
+        void Update() => Blind();
+        void LateUpdate()
+        {
+            Blind(); pictures++; if (Time.unscaledTime < next) return; float dt = Time.unscaledTime - next + 2; next = Time.unscaledTime + 2;
+            var g = Game.I; var t = new StringBuilder("PHONE ").Append(Time.unscaledTime.ToString("0")).Append(" s, ").Append((pictures / dt).ToString("0")).Append(" fps"); pictures = 0;
+            if (g && g.me) t.Append(", ").Append(g.stage).Append(' ').Append(g.me.progress.ToString("0")).Append(" m ").Append(g.me.KmH.ToString("0")).Append(" km/h");
+            if (g && g.online) { var n = g.online.net; t.Append(", line ").Append(n.link).Append(' ').Append(n.trouble).Append(' ').Append(n.refused).Append(" ping ").Append(n.ping); if (n.room != null) t.Append(", room ").Append(n.room.code).Append(' ').Append(n.room.phase).Append(' ').Append(n.room.members.Count); if (n.race != null) { t.Append(", race ").Append((n.RaceNow / 1000).ToString("0.0")).Append(" own ").Append((g.online.Now / 1000).ToString("0.0")).Append(" age"); foreach (var c in g.online.others.Values) t.Append(' ').Append((c.Age(g.online.Now) * 1000).ToString("0")); } }
+            Debug.Log(t.ToString());
+        }
+        static void Blind() { foreach (var c in Camera.allCameras) { c.cullingMask = 0; c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = new Color(.1f, .2f, .3f); } }
+    }
+}
+#endif

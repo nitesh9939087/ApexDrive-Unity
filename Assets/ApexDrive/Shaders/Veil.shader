@@ -46,9 +46,9 @@ Shader "Apex/Veil"
                 #if defined(_KIND_NET)
                 return half4(ApexThrough(_Tint.rgb * i.light, i.air), t.r);
                 #elif defined(_KIND_LACE)
-                return half4(ApexThrough(t.rgb * i.light, i.air), t.a * (1.0 - smoothstep(420.0, 520.0, i.air.w)));
+                return half4(ApexThrough(t.rgb * float3(0.60, 0.53, 0.60) * i.light, i.air), t.a * (1.0 - smoothstep(420.0, 520.0, i.air.w)));
                 #else
-                float thin = SAMPLE_TEXTURE2D(_Edge, sampler_Edge, float2(i.uv.x, i.uv.y * 0.5 + 0.5)).r; float3 c = lerp(i.air.rgb, t.rgb * i.light, (1.0 - _FarHaze.x) * min(1.0, thin * 1.15));
+                float thin = SAMPLE_TEXTURE2D(_Edge, sampler_Edge, float2(i.uv.x, i.uv.y * 0.5 + 0.5)).r; float3 c = lerp(i.air.rgb, t.rgb * t.rgb * 0.35 * i.light + t.rgb * i.light * 0.62, (1.0 - _FarHaze.x) * min(1.0, thin * 1.15));
                 float lamp = SAMPLE_TEXTURE2D(_Edge, sampler_Edge, float2(i.uv.x, i.uv.y * 0.5)).r; c += lerp(float3(1.0, 0.66, 0.34), float3(0.95, 0.95, 1.0), frac(i.uv.x * 61.0)) * (lamp * lamp * lamp * _FarHaze.z * 2.4 * (1.0 - _FarHaze.x * 0.6)); return half4(c, min(1.0, thin * 2.6) * _FarHaze.y);
                 #endif
             }

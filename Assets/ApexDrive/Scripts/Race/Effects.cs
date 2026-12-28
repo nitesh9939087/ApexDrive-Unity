@@ -1,8 +1,9 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ApexDrive
 {
-    /// <summary>Smoke of tyres, sparks, spray, falling rain, rubber on the road, and the coloured line that shows where to brake.</summary>
+    /// <summary>Smoke of tyres, sparks, fire from the exhausts, the light of brake lamps, spray, falling rain, rubber on the road, and the coloured line that shows where to brake.</summary>
     [DefaultExecutionOrder(70)]
     public sealed class Effects : MonoBehaviour
     {
@@ -11,10 +12,14 @@ namespace ApexDrive
         const int Marks = 700; readonly Vector3[] mv = new Vector3[Marks * 4]; readonly Color32[] mc = new Color32[Marks * 4]; readonly Vector2[] mu = new Vector2[Marks * 4]; int markAt; bool marksNew; readonly Vector3[] lastL = new Vector3[4], lastR = new Vector3[4]; readonly bool[] was = new bool[4]; readonly float[] run = new float[4], lastA = new float[4];
         const int Dashes = 46; readonly Vector3[] gv = new Vector3[Dashes * 4]; readonly Color[] gc = new Color[Dashes * 4];
 
+        // Fire and light: pieces that face the eye, all in one mesh with light of its own.
+        const int Lights = 132; readonly Vector3[] lv = new Vector3[Lights * 4]; readonly Color[] lc = new Color[Lights * 4]; Mesh lights; int lit, litBefore; Vector3 eyeAt;
+        sealed class Rear { public int gear; public float boost, pop, popped, lamp, wait; } readonly Dictionary<F1Car, Rear> rears = new Dictionary<F1Car, Rear>();
+
         public void Begin()
         {
-            smoke = Make("Smoke", assets.smoke, 260, ParticleSystemRenderMode.Billboard, 0, .9f, 0, 34); sparks = Make("Sparks", assets.glow, 240, ParticleSystemRenderMode.Stretch, 1.1f, 0); spray = Make("Spray", assets.smoke, 420, ParticleSystemRenderMode.Billboard, 0, 1.6f, 40, 55); rain = Make("Rain", assets.glow, 900, ParticleSystemRenderMode.Stretch, 0, 0); var rr = rain.GetComponent<ParticleSystemRenderer>(); rr.velocityScale = .022f; rr.lengthScale = 1;
-            marks = Quads("Rubber", assets.skid, mv, mu, Marks, out _); var mr = guideMat = new Material(assets.glow) { name = "Line" }; mr.renderQueue = 2990; guide = Quads("Braking line", mr, gv, new Vector2[Dashes * 4], Dashes, out guideAt);
+            smoke = Make("Smoke", assets.smoke, 170, ParticleSystemRenderMode.Billboard, 0, .9f, 0, 34); sparks = Make("Sparks", assets.glow, 320, ParticleSystemRenderMode.Stretch, 1.1f, 0); spray = Make("Spray", assets.smoke, 420, ParticleSystemRenderMode.Billboard, 0, 1.6f, 40, 55); rain = Make("Rain", assets.glow, 900, ParticleSystemRenderMode.Stretch, 0, 0); var rr = rain.GetComponent<ParticleSystemRenderer>(); rr.velocityScale = .022f; rr.lengthScale = 1;
+            marks = Quads("Rubber", assets.skid, mv, mu, Marks, out _); var mr = guideMat = new Material(assets.glow) { name = "Line" }; mr.renderQueue = 2990; guide = Quads("Braking line", mr, gv, new Vector2[Dashes * 4], Dashes, out guideAt); lights = Quads("Fire and lamps", assets.glow, lv, new Vector2[Lights * 4], Lights, out _);
         }
 
         Mesh Quads(string name, Material m, Vector3[] v, Vector2[] u, int n, out Transform at)
@@ -33,66 +38,102 @@ namespace ApexDrive
 
         /// <summary>One of each, so that their shaders are ready.</summary>
         public void Try(Vector3 at) { var e = none; e.position = at; e.startLifetime = .2f; e.startSize = 1; e.startColor = Color.white; foreach (var p in new[] { smoke, sparks, spray, rain }) p.Emit(e, 1); }
-        public void Clear() { smoke.Clear(); sparks.Clear(); spray.Clear(); rain.Clear(); System.Array.Clear(mc, 0, mc.Length); marksNew = true; for (int i = 0; i < 4; i++) was[i] = false; }
+        public void Clear() { smoke.Clear(); sparks.Clear(); spray.Clear(); rain.Clear(); System.Array.Clear(mc, 0, mc.Length); marksNew = true; for (int i = 0; i < 4; i++) was[i] = false; rears.Clear(); lit = 0; Shown(); }
 
         static Vector3 V(System.Numerics.Vector3 v) => new Vector3(v.X, v.Y, v.Z);
 
         void LateUpdate()
         {
-            if (!car || car.Sim == null || !cam || smoke == null) return; float dt = Mathf.Min(.05f, Time.deltaTime); var look = cam.transform; Rain(dt, look); Guide(); if (dt <= 0) return; Water(dt);
+            if (!car || car.Sim == null || !cam || smoke == null) return; float dt = Mathf.Min(.05f, Time.deltaTime); var look = cam.transform; Rain(dt, look); Guide(); if (dt <= 0) return; Push(dt, look); Rears(dt, look);
             foreach (var c in F1Car.All) { float d = (c.transform.position - look.position).sqrMagnitude; if (d < (c == car ? 1e9f : 90 * 90)) Tyres(c, dt, c == car); } if (marksNew) { marks.vertices = mv; marks.colors32 = mc; marksNew = false; }
             // Walls and hits.
-            float power = car.hit; if (power > 1.2f) Sparks(car.hitAt, car.Velocity, Mathf.Min(40, 6 + power * 3), -car.hitSide); if (car.scrape > 4) { spark += dt * Mathf.Min(120, car.scrape * 6); if (spark > 1) { int n = (int)spark; spark -= n; Sparks(car.transform.position + car.transform.right * (car.Sim.wallSide * .97f) + car.transform.forward * Random.Range(-1.6f, 2.2f) + Vector3.up * .25f, car.Velocity, n, -car.Sim.wallSide); } }
+            float power = car.hit; if (power > 1.2f) Sparks(car.hitAt, car.Velocity, Mathf.Min(54, 10 + power * 4), -car.hitSide); if (car.scrape > 4) { spark += dt * Mathf.Min(190, car.scrape * 9); if (spark > 1) { int n = (int)spark; spark -= n; Sparks(car.transform.position + car.transform.right * (car.Sim.wallSide * car.Sim.spec.halfWidth) + car.transform.forward * Random.Range(-1.6f, 2.2f) + Vector3.up * .25f, car.Velocity, n, -car.Sim.wallSide); } }
+            // Cars that slide along each other throw sparks where they touch, also two of the others.
+            foreach (var c in F1Car.All) if (c.rub > 3 && (c == car || (c.rubAt - look.position).sqrMagnitude < 60 * 60) && Random.value < dt * 40) Sparks(c.rubAt, c.Velocity, Mathf.Min(9, 2 + c.rub * .5f), 0);
             // The plank below the floor touches the road at speed.
-            var s = car.Sim; bool c_street = car.street; if (!c_street && s.forward > 62 && Mathf.Abs(s.accelForward) < 3) { float press = Mathf.Max(s.wheels[2].spring.compression, s.wheels[3].spring.compression); if (press > .058f && Random.value < dt * 26) Sparks(car.transform.TransformPoint(new Vector3(Random.Range(-.3f, .3f), .04f, -1.2f)), car.Velocity * .82f, 5, 0); }
+            var s = car.Sim; if (s.forward > 62 && Mathf.Abs(s.accelForward) < 3) { float press = Mathf.Max(s.wheels[2].spring.compression, s.wheels[3].spring.compression); if (press > (s.Arcade ? s.Sag(2) + s.spec.arcTravel * .6f : .058f) && Random.value < dt * 26) Sparks(car.transform.TransformPoint(new Vector3(Random.Range(-.3f, .3f), .04f, -1.2f)), car.Velocity * .82f, 5, 0); }
         }
 
-        /// <summary>Water from a broken hydrant, for a while.</summary>
-        public Vector3 fountain { set { waterAt = value; water = 9; } } Vector3 waterAt; float water;
-        /// <summary>Something breaks: sparks and dust.</summary>
-        public void Burst(Vector3 at, Vector3 v, bool wet, bool metal)
+        // The boost: fire from the exhaust, and streaks of air that rush past.
+        void Push(float dt, Transform eye)
         {
-            if (metal) for (int i = 0; i < 14 * amount; i++) { var e = none; e.position = at + Random.insideUnitSphere * .3f; e.velocity = v * Random.Range(.4f, 1f) + Random.insideUnitSphere * 4 + Vector3.up * 2; e.startLifetime = Random.Range(.2f, .6f); e.startSize = Random.Range(.02f, .05f); e.startColor = new Color(1, .7f, .3f); sparks.Emit(e, 1); }
-            for (int i = 0; i < 5 * amount; i++) { var e = none; e.position = at + Random.insideUnitSphere * .4f; e.velocity = v * .3f + Random.insideUnitSphere * 1.2f; e.startLifetime = Random.Range(.5f, 1f); e.startSize = Random.Range(.8f, 1.6f); e.rotation = Random.value * 360; e.startColor = new Color(.72f, .70f, .66f, .28f); smoke.Emit(e, 1); }
+            var s = car.Sim; if (!racing || !s.Arcade) return; var v = car.Velocity; float hot = s.boosting ? 1 : 0; fire += dt * 70 * hot * amount; var back = -car.transform.forward;
+            while (fire > 1) { fire--; var e = none; var tail = car.transform.TransformPoint(Tail.Pipe(car.model, Random.value < .5f ? 0 : 1)); e.position = tail + Random.insideUnitSphere * .05f + v * (Random.value * dt); e.velocity = v + back * Random.Range(5f, 13f) + Random.insideUnitSphere * .7f; e.startLifetime = Random.Range(.05f, .13f); e.startSize = Random.Range(.08f, .18f); e.startColor = Color.Lerp(new Color(.25f, .5f, 1, .9f), new Color(.7f, .55f, 1, .9f), Random.value); sparks.Emit(e, 1); }
+            float rush = Mathf.Max(hot, Mathf.Clamp01((s.speed * 3.6f - 200) / 70) * .6f); streak += dt * 64 * rush * amount; while (streak > 1) { streak--; float a = Random.value * Mathf.PI * 2, far = Random.Range(3.1f, 6.8f); var e = none; e.position = eye.position + eye.forward * Random.Range(12f, 34f) + eye.right * (Mathf.Cos(a) * far * 1.5f) + eye.up * (Mathf.Abs(Mathf.Sin(a)) * far + .2f); e.velocity = v * .25f; e.startLifetime = .3f; e.startSize = .024f; e.startColor = new Color(.9f, .95f, 1, .15f + .15f * hot); rain.Emit(e, 1); }
         }
-        void Water(float dt)
+        float fire, streak;
+
+        /// <summary>One soft light. way, len: it is drawn out along this way, as a flame is; seen from its end it stays round.</summary>
+        void Light(Vector3 at, Vector3 way, float len, float wide, Color c)
         {
-            if (water <= 0) return; water -= dt; if ((waterAt - cam.transform.position).sqrMagnitude > 120 * 120) return; float n = dt * 70 * amount; int k = (int)n + (Random.value < n % 1 ? 1 : 0); for (int i = 0; i < k; i++) { var e = none; e.position = waterAt + Vector3.up * .3f; e.velocity = new Vector3(Random.Range(-1.3f, 1.3f), Random.Range(5f, 8.5f), Random.Range(-1.3f, 1.3f)); e.startLifetime = Random.Range(.7f, 1.3f); e.startSize = Random.Range(.9f, 2f); e.rotation = Random.value * 360; e.startColor = new Color(.86f, .92f, .97f, .38f); spray.Emit(e, 1); }
+            if (lit >= Lights) return; var mid = at + way * (len * .5f); var d = (mid - eyeAt).normalized; var seen = way - d * Vector3.Dot(way, d); float l = seen.magnitude; var up = l > .01f ? seen / l : Vector3.Cross(d, Vector3.right).normalized; var right = Vector3.Cross(d, up) * (wide * .5f); up *= Mathf.Max(l * len, wide) * .5f; Piece(mid - right - up, mid + right - up, mid - right + up, mid + right + up, c);
         }
+        void Piece(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color tone) { if (lit >= Lights) return; int k = lit++ * 4; lv[k] = a; lv[k + 1] = b; lv[k + 2] = c; lv[k + 3] = d; lc[k] = lc[k + 1] = lc[k + 2] = lc[k + 3] = tone; }
+        static Color Tone(float r, float g, float b, float much) => new Color(r * much, g * much, b * much, 1);
+        void Shown() { if (!lights || lit == 0 && litBefore == 0) return; for (int i = lit * 4; i < litBefore * 4; i++) lv[i] = Vector3.zero; litBefore = lit; lights.vertices = lv; lights.colors = lc; }
+
+        // Behind every car that is near: two flames with BOOST, a pop of orange fire when a gear goes in, and brake lamps that shine, also on the road.
+        void Rears(float dt, Transform eye)
+        {
+            lit = 0; eyeAt = eye.position; bool aboard = false; if (Game.I && Game.I.rig) aboard = Game.I.rig.view > View.Far && !Game.I.rig.show; One(car, dt, 0, aboard); foreach (var c in F1Car.All) if (c != car && c.Sim != null) { float d = (c.transform.position - eyeAt).sqrMagnitude; if (d < 85 * 85) One(c, dt, d, false); } Shown();
+        }
+        void One(F1Car c, float dt, float d, bool aboard)
+        {
+            if (!rears.TryGetValue(c, out var r)) rears[c] = r = new Rear { gear = c.Sim.drive.gear }; var s = c.Sim; var t = c.transform; bool burns = s.spec.motor != Motor.Electric; int gear = s.drive.gear; r.wait -= dt;
+            if (gear != r.gear) { if (burns && s.forward > 9 && r.wait <= 0 && (gear > r.gear && s.throttle > .45f || gear < r.gear && s.brake > .2f && Random.value < .5f)) { r.pop = 1; r.popped = Random.value; r.wait = .16f; if (c == car && !aboard) for (int i = 0; i < 4; i++) Ember(c, i & 1); } r.gear = gear; }
+            r.pop = Mathf.Max(0, r.pop - dt / .17f); r.boost = Mathf.MoveTowards(r.boost, s.boosting && s.Arcade ? 1 : 0, dt * (s.boosting ? 9 : 5)); r.lamp = Mathf.Lerp(r.lamp, s.brake > .06f || !c.go && racing ? 1 : 0, 1 - Mathf.Exp(-(s.brake > .06f ? 30 : 16) * dt)); if (aboard) return;
+            var hull = c.Look && c.Look.hull ? c.Look.hull.localPosition.y : 0; var back = -t.forward; var up = t.up;
+            if (r.boost > .02f || r.pop > .02f) for (int i = 0; i < 2; i++)
+            {
+                var at = t.TransformPoint(Tail.Pipe(c.model, i) + Vector3.up * hull);
+                if (r.boost > .02f) { float f = r.boost * (.86f + .28f * Mathf.PerlinNoise(Time.time * 34, i * 7.3f + c.number)); Light(at, back, .95f * f, .30f, Tone(.05f, .22f, 1, 1.5f * f)); Light(at, back, .62f * f, .19f, Tone(.16f, .55f, 1, 2.2f * f)); Light(at, back, .30f * f, .12f, Tone(.85f, .95f, 1, 2.8f * f)); if (d < 900) Light(at + back * .15f, back, .1f, 1.15f, Tone(.05f, .2f, 1, .20f * f)); }
+                if (r.pop > .02f) { float f = r.pop * r.pop * (i == 0 ? 1 - r.popped * .5f : .5f + r.popped * .5f), out_ = 1 - r.pop; Light(at + back * (.05f + out_ * .22f), back, .42f + .3f * out_, .20f + .16f * out_, Tone(1, .34f, .05f, 2.6f * f)); Light(at, back, .24f, .13f, Tone(1, .8f, .45f, 2.6f * f)); if (d < 900) Light(at + back * .2f, back, .1f, 1.0f, Tone(1, .32f, .05f, .22f * f)); }
+            }
+            if (r.lamp > .03f)
+            {
+                int n = Tail.Lamps(c.model); float far = Mathf.Clamp01(1 - d / (85 * 85)), much = r.lamp * far; for (int i = 0; i < n; i++) { var at = t.TransformPoint(Tail.Lamp(c.model, i) + Vector3.up * hull) + back * .05f; Light(at, back, .02f, .66f, Tone(1, .035f, .02f, .34f * much)); Light(at, back, .02f, .24f, Tone(1, .16f, .10f, .62f * much)); }
+                // Red light on the road behind the car, stronger where it is wet or dark.
+                if (d < 45 * 45) { s.circuit.Ground(s.s, s.x, out float y, out var u); var g = F1Car.V(u); var p = t.position; p.y = y + .03f; var ahead = Vector3.ProjectOnPlane(t.forward, g).normalized; var right = Vector3.Cross(g, ahead) * 1.75f; var a = p + ahead * (s.spec.tailZ + .5f); var z = p + ahead * (s.spec.tailZ - 3.0f); Piece(z - right, z + right, a - right, a + right, Tone(1, .03f, .015f, (s.wet > .5f ? .34f : .17f) * much)); }
+            }
+        }
+        void Ember(F1Car c, int pipe) { var e = none; e.position = c.transform.TransformPoint(Tail.Pipe(c.model, pipe)); e.velocity = c.Velocity * .93f - c.transform.forward * Random.Range(2f, 6f) + Random.insideUnitSphere * 1.4f + Vector3.up * .6f; e.startLifetime = Random.Range(.12f, .3f); e.startSize = Random.Range(.02f, .04f); e.startColor = new Color(1, .6f, .2f); sparks.Emit(e, 1); }
 
         void Sparks(Vector3 at, Vector3 v, float n, int side)
         {
-            var e = none; var right = car.transform.right; for (int i = 0; i < n * amount; i++) { e.position = at + Random.insideUnitSphere * .08f; e.velocity = v * Random.Range(.45f, .92f) + right * (side * Random.Range(.5f, 5f)) + Vector3.up * Random.Range(.4f, 4.6f) + Random.insideUnitSphere * 1.6f; e.startLifetime = Random.Range(.18f, .62f); e.startSize = Random.Range(.02f, .045f); e.startColor = Color.Lerp(new Color(1, .55f, .16f), new Color(1, .86f, .5f), Random.value); sparks.Emit(e, 1); }
+            var e = none; var right = car.transform.right; for (int i = 0; i < n * amount; i++) { e.position = at + Random.insideUnitSphere * .08f; e.velocity = v * Random.Range(.45f, .92f) + right * (side * Random.Range(.5f, 5f)) + Vector3.up * Random.Range(.4f, 4.6f) + Random.insideUnitSphere * 1.6f; e.startLifetime = Random.Range(.2f, .7f); e.startSize = Random.Range(.028f, .06f); e.startColor = Color.Lerp(new Color(1, .62f, .2f), new Color(1, .93f, .68f), Random.value); sparks.Emit(e, 1); }
         }
 
         void Tyres(F1Car c, float dt, bool mine)
         {
-            var s = c.Sim; var t = c.transform; float v = s.speed; bool wet = s.wet > .5f; var up = Vector3.up;
+            var s = c.Sim; var t = c.transform; float v = s.speed; bool wet = s.wet > .5f, heavy = car.Sim.Arcade; var up = Vector3.up;
             for (int i = 0; i < 4; i++)
             {
-                ref var w = ref s.wheels[i]; float slip = Mathf.Max((Mathf.Abs(w.slipAngle) - .13f) * 5, (Mathf.Abs(w.slipRatio) - .17f) * 3.2f); slip = w.grounded && v > 4 ? Mathf.Clamp01(slip) : 0; var at = t.TransformPoint(new Vector3(w.mount.X, 0, w.mount.Z)); float y; if (s.city != null) y = s.city.Height(at.x, at.z); else s.circuit.Ground(w.s, w.x, out y, out _); at.y = y + .014f; var right = t.right * (i < 2 ? .17f : .2f);
+                ref var w = ref s.wheels[i]; float slip = Mathf.Max((Mathf.Abs(w.slipAngle) - .13f) * 5, (Mathf.Abs(w.slipRatio) - .17f) * 3.2f); slip = w.grounded && v > 4 ? Mathf.Clamp01(slip) : 0; var at = t.TransformPoint(new Vector3(w.mount.X, 0, w.mount.Z)); s.circuit.Ground(w.s, w.x, out float y, out _); at.y = y + .014f; var right = t.right * (i < 2 ? .17f : .2f);
                 if (mine)
                 {
-                    float a = wet ? 0 : slip * .8f; run[i] += v * dt; if (a > .04f || was[i] && a > .02f) { var l = at - right; var r = at + right; if (was[i] && (l - lastL[i]).sqrMagnitude < 25) { if (run[i] > .35f) { int k = markAt * 4; mv[k] = lastL[i]; mv[k + 1] = lastR[i]; mv[k + 2] = l; mv[k + 3] = r; mc[k] = mc[k + 1] = new Color32(0, 0, 0, (byte)(lastA[i] * 255)); mc[k + 2] = mc[k + 3] = new Color32(0, 0, 0, (byte)(a * 255)); markAt = (markAt + 1) % Marks; marksNew = true; lastL[i] = l; lastR[i] = r; lastA[i] = a; run[i] = 0; } } else { lastL[i] = l; lastR[i] = r; lastA[i] = a; run[i] = 0; } was[i] = true; } else was[i] = false;
+                    float a = wet || w.surface == Surface.Grass || w.surface == Surface.Gravel ? 0 : Mathf.Min(.92f, slip * 1.15f); run[i] += v * dt; if (a > .04f || was[i] && a > .02f) { var l = at - right; var r = at + right; if (was[i] && (l - lastL[i]).sqrMagnitude < 25) { if (run[i] > .35f) { int k = markAt * 4; mv[k] = lastL[i]; mv[k + 1] = lastR[i]; mv[k + 2] = l; mv[k + 3] = r; mc[k] = mc[k + 1] = new Color32(0, 0, 0, (byte)(lastA[i] * 255)); mc[k + 2] = mc[k + 3] = new Color32(0, 0, 0, (byte)(a * 255)); markAt = (markAt + 1) % Marks; marksNew = true; lastL[i] = l; lastR[i] = r; lastA[i] = a; run[i] = 0; } } else { lastL[i] = l; lastR[i] = r; lastA[i] = a; run[i] = 0; } was[i] = true; } else was[i] = false;
                 }
-                if (slip > .3f && !wet && Random.value < dt * 34 * slip * amount) { var e = none; e.position = at + up * .12f + Random.insideUnitSphere * .1f; e.velocity = c.Velocity * .22f + up * Random.Range(.4f, 1.3f) + Random.insideUnitSphere * .5f; e.startLifetime = Random.Range(.7f, 1.6f); e.startSize = Random.Range(1.1f, 2.4f); e.rotation = Random.value * 360; e.startColor = new Color(.8f, .8f, .82f, .32f * slip); smoke.Emit(e, 1); }
+                // Wheels beside the road throw up dust, bits of grass or, in the rain, mud.
+                bool sand = w.surface == Surface.Gravel; if (w.grounded && (sand || w.surface == Surface.Grass)) { if (v > 5 && Random.value < dt * Mathf.Min(sand ? 34 : 15, v * (sand ? 1.3f : .5f)) * amount) { var e = none; e.position = at + up * .15f + Random.insideUnitSphere * .2f; e.velocity = c.Velocity * Random.Range(.25f, .5f) + up * Random.Range(.6f, sand ? 3.2f : 1.8f) + Random.insideUnitSphere * .9f; e.startLifetime = Random.Range(.5f, sand ? 1.3f : .8f); e.startSize = Random.Range(.8f, sand ? 2.4f : 1.4f) * (.6f + v / 80); e.rotation = Random.value * 360; float lit = wet ? .55f : 1; e.startColor = sand ? new Color(.76f * lit, .66f * lit, .48f * lit, .34f) : new Color(.42f * lit, .44f * lit, .26f * lit, .24f); smoke.Emit(e, 1); } continue; }
+                if (slip > (heavy ? .45f : .3f) && !wet) { float much = heavy ? 44 * (slip - .3f) : 34 * slip; for (float n = dt * much * amount + Random.value; n >= 1; n--) { var e = none; float big = Random.Range(1f, 2.2f); e.position = at + up * (.1f + .16f * big) + Random.insideUnitSphere * .12f - c.Velocity * (Random.value * dt); e.velocity = c.Velocity * Random.Range(.2f, .42f) + up * (big * Random.Range(.5f, .95f)) + Vector3.ProjectOnPlane(Random.insideUnitSphere, up) * .8f; e.startLifetime = Random.Range(.6f, 1.3f); e.startSize = big; // A cloud rises as it grows, or the road cuts it off in a straight line.
+                    e.rotation = Random.value * 360; e.startColor = new Color(.84f, .84f, .86f, (heavy ? .44f : .32f) * slip); smoke.Emit(e, 1); } }
                 if (wet && w.grounded && v > 14 && i > 1 && Random.value < dt * Mathf.Min(44, v * .8f) * amount * (mine ? 1 : .6f)) { var e = none; e.position = at + up * .2f - t.forward * .4f + Random.insideUnitSphere * .2f; e.velocity = c.Velocity * Random.Range(.35f, .6f) + up * Random.Range(1.2f, 3.4f) + t.right * Random.Range(-1f, 1f); e.startLifetime = Random.Range(.5f, 1.15f); e.startSize = Random.Range(1.2f, 3f) * (.6f + v / 90); e.rotation = Random.value * 360; e.startColor = new Color(.82f, .87f, .92f, .13f); spray.Emit(e, 1); }
             }
         }
 
         void Rain(float dt, Transform eye)
         {
-            if (car.Sim.wet < .5f || car.Sim.city == null && car.Sim.circuit.InTunnel(car.Sim.s)) return; var v = car.Velocity; float n = dt * 780 * amount; int k = (int)n + (Random.value < n % 1 ? 1 : 0); for (int i = 0; i < k; i++) { var e = none; var p = eye.position + eye.forward * Random.Range(2f, 22f) + eye.right * Random.Range(-11f, 11f) + Vector3.up * Random.Range(1f, 9f); e.position = p + v * .1f; e.velocity = new Vector3(1.2f, -15, .5f) + v * .02f; e.startLifetime = .55f; e.startSize = .014f; e.startColor = new Color(.62f, .7f, .8f, .33f); rain.Emit(e, 1); }
+            if (car.Sim.wet < .5f || car.Sim.circuit.InTunnel(car.Sim.s)) return; var v = car.Velocity; float n = dt * 780 * amount; int k = (int)n + (Random.value < n % 1 ? 1 : 0); for (int i = 0; i < k; i++) { var e = none; var p = eye.position + eye.forward * Random.Range(2f, 22f) + eye.right * Random.Range(-11f, 11f) + Vector3.up * Random.Range(1f, 9f); e.position = p + v * .1f; e.velocity = new Vector3(1.2f, -15, .5f) + v * .02f; e.startLifetime = .55f; e.startSize = .014f; e.startColor = new Color(.62f, .7f, .8f, .33f); rain.Emit(e, 1); }
         }
 
         void Guide()
         {
-            bool on = line && racing && car.pilot == null && car.Sim.city == null; if (guideAt.gameObject.activeSelf != on) guideAt.gameObject.SetActive(on); if (!on) return; var s = car.Sim; var c = s.circuit; float v = s.forward, first = Mathf.Ceil((s.s + 9) / 5) * 5;
+            bool on = line && racing && car.pilot == null; if (guideAt.gameObject.activeSelf != on) guideAt.gameObject.SetActive(on); if (!on) return; var s = car.Sim; var c = s.circuit; float v = s.forward, first = Mathf.Ceil((s.s + 9) / 5) * 5;
             for (int i = 0; i < Dashes; i++)
             {
                 float a = first + i * 5, z = a + 2.6f, gap = a - s.s; float x0 = c.Line(c.Wrap(a)), x1 = c.Line(c.Wrap(z)); var p = V(c.Point(c.Wrap(a), x0)); var q = V(c.Point(c.Wrap(z), x1)); p.y = c.Height(c.Wrap(a), x0) + .035f; q.y = c.Height(c.Wrap(z), x1) + .035f; var r = Vector3.Cross(Vector3.up, (q - p).normalized) * .3f; int k = i * 4; gv[k] = p - r; gv[k + 1] = p + r; gv[k + 2] = q - r; gv[k + 3] = q + r;
                 // Green: full power. Red: here the car is still too fast for what follows.
-                float allow = s.Allowed(c.Wrap(a)), can = Mathf.Sqrt(Mathf.Max(0, v * v - 2 * (s.helpers.easy > 0 ? 46 : 34) * gap)), late = Mathf.Clamp01((Mathf.Max(can, 0) - allow + 6) / 9), slow = Mathf.Clamp01((v - allow) / 14); var tone = Color.Lerp(new Color(.1f, .85f, .35f), new Color(1, .75f, .08f), slow); tone = Color.Lerp(tone, new Color(1, .12f, .06f), late); float fade = Mathf.Clamp01(gap / 14) * Mathf.Clamp01((Dashes * 5 - gap) / 60); tone.a = fade * .7f; gc[k] = gc[k + 1] = gc[k + 2] = gc[k + 3] = tone;
+                float allow = s.Allowed(c.Wrap(a)), can = Mathf.Sqrt(Mathf.Max(0, v * v - 2 * (s.Arcade ? s.ArcadeStop(v) * .85f : s.helpers.easy > 0 ? 46 : 34) * gap)), late = Mathf.Clamp01((Mathf.Max(can, 0) - allow + 6) / 9), slow = Mathf.Clamp01((v - allow) / 14); var tone = Color.Lerp(new Color(.1f, .85f, .35f), new Color(1, .75f, .08f), slow); tone = Color.Lerp(tone, new Color(1, .12f, .06f), late); float fade = Mathf.Clamp01(gap / 14) * Mathf.Clamp01((Dashes * 5 - gap) / 60); tone.a = fade * .7f; gc[k] = gc[k + 1] = gc[k + 2] = gc[k + 3] = tone;
             }
             guide.vertices = gv; guide.colors = gc;
         }

@@ -72,7 +72,7 @@ namespace ApexDrive
         void OnApplicationFocus(bool on) { if (!on) Free(); }
         void Update()
         {
-            const float Lock = 110; float dt = Mathf.Min(.033f, Time.unscaledDeltaTime); if (finger != int.MinValue) { angle = DriverInput.Curve(value) * Lock; spin = 0; } else if (Mathf.Abs(input.Steer) > .02f && input.Touched) { angle = Mathf.Lerp(angle, input.Steer * Lock, 1 - Mathf.Exp(-30 * dt)); spin = 0; } else { spin += (-angle * 210 - spin * 19) * dt; angle += spin * dt; if (Mathf.Abs(angle) < .3f && Mathf.Abs(spin) < 9) angle = spin = 0; }
+            const float Lock = 110; float dt = Mathf.Min(.033f, Time.unscaledDeltaTime); if (finger != int.MinValue) { angle = Mathf.Clamp(DriverInput.Curve(value) * input.feel, -1, 1) * Lock; spin = 0; } else if (Mathf.Abs(input.Steer) > .02f && input.Touched) { angle = Mathf.Lerp(angle, input.Steer * Lock, 1 - Mathf.Exp(-30 * dt)); spin = 0; } else { spin += (-angle * 210 - spin * 19) * dt; angle += spin * dt; if (Mathf.Abs(angle) < .3f && Mathf.Abs(spin) < 9) angle = spin = 0; }
             wheel.localRotation = Quaternion.Euler(0, 0, -angle);
         }
     }
@@ -82,7 +82,7 @@ namespace ApexDrive
     {
         public DriverInput input; int finger = int.MinValue; float rest;
         public void OnPointerDown(PointerEventData e) { if (finger != int.MinValue) return; finger = e.pointerId; }
-        public void OnDrag(PointerEventData e) { if (e.pointerId != finger) return; float k = 1f / Mathf.Max(1, Screen.height); input.looking = true; rest = .7f; input.look = new Vector2(Mathf.Clamp(input.look.x + e.delta.x * k * 230, -180, 180), Mathf.Clamp(input.look.y - e.delta.y * k * 80, -9, 38)); }
+        public void OnDrag(PointerEventData e) { if (e.pointerId != finger) return; float k = 1f / Mathf.Max(1, Screen.height); input.looking = true; rest = .7f; k *= input.lookFeel; input.look = new Vector2(Mathf.Clamp(input.look.x + e.delta.x * k * 230, -180, 180), Mathf.Clamp(input.look.y - e.delta.y * k * 80, -9, 38)); }
         public void OnPointerUp(PointerEventData e) { if (e.pointerId == finger) finger = int.MinValue; }
         void OnDisable() { finger = int.MinValue; if (input != null) { input.look = Vector2.zero; input.looking = false; } }
         // Let go, and it comes back behind the car.
@@ -103,7 +103,7 @@ namespace ApexDrive
             {
                 float far = 1e9f; bool stop = true; float much = 0; foreach (var pedal in new[] { brake, gas })
                 {
-                    if (!pedal || !RectTransformUtility.ScreenPointToLocalPointInRectangle(pedal, p, eye, out var at)) continue; var r = pedal.rect; float off = Mathf.Abs(at.x - r.center.x) / r.width; if (off >= far) continue; far = off; stop = pedal == brake; much = .3f + .7f * Mathf.Clamp01(((at.y - r.yMin) / r.height - .06f) / .40f);
+                    if (!pedal || !RectTransformUtility.ScreenPointToLocalPointInRectangle(pedal, p, eye, out var at)) continue; var r = pedal.rect; float off = Mathf.Abs(at.x - r.center.x) / r.width; if (off >= far) continue; far = off; stop = pedal == brake; float k = stop ? input.brakeFeel : input.gasFeel; much = Mathf.Lerp(Mathf.Min(.8f, .3f * k), 1, ((at.y - r.yMin) / r.height - .06f) / (.40f / k));
                 }
                 if (stop) b = Mathf.Max(b, much); else g = Mathf.Max(g, much);
             }

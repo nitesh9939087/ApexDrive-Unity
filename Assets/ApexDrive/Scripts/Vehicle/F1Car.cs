@@ -12,10 +12,11 @@ namespace ApexDrive
         public CarSim Sim { get; private set; }
         public Rigidbody Body { get; private set; }
         public Pilot pilot;                         // null: a person drives
+        public NetCar net;                          // the car of somebody else in an online race
         public Controls controls;
-        public bool go = true, street;              // go false: the brakes hold the car; street: a road car
-        public string driver = "You"; public int number, team;
-        public float hit, scrape; public int hitSide; public Vector3 hitAt;  // read and cleared by sound, camera and effects
+        public bool go = true;                      // false: the brakes hold the car
+        public string driver = "You"; public int number, team, model;   // model: which car, see Cars.cs
+        public float thud, hit, scrape, rub; public int hitSide; public Vector3 hitAt, rubAt;  // read and cleared by sound, camera and effects; rub: how fast it slides along another car, metres per second, and where
         public float KmH => Sim == null ? 0 : Mathf.Abs(Sim.forward) * 3.6f;
         public CarLook Look { get; private set; }
 
@@ -26,16 +27,18 @@ namespace ApexDrive
         public int lap; public float lapTime, lastLap, bestLap, raceTime, progress; public bool finished, rolling; public int place;   // rolling: time attack, the clock starts at the line
         float lastS; int beat; static int count; float wait;
 
-        public static F1Car Make(GameAssets assets, Circuit circuit, CarSpec spec, int team, string driver, bool mine, int skin = 0, City city = null, bool street = false)
+        public static F1Car Make(GameAssets assets, Circuit circuit, CarSpec spec, int team, string driver, bool mine, int skin = 0, int model = 0)
         {
-            var o = new GameObject(mine ? "Player" : "Rival " + driver); o.SetActive(false); var c = o.AddComponent<F1Car>(); c.Setup(circuit, spec); c.Sim.city = city; c.street = street; c.driver = driver; c.team = team; c.number = count++;
-            c.Look = street ? (CarLook)o.AddComponent<RoadLook>() : mine ? (CarLook)o.AddComponent<PlayerLook>() : o.AddComponent<RivalLook>(); c.Look.Build(assets, c, mine ? skin : team); o.SetActive(true); return c;
+            var o = new GameObject(mine ? "Player" : "Rival " + driver); o.SetActive(false); var c = o.AddComponent<F1Car>(); c.model = assets.racers != null && model <= assets.racers.Length ? model : 0; c.Setup(circuit, spec); c.driver = driver; c.team = team; c.number = count++;
+            c.Look = c.model > 0 ? mine ? (CarLook)o.AddComponent<RacerLook>() : o.AddComponent<RacerRival>() : mine ? (CarLook)o.AddComponent<PlayerLook>() : o.AddComponent<RivalLook>(); c.Look.Build(assets, c, mine || c.model > 0 ? skin : team); o.SetActive(true); return c;
         }
 
         void Setup(Circuit circuit, CarSpec spec)
         {
             Sim = new CarSim(spec, circuit); var b = Body = GetComponent<Rigidbody>(); b.mass = spec.mass; b.centerOfMass = new Vector3(0, spec.massY, spec.massZ); b.inertiaTensor = new Vector3(spec.inertiaPitch, spec.inertiaYaw, spec.inertiaRoll); b.inertiaTensorRotation = Quaternion.identity;
             b.useGravity = true; b.interpolation = RigidbodyInterpolation.Interpolate; b.collisionDetectionMode = CollisionDetectionMode.Discrete; b.maxAngularVelocity = 12; b.sleepThreshold = 0; Drag(b);
+            // A closed car: the body over the wheels and the cabin on it.
+            if (model > 0 && !Cars.Of(model).open) { var m = Cars.Of(model); Box(new Vector3(0, .47f, 0), new Vector3(m.wide * 1.94f, .62f, m.half * 1.96f)); Box(new Vector3(0, m.high * .5f + .28f, -.1f), new Vector3(1.25f, m.high - .56f, 1.9f)); return; }
             // Three boxes: the slim body, the front with its wing and wheels, the rear.
             Box(new Vector3(0, .5f, .1f), new Vector3(1.5f, .6f, 3.4f)); Box(new Vector3(0, .32f, 1.95f), new Vector3(1.9f, .42f, 1.3f)); Box(new Vector3(0, .5f, -2.05f), new Vector3(1.86f, .7f, 1.1f));
         }
@@ -61,9 +64,9 @@ namespace ApexDrive
         sealed class PhysicsLike
         {
 #if UNITY_6000_0_OR_NEWER
-            readonly PhysicsMaterial m = new PhysicsMaterial("Slick") { dynamicFriction = .12f, staticFriction = .12f, bounciness = .15f, frictionCombine = PhysicsMaterialCombine.Minimum };
+            readonly PhysicsMaterial m = new PhysicsMaterial("Slick") { dynamicFriction = 0, staticFriction = 0, bounciness = .2f, frictionCombine = PhysicsMaterialCombine.Minimum };
 #else
-            readonly PhysicMaterial m = new PhysicMaterial("Slick") { dynamicFriction = .12f, staticFriction = .12f, bounciness = .15f, frictionCombine = PhysicMaterialCombine.Minimum };
+            readonly PhysicMaterial m = new PhysicMaterial("Slick") { dynamicFriction = 0, staticFriction = 0, bounciness = .2f, frictionCombine = PhysicMaterialCombine.Minimum };
 #endif
             public void Put(Collider c) => c.sharedMaterial = m;
         }
@@ -79,27 +82,23 @@ namespace ApexDrive
             Sim.Place(s, x, out var p, out var q, speed); var rot = new Quaternion(q.X, q.Y, q.Z, q.W); transform.SetPositionAndRotation(V(p), rot); Body.position = V(p); Body.rotation = rot; Velocity = rot * Vector3.forward * speed; Body.angularVelocity = Vector3.zero; lastS = Sim.s; hit = scrape = 0; pilot?.Free();
         }
 
-        /// <summary>Puts the car down in the city.</summary>
-        public void Put(float x, float z, float turn, float speed = 0)
-        {
-            Sim.Put(x, z, turn, out var p, out var q, speed); var rot = new Quaternion(q.X, q.Y, q.Z, q.W); transform.SetPositionAndRotation(V(p), rot); Body.position = V(p); Body.rotation = rot; Velocity = rot * Vector3.forward * speed; Body.angularVelocity = Vector3.zero; lastS = Sim.s; hit = scrape = 0;
-        }
-
         public void StartRace() { lap = 0; lapTime = lastLap = bestLap = raceTime = 0; place = 0; finished = false; lastS = Sim.s; progress = Sim.circuit.Ahead(Line, Sim.s); wait = 0; }
         /// <summary>Metres from the beginning of the circuit to the painted start line.</summary>
         public const float Line = 196.5f;
 
+        Vector3 before;
         void FixedUpdate()
         {
-            float dt = Time.fixedDeltaTime; if (Sim == null) return; beat++;
+            float dt = Time.fixedDeltaTime; if (Sim == null) return; if (net != null) { net.Step(Game.I.online.FixedNow, dt); return; } beat++; before = Velocity;
             // Who is far away from the player gets new forces only every second step.
             bool far = pilot != null && Player && Mathf.Abs(Sim.circuit.Ahead(Player.Sim.s, Sim.s)) > 220 && (beat + number & 1) == 0;
             if (!far)
             {
                 if (pilot != null) controls = pilot.Drive(Sim, Sims, dt, go); var c = controls; if (!go) { c.throttle = pilot == null ? c.throttle : 0; c.brake = 1; c.back = false; }
                 Sim.Step(c, V(Body.position), Q(Body.rotation), V(Velocity), V(Body.angularVelocity), dt);
-                if (Sim.wallHit > hit) { hit = Sim.wallHit; hitSide = Sim.wallSide; hitAt = transform.position + transform.right * (Sim.wallSide * .95f) + Vector3.up * .3f; } scrape = Mathf.Max(scrape * .9f, Sim.wallScrape);
+                if (Sim.wallHit > hit) { hit = Sim.wallHit; hitSide = Sim.wallSide; hitAt = transform.position + transform.right * (Sim.wallSide * (Sim.spec.halfWidth - .02f)) + Vector3.up * .3f; } scrape = Mathf.Max(scrape * .9f, Sim.wallScrape);
             }
+            if (Sim.thud > 0) { thud = Mathf.Max(thud, Sim.thud); Sim.thud = 0; }
             if (!go && Velocity.sqrMagnitude < .3f) { var v = Velocity; Velocity = new Vector3(0, v.y, 0); Body.angularVelocity = Vector3.zero; }
             Body.AddForce(V(Sim.force)); Body.AddTorque(V(Sim.torque)); Laps(dt); Rescue(dt);
         }
@@ -124,7 +123,23 @@ namespace ApexDrive
 
         void OnCollisionEnter(Collision c)
         {
-            if (c.contactCount == 0) return; float power = Vector3.Dot(c.relativeVelocity, c.GetContact(0).normal); power = Mathf.Abs(power); if (power > hit) { hit = power * .8f; hitAt = c.GetContact(0).point; hitSide = Vector3.Dot(c.GetContact(0).normal, transform.right) > 0 ? -1 : 1; }
+            if (c.contactCount == 0) return; if (net != null) { net.Bumped(); return; } Beside(c); float power = Vector3.Dot(c.relativeVelocity, c.GetContact(0).normal); power = Mathf.Abs(power); if (power > hit) { hit = power * .8f; hitAt = c.GetContact(0).point; hitSide = Vector3.Dot(c.GetContact(0).normal, transform.right) > 0 ? -1 : 1; } Forgive(c, true);
+        }
+        void OnCollisionStay(Collision c) { if (net != null) net.Bumped(); else if (c.contactCount > 0) { Beside(c); Forgive(c, false); } }
+
+        // Cars that touch side by side part at once: each gets a short push away from the other, the computer the greater one, and he leaves more room for a moment. Every car does it for itself: online the cars of the others move aside by themselves.
+        void Beside(Collision c)
+        {
+            if (!Player || !Player.Sim.Arcade || !c.rigidbody) return; var at = c.GetContact(0); var to = c.rigidbody.position - Body.position; rub = Mathf.Max(rub, Vector3.ProjectOnPlane(c.relativeVelocity, at.normal).magnitude + Mathf.Abs(Sim.forward) * .12f); rubAt = at.point;
+            if (Mathf.Abs(Vector3.Dot(at.normal, transform.right)) < .5f || Mathf.Abs(Vector3.Dot(to, transform.forward)) > Sim.spec.halfLength * 1.8f) return; int side = Vector3.Dot(to, transform.right) > 0 ? -1 : 1;
+            if (Sim.Part(side, pilot == null ? 1.3f : 2.2f)) pilot?.Shy(side);
+        }
+
+        // Cars touch in every race. With the heavy car a touch from the side costs hardly any speed, and nobody is turned round by it; who drives into the back of another still loses.
+        void Forgive(Collision c, bool first)
+        {
+            if (!Player || !Player.Sim.Arcade || !c.rigidbody) return; var ahead = transform.forward; float had = Vector3.Dot(before, ahead), has = Vector3.Dot(Velocity, ahead); bool front = Vector3.Dot(c.GetContact(0).normal, ahead) < -.6f;
+            if (has < had && had > 5 && Sim.brake < .05f) Velocity += ahead * ((had - has) * (front ? first ? .35f : 0 : .8f)); var spin = Body.angularVelocity; spin.y *= first ? .4f : .85f; Body.angularVelocity = spin;
         }
     }
 }

@@ -7,7 +7,7 @@ namespace ApexDrive
     /// The way the player's car drives unless SIM is chosen: made for thumbs. Springs, engine, gears, brakes and wheels are those of CarSim,
     /// but what the tyres do to the side comes from here. The nose turns first, the car follows it at once, and it never spins.
     /// On the circuit the wheel says how fast the car goes to the side of the road, the road itself is followed: the feel of the first web version.
-    /// In the city the wheel says how fast the car turns. Who comes too fast for a bend goes wide, along the wall if need be, but goes on.
+    /// Who comes too fast for a bend goes wide, along the wall if need be, but goes on.
     /// </summary>
     public sealed partial class CarSim
     {
@@ -27,19 +27,19 @@ namespace ApexDrive
 
         void EasySide(Controls c, Vector3 com, Vector3 up, Vector3 ahead, Vector3 velocity, Vector3 spin, float dt)
         {
-            float v = Math.Max(speed, 6), steer = Math.Clamp(c.steer, -1, 1), high = Math.Clamp((v - 28) / 68, 0, 1), most = EasyGrip(v), grip = 0; int down = 0; for (int i = 0; i < 4; i++) if (wheels[i].grounded) { down++; grip += wheels[i].surface == Surface.Paint && city == null ? .95f : 1; }
+            float v = Math.Max(speed, 6), steer = Math.Clamp(c.steer, -1, 1), high = Math.Clamp((v - 28) / 68, 0, 1), most = EasyGrip(v), grip = 0; int down = 0; for (int i = 0; i < 4; i++) if (wheels[i].grounded) { down++; grip += wheels[i].surface == Surface.Paint ? .95f : wheels[i].surface == Surface.Grass ? .72f : wheels[i].surface == Surface.Gravel ? .64f : 1; }
             if (down == 0) return; most *= grip / 4; var flat = new Vector3(velocity.X, 0, velocity.Z); float going = flat.Length(); var way = going > 1 ? flat / going : new Vector3(MathF.Sin(heading), 0, MathF.Cos(heading)); var side = new Vector3(way.Z, 0, -way.X);
             if (drift < .1f && Math.Abs(steer) > .12f) driftSide = Math.Sign(steer); bool sliding = drift > .3f; float pull, wantYaw, wantRate;
             joltV += (-jolt * 100 - 8 * joltV) * dt; jolt = Math.Clamp(jolt + joltV * dt, -.35f, .35f);
             hang += (drift * Mix(.30f, .52f, Math.Abs(steer)) * Mix(1, .62f, high) * driftSide - hang) * Math.Min(1, dt * 11);
-            float road = 0, off = 0; if (city == null) { var h = circuit.Heading(s); road = MathF.Atan2(h.X, h.Z); off = Turned(heading - road); }
-            if (city == null && Math.Abs(off) < .95f)
+            var to = circuit.Heading(s); float road = MathF.Atan2(to.X, to.Z), off = Turned(heading - road);
+            if (Math.Abs(off) < .95f)
             {
                 float bend = circuit.Bend(s); bend /= Math.Max(.4f, 1 - bend * x); var h = circuit.Heading(s); float vx = flat.X * h.Z - flat.Z * h.X, vs = Vector3.Dot(flat, h);
                 // 1. The nose. Near a wall it goes only as far as there is room.
-                float aside = steer * Mix(spec.asideSlow, spec.asideFast, high), room = (aside > 0 ? circuit.WallRight(s) - x : circuit.WallLeft(s) + x) - spec.halfWidth - .25f, may = Math.Max(0, room) * 4.2f; if (Math.Abs(aside) > may) aside = Math.Sign(aside) * may;
+                float aside = steer * Mix(spec.asideSlow, spec.asideFast, high), room = circuit.Edge(s, aside > 0) - x * Math.Sign(aside) - spec.halfWidth - .25f, may = Math.Max(0, room) * 4.2f; if (Math.Abs(aside) > may) aside = Math.Sign(aside) * may;
                 // Who runs along a wall comes away from it by himself.
-                float roomR = circuit.WallRight(s) - x - spec.halfWidth, roomL = circuit.WallLeft(s) + x - spec.halfWidth; if (roomR < .9f) aside = Math.Min(aside, (roomR - .9f) * 3.2f); if (roomL < .9f) aside = Math.Max(aside, (.9f - roomL) * 3.2f);
+                float roomR = circuit.Edge(s, true) - x - spec.halfWidth, roomL = circuit.Edge(s, false) + x - spec.halfWidth; if (roomR < .9f) aside = Math.Min(aside, (roomR - .9f) * 3.2f); if (roomL < .9f) aside = Math.Max(aside, (.9f - roomL) * 3.2f);
                 float aim = Math.Clamp(aside / v, -.24f, .24f), quick = Mix(15, 11.5f, high) * (Math.Abs(aim) < Math.Abs(nose) || aim * nose < 0 ? 1.35f : 1); noseV += ((aim - nose) * quick * quick - 2 * .78f * quick * noseV) * dt; nose += noseV * dt;
                 // 2. The tyres pull the car after it, as hard as they can. 3. A bend pushes to the outside, a fifth of it is given.
                 float ask = (v * nose + driftSide * drift * 1.6f - vx) * (sliding ? 6 : 15), hold = sliding ? most * .8f : most; load += (Math.Abs(ask) / hold - load) * Math.Min(1, dt * 20); pull = (sliding ? Math.Clamp(ask, -hold, hold) : hold * Pull(ask / hold)) + .2f * vs * vs * bend;
@@ -48,10 +48,9 @@ namespace ApexDrive
             }
             else
             {
-                // The wheel turns the car; without a hand on it, it runs along the street.
+                // Turned away from the road: the wheel turns the car, and it comes back to where the road goes.
                 float hold = sliding ? most * .62f : most, full = Math.Min(v / spec.easyRound, hold * .95f / v), rate = steer * full * (sliding ? 1.25f : 1);
-                if (city == null) { nose = noseV = 0; rate += Math.Clamp(-off * 1.8f, -1, 1) * (v < 18 ? 2.4f : 1.4f) * (1 - .5f * Math.Abs(steer)); }
-                else if (Math.Abs(steer) < .04f && v > 9 && !sliding) { city.Lane(position0.X, position0.Z, heading, out _, out float along); float e = Turned(along - heading); if (Math.Abs(e) < .16f) rate += Math.Clamp(e * 1.5f, -.16f, .16f); }
+                nose = noseV = 0; rate += Math.Clamp(-off * 1.8f, -1, 1) * (v < 18 ? 2.4f : 1.4f) * (1 - .5f * Math.Abs(steer));
                 press += (rate - press) * Math.Min(1, dt * (Math.Abs(rate) < Math.Abs(press) || rate * press < 0 ? 15 : 11)); float beta = Math.Abs(forward) > 2 ? MathF.Atan2(sideways, Math.Abs(forward)) : 0;
                 if (drift < .4f && Math.Abs(beta) > .17f) press += Math.Clamp((beta - Math.Sign(beta) * .15f) * 7, -2.4f, 2.4f) * (1 - drift * 2) * dt * 11;
                 if (drift > .02f) press += ((beta + driftSide * Math.Abs(hang)) * 4.5f * drift + Math.Clamp(accelSide * 9.81f / v, -1.6f, 1.6f) * drift - press * drift) * Math.Min(1, dt * 9);
@@ -64,13 +63,13 @@ namespace ApexDrive
             if (brake > .02f && forward > 3) force -= way * (spec.mass * spec.easyBrake * brake * easy * (1 - .2f * wet));
             // For smoke, marks and the sound of the tyres.
             for (int i = 0; i < 4; i++) { ref var w = ref wheels[i]; w.use = Mix(w.use, Math.Max(Math.Min(load, 2.2f) * .92f, Math.Abs(hang) * 4), easy); w.slipAngle = Mix(w.slipAngle, Math.Clamp(load - .1f, 0, 1.6f) * .11f + (i > 1 ? Math.Abs(hang) * .55f : 0), easy); }
-            slide = Mix(slide, city == null ? -hang - jolt * .5f - Math.Clamp(load - 1, 0, 1) * .05f * Math.Sign(accelSide) : slide, easy);
+            slide = Mix(slide, -hang - jolt * .5f - Math.Clamp(load - 1, 0, 1) * .05f * Math.Sign(accelSide), easy);
         }
 
         // Almost standing: with gas it turns its nose to where the road goes, out of any corner of the wall.
         void EasyIdle(Vector3 up, float dt)
         {
-            EasyFresh(); if (city != null || throttle < .2f || reversing) return; var h = circuit.Heading(s); float off = Turned(heading - MathF.Atan2(h.X, h.Z)); if (Math.Abs(off) < .08f) return; torque += up * (Math.Clamp(14 * (Math.Clamp(-off * 3, -1.5f, 1.5f) - yawRate), -30, 30) * spec.inertiaYaw);
+            EasyFresh(); if (throttle < .2f || reversing) return; var h = circuit.Heading(s); float off = Turned(heading - MathF.Atan2(h.X, h.Z)); if (Math.Abs(off) < .08f) return; torque += up * (Math.Clamp(14 * (Math.Clamp(-off * 3, -1.5f, 1.5f) - yawRate), -30, 30) * spec.inertiaYaw);
         }
 
         // Walls of the circuit: the car is turned along them, loses a little, and goes on.
