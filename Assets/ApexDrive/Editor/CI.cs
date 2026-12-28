@@ -189,6 +189,8 @@ namespace ApexDrive.Build
                     case "hop": g.me.Body.position += Vector3.up * F(1, .5f); break;   // lifts the car, metres: how does it come down?
                     case "menuend": g.ToMenu(); yield return null; break;
                     // online WHAT: races against other people, see OnlineTest.cs
+                    case "finger": case "glass": { var p = FingerStep(g, w); while (p.MoveNext()) yield return null; break; }
+                    case "must": Must(g, w); break;
                     case "online": { var p = OnlineStep(g, w); while (p.MoveNext()) yield return null; break; }
                     // ride WHAT: the endless road, see EndlessTest.cs
                     case "ride": { var p = RideStep(g, w, n.ToString("00")); while (p.MoveNext()) yield return null; break; }

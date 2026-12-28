@@ -12,18 +12,18 @@ namespace ApexDrive
     {
         sealed class Row { public GameObject box; public Shape back; public Text a, b, c, d; }
         Online on => g.online; NetClient line => g.online.net;
-        Text status, rankLine, roomTitle, roomState, resultHead, resultLines, resultPhone, boardNote, openNote; InputField nameField, codeField, placeField; Tap start, toRoom, meanwhile; readonly List<Row> people = new List<Row>(), results = new List<Row>(), laps = new List<Row>(); GameObject ruleBox, openBox; readonly List<Tap> phrases = new List<Tap>(); int boardShown = -1, boardTrack, boardSky; List<BoardRow> board;
+        Text status, rankLine, roomTitle, roomState, resultHead, resultLines, resultPhone, boardNote, openNote; InputField nameField, codeField; Tap start, toRoom, meanwhile; readonly List<Row> people = new List<Row>(), results = new List<Row>(), laps = new List<Row>(); GameObject ruleBox, openBox; readonly List<Tap> phrases = new List<Tap>(); int boardShown = -1, boardTrack, boardSky; List<BoardRow> board;
 
         void OnlinePages()
         {
-            var home = pages["Home"].transform; Ui.Button(home, "ONLINE", BL, BL, 390, 262, 214, 88, () => { on.wanted = true; on.Connect(); Open("Online"); }, false, 40).word.font = Ui.assets.title;
+            var home = pages["Home"].transform; Ui.Button(home, "ONLINE", BL, BL, 390, 262, 214, 88, () => { on.wanted = true; wish = null; trouble = ""; on.Connect(); Open("Online"); }, false, 40).word.font = Ui.assets.title;
             OnlineHome(); LobbyPage(); BoardPage(); OnlinePausePage(); OnlineResultPage(); on.Fresh += OnlineFresh; line.BoardCame += (which, rows) => { if (which == boardShown) { board = rows; OnlineFresh(); } }; area.gameObject.AddComponent<Every>().call = OnlineTick;
         }
 
         /// <summary>The back key on the pages of this file. False: it is another page.</summary>
         bool OnlineBack()
         {
-            switch (now) { case "OnlinePause": g.Pause(false); return true; case "OnlineResult": g.ToMenu(); return true; case "Lobby": on.Leave(); Open("Online"); return true; case "Board": Open("Online"); return true; case "Cars": if (!on.wanted) return false; g.save.Keep(); Open("Online"); return true; case "Online": on.wanted = false; line.Close(); on.note = ""; Open("Home"); return true; default: return false; }
+            switch (now) { case "OnlinePause": g.Pause(false); return true; case "OnlineResult": g.ToMenu(); return true; case "Lobby": on.Leave(); Open("Online"); return true; case "Board": Open("Online"); return true; case "Cars": if (!on.wanted) return false; g.save.Keep(); Open("Online"); return true; case "Online": on.wanted = false; wish = null; line.Close(); on.note = ""; Open("Home"); return true; default: return false; }
         }
         // Settings may have moved the wheel and the pedals.
         void OnlineOpens(string name)
@@ -36,7 +36,7 @@ namespace ApexDrive
             if (!menuCanvasOn || g.stage == Stage.Racing && !g.paused) return; if (now == "Online" && line.room != null && !g.OnlineRace) { Open("Lobby"); return; } if (now == "Lobby" && line.room == null) { Open("Online"); return; } if (now == "Online" || now == "Lobby" || now == "Board" || now == "OnlineResult" || now == "OnlinePause") Fresh();
         }
         bool menuCanvasOn => gameObject.activeInHierarchy;
-        void OnlineTick() { if (now == "Online") Status(); else if (now == "Lobby") Room(); else if (now == "OnlineResult") ResultState(); }
+        void OnlineTick() { if (now == "Online") { Wishes(); Status(); } else if (now == "Lobby") Room(); else if (now == "OnlineResult") ResultState(); }
 
         /// <summary>A line to type into.</summary>
         InputField Field(Transform to, string name, string hint, float x, float y, float w, float h, int most, InputField.ContentType kind, Func<string> get, Action<string> set, int size = 28)
@@ -50,15 +50,28 @@ namespace ApexDrive
         {
             var p = Page("Online"); Side(p, 820); Ui.Panel(Ui.Box(p, "Plate", TL, TL, 26, -20, 606, 550), new Color(.03f, .035f, .045f, .78f), 14, 0); Title(p, "ONLINE", null); status = Ui.Label(p, "", 23, Ui.Text, TL, 48, -110, 700, 30, TextAnchor.UpperLeft, Ui.Face.Bold, TL);
             Ui.Label(p, "YOUR NAME", 18, Ui.Muted, TL, 51, -152, 300, 24, TextAnchor.UpperLeft, Ui.Face.Bold, TL); nameField = Field(p, "Name", "YOUR NAME", 48, -178, 276, 56, Wire.NameMost, InputField.ContentType.Standard, () => on.Name, v => on.Name = v); rankLine = Ui.Label(p, "", 22, Ui.Text, TL, 344, -178, 270, 56, TextAnchor.MiddleLeft, Ui.Face.Bold, TL);
-            Ui.Button(p, "QUICK RACE", TL, TL, 48, -254, 560, 92, () => { if (Ready()) line.Quick(); }, true, 46); Ui.Label(p, "Real people only, up to 12. It starts when two are there.", 19, Ui.Muted, TL, 51, -352, 560, 26, TextAnchor.UpperLeft, Ui.Face.Text, TL);
-            Ui.Button(p, "MAKE A ROOM", TL, TL, 48, -392, 276, 68, () => { if (Ready()) line.Create(MyRules()); }, false, 28); codeField = Field(p, "Code", "ROOM CODE", 332, -392, 168, 68, 5, InputField.ContentType.IntegerNumber, () => codeField ? codeField.text : "", v => { }, 28); Ui.Button(p, "JOIN", TL, TL, 508, -392, 100, 68, () => { if (!Ready()) return; if (codeField.text.Length < 5) { on.note = "THE CODE OF A ROOM HAS 5 NUMBERS"; Status(); return; } on.note = ""; line.Join(codeField.text); }, false, 26);
-            Ui.Button(p, "LEADERBOARD", TL, TL, 48, -478, 276, 56, () => { if (Ready()) Open("Board"); }, false, 25); placeField = Field(p, "Server", "SERVER ADDRESS", 332, -478, 276, 56, 80, InputField.ContentType.Standard, () => on.Address, v => { if (v.Trim() != on.Address || line.link == Link.Off) on.Address = v; Fresh(); }, 22); Ui.Label(p, "Address of the server", 16, Ui.Muted, TL, 336, -537, 276, 22, TextAnchor.UpperLeft, Ui.Face.Text, TL);
+            Ui.Button(p, "QUICK RACE", TL, TL, 48, -254, 560, 92, () => Wish("LOOKING FOR A RACE", () => line.Quick()), true, 46); Ui.Label(p, "Real people only, up to 12. It starts when two are there.", 19, Ui.Muted, TL, 51, -352, 560, 26, TextAnchor.UpperLeft, Ui.Face.Text, TL);
+            Ui.Button(p, "MAKE A ROOM", TL, TL, 48, -392, 276, 68, () => Wish("MAKING YOUR ROOM", () => line.Create(MyRules())), false, 28); codeField = Field(p, "Code", "ROOM CODE", 332, -392, 168, 68, 5, InputField.ContentType.IntegerNumber, () => codeField ? codeField.text : "", v => { }, 28); Ui.Button(p, "JOIN", TL, TL, 508, -392, 100, 68, () => { if (codeField.text.Length < 5) { wish = null; on.note = "THE CODE OF A ROOM HAS 5 NUMBERS"; Status(); return; } string code = codeField.text; Wish("GOING TO ROOM " + code, () => line.Join(code)); }, false, 26);
+            Ui.Label(p, "Make a room and send its code to your friends, or type the code that you were sent.", 17, Ui.Muted, TL, 51, -467, 560, 24, TextAnchor.UpperLeft, Ui.Face.Text, TL);
+            Ui.Button(p, "LEADERBOARD", TL, TL, 48, -502, 560, 54, () => Wish("GETTING THE LEADERBOARD", () => Open("Board")), false, 25);
             Ui.Button(p, "BACK", BL, BL, 48, 34, 150, 62, () => OnlineBack(), false, 26); var mine = Ui.Button(p, "", BL, BL, 210, 34, 398, 62, () => Open("Cars"), false, 26); refresh.Add(() => mine.Say("CAR:  " + Cars.Of(g.save.car).name)); refresh.Add(Status);
         }
-        bool Ready() { if (line.link == Link.On) { on.note = ""; return true; } on.Connect(); Status(); return false; }
+        // What was pressed while the server had not answered yet is done as soon as it does.
+        Action wish; string wishWord, trouble = ""; float wishEnd, tryAt;
+        void Wish(string word, Action what) { on.note = ""; if (line.link == Link.On) { wish = null; what(); return; } wish = what; wishWord = word; wishEnd = Time.unscaledTime + 20; on.Connect(); Status(); }
+        void Wishes()
+        {
+            if (wish != null && line.link == Link.On) { var w = wish; wish = null; w(); return; } if (wish != null && Time.unscaledTime > wishEnd) wish = null;
+            // The page goes on looking for the server by itself.
+            if (line.link != Link.Off || line.refused != Refusal.None || on.note != "") tryAt = Time.unscaledTime + 4; else if (Time.unscaledTime > tryAt) on.Connect();
+        }
         void Status()
         {
-            string t; Color c = Ui.Text; if (on.Address == "") { t = "TYPE THE ADDRESS OF THE SERVER BELOW"; c = Ui.Accent; } else if (on.note != "" && line.link != Link.Connecting) { t = on.note; c = Ui.Accent; } else if (line.link == Link.On) t = "<color=#40e673>ONLINE</color>   " + line.ping + " MS   " + (line.crowd == 1 ? "ONLY YOU ARE HERE" : line.crowd + " PEOPLE HERE"); else if (line.link == Link.Off) { t = line.trouble == "" ? "NOT CONNECTED" : line.trouble.ToUpperInvariant() + ".  PRESS A BUTTON TO TRY AGAIN"; c = Ui.Red; } else { t = "LOOKING FOR THE SERVER" + new string('.', 1 + (int)(Time.unscaledTime * 3) % 3); c = Ui.Muted; }
+            if (line.link == Link.On) trouble = ""; else if (line.trouble != "") trouble = line.trouble; string t; Color c = Ui.Text; string dots = new string('.', 1 + (int)(Time.unscaledTime * 3) % 3);
+            if (on.note != "" && line.link != Link.Connecting) { t = on.note; c = Ui.Accent; }
+            else if (line.link == Link.On) t = "<color=#40e673>ONLINE</color>   " + line.ping + " MS   " + (line.crowd == 1 ? "ONLY YOU ARE HERE" : line.crowd + " PEOPLE HERE");
+            else if (trouble != "") { t = trouble.ToUpperInvariant() + ".  TRYING AGAIN" + dots; c = Ui.Red; }
+            else { t = (wish != null ? wishWord : "CONNECTING") + dots; c = wish != null ? Ui.Accent : Ui.Muted; }
             if (status.text != t) status.text = t; status.color = c; var r = line.link == Link.On ? "<color=#ffd21e>" + Rank.Name(line.rating) + "</color>  " + line.rating + " POINTS\n<size=18><color=#adb8bf>" + line.races + " races   " + line.wins + " wins</color></size>" : ""; if (rankLine.text != r) rankLine.text = r;
         }
         Rules MyRules() => new Rules { laps = (byte)g.save.laps, sky = (byte)g.save.weather, track = (byte)g.save.track }.Checked();

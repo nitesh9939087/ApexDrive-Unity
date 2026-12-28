@@ -30,7 +30,7 @@ namespace ApexDrive.Build
             var o = g.online; var n = o.net; int N(int i, int other) => i < w.Length ? int.Parse(w[i]) : other;
             switch (w[1])
             {
-                case "on": beat = new UdpClient(); Beat(); NetClient.Source = () => Time.timeAsDouble * 1000; o.Name = "Nitesh"; o.wanted = true; o.Address = "127.0.0.1:7801"; g.menus.Open("Online"); { var p = Until(() => n.link == Link.On && n.ClockGood, 60, "the server"); while (p.MoveNext()) yield return null; } break;
+                case "on": beat = new UdpClient(); Beat(); NetClient.Source = () => Time.timeAsDouble * 1000; o.Name = "Nitesh"; o.wanted = true; n.Close(); Online.Other = "127.0.0.1:7801"; o.Connect(); g.menus.Open("Online"); { var p = Until(() => n.link == Link.On && n.ClockGood, 60, "the server"); while (p.MoveNext()) yield return null; } break;
                 case "quick": n.Quick(); { var p = Until(() => n.room != null, 20, "a room"); while (p.MoveNext()) yield return null; } break;
                 case "create": n.Create(new Rules { laps = (byte)N(2, 2), sky = (byte)N(3, 0), track = (byte)N(4, 0) }); { var p = Until(() => n.room != null, 20, "a room"); while (p.MoveNext()) yield return null; } break;
                 case "start": n.Start(); break;

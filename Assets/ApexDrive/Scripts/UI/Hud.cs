@@ -8,7 +8,7 @@ namespace ApexDrive
     public sealed class Hud : MonoBehaviour
     {
         public RideHud ride { get; private set; } RectTransform clock; Game g; CanvasGroup veil; RectTransform area, wheelSide, pedalSide, drive; Text place, placeOf, lap, time, sub, gear, speed, unit, big, small, assist; Shape revs, ers, ersBack, drs, placeBar, message, gasBar, brakeBar; readonly Shape[] leds = new Shape[12], lamps = new Shape[5]; RectTransform lampBox, map; readonly List<RectTransform> dots = new List<RectTransform>(); Shape mapLine; readonly Text[] rowName = new Text[5], rowGap = new Text[5], rowPlace = new Text[5]; readonly Shape[] rowBack = new Shape[5]; Text drsWord, meter; RectTransform dotBox;
-        WheelPad wheel; PedalPad pedals; Shape brakeEdge, boostRing, slideEdge; bool? slideOn; Text toast, points; RectTransform toastBox, pointsBox; int shownPoints; float toastEnd, toastShown; Tap left, right, boost, slide, reset; float messageEnd, messageShown, placeFlash, slowLook; int shownSpeed = -1, shownGear = -1, shownPlace = -1, shownLap = -1, shownLit = -1, shownFps = -1; float shownErs = -1; Vector2 mapMid; float mapScale; GameObject rows;
+        WheelPad wheel; PedalPad pedals; Shape brakeEdge, boostRing, slideEdge; bool? slideOn; Text toast, points; RectTransform toastBox, pointsBox; int shownPoints; float toastEnd, toastShown; Tap boost, slide, reset; float messageEnd, messageShown, placeFlash, slowLook; int shownSpeed = -1, shownGear = -1, shownPlace = -1, shownLap = -1, shownLit = -1, shownFps = -1; float shownErs = -1; Vector2 mapMid; float mapScale; GameObject rows;
         static readonly Vector2 TL = new Vector2(0, 1), TR = new Vector2(1, 1), BL = Vector2.zero, BR = new Vector2(1, 0), T = new Vector2(.5f, 1), B = new Vector2(.5f, 0), M = new Vector2(.5f, .5f);
 
         public void Build(Game game)
@@ -52,13 +52,13 @@ namespace ApexDrive
         // The controls, for the right or the left hand.
         void Hands()
         {
-            if (wheelSide) { Destroy(wheelSide.gameObject); Destroy(pedalSide.gameObject); } bool swap = g.save.leftHanded; var a = swap ? BR : BL; float way = swap ? -1 : 1; wheelSide = Ui.Box(area, "Steering", a, a, 0, 0, 10, 10); pedalSide = Ui.Box(area, "Pedals", swap ? BL : BR, swap ? BL : BR, 0, 0, 10, 10); Ui.Alone(wheelSide, true); Ui.Alone(pedalSide, true); wheel = null; left = right = boost = slide = null; boostRing = null; var input = g.input; float px = -way;
+            if (wheelSide) { Destroy(wheelSide.gameObject); Destroy(pedalSide.gameObject); } bool swap = g.save.leftHanded; var a = swap ? BR : BL; float way = swap ? -1 : 1; wheelSide = Ui.Box(area, "Steering", a, a, 0, 0, 10, 10); pedalSide = Ui.Box(area, "Pedals", swap ? BL : BR, swap ? BL : BR, 0, 0, 10, 10); Ui.Alone(wheelSide, true); Ui.Alone(pedalSide, true); wheel = null; boost = slide = null; boostRing = null; var input = g.input; float px = -way;
             if (g.save.steering == 0)
             {
                 // The thumb may land anywhere in the lower corner, not only on the wheel.
                 var touch = Ui.Box(wheelSide, "Touch", a, a, 0, 0, 500, 470); var hit = Ui.Panel(touch, new Color(0, 0, 0, 0), 0, 0, 0, true); hit.color = Color.clear; var w = Ui.Box(wheelSide, "Wheel", a, M, way * 178, 168, 268, 268); Wheel(w); wheel = touch.gameObject.AddComponent<WheelPad>(); wheel.input = input; wheel.wheel = w;
             }
-            else if (g.save.steering == 1) { left = Arrow(wheelSide, a, swap ? -268 : 96, 122, true); right = Arrow(wheelSide, a, swap ? -96 : 268, 122, false); left.down = () => input.left = true; left.up = () => input.left = false; right.down = () => input.right = true; right.up = () => input.right = false; }
+            else if (g.save.steering == 1) Arrows(wheelSide, a, 420, 212, swap ? -272 : 98, swap ? -98 : 272, 124, input);
             // Pedals: the higher the thumb on them, the more. It may slide from one to the other.
             var b = swap ? BL : BR; bool auto = g.save.autoGas; var reach = Ui.Box(pedalSide, "Pedals reach", b, b, 0, 0, auto ? 250 : 400, 330); Ui.Panel(reach, Color.clear, 0, 0, 0, true); pedals = reach.gameObject.AddComponent<PedalPad>(); pedals.input = input;
             if (!auto) pedals.gas = Foot(b, px * 98, 142, 138, 236, "GAS", Ui.Green, out pedals.gasFill); pedals.brake = Foot(b, px * (auto ? 112 : 262), auto ? 126 : 112, auto ? 160 : 140, auto ? 204 : 176, "BRAKE", Ui.Red, out pedals.brakeFill); brakeEdge = pedals.brake.Find("Edge").GetComponent<Shape>();
@@ -90,7 +90,16 @@ namespace ApexDrive
         {
             var t = Round(pedalSide, word, anchor, x, y, size, null, size > 130 ? 27 : 24, .6f); t.sound = null; var ring = Ui.Ring(Ui.Fill(t.transform, "Tone", 5, 5, 5, 5), new Color(tone.r, tone.g, tone.b, .85f), 5); var face = t.face; t.down = () => { down(); face.color = new Color(tone.r * .55f, tone.g * .55f, tone.b * .55f, .85f); }; t.up = () => { up(); face.color = new Color(.05f, .06f, .07f, .6f); }; return t;
         }
-        Tap Arrow(Transform to, Vector2 a, float x, float y, bool l) { var t = Round(to, "", a, x, y, 150, null, 10, .6f); t.sound = null; var s = Ui.Fill(t.transform, "Arrow").gameObject.AddComponent<Shape>(); s.kind = Shape.Kind.Path; s.thick = 9; s.color = Ui.Text; s.raycastTarget = false; float k = l ? 1 : -1; s.path = new[] { new Vector2(14 * k, 30), new Vector2(-16 * k, 0), new Vector2(14 * k, -30) }; return t; }
+        /// <summary>The two arrows, and around them the place where a thumb may land. x and y are those of the middle of an arrow, from the edge that they hang on.</summary>
+        public static void Arrows(Transform to, Vector2 edge, float w, float h, float leftX, float rightX, float y, DriverInput input)
+        {
+            var reach = Ui.Box(to, "Arrows reach", edge, edge, 0, 0, w, h); Ui.Panel(reach, Color.clear, 0, 0, 0, true); var pad = reach.gameObject.AddComponent<ArrowPad>(); pad.enabled = false; pad.input = input; pad.left = Arrow(reach, "LEFT", edge, leftX, y, 1, out pad.leftFace, out pad.leftTurn); pad.right = Arrow(reach, "RIGHT", edge, rightX, y, -1, out pad.rightFace, out pad.rightTurn); pad.enabled = true;
+        }
+        static RectTransform Arrow(Transform to, string name, Vector2 edge, float x, float y, float k, out Shape face, out Shape turn)
+        {
+            var r = Ui.Box(to, name, edge, M, x, y, 156, 156); face = Ui.Ring(r, new Color(.05f, .06f, .07f, .6f), 156); Ui.Ring(Ui.Fill(r, "Edge"), new Color(1, 1, 1, .28f), 2); turn = Ui.Ring(Ui.Fill(r, "Turn", 4, 4, 4, 4), Ui.Accent, 8, 0, .002f);
+            var s = Ui.Fill(r, "Sign").gameObject.AddComponent<Shape>(); s.kind = Shape.Kind.Path; s.thick = 10; s.color = Ui.Text; s.raycastTarget = false; s.path = new[] { new Vector2(14 * k, 31), new Vector2(-17 * k, 0), new Vector2(14 * k, -31) }; return r;
+        }
 
         // A round wheel with a mark at the top, as it was before.
         public static void Wheel(RectTransform w)

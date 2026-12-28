@@ -1,3 +1,3 @@
-# The race server that everybody meets on: its address on the next line, for example 129.154.10.20 or race.example.com:7777
-# With nothing here the game asks for the address on the page ONLINE. An address typed in there goes before this one.
+# The race server that everybody meets on: its address on the next line, for example 203.0.113.5 or race.example.com:7777
+# Players never see or type it. Another server means another line here and a new APK.
 161.118.176.89

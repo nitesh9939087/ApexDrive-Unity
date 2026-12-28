@@ -57,7 +57,7 @@ namespace ApexDrive
             var box = Ui.Box(p, "Try", TR, TR, -48, -124, 470, 470); Ui.Panel(box, new Color(.05f, .06f, .07f, .9f), 14); Ui.Label(box, "TRY IT HERE", 22, Ui.Muted, T, 0, -26, 300, 30); var axle = Ui.Box(box, "Axle", T, M, 0, -88, 150, 8); Ui.Panel(axle, new Color(1, 1, 1, .3f), 3); var t = box.gameObject.AddComponent<TryOut>(); t.g = g;
             for (int i = 0; i < 2; i++) { var w = Ui.Box(box, "Front wheel", T, M, i == 0 ? -88 : 88, -88, 26, 66); Ui.Panel(w, Ui.Text, 7); t.fronts[i] = w; }
             var round = Ui.Fill(box, "Round"); var touch = Ui.Box(round, "Touch", B, B, 0, 0, 470, 330); Ui.Panel(touch, Color.clear, 0, 0, 0, true); var rim = Ui.Box(round, "Wheel", B, M, 0, 168, 268, 268); Hud.Wheel(rim); var pad = touch.gameObject.AddComponent<WheelPad>(); pad.input = g.input; pad.wheel = rim;
-            var arrows = Ui.Fill(box, "Arrows"); var a = Ui.Button(arrows, "<", B, M, -96, 160, 150, 150, null, false, 70); a.down = () => g.input.left = true; a.up = () => g.input.left = false; var b = Ui.Button(arrows, ">", B, M, 96, 160, 150, 150, null, false, 70); b.down = () => g.input.right = true; b.up = () => g.input.right = false;
+            var arrows = Ui.Fill(box, "Arrows"); Hud.Arrows(arrows, B, 470, 330, -96, 96, 160, g.input);
             var tilt = Ui.Label(box, "Tilt the phone to the side", 24, Ui.Text, B, 0, 160, 400, 40); refresh.Add(() => { round.gameObject.SetActive(s.steering == 0); arrows.gameObject.SetActive(s.steering == 1); tilt.gameObject.SetActive(s.steering == 2); });
         }
     }

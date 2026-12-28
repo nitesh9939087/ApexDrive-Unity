@@ -28,16 +28,24 @@ namespace ApexDrive
         }
 
         // --- Who one is ------------------------------------------------------------------------------------------
-        const string TokenKey = "apex-online-token", NameKey = "apex-online-name", PlaceKey = "apex-online-server";
+        const string TokenKey = "apex-online-token", NameKey = "apex-online-name";
         /// <summary>A secret that this phone makes up once. The server knows its driver by it.</summary>
         static byte[] Token() { try { var t = Convert.FromBase64String(PlayerPrefs.GetString(TokenKey, "")); if (t.Length == 16) return t; } catch (FormatException) { } var n = new byte[16]; using (var r = System.Security.Cryptography.RandomNumberGenerator.Create()) r.GetBytes(n); PlayerPrefs.SetString(TokenKey, Convert.ToBase64String(n)); PlayerPrefs.Save(); return n; }
         public string Name { get { var s = PlayerPrefs.GetString(NameKey, ""); return s != "" ? Wire.CleanName(s) : "RACER " + (100 + Wire.Mark(Token()) % 900); } set { PlayerPrefs.SetString(NameKey, Wire.CleanName(value)); PlayerPrefs.Save(); net.SetProfile(Who); Fresh?.Invoke(); } }
         Profile Who => new Profile { name = Name, car = (byte)g.save.car, paint = (byte)g.save.Coat(g.save.car) };
         /// <summary>Somebody may have come back from the show room with another car.</summary>
         public void Tell() => net.SetProfile(Who);
-        /// <summary>The server that comes with the game (Resources/server.txt), or the one that was typed in.</summary>
-        public string Address { get { var s = PlayerPrefs.GetString(PlaceKey, ""); return s != "" ? s : Built(); } set { value = (value ?? "").Trim(); PlayerPrefs.SetString(PlaceKey, value == Built() ? "" : value); PlayerPrefs.Save(); net.Close(); note = ""; Connect(); } }
-        static string Built() { var t = Resources.Load<TextAsset>("server"); if (t) foreach (var l in t.text.Split('\n')) { var s = l.Trim(); if (s != "" && s[0] != '#') return s; } return ""; }
+        /// <summary>The server that everybody meets on. It comes with the game (Resources/server.txt); nobody has to type it.</summary>
+        public string Address => Other ?? (address ??= Built()); string address;
+        /// <summary>Only for the tests: the server that runs beside them.</summary>
+        public static string Other;
+        static string Built() {
+#if APEX_PHONE_TEST
+            return "10.0.2.2";   // the computer that the emulator runs on
+#else
+            var t = Resources.Load<TextAsset>("server"); if (t) foreach (var l in t.text.Split('\n')) { var s = l.Trim(); if (s != "" && s[0] != '#') return s; } return "";
+#endif
+        }
         static string Why(Refusal r) => r switch { Refusal.OldGame => "PLEASE UPDATE THE GAME", Refusal.OldServer => "THE SERVER IS TOO OLD FOR THIS GAME", Refusal.OtherCircuit => "GAME AND SERVER ARE NOT THE SAME VERSION", Refusal.Full => "THE SERVER IS FULL", Refusal.NoSuchRoom => "NO ROOM WITH THIS CODE", Refusal.RoomFull => "THIS ROOM IS FULL", Refusal.TooFast => "WAIT A MOMENT, THEN TRY AGAIN", Refusal.ReplacedByOtherPhone => "PLAYING ON ANOTHER PHONE NOW", Refusal.Idle => "YOU DID NOT DRIVE", Refusal.Closing => "THE SERVER IS CLOSING", Refusal.Away => "YOU WERE AWAY FOR TOO LONG", _ => "" };
 
         public void Connect() { if (net.link != Link.Off || Address == "") return; note = ""; net.Connect(Address, Token(), Who, mark); }
