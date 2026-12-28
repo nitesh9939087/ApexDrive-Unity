@@ -21,70 +21,21 @@ around 200 9 5.6 40
 pick 7
 around 325 9 5.6 40
 around 200 9 5.6 40
-pick 8
-around 325 9 5.6 40
-around 200 9 5.6 40
-pick 9
-around 325 9 5.6 40
-around 200 9 5.6 40
-pick 10
-around 325 9 5.6 40
-around 200 9 5.6 40
-pick 11
-around 325 9 5.6 40
-around 200 9 5.6 40
-pick 12
-around 325 9 5.6 40
-around 200 9 5.6 40
-pick 13
-around 325 9 5.6 40
-around 200 9 5.6 40
-pick 14
-around 325 9 5.6 40
-around 200 9 5.6 40
-pick 15
-around 325 9 5.6 40
-around 200 9 5.6 40
 pick 16
 around 325 9 5.6 40
-around 200 9 5.6 40
-pick 10
-menu Cars
-car 16
+car 1
 race .95 1 12 1
 film 5
 wait 5
 shot
 around 150 7 6 46
 around 330 12 9 50
-to 800
-film 4
-sky 3
-car 10
-race .95 1 12 1
-wait 12
+car 14
+sky 4
+race .95 2 12 1
+wait 9
 shot
 around 200 9 6.5 44
-to 900
+finish 0
+wait 4
 shot
-sky 1
-car 10
-attack .9
-view 2
-wait 2
-shot plain
-car 12
-attack .9
-view 2
-wait 2
-shot plain
-car 13
-attack .9
-view 2
-wait 2
-shot plain
-car 16
-attack .9
-view 2
-wait 2
-shot plain
