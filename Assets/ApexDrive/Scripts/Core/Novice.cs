@@ -12,7 +12,7 @@ namespace ApexDrive
         {
             var c = m.circuit; float v = Math.Max(0, m.forward), bend = c.Bend(c.Wrap(m.s + v * .42f + 4)), goal = Math.Abs(bend) > .004f ? Math.Sign(bend) * 3.6f : 0, off = goal - (m.x + aside * .35f); int want = press;
             if (press == 0 && Math.Abs(off) > 1.9f) want = Math.Sign(off); else if (press != 0 && off * press < .4f) want = 0; if (want != press) presses++; press = want; clock += dt; seen.Enqueue((press, v > c.LineSpeed(c.Wrap(m.s + v * .3f)) * bold, clock)); while (seen.Count > 0 && seen.Peek().t < clock - late) { var q = seen.Dequeue(); side = q.side; brakes = q.brake; }
-            return new Controls { steer = Hand(ref button, ref steer, side, v, dt), throttle = brakes ? 0 : 1, brake = brakes ? 1 : 0 };
+            return new Controls { steer = ArcadeCar.Hand(ref button, ref steer, side, v, dt), throttle = brakes ? 0 : 1, brake = brakes ? 1 : 0 };
         }
 
         /// <summary>

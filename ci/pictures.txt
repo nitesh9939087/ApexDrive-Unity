@@ -2,6 +2,42 @@
 menu Settings
 sky 0
 car 5
+# How the car answers to the arrows: held for a second at 110, from side to side, on the brakes and back on the gas
+ride go 7 1 1 0 0
+ride put 0 110
+keys .4 0 0 1 0 0 0
+keys .7 0 1 1 0 0 0
+keys .5 0 0 1 0 0 0
+keys .9 1 0 1 0 0 0
+keys .7 0 1 1 0 0 0
+keys .6 0 0 1 0 0 0
+keys .8 0 0 0 1 0 0
+keys .5 0 1 1 0 0 0
+keys .5 1 0 1 0 0 0
+keys 1.5 0 0 1 0 0 0
+film 7 30
+keyend
+ride put 0 170
+keys .4 0 0 1 0 0 0
+keys .6 1 0 1 0 0 0
+keys .3 0 0 1 0 0 0
+keys .7 0 1 1 0 0 0
+keys .5 1 0 1 0 0 0
+keys 1 0 0 1 0 0 0
+film 3.5 30
+keyend
+car 2
+ride go 7 2 1 0 0
+ride put 0 110
+keys .4 0 0 1 0 0 0
+keys .7 0 1 1 0 0 0
+keys .5 0 0 1 0 0 0
+keys .9 1 0 1 0 0 0
+keys .7 0 1 1 0 0 0
+keys 1 0 0 1 0 0 0
+film 4 30
+keyend
+car 5
 # Fingers on the pedals and arrows: the whole way from the glass to the car
 ride go 7 1 1 0 0
 finger 1 down GAS .6

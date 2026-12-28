@@ -77,7 +77,7 @@ namespace ApexDrive
             if (me) { me.gameObject.SetActive(false); Destroy(me.gameObject); } me = F1Car.Make(assets, circuit, OnlineRace ? Cars.Online(Car) : Garage.Spec(save, Car), 0, "YOU", true, save.Coat(Car), Car); F1Car.Player = me; me.Sim.helpers = Mine; rig.car = me; effects.car = me; sounds.car = me; voices.player = me; engine = EngineVoice.Make(assets, me, save); me.Sim.wet = light_ && light_.Now >= 0 ? light_.Look.wet : 0;
         }
         public Helpers Mine => Handling == 3 ? Helpers.Pro : Handling == 2 ? Helpers.Mine : Handling == 1 ? Helpers.Thumbs : Heavy;
-        Helpers Heavy { get { var h = Helpers.Arcade; h.guard = HelpShare[Mathf.Clamp(save.steerHelp, 0, 2)]; return h; } }
+        Helpers Heavy { get { var h = Helpers.Arcade; h.guard = HelpShare[Mathf.Clamp(save.steerHelp, 0, 2)]; h.room = mode == Mode.Endless ? 5.5f : 1; return h; } }
         public void Renew() { var p = me.transform.position; float s = me.Sim.s, x = me.Sim.x; MakeMine(); me.go = false; me.Place(s, x); rig.car = me; Look(me)?.Close(stage == Stage.Menu); order.Clear(); order.Add(me); if (stage == Stage.Menu) AudioDuck(.35f); }
         public static CarLook Look(F1Car c) => c.Look;
 
@@ -189,7 +189,7 @@ namespace ApexDrive
         {
             // The body comes down on its springs: after a jump, a crest or a kerb taken hard.
             if (me.thud > .8f && thudRest <= 0) { thudRest = .25f; float p = Mathf.Clamp01((me.thud - .6f) / 2); rig.Thud(me.thud); sounds.Play("thump_0", .3f + .7f * p, 1.12f - .3f * p); } thudRest -= dt;
-            var s = me.Sim; int g = s.drive.gear; if (g != feltGear) { if (g > feltGear && feltGear > 0 && s.forward > 10) rig.Nod(.55f); feltGear = g; }
+            var s = me.Sim; int g = s.drive.gear; if (g != feltGear) { if (g > feltGear && feltGear > 0 && s.forward > 10) rig.Nod(1.4f); feltGear = g; }
         }
         int feltGear; float thudRest; Ghost ghost;
         void LateUpdate() { showNew = true; }

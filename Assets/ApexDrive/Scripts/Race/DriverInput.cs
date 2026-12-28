@@ -40,8 +40,12 @@ namespace ApexDrive
             else if (!hand)
             {
                 if (s.steering == 2) { raw = Tilt(); hand = true; }
-                // A button is pressed or not: less sensitive turns the wheel less far, more sensitive turns it sooner.
-                else return Steer = raw = Novice.Hand(ref button, ref smooth, side * Mathf.Min(1, .4f + .6f * feel), speed, dt * Mathf.Max(1, feel));
+                else
+                {
+                    // A button is pressed or not: less sensitive turns the wheel less far, more sensitive turns it sooner.
+                    float far = side * Mathf.Min(1, .4f + .6f * feel), quick = dt * Mathf.Max(1, feel);
+                    return Steer = raw = s.handling == 0 ? ArcadeCar.Hand(ref button, ref smooth, far, speed, quick) : Novice.Hand(ref button, ref smooth, far, speed, quick);
+                }
             }
             button = smooth = 0; float want = Mathf.Clamp(raw * feel, -1, 1); Steer = Mathf.Lerp(Steer, want, 1 - Mathf.Exp(-dt * (hand ? Mathf.Lerp(30, 22, speed / 80) : 15))); if (Mathf.Abs(Steer) < .002f && want == 0) Steer = 0; return Steer;
         }

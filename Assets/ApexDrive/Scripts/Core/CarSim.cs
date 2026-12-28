@@ -14,11 +14,11 @@ namespace ApexDrive
     [Serializable]
     public struct Helpers
     {
-        public bool traction, antiLock, automatic; public float stability, steering, keep, even, easy, arcade, guard;   // keep: with gas a bend takes no speed away; even: half the wheel gives half the bend; easy: see EasyDrive.cs; arcade: see ArcadeDrive.cs; guard: a turned wheel does not throw the heavy car into the wall on that side
+        public bool traction, antiLock, automatic; public float stability, steering, keep, even, easy, arcade, guard, room;   // keep: with gas a bend takes no speed away; even: half the wheel gives half the bend; easy: see EasyDrive.cs; arcade: see ArcadeDrive.cs; guard: a turned wheel does not throw the heavy car into the wall on that side; room: how late that begins, 1 between the walls of a circuit, more on the wide endless road
         public static Helpers Easy => new Helpers { traction = true, antiLock = true, automatic = true, stability = 1f, steering = 1f };
         public static Helpers Mine => new Helpers { traction = true, antiLock = true, automatic = true, stability = 1f, steering = 1f, keep = 1f, even = 1f };
         public static Helpers Thumbs => new Helpers { traction = true, antiLock = true, automatic = true, stability = 1f, steering = 1f, keep = 1f, even = 1f, easy = 1f };
-        public static Helpers Arcade => new Helpers { traction = true, antiLock = true, automatic = true, stability = 1f, arcade = 1f, guard = 1f };
+        public static Helpers Arcade => new Helpers { traction = true, antiLock = true, automatic = true, stability = 1f, arcade = 1f, guard = 1f, room = 1f };
         public static Helpers Pro => new Helpers { traction = false, antiLock = true, automatic = true, stability = .25f, steering = .5f };
     }
 
