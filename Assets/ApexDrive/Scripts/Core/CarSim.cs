@@ -173,8 +173,8 @@ namespace ApexDrive
             if (helpers.automatic) while (drive.gear > 1 && Rpm(Math.Max(forward, omega * spec.radiusRear), drive.gear) < spec.downshift * .62f) drive.gear--;
             // Two gears down in one bend, but not at once.
             float down = shiftWait > 0 ? 0 : spec.downshift * (1 + .1325f * brake);
-            // With DRIFT the rear wheels spin faster than the car goes. The gearbox stays in its gear and the engine sings near its top, it does not hunt up and down.
-            float shaft = omega; if (Arcade && c.hand && gas > .3f && helpers.automatic) shaft = Math.Min(omega, Math.Max(spec.upshift * .94f / (Rpm(1, drive.gear) * spec.radiusRear), forward / spec.radiusRear));
+            // With DRIFT the rear wheels spin faster than the car goes, or stand still without gas. The gearbox stays in its gear and the engine sings near its top, it does not hunt up and down.
+            float shaft = omega; if (Arcade && c.hand && helpers.automatic && forward > 4) { float road = forward / spec.radiusRear; shaft = Math.Clamp(omega, road, Math.Max(spec.upshift * .94f / (Rpm(1, drive.gear) * spec.radiusRear), road)); }
             var d2 = Drivetrain.Step(ref drive, e, spec.gearbox, gas, shaft, helpers.automatic, spec.upshift, down, false, dt); if (drive.gear != before) shiftWait = drive.gear < before ? .13f : .3f;
             float engine = d2.wheelTorque * (d2.wheelTorque > 0 ? spec.power : 1); if (!Arcade) engine = Math.Min(engine, spec.launch * spec.power); engineLoad = d2.engineTorque > 0 ? gas : 0;
             boosting = c.boost && charge > .002f && forward > (Arcade ? 4 : 12) && gas > .5f; flapOpen = c.flap && brake < .05f;
