@@ -1,41 +1,11 @@
 # What GitHub looks at, see Editor/CI.cs
-sky 0
-pick 1
-around 325 9 5.6 40
-around 200 9 5.6 40
-pick 2
-around 325 9 5.6 40
-around 200 9 5.6 40
-pick 3
-around 325 9 5.6 40
-around 200 9 5.6 40
-pick 4
-around 325 9 5.6 40
-around 200 9 5.6 40
-pick 5
-around 325 9 5.6 40
-around 200 9 5.6 40
-pick 6
-around 325 9 5.6 40
-around 200 9 5.6 40
-pick 7
-around 325 9 5.6 40
-around 200 9 5.6 40
-pick 16
-around 325 9 5.6 40
-car 1
-race .95 1 12 1
-film 5
-wait 5
-shot
-around 150 7 6 46
-around 330 12 9 50
-car 14
-sky 4
-race .95 2 12 1
-wait 9
-shot
-around 200 9 6.5 44
-finish 0
-wait 4
-shot
+menu Home
+menu Sensitivity
+race 0 1 12 2 0
+person .97 .2 0 0
+film 30
+finish
+race 0 0 12 2 0
+person 99 .27 0 1
+film 30
+finish
