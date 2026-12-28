@@ -16,7 +16,7 @@ namespace ApexDrive
         public Controls controls;
         public bool go = true;                      // false: the brakes hold the car
         public string driver = "You"; public int number, team, model;   // model: which car, see Cars.cs
-        public float thud, hit, scrape; public int hitSide; public Vector3 hitAt;  // read and cleared by sound, camera and effects
+        public float thud, hit, scrape, rub; public int hitSide; public Vector3 hitAt, rubAt;  // read and cleared by sound, camera and effects; rub: how fast it slides along another car, metres per second, and where
         public float KmH => Sim == null ? 0 : Mathf.Abs(Sim.forward) * 3.6f;
         public CarLook Look { get; private set; }
 
@@ -64,9 +64,9 @@ namespace ApexDrive
         sealed class PhysicsLike
         {
 #if UNITY_6000_0_OR_NEWER
-            readonly PhysicsMaterial m = new PhysicsMaterial("Slick") { dynamicFriction = .12f, staticFriction = .12f, bounciness = .15f, frictionCombine = PhysicsMaterialCombine.Minimum };
+            readonly PhysicsMaterial m = new PhysicsMaterial("Slick") { dynamicFriction = 0, staticFriction = 0, bounciness = .2f, frictionCombine = PhysicsMaterialCombine.Minimum };
 #else
-            readonly PhysicMaterial m = new PhysicMaterial("Slick") { dynamicFriction = .12f, staticFriction = .12f, bounciness = .15f, frictionCombine = PhysicMaterialCombine.Minimum };
+            readonly PhysicMaterial m = new PhysicMaterial("Slick") { dynamicFriction = 0, staticFriction = 0, bounciness = .2f, frictionCombine = PhysicMaterialCombine.Minimum };
 #endif
             public void Put(Collider c) => c.sharedMaterial = m;
         }
@@ -123,9 +123,17 @@ namespace ApexDrive
 
         void OnCollisionEnter(Collision c)
         {
-            if (c.contactCount == 0) return; if (net != null) { net.Bumped(); return; } float power = Vector3.Dot(c.relativeVelocity, c.GetContact(0).normal); power = Mathf.Abs(power); if (power > hit) { hit = power * .8f; hitAt = c.GetContact(0).point; hitSide = Vector3.Dot(c.GetContact(0).normal, transform.right) > 0 ? -1 : 1; } Forgive(c, true);
+            if (c.contactCount == 0) return; if (net != null) { net.Bumped(); return; } Beside(c); float power = Vector3.Dot(c.relativeVelocity, c.GetContact(0).normal); power = Mathf.Abs(power); if (power > hit) { hit = power * .8f; hitAt = c.GetContact(0).point; hitSide = Vector3.Dot(c.GetContact(0).normal, transform.right) > 0 ? -1 : 1; } Forgive(c, true);
         }
-        void OnCollisionStay(Collision c) { if (net != null) net.Bumped(); else if (c.contactCount > 0) Forgive(c, false); }
+        void OnCollisionStay(Collision c) { if (net != null) net.Bumped(); else if (c.contactCount > 0) { Beside(c); Forgive(c, false); } }
+
+        // Cars that touch side by side part at once: each gets a short push away from the other, the computer the greater one, and he leaves more room for a moment. Every car does it for itself: online the cars of the others move aside by themselves.
+        void Beside(Collision c)
+        {
+            if (!Player || !Player.Sim.Arcade || !c.rigidbody) return; var at = c.GetContact(0); var to = c.rigidbody.position - Body.position; rub = Mathf.Max(rub, Vector3.ProjectOnPlane(c.relativeVelocity, at.normal).magnitude + Mathf.Abs(Sim.forward) * .12f); rubAt = at.point;
+            if (Mathf.Abs(Vector3.Dot(at.normal, transform.right)) < .5f || Mathf.Abs(Vector3.Dot(to, transform.forward)) > Sim.spec.halfLength * 1.8f) return; int side = Vector3.Dot(to, transform.right) > 0 ? -1 : 1;
+            if (Sim.Part(side, pilot == null ? 1.3f : 2.2f)) pilot?.Shy(side);
+        }
 
         // Cars touch in every race. With the heavy car a touch from the side costs hardly any speed, and nobody is turned round by it; who drives into the back of another still loses.
         void Forgive(Collision c, bool first)

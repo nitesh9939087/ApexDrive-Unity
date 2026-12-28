@@ -97,7 +97,7 @@ namespace ApexDrive
             {
                 ref var w = ref wheels[i]; w.tyre = TireState.Rolling(speed, w.radius); w.spring = new SuspensionState { compression = Sag(i) }; w.s = s; w.x = x; w.load = w.press = spec.mass * 2.375f;
             }
-            drive = new DrivetrainState { gear = 1, engineRpm = spec.engine.idleRpm }; lastVelocity = h * speed; steerAngle = 0; throttle = brake = 0; boosting = flapOpen = false; wallHit = wallScrape = 0; stunned = wounded = calmYaw = 0; EasyFresh(); ArcadeFresh();
+            drive = new DrivetrainState { gear = 1, engineRpm = spec.engine.idleRpm }; lastVelocity = h * speed; steerAngle = 0; throttle = brake = 0; boosting = flapOpen = false; wallHit = wallScrape = 0; stunned = wounded = calmYaw = partTime = partRest = 0; EasyFresh(); ArcadeFresh();
             if (speed > 5) { drive.gear = spec.gearbox.gears.Length; while (drive.gear > 1 && Rpm(speed, drive.gear) < spec.downshift * 1.14f) drive.gear--; drive.clutch = ClutchState.Locked; drive.engineRpm = Rpm(speed, drive.gear); }
         }
 
@@ -234,6 +234,7 @@ namespace ApexDrive
             if (launch > 0 && gas > .5f && !Arcade) force += ahead * (spec.mass * launch * Math.Clamp((24 - forward) / 10, 0, 1));   // the others leave the grid like the heavy car
 
             if (wounded > 0) force -= new Vector3(velocity.X, 0, velocity.Z) * (spec.mass * 2.2f * wounded);
+            Parting(right, dt);
 
             if (Arcade) { noseIn = false; ArcadeWalls(com, position, right, ahead, velocity, dt); if (walls) Unpin(ahead, dt); return; }
             if (easy > 0) EasySide(c, com, up, ahead, velocity, spin, dt); else if (helpers.easy > 0) EasyIdle(up, dt);
@@ -246,6 +247,15 @@ namespace ApexDrive
         {
             if (Math.Abs(a) < 1e-4f) return a; float r = spec.Wheelbase / MathF.Tan(Math.Abs(a)), t = spec.frontTrack; bool inner = a > 0 == rightWheel;
             float full = MathF.Atan(spec.Wheelbase / (inner ? r - t : r + t)) * MathF.Sign(a); return a + (full - a) * .45f;
+        }
+
+        // Cars that touch side by side come free of each other at once, and do not grind along together: a short push to the side, and the nose turns a little away.
+        float partTime, partRest, partHard; int partSide; const float PartLong = .14f, PartTurn = .1f;
+        /// <summary>side: where this car goes, 1 to the right, -1 to the left; hard: metres per second. False while the last push is still fresh.</summary>
+        public bool Part(int side, float hard) { if (partRest > 0) return false; partSide = side; partHard = hard; partTime = PartLong; partRest = .4f; return true; }
+        void Parting(Vector3 right, float dt)
+        {
+            partRest = Math.Max(0, partRest - dt); if (partTime <= 0) return; partTime -= dt; force += right * (partSide * spec.mass * partHard / PartLong); torque += new Vector3(0, spec.inertiaYaw * partSide * partHard * PartTurn / PartLong, 0);
         }
 
         // Full lock is the hardest bend that the tyres can hold: a thumb on a glass cannot feel where they let go.

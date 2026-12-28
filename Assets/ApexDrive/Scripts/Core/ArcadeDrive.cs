@@ -12,9 +12,9 @@ namespace ApexDrive
     /// </summary>
     public sealed partial class CarSim
     {
-        const float Degree = MathF.PI / 180; float slipFlight, slipHand, kicked, kickSide, hands; public bool airborne { get; private set; }
+        const float Degree = MathF.PI / 180; float slipFlight, slipHand, kicked, kickSide, hands, tailOut; bool pulled; public bool airborne { get; private set; }
         public bool Arcade => helpers.arcade > 0;
-        void ArcadeFresh() { slipFlight = slipHand = kicked = hands = held = 0; airborne = noseIn = false; pinned = freeing = shove = 0; }
+        void ArcadeFresh() { slipFlight = slipHand = kicked = hands = held = tailOut = 0; airborne = noseIn = pulled = false; pinned = freeing = shove = 0; }
 
         // The springs of the heavy car: soft, so that the body moves with every push, and the eye sees the weight. They follow from how often the body shall swing.
         SuspensionParams softFront, softRear; float soft, softSag, stiffRoll, stiffNod, frontShare;   // soft: 1 with these springs, 0 with those of the racing car
@@ -83,6 +83,8 @@ namespace ApexDrive
             float most = ArcadeLock(forward), want = Math.Clamp(c.steer, -1, 1); steerWant = want; held += (want - held) * Math.Min(1, dt / spec.arcHeld); hands = Math.Clamp(hands + (Math.Abs(want) > .15f ? 5 : -.8f) * dt, 0, 1); want *= Guard(want); want = Math.Sign(want) * ArcadeLock(forward, Math.Abs(want));
             // Only in a slide of the handbrake the driver's hands hold against it a little.
             if (forward > 7 && slipHand > 0) want += Math.Clamp(slide, -.5f, .5f) * .45f * HandLeft();
+            // Without it they catch a rear that steps out by itself. That needs a slide: on a straight road nothing steers.
+            if (forward > 7) want += Math.Sign(slide) * Math.Clamp(Math.Abs(slide) - spec.arcCatchFrom, 0, .35f) * spec.arcCatch * (1 - HandLeft());
             // The wheel takes its time: a heavy car is not thrown from one side to the other.
             float full = Math.Max(most, .03f), rate = (Math.Abs(want) < Math.Abs(steerAngle) || want * steerAngle < 0 ? spec.arcBack : spec.arcTurn) * quick * full + .03f; steerAngle += Math.Clamp(want - steerAngle, -rate * dt, rate * dt);
         }
@@ -93,7 +95,9 @@ namespace ApexDrive
         void ArcadeWheels(Controls c, Vector3 com, Vector3 right, Vector3 up, Vector3 ahead, Vector3 velocity, Vector3 spin, ReadOnlySpan<Vector3> hub, ReadOnlySpan<Vector3> normal, float engine, float dt)
         {
             int down = 0; for (int i = 0; i < 4; i++) if (wheels[i].grounded) down++; float v = Math.Abs(forward), gas = stunned > 0 ? 0 : throttle;
-            bool hand = c.hand; handbrake = hand; if (hand) slipHand = spec.arcHandTime; float left = HandLeft(); drift += ((hand && v > 6 ? 1 : left > .25f && Math.Abs(slide) > .12f ? .6f : 0) - drift) * Math.Min(1, dt * 8);
+            bool hand = c.hand; handbrake = hand;
+            // Who pulled out of the slide with gas ends it by letting go of the gas, also with DRIFT still held. The handbrake alone, without any gas, turns the car round a tight corner.
+            if (hand && gas > .5f) pulled = true; else if (!hand && slipHand <= 0) pulled = false; if (hand && pulled && gas < .15f) hand = false; if (hand) slipHand = spec.arcHandTime; float left = HandLeft(); drift += ((hand && v > 6 ? 1 : left > .25f && Math.Abs(slide) > .12f ? .6f : 0) - drift) * Math.Min(1, dt * 8);
             airborne = down == 0;
             if (down == 0)
             {
@@ -102,7 +106,7 @@ namespace ApexDrive
                 return;
             }
             if (slipFlight > 0 && velocity.Y > 0 && up.Y > .8f) force -= Vector3.UnitY * (spec.mass * Math.Min(velocity.Y, 6) * 11 * Math.Min(1, slipFlight * 1.5f)); slipFlight = Math.Max(0, slipFlight - dt * 1.6f);
-            if (!hand) slipHand = Math.Max(0, slipHand - dt * (gas > .3f ? .8f : 1.4f));
+            if (!hand) slipHand = Math.Max(0, slipHand - dt * 1.1f);
 
             // Full gas with the wheel turned far, in a slow bend: the rear steps out a little, and comes back when the driver lifts or straightens the wheel.
             // Who turns the wheel the other way first gets the rear back; it is not thrown over to the other side.
@@ -113,12 +117,12 @@ namespace ApexDrive
             // With the wheel at its end the engine gives only what the tyres have to spare: so the car stays in the bend, and pulls away as soon as the wheel opens.
             if (push > 0 && !hand && left <= 0) push *= 1 - spec.arcSpare * Math.Clamp((Held - .7f) * 4, 0, 1) * Math.Clamp((v - 9) / 8, 0, 1); float stop = brake > .02f && speed > .3f ? spec.mass * ArcadeStop(v) * brake * Math.Clamp(speed / 1.2f, 0, 1) : 0;
             // The weight that lies on the wheels. The springs get only a part of what the air presses. How far below the middle of the weight the tyres pull: so far that the springs lean and nod as much as they shall. A bend never lifts the inner wheels.
-            float grip = ArcadeGrip(v), weight = spec.mass * 9.81f, air = spec.down * spec.aero * v * v, whole = weight + air * spec.arcSink, press = 1, used = 0; for (int i = 0; i < 4; i++) press += wheels[i].press;
+            float grip = ArcadeGrip(v), weight = spec.mass * 9.81f, air = spec.down * spec.aero * v * v, whole = weight + air * spec.arcSink, press = 1, used = 0, sideDrag = 0; for (int i = 0; i < 4; i++) press += wheels[i].press;
             float lowRoll = Math.Min(stiffRoll * spec.arcRoll * Degree, .72f * whole * spec.rearTrack) / (spec.mass * grip), lowNod = stiffNod * spec.arcNod * Degree / (spec.mass * ArcadeStop(v)), lowRise = stiffNod * spec.arcRise * Degree / (spec.mass * spec.arcStart);
             // Which part of it lies in front: brakes bring it there and gas takes it away, a little more or less while the body still swings. And how much there is at all: over a crest the whole car gets light.
             float onFront = wheels[0].press + wheels[1].press, swing = onFront / press - (weight * frontShare + air * spec.arcSink * .5f + (stop * lowNod - 2 * push * lowRise) / spec.Wheelbase) / whole, light = Math.Clamp(1 + spec.arcLight * (press / whole - 1), 0, 1.25f);
             float front = Math.Clamp((weight * frontShare + air * .5f + (stop - 2 * push) * spec.massY * .7f / spec.Wheelbase) / (weight + air) + spec.arcShift * swing, .1f, .9f);
-            float brakes = brake * spec.arcTrail, lift = hand || left > 0 ? 0 : spec.arcLift * Math.Clamp(1 - gas * 2.5f, 0, 1) * Math.Clamp((v - 6) / 12, 0, 1) * Math.Clamp(1.4f - Math.Abs(slide) * 9, 0, 1); var way = speed > 1 ? velocity / speed : ahead;
+            float brakes = brake * spec.arcTrail, lift = hand || left > 0 ? 0 : spec.arcLift * Math.Clamp(1 - gas * 2.5f, 0, 1) * Math.Clamp((v - 6) / 12, 0, 1) * Mix(1, .45f, Math.Clamp((v - 35) / 25, 0, 1)) * Math.Clamp(1.4f - Math.Abs(slide) * 9, 0, 1); var way = speed > 1 ? velocity / speed : ahead;
             // Lift: the engine holds the rear wheels back, so they have less left for the bend and the nose tucks in; it fades as the rear steps out. Gas does the same in slow bends, in fast ones the air presses the rear down.
             float power = spec.arcPower * Mix(1, spec.arcPowerFast, Math.Clamp((v - 22) / 34, 0, 1));
             for (int i = 0; i < 4; i++)
@@ -129,11 +133,11 @@ namespace ApexDrive
                 float share = Math.Min((f ? front : 1 - front) * w.press / Math.Max(1, f ? onFront : press - onFront), .6f) * light, hold = w.surface == Surface.Kerb ? .96f : w.surface == Surface.Paint ? .94f : w.surface == Surface.Gutter ? .8f : w.surface == Surface.Grass ? .72f : w.surface == Surface.Gravel ? .64f : 1; if (slipFlight > 0) hold *= Mix(1, .3f, slipFlight); if (left > 0) hold *= Mix(1, f ? 1 : spec.arcHandHold, left); if (!f) hold *= 1 - .12f * kicked;
                 float most = spec.mass * grip * share * hold * (f ? spec.arcFront : 2 - spec.arcFront) + 1;
                 // Along: gas never spins the wheels away, but it takes from what is left for the side. So do the brakes.
-                float along = f ? 0 : push > 0 ? Math.Min(push * (1 - spec.arcHandGas * left), spec.mass * grip * share * 1.25f) : push, part = Math.Clamp(Math.Max(Math.Max(brakes, f ? 0 : lift), along / Math.Max(1, spec.mass * grip * share * 1.25f) * power * (1 - .6f * left)), 0, .95f), side = MathF.Sqrt(1 - part * part);
+                float along = f ? 0 : push > 0 ? Math.Min(push * (1 - spec.arcHandGas * left), spec.mass * grip * share * 1.25f) : push, part = Math.Clamp(Math.Max(Math.Max(brakes, f ? 0 : lift), along / Math.Max(1, spec.mass * grip * share * 1.25f) * power * (1 - .6f * left)), 0, .95f), side = MathF.Sqrt(1 - part * part); if (!f) side = Math.Max(side, spec.arcGrab * (1 - left));
                 if (along != 0) AddAt(fw * along, at + up * (Vector3.Dot(com - at, up) - lowRise), com); if (stop > 0) AddAt(way * (-stop * share * Math.Min(1, hold * 1.1f)), at + up * (Vector3.Dot(com - at, up) - lowNod), com);
                 // To the side: as far as the tyre is turned against its way. In a car that nearly stands it only holds.
                 float peak = f ? spec.arcPeakFront : spec.arcPeakRear, angle = MathF.Atan2(vr, Math.Max(5, Math.Abs(vf))), x = Math.Abs(angle) / peak, pull = -Math.Sign(vr) * Math.Min(most * side * Hold(x), Math.Abs(vr) * spec.mass * .25f * 30f); used = Math.Max(used, x); w.side = pull; w.along = along; w.slipAngle = Math.Sign(angle) * x * .135f; w.use = Math.Min(2.4f, MathF.Sqrt(x * x + part * part * .4f));
-                AddAt(rt * pull, at + up * (Vector3.Dot(com - at, up) - lowRoll), com);
+                AddAt(rt * pull, at + up * (Vector3.Dot(com - at, up) - lowRoll), com); sideDrag += Vector3.Dot(rt, way) * pull;
                 // Turning speed of the wheel, for the eye: it spins with the handbrake and gas, stands with the handbrake alone.
                 float roll = hand && !f ? gas > .3f ? vf + 14 : 0 : brake > .9f && !helpers.antiLock ? vf * .3f : f && brake > .8f ? vf * .8f : vf + (part > .8f && !f && gas > .5f ? 2.5f : 0); w.tyre.omega += (roll / w.radius - w.tyre.omega) * Math.Min(1, dt * 18); w.slipRatio = (w.tyre.omega * w.radius - vf) / Math.Max(4, Math.Abs(vf)); w.locked = hand && !f && gas < .3f && v > 3; if (Math.Abs(w.slipRatio) > .2f && !f) w.use = Math.Max(w.use, 1.5f);
                 w.temperature += (Math.Clamp(Math.Abs(pull * vr), 0, 90000) / 90000f * 2.2f - w.temperature * .35f) * dt;
@@ -144,7 +148,8 @@ namespace ApexDrive
             if (shove > 0) { if (gas > .3f) force += ahead * (spec.mass * shove * down * .25f); shove = Math.Max(0, shove - dt * 2.4f); }
             // It leans, but it does not fall over, whatever hits it.
             { var n = normal[0] + normal[1] + normal[2] + normal[3]; n /= n.Length(); var back = Vector3.Cross(up, n); float off = back.Length(), much = MathF.Atan2(off, Vector3.Dot(up, n)) - .14f; if (much > 0 && off > .01f) torque += back * (spec.inertiaRoll * Math.Min(much, .5f) * 900 / off) - (spin - n * Vector3.Dot(spin, n)) * (spec.inertiaRoll * 14 * Math.Min(1, much * 8)); }
-            load += (used - load) * Math.Min(1, dt * 20); float on = down * .25f; var low = com - up * (spec.massY * .5f);
+            load += (used - load) * Math.Min(1, dt * 20); // In a slide the tyres hold the car back, for they stand across its way. With gas the engine makes up for most of it: the car goes round the bend sideways and keeps its pace.
+            if (left > 0 && gas > .1f && sideDrag < 0) force -= way * (sideDrag * spec.arcGlide * left * gas); float on = down * .25f; var low = com - up * (spec.massY * .5f);
             // A wide slide takes speed away.
             if (left > 0 && speed > 6) force -= way * (spec.mass * spec.arcScrub * Math.Min(1, Math.Abs(slide) * 1.8f) * left * on);
             // The handbrake alone holds too, a little. Without gas the engine holds the car back.
@@ -156,20 +161,21 @@ namespace ApexDrive
             {
                 // The body does not swing: what it turns faster than the tyres can bend its way is taken out softly.
                 float can = grip * 1.12f / v, more = Math.Abs(yawRate) - can; if (more > 0) torque -= Vector3.UnitY * (spec.inertiaYaw * Math.Sign(yawRate) * Math.Min(more * 9, 22) * (1 - left * 2) * (1 - kicked));
-                torque -= Vector3.UnitY * (spec.inertiaYaw * yawRate * spec.arcSteady * (1 - left * 2) * (1 - kicked));
+                torque -= Vector3.UnitY * (spec.inertiaYaw * (yawRate * spec.arcSteady + (yawRate - Math.Clamp(accelSide * 9.81f / Math.Max(speed, 6), -2.5f, 2.5f)) * spec.arcCalm) * (1 - left * 2) * (1 - kicked));
                 if (kicked > .01f) { float turnWay = Math.Clamp(accelSide * 9.81f / Math.Max(speed, 6), -1.6f, 1.6f), rate = turnWay + (slide + kickSide * spec.arcTail * kicked) * 5; torque += Vector3.UnitY * (spec.inertiaYaw * Math.Clamp((rate - yawRate) * 7, -18, 18) * kicked); }
                 // The rear may step out, but the car does not turn round.
                 float over = Math.Abs(slide) - spec.arcLoose; if (over > 0) torque += Vector3.UnitY * (spec.inertiaYaw * (Math.Sign(slide) * Math.Min(over, .7f) * 20 - yawRate * 2.2f * Math.Min(1, over * 5)) * (1 - left));
             }
-            // With the handbrake the wheel says how far the rear hangs out; it never turns round.
-            if (left > .3f && v > 6) { float hang = Math.Sign(steerWant) * Math.Clamp((Math.Abs(steerWant) - .1f) * 1.4f, 0, 1) * Mix(spec.arcHangSlow, spec.arcHangFast, Math.Clamp((speed - 12) / 45, 0, 1)), turnWay = Math.Clamp(accelSide * 9.81f / Math.Max(speed, 6), -1.6f, 1.6f), rate = turnWay + (slide + hang) * 4; torque += Vector3.UnitY * (spec.inertiaYaw * Math.Clamp((rate - yawRate) * 7, -24, 24) * left); }
+            // DRIFT: the wheel says how far the rear hangs out. It goes there softly, stays there, follows the wheel to the other side, and comes back behind the nose when DRIFT or the gas is let go. It never turns round.
+            float ask = hand && v > 6 ? Math.Sign(steerWant) * Math.Clamp((Math.Abs(steerWant) - .1f) * 1.4f, 0, 1) * Mix(spec.arcHangSlow, spec.arcHangFast, Math.Clamp((speed - 12) / 45, 0, 1)) * Math.Clamp((v - 6) / 6, 0, 1) : 0; tailOut += (ask - tailOut) * Math.Min(1, dt * 9);
+            if (left > .02f && v > 4) { float turnWay = Math.Clamp(accelSide * 9.81f / Math.Max(speed, 6), -1.6f, 1.6f), rate = turnWay + (slide + tailOut) * 5; torque += Vector3.UnitY * (spec.inertiaYaw * Math.Clamp((rate - yawRate) * 9, -26, 26) * Math.Min(1, left * 2)); }
         }
 
         // The boost: a store that is empty after a few seconds and fills by driving well: in the slipstream, in a slide, a little on the brakes. The race adds more for places won.
         void ArcadeStore(float dt)
         {
             if (boosting) { charge = Math.Max(0, charge - dt / spec.arcBoostTime); return; }
-            float fill = 1 / 45f; if (forward > 20) fill += .10f * Math.Clamp(slipstream * 1.5f, 0, 1) + .05f * brake; if (forward > 10 && Math.Abs(slide) > .1f) fill += .12f; charge = Math.Min(1, charge + fill * dt);
+            float fill = 1 / 45f; if (forward > 20) fill += .10f * Math.Clamp(slipstream * 1.5f, 0, 1) + .05f * brake; if (forward > 10 && slipHand > 0) fill += Math.Clamp((Math.Abs(slide) - .1f) * 6, 0, 1) * (.09f + .28f * Math.Min(.5f, Math.Abs(slide))); charge = Math.Min(1, charge + fill * dt);
         }
         /// <summary>Fills the store of the boost, share of a full one.</summary>
         public void Fill(float share) => charge = Math.Clamp(charge + share, 0, 1);

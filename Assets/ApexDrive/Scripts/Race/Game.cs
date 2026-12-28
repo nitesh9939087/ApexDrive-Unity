@@ -195,7 +195,7 @@ namespace ApexDrive
         }
         int feltGear; float rumble, thudRest; Ghost ghost;
         void LateUpdate() { showNew = true; }
-        void FixedUpdate() { if (showNew) { showNew = false; foreach (var c in F1Car.All) c.hit = c.thud = 0; } if (stage == Stage.Racing || stage == Stage.Over) Air(); }
+        void FixedUpdate() { if (showNew) { showNew = false; foreach (var c in F1Car.All) c.hit = c.thud = c.rub = 0; } if (stage == Stage.Racing || stage == Stage.Over) Air(); }
 
         float Tunnel(CarSim s) { float a = circuit.InTunnel(circuit.Wrap(s.s - 14)) ? 1 : 0, b = circuit.InTunnel(circuit.Wrap(s.s + 14)) ? 1 : 0; tunnel = Mathf.MoveTowards(tunnel, (a + b) * .5f, Time.deltaTime * 5); return tunnel; } float tunnel;
 

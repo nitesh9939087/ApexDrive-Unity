@@ -15,10 +15,14 @@ namespace ApexDrive
             return new Controls { steer = Hand(ref button, ref steer, side, v, dt), throttle = brakes ? 0 : 1, brake = brakes ? 1 : 0 };
         }
 
-        /// <summary>From an arrow that is pressed or not to a smooth wheel.</summary>
+        /// <summary>
+        /// From an arrow that is pressed or not to a smooth wheel. A short tap only nudges the car: the wheel begins slowly, goes on to its end without a step, later at speed, and comes back quickly.
+        /// button: how far the thumb has turned it, -1 to 1; steer: what the front wheels get.
+        /// </summary>
         public static float Hand(ref float button, ref float steer, float side, float v, float dt)
         {
-            float high = Math.Clamp((v - 28) / 68, 0, 1); button += (side - button) * (1 - MathF.Exp(-dt * (side == 0 ? 18 : side * button < 0 ? 25 : 9.5f))); float raw = button * (.53f + .47f * Math.Abs(button)); steer += (raw - steer) * (1 - MathF.Exp(-dt * (raw * steer < 0 ? 34 : 18 - 5 * high))); if (side == 0 && Math.Abs(steer) < .002f) steer = 0; return steer;
+            float fast = Math.Clamp((v - 20) / 55, 0, 1), rate = side == 0 ? 5.2f : side * button < 0 ? 8.5f : Math.Abs(button) > Math.Abs(side) ? 4 : 1 / (.42f + .24f * fast);
+            button += Math.Clamp(side - button, -rate * dt, rate * dt); float a = Math.Abs(button); return steer = button * (.12f + .88f * a * (2 - a));
         }
     }
 }

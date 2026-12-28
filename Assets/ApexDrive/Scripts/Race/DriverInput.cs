@@ -26,7 +26,7 @@ namespace ApexDrive
             if (g != null) { float x = g.leftStick.x.ReadValue(); if (Mathf.Abs(x) > .06f) { raw = Curve(x); hand = true; } gas01 = Mathf.Max(gas01, Mathf.Pow(g.rightTrigger.ReadValue(), 1 / gasFeel)); brake01 = Mathf.Max(brake01, Mathf.Pow(g.leftTrigger.ReadValue(), 1 / brakeFeel)); c.boost |= g.buttonSouth.isPressed; c.flap |= g.buttonNorth.isPressed; c.hand |= g.buttonEast.isPressed; cameraTap |= g.selectButton.wasPressedThisFrame; pauseTap |= g.startButton.wasPressedThisFrame; if (g.rightShoulder.wasPressedThisFrame) shift = 1; if (g.leftShoulder.wasPressedThisFrame) shift = -1; }
             side += (right ? 1 : 0) - (left ? 1 : 0); side = Mathf.Clamp(side, -1, 1);
             c.steer = Turn(s, side, hand, sim.forward, dt); Touched = wheelHeld || side != 0;
-            gas01 = Mathf.Max(gas01, gas); brake01 = Mathf.Max(brake01, brake); c.brake = brake01; c.throttle = s.autoGas && brake01 < .05f ? 1 : gas01; c.shift = shift; shift = 0; Boost(ref c, sim, dt);
+            gas01 = Mathf.Max(gas01, gas); brake01 = Mathf.Max(brake01, brake); c.brake = brake01; c.throttle = s.autoGas && brake01 < .05f ? 1 : gas01; c.shift = shift; shift = 0; Boost(ref c, sim, dt); Drift(ref c, s, sim, dt);
             // The brake held in a standing car rolls it backwards.
             still = brake01 > .2f && gas01 < .05f && sim.forward < .8f ? still + dt : sim.reversing && brake01 > .2f ? still : 0; c.back = still > .3f; return c;
             void boolean(ref Controls o) { o.boost = boost; o.flap = flap; o.hand = hand; }
@@ -59,8 +59,22 @@ namespace ApexDrive
         {
             if (!sim.Arcade) { boostOn = false; return; } c.boost &= !boost; if (!boostOn) return; boostAge += dt; if (boostAge < 1 && c.brake < .05f) c.throttle = 1; if (c.brake > .2f || boostAge > 1 && c.throttle < .2f || boostAge > .1f && sim.charge < .01f) boostOn = false; c.boost |= boostOn;
         }
+        // DRIFT with one thumb: it leaves the gas to press DRIFT, so the gas stays on meanwhile, and for a moment after it, until the thumb is back. With a second finger on the gas that finger decides.
+        // BRAKE TAP, if the person has switched it on: gas, an arrow held, a short tap on the brake, and the car slides until the wheel is straight, the brake is pressed again or the gas is let go.
+        float gasAge = 9, driftEnd, tapAge, straightAge; bool keepGas, handWas, tapReady, braked, tapped, back;
+        void Drift(ref Controls c, Save s, CarSim sim, float dt)
+        {
+            if (!sim.Arcade) { keepGas = handWas = tapped = false; return; } bool foot = c.throttle > .4f, stop = c.brake > .3f; gasAge = foot ? 0 : gasAge + dt; tapAge += dt;
+            if (s.brakeDrift)
+            {
+                if (stop && !braked) { if (tapped) { tapped = false; tapReady = false; } else tapReady = gasAge < .5f; tapAge = 0; } if (!stop && braked && tapReady && tapAge < .28f && Mathf.Abs(c.steer) > .4f && sim.forward > 14) { tapped = keepGas = true; back = false; gasAge = straightAge = 0; }
+                straightAge = Mathf.Abs(c.steer) < .15f ? straightAge + dt : 0; back |= foot; if (tapped && (straightAge > .2f || sim.forward < 8 || (back ? !foot : gasAge > .7f))) tapped = keepGas = false; c.hand |= tapped;
+            }
+            else tapped = false;
+            braked = stop; if (c.hand && !handWas && !tapped) keepGas = gasAge < .5f; if (c.hand && foot && !tapped) keepGas = false; if (!c.hand && handWas) driftEnd = keepGas ? .6f : 0; handWas = c.hand; driftEnd -= dt; if (keepGas && !stop && (c.hand || driftEnd > 0)) c.throttle = 1;
+        }
         public void Level() { tiltOn = false; }
-        public void Free() { wheel = gas = brake = still = 0; wheelHeld = left = right = boost = flap = hand = looking = boostOn = false; look = Vector2.zero; raw = button = smooth = 0; Steer = 0; cameraTap = pauseTap = resetTap = startTap = false; shift = 0; }
+        public void Free() { wheel = gas = brake = still = 0; wheelHeld = left = right = boost = flap = hand = looking = boostOn = keepGas = handWas = tapReady = braked = tapped = false; gasAge = 9; driftEnd = 0; look = Vector2.zero; raw = button = smooth = 0; Steer = 0; cameraTap = pauseTap = resetTap = startTap = false; shift = 0; }
     }
 
     /// <summary>Brakes for the person where the bend ahead asks for it, if they want this help.</summary>

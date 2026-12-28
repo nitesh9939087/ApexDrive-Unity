@@ -105,11 +105,13 @@ namespace ApexDrive
             var torque = Torque(m.motor); for (int i = 0; i < e.curveRpm.Length; i++) { e.curveRpm[i] *= q; e.curveTorque[i] = (torque == null ? e.curveTorque[i] : 560 * torque[i]) * t; }
             c.gearbox.primaryRatio *= q / faster * (m.radiusRear / .3124f); c.gearbox.launchRpm = m.motor == Motor.Race ? c.gearbox.launchRpm * q : m.motor == Motor.Electric ? 240 : m.revs * .5f; c.gearbox.shiftTime = m.shift; c.upshift *= q; c.downshift *= q; if (m.gears != 8) Gears(c, m.gears);
             Sound(c, m); c.drag *= m.pull / (faster * faster);
-            c.arcSlow *= m.slow; c.arcFast *= m.fast; c.arcBrakeSlow *= m.stop; c.arcBrakeFast *= m.stop; c.arcStart *= m.start; if (m.start < .95f) c.launch = c.mass * c.arcStart * m.radiusRear; c.arcBoost *= .35f + .65f * m.pull; c.arcBoostTop *= faster * .98f + .02f;
+            c.arcSlow *= Holds(m.slow); c.arcFast *= Holds(m.fast); c.arcBrakeSlow *= m.stop; c.arcBrakeFast *= m.stop; c.arcStart *= m.start; if (m.start < .95f) c.launch = c.mass * c.arcStart * m.radiusRear; c.arcBoost *= .35f + .65f * m.pull; c.arcBoostTop *= faster * .98f + .02f;
             c.arcTurn *= m.turn; c.arcBack *= m.turn; c.arcTail *= m.tail; c.arcHangSlow *= .75f + .25f * m.tail; c.arcHangFast *= .75f + .25f * m.tail; 
             // With less grip the rear answers later: a smaller angle at its best grip and less pull from the gas keep the slides short enough to catch.
-            float g = (m.slow + m.fast) * .5f; c.arcPeakRear *= (.8f + .2f * m.tail) * g; c.arcPower *= g;
+            float g = (Holds(m.slow) + Holds(m.fast)) * .5f; c.arcPeakRear *= (.8f + .2f * m.tail) * g; c.arcPower *= g;
         }
+        // Grip of the heavy car: a road car holds clearly less than a Formula car, but it must bite into a bend. So only a part of the difference counts there; the engine, the brakes and the top speed keep the cars apart.
+        static float Holds(float share) => 1 - (1 - share) * .62f;
         static void Sound(CarSpec c, CarModel m) { c.motor = m.motor; c.voiceLow = c.engine.idleRpm; c.voiceHigh = c.engine.limiterRpm; c.voicePitch = m.motor == Motor.Race ? m.voice : m.revs / Loops(m.motor); }
         // Highest revs that the sounds of the kinds were made for (Tools/audio/engines.py).
         static float Loops(Motor m) => m switch { Motor.V8 => 6800, Motor.V10 => 9800, Motor.V12 => 8900, Motor.Flat => 9200, Motor.Turbo => 8200, _ => 10500 };
