@@ -4,6 +4,7 @@ Good for work on materials and light, one picture takes seconds. What counts in 
     apt-get install glslang-tools spirv-tools spirv-cross libegl-mesa0 libgl1-mesa-dri; pip install moderngl numpy pillow
     python3 view.py OUT.jpg TRACK SKY S X HEIGHT TURN TILT FOV [car=ID] [coat=N] [ahead=M] [aside=M] [turned=DEGREES] [others=S:X:ID:COAT,...] [size=1280x720]
     python3 view.py check        compiles all shaders and tells what a pixel costs
+    HALF=1 python3 view.py ...   half numbers are really cut to half, as phones do it (Unity on a computer never shows that)
 """
 import json, os, re, struct, subprocess, sys, tempfile
 import numpy as np, moderngl
@@ -29,6 +30,20 @@ def included(text):
         return included(open(f'{ROOT}/Shaders/{n}').read())
     return re.sub(r'#include\s+"([^"]+)"', one, text)
 
+def halved(spv):
+    """Every number that is kept in a half one is rounded to one; what is worked out from a full number stays full."""
+    s = run(['spirv-dis', '--raw-id', spv], spv); f = lambda p: re.findall(p, s); marked = set(f(r'OpDecorate (%\S+) RelaxedPrecision')); soft_part = set(f(r'OpMemberDecorate (%\S+) (\d+) RelaxedPrecision')); number = dict(f(r'(%\S+) = OpConstant %\S+ (\d+)\s*\n'))
+    floats = set(f(r'(%\S+) = OpTypeFloat 32')); floats |= {a for a, b in f(r'(%\S+) = OpTypeVector (%\S+)') if b in floats}; at = {a: b for a, b in f(r'(%\S+) = OpTypePointer \w+ (%\S+)')}; kind = {a: at[b] for a, b in f(r'(%\S+) = Op(?:Variable|FunctionParameter) (%\S+)') if b in at}
+    soft = {v for v in kind if v in marked} | {r for r, v, i in f(r'(%\S+) = OpAccessChain %\S+ (%\S+) (%\S+)') if v in marked or (kind.get(v), number.get(i)) in soft_part}; full = set(); out = []; k = int(re.search(r'Bound: (\d+)', s).group(1)); late = []
+    for l in s.split('\n'):
+        m = re.match(r'\s*(%\S+) = Op(\w+) (%\S+)(.*)', l)
+        if late and not re.search(r'OpPhi|OpVariable', l): out += late; late = []
+        if not m or m.group(3) not in floats or m.group(2) in ('Variable', 'FunctionParameter', 'Function', 'Undef', 'Constant', 'ConstantComposite'): out.append(l); continue
+        name, op, type_, rest = m.groups(); half_ = rest.split()[0] in soft if op == 'Load' else name in marked and not full & set(rest.split())
+        if half_: k += 1; out.append(f'%{k} = Op{op} {type_}{rest}'); late.append(f'{name} = OpQuantizeToF16 {type_} %{k}')
+        else: full.add(name); out.append(l)
+    open(spv + '.txt', 'w').write('\n'.join(out)); run(['spirv-as', '--preserve-numeric-ids', '--target-env', 'vulkan1.1', spv + '.txt', '-o', spv], spv); os.remove(spv + '.txt')
+
 SIZES = {'float': 4, 'vec2': 8, 'vec3': 12, 'vec4': 16, 'mat4': 64, 'int': 4}
 class Program:
     made = {}
@@ -40,10 +55,12 @@ class Program:
         text, self.state = source(name, which); self.ok = text is not None
         if not self.ok: return
         text = re.sub(r'^\s*#pragma.*$', '', text, flags=re.M); text = ''.join(f'#define {d} 1\n' for d in defs) + '#define _MAIN_LIGHT_SHADOWS 1\n#define MAIN_LIGHT_CALCULATE_SHADOWS 1\n' + included(text)
+        if os.environ.get('HALF'): text = re.sub(r'#define half(\d?) float\d?', r'#define half\1 min16float\1', text)
         base = f'{TMP}/{os.getpid()}-{name}-{which}-{abs(hash(defs)) % 9999}'; open(base + '.hlsl', 'w').write(text); glsl = []; self.blocks = {}
         for stage in ('vert', 'frag'):
             entry = stage if re.search(rf'\b{stage}\s*\(', text) else 'Vert'
-            run(['glslangValidator', '-D', '-V', '--auto-map-bindings', '--auto-map-locations', '-e', entry, '-S', stage, base + '.hlsl', '-o', f'{base}.{stage}.spv'], name + ' ' + which)
+            run(['glslangValidator', '-D', '-V', *(['-Od'] if os.environ.get('HALF') else []), '--auto-map-bindings', '--auto-map-locations', '-e', entry, '-S', stage, base + '.hlsl', '-o', f'{base}.{stage}.spv'], name + ' ' + which)
+            if os.environ.get('HALF'): halved(f'{base}.{stage}.spv')
             glsl.append(run(['spirv-cross', '--version', '430', '--no-es', f'{base}.{stage}.spv'], name)); info = json.loads(run(['spirv-cross', f'{base}.{stage}.spv', '--reflect'], name))
             for u in info.get('ubos', []): self.blocks[stage + u['name'].replace('$', '_')] = [(m['name'], m['type'], m['offset'], m.get('array', [0])[0]) for m in info['types'][u['type']]['members']]
         # The same block may be packed differently in both stages: each gets its own.
