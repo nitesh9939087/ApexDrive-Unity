@@ -9,6 +9,7 @@ on:
       - Assets/ApexDrive/Scripts/Core/**
       - Assets/ApexDrive/Scripts/Net/**
       - Assets/ApexDrive/World/**/circuit.bytes
+      - Assets/ApexDrive/Resources/server.txt
       - .github/workflows/race-server.yml
   workflow_dispatch:
 
@@ -58,6 +59,14 @@ jobs:
           sudo iptables -S INPUT | head -5
           sudo journalctl -u apex-server --no-pager | tail -30
           systemctl is-active apex-server
+
+      # Only told, never a reason to fail: the machine may be switched off, or its door still closed.
+      - name: Does the server that the game knows answer?
+        if: matrix.kind == 'linux-x64'
+        continue-on-error: true
+        run: |
+          at=$(grep -v '^#' Assets/ApexDrive/Resources/server.txt | tr -d '[:space:]')
+          [ -z "$at" ] && echo "No address in server.txt" || timeout 40 out/apex-server ping "$at"
 
       - uses: actions/upload-artifact@v4
         with:
