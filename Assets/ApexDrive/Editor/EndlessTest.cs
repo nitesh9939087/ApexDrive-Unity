@@ -56,6 +56,8 @@ namespace ApexDrive.Build
                 // ride drive KMH: somebody careful drives; ride close KMH: the same, but close past the others; ride blind KMH X: somebody who does not look, X metres right of the middle
                 case "drive": case "close": cruise = true; blind = false; tight = w[1] == "close"; cruisePace = F(2, 160) / 3.6f; laneNow = lane = g.me.Sim.x; break;
                 case "blind": cruise = true; blind = true; tight = false; cruisePace = F(2, 160) / 3.6f; laneNow = g.me.Sim.x; lane = F(3, 1.8f); break;
+                // ride put X KMH: the car stands X metres right of the middle and drives so fast, straight on
+                case "put": cruise = person = false; g.me.pilot = null; g.input.Free(); g.me.Place(g.me.Sim.s, F(2), F(3) / 3.6f); g.rig.Fresh(); break;
                 case "off": cruise = false; g.input.Free(); break;
                 // ride far N: the traffic is as if N metres were driven already; ride who: a list of everybody before the car
                 case "far": typeof(Traffic).GetField("from", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance).SetValue(g.traffic, g.traffic.here - F(2)); break;
