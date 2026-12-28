@@ -9,6 +9,7 @@ from road import L, chunks, normals, upward
 sys.path.append(os.path.join(line.HERE, '..')); import apx
 
 LEFT, RIGHT = 0, 1; SIGN = (-1, 1); STRAIGHT = 488       # so far the start straight is the one of the harbour
+PILE = .84                                              # metres from one pile of tyres to the next
 STANDS = [(1184, 'stands1178', 1178, LEFT), (1888, 'stands2058', 2058, LEFT), (3216, 'stands2498', 2498, LEFT), (2496, 'stands1178', 1178, LEFT)]  # where, which one, its place at the harbour
 
 def tight(s, side):
@@ -16,6 +17,10 @@ def tight(s, side):
     k = L.at(smooth(L.k, 3), s) * SIGN[side]; r = 1 / np.maximum(np.abs(k), 1e-4); w = FOOT + L.at(L.room[side], s); return r - w * np.sign(k)
 
 # --- Which wall stands where --------------------------------------------------------------------------
+def real(s, x, y=0.):
+    """Metres on the ground for one metre of the lap, beside the road."""
+    a, b = L.bend(np.array([s - .5, s + .5]), np.array([x, x], float), np.array([y, y], float)); return float(np.hypot(*(b - a)[[0, 2]]))
+
 def walls():
     """One letter for each 8 metres and side: B boards, A rail, T tyres, C soft blocks, P plain concrete, - nothing (the start straight has its own), and where a fence stands."""
     n = LAP // 8; at = np.arange(n) * 8 + 4.; kind = np.full((2, n), 'A', '<U1'); net = np.zeros((2, n), bool)
@@ -47,7 +52,7 @@ def roadside(f, H):
     kind, net = walls(); wall = dict(x=(8, 9.2), y=(-1, 1.62)); left = dict(x=(-9.2, -8), y=(-1, 1.62))
     def both(layer, a, b): q = H.take(layer, a, b, **wall); return [mirror(q), q]
     plain, rail, posts = both('farSide', 1704, 1712), both('farSide', 1528, 1536), both('midSide', 1528, 1536)
-    tyres = [H.take('nearSide', 2096, 2112, (-9, -7.9), (-1, 1.6)), None]; tyres[1] = mirror(tyres[0]); block = both('farSide', 1104, 1112)
+    pile = [H.take('nearSide', 2096 + k * .64, 2096.64 + k * .64, (-9, -7.9), (-1, 1.6)) for k in range(25)]; block = both('farSide', 1104, 1112)
     # Boards: one advertiser on each 8 metres, those of the left wall and of the right wall of the harbour.
     boards = [[], []]
     for side in (0, 1):
@@ -68,8 +73,9 @@ def roadside(f, H):
             elif k == 'C': panel(('c', side), block[side], 'farSide', at, step); put('midSide', posts[side], at)
             elif k in 'AT':
                 panel(('a', side), rail[side], 'farSide', at, step); put('midSide', posts[side], at)
-                if k == 'T' and i % 2 == 0: put('nearSide', tyres[side], at)
-                elif k == 'T' and (i == 0 or kind[side][i - 1] != 'T'): put('nearSide', only(tyres[side], tyres[side]['t'][tyres[side]['s'][tyres[side]['t']].min(1) > 7.9]), at - 8)
+                if k == 'T' and (i == 0 or kind[side][i - 1] != 'T'):       # piles of tyres, each as wide as it is, however long the wall is outside of the bend
+                    s, end, n = at, at + 8 * next((j for j, o in enumerate(kind[side][i:]) if o != 'T'), 0), 0
+                    while s < end: q = pile[n % 25]; share = PILE / .64 / real(s, SIGN[side] * 8.2); q = dict(q, s=q['s'] * share); put('nearSide', q if side == LEFT else mirror(q), s); s += .64 * share; n += 1
             if net[side][i] and k != '-': panel(('n', side), fence[side], 'net', at, step); put('nearSide', poles[side], at)
     # A mast every 60 metres, left and right in turn: the light at night falls from there (lane() in road.py).
     mast = [H.take('farSide', 148, 152, (-12, -8.2), (-.3, 14)), H.take('farSide', 568, 572, (8.2, 12), (-.3, 14))]
@@ -107,9 +113,11 @@ def fans(f, H):
     pool = H.take('people60', 60, 280, (-14.2, -11), (-.3, 2.6)); s = pool['s'][pool['t']].mean(1); kind, net = walls(); parts = []
     for place, deg, r, name in L.corners:
         half = abs(np.radians(deg)) * r / 2; side = LEFT if deg > 0 else RIGHT
-        for k, a in enumerate(np.arange(place - half - 40, place + half + 30, 24)):
-            if near[side][int(a + 12) % N] < 30 or not net[side][int((a + 12) % LAP) // 8] or a > LAP - 40: continue
-            b = (k * 53 + int(place)) % 190; q = moved(only(pool, pool['t'][(s >= b) & (s < b + 24)]), a - b); parts.append(mirror(q) if side == RIGHT else q)
+        a, k = place - half - 40, -1
+        while a < place + half + 30:
+            k += 1; share = 1 / real(a + 12, SIGN[side] * 12.5); at = a; a += 24 * share        # each person as wide as they are
+            if near[side][int(at + 12) % N] < 30 or not net[side][int((at + 12) % LAP) // 8] or at > LAP - 40: continue
+            b = (k * 53 + int(place)) % 190; q = moved(only(pool, pool['t'][(s >= b) & (s < b + 24)]), -b); q = dict(q, s=q['s'] * share + at); parts.append(mirror(q) if side == RIGHT else q)
     q = join(parts); q['y'] = q['y'] - .06; mid = q['s'][q['t']].mean(1); print('fans', len(q['t'])); chunks(f, 'people', [('Position', 'f4', L.bend(q['s'], q['x'], q['y'])), ('Normal', 's1', np.c_[L.turn(q['s'], q['x'], q['n']), 0 * q['s']]), ('Color', 'u1', q['c']), ('TexCoord0', 'f4', q['u']), ('TexCoord1', 'u1', q['o'])], q['t'], mid)
 
 # --- The land -------------------------------------------------------------------------------------------

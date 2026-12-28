@@ -14,6 +14,8 @@ namespace ApexDrive
         public float[] goals;
         /// <summary>More seconds for it when the road is wet.</summary>
         public float rain;
+        /// <summary>Share of the haze: less where hills far away are to be seen.</summary>
+        public float haze = 1;
     }
 
     /// <summary>All circuits. The place in this list is the number of the track in saved games and online: new ones only go to the end.</summary>
@@ -22,8 +24,8 @@ namespace ApexDrive
         public static readonly Track[] All =
         {
             new Track { id = "harbour", name = "HARBOUR CIRCUIT", short_ = "HARBOUR", words = "Harbour circuit, 4.8 km, 21 corners", file = "circuit.bytes", drs = new[] { 232f, 2010f }, goals = new[] { 96f, 92, 88, 85 }, rain = 14 },
-            // Course and heights: "Race Track - C .001 - 3.3km" by Kristo.V, CC BY-NC 4.0, see README.
-            new Track { id = "valley", name = "VALLEY CIRCUIT", short_ = "VALLEY", words = "Valley circuit, 3.4 km, 11 corners", file = "Valley/circuit.bytes", by = "Kristo.V", drs = new[] { 232f, 1610f }, goals = new[] { 70f, 67, 64, 61 }, rain = 10 },
+            // The line of the road: "Race Track - C .001 - 3.3km" by Kristo.V, CC BY-NC 4.0, see README.
+            new Track { id = "valley", name = "VALLEY CIRCUIT", short_ = "VALLEY", words = "Valley circuit, 3.4 km, 11 corners", file = "Valley/circuit.bytes", by = "Kristo.V", drs = new[] { 232f, 1610f }, goals = new[] { 70f, 67, 64, 61 }, rain = 10, haze = .55f },
         };
         public static Track Of(int i) => All[i >= 0 && i < All.Length ? i : 0];
     }

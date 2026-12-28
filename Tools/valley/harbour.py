@@ -18,12 +18,17 @@ def shapes(name):
         a['t'] = np.frombuffer(b, np.uint32 if m['wide'] else np.uint16, m['indices'], o + m['indexAt']).astype(np.int64).reshape(-1, 3); out[m['name']] = a
     return out
 
+def wrong(a):
+    """Triangles that look away from where their light comes from: nobody sees them."""
+    P, t = a['Position'][:, :3], a['t']; return (np.cross(P[t[:, 1]] - P[t[:, 0]], P[t[:, 2]] - P[t[:, 0]]) * a['Normal'][t][:, :, :3].mean(1)).sum(1) < -1e-9
+
 class Harbour:
     def __init__(self):
         self.L = lay.load(); self.layers = {}
         for file in ('Roadside', 'Stands'):
             for name, a in shapes(file).items():
                 if name.startswith('tunnel'): continue
+                bad = wrong(a); a['t'][bad] = a['t'][bad][:, ::-1]
                 layer, k = name.split('/'); side = file == 'Roadside'; size = 60 if layer == 'nearSide' else 120
                 s, x, y = self.back(a['Position'], int(k) * size + size / 2 if side else int(re.findall(r'\d+', layer)[0]) + 100, size / 2 + 60 if side else 180)
                 _, _, hx, hz = self.L.frame(s, self.L.wide(s, x)); n = a['Normal']; n = np.stack([n[:, 0] * hz - n[:, 2] * hx, n[:, 1], n[:, 0] * hx + n[:, 2] * hz], 1)
