@@ -1,18 +1,25 @@
 # What GitHub looks at, see Editor/CI.cs
-race 0 1 12 2 0
+attack 0
+steer 0 1 0
+wait 5
+around 115 2 4.5 45
+steer 0 0 1
+wait .35
+around 115 2 4.5 45
+wait .5
+around 180 1 5 35
+steer .8 0 .3
+wait .7
+around 180 1 5 35
+steer 0 1 0
+wait 3
+hop .5
+wait .55
+around 115 2 4.5 45
+race 0 1 12 1 0
 person .97 .2 0 0
-film 24
-view 4
-film 24
-hop .5
-film 3
+wait 8
+view 1
+film 12
 view 0
-wait 2
-hop .5
-film 3
-smooth 12
-finish
-race 0 0 12 2 0
-person 99 .27 0 1
-film 14
 finish

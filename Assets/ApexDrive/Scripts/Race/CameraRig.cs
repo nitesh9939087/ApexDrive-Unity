@@ -96,7 +96,7 @@ namespace ApexDrive
             if (view == View.Cockpit) { at = PlayerLook.Eye + new Vector3(-Mathf.Clamp(sim.accelSide * .006f, -.03f, .03f), (Mathf.Sin(clock * 83) * .0012f + Mathf.Sin(clock * 57 + 1) * .0011f) * fast + kerb * Mathf.Sin(clock * 96) * .004f, Mathf.Clamp(-sim.accelForward * .012f, -.03f, .06f)); down = 5; want = 60 + fast * fast * 4; steady = .65f; }
             else if (view == View.Onboard) { at = new Vector3(0, 1.17f + push * .03f, -.34f); down = 9; want = 58 + fast * fast * 11; steady = .4f; } else { at = new Vector3(0, .56f + push * .03f, 1.95f); down = 1; want = 60 + fast * fast * 11; steady = .5f; }
             // The heavy car moves the eye that sits on it: the nose goes down on the brakes and up on the gas, the road leans in the bends.
-            if (sim.Arcade) steady *= .4f;
+            if (sim.Arcade) steady *= .4f; if (car.Look) at.y += car.Look.hull.localPosition.y;
             var flat = Quaternion.Euler(-slope, Mathf.Atan2(t.forward.x, t.forward.z) * Mathf.Rad2Deg, 0); float up = Rise(sim, 6); slope = fresh ? up : Ease(slope, up, 7, dt); yaw = t.eulerAngles.y; back = backV = 0; seenY = t.position.y;
             float into = view == View.Cockpit ? sim.steerAngle * Mathf.Rad2Deg * .5f : sim.steerAngle * Mathf.Rad2Deg * .2f; side = Ease(side, into, 7, dt); cam.transform.SetPositionAndRotation(t.TransformPoint(at), Quaternion.Slerp(t.rotation, flat, steady) * Quaternion.Euler(down + peeked.y * .5f, side + Mathf.Clamp(peeked.x, -75, 75), push * .8f));
         }
