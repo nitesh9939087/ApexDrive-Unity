@@ -17,5 +17,6 @@ tap 210 414; sleep 12; shot 3-setup
 tap 318 640; sleep 25; shot 4-grid
 # hold gas, pull the wheel a little
 P=$(( W * 720 / H )); adb shell input swipe $(( (P - 98) * H / 720 )) $(( 560 * H / 720 )) $(( (P - 98) * H / 720 )) $(( 555 * H / 720 )) 25000 & sleep 12; shot 5-race; sleep 16; shot 6-race; tap $(( P - 46 )) 44; sleep 6; shot 7-pause
+[ -f "$(dirname "$0")/phone-endless.sh" ] && . "$(dirname "$0")/phone-endless.sh"
 [ -f "$(dirname "$0")/phone-online.sh" ] && . "$(dirname "$0")/phone-online.sh"
 adb logcat -d > phone/all.txt; grep -i 'unity\|AndroidRuntime\|DEBUG  \|libc  \|apexdrive' phone/all.txt | head -400 > phone/log.txt; rm phone/all.txt; grep -n "Exception\|Error\|FATAL" phone/log.txt | head -20; adb shell dumpsys meminfo $A | head -40 > phone/memory.txt; adb shell dumpsys gfxinfo $A | head -30 > phone/frames.txt; true

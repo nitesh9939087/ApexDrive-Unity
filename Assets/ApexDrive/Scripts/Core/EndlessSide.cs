@@ -301,7 +301,7 @@ namespace ApexDrive
                 if (kind != 2) Piece(p0, p1, up, up + .8f, .25f, .32f, 0, l / 10, 13, paint * .95f, 1, 1, 0);
             }
             if (kind == 1 && dice.Next() < .5f) Edges(ring, up);
-            if (kind == 0 && floors > 2) { var front = mid - o * d; if (dice.Next() < .55f) Blade(front + a * (w * dice.In(-.8f, .8f)), a, -o, foot + .7f, up - foot - 1.2f); if (dice.Next() < .3f) Name(front, a, -o, foot + .55f); }
+            if (kind == 0 && floors > 2) { var front = mid - o * d; bool named = dice.Next() < .3f; if (dice.Next() < .55f) Blade(front + a * (w * (named ? dice.Next() < .5f ? -.86f : .86f : dice.In(-.8f, .8f))), a, -o, foot + .7f, up - foot - 1.2f); if (named) Name(front, a, -o, foot + .55f); }
             Vector3 H_(int k, float y) => ring[k] + new Vector3(0, y, 0);
             if (kind != 2) { Flat(H_(0, up + .1f), H_(3, up + .1f), H_(2, up + .1f), H_(1, up + .1f), 13, new Vector3(.62f, .60f, .57f), (ring[0] - ring[1]).Length() / 10, (ring[1] - ring[2]).Length() / 10); if (Vector3.Cross(ring[3] - ring[0], ring[2] - ring[0]).Y < 0) { town.m -= 6; int q = town.n - 4; town.Quad(q + 3, q + 2, q + 1, q); } if (kind == 1 || kind == 3) Block(mid + new Vector3(0, up, 0), a * w * .4f, o * d * .4f, 2.8f, paint * .85f, num); return; }
             // A roof of tiles: its top runs along the longer side of the house.
