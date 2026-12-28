@@ -19,11 +19,11 @@ namespace ApexDrive
         public Save save { get; private set; } public Circuit circuit { get; private set; } public F1Car me { get; private set; } public Stage stage { get; private set; } public Mode mode { get; private set; } public bool paused { get; private set; } public int laps { get; private set; }
         public readonly List<F1Car> order = new List<F1Car>(); public readonly DriverInput input = new DriverInput(); public readonly Rewards rewards = new Rewards(); public readonly Goals goals = new Goals(); public readonly Season season = new Season(); public static bool quick;   // quick: no opening scene, for tests
         public CameraRig rig { get; private set; } public Sounds sounds { get; private set; } public Quality quality { get; private set; } public Effects effects { get; private set; } public Hud hud { get; private set; } public Menus menus { get; private set; }
-        EngineVoice engine; RivalVoices voices; float lost, wrong, fade = 1, fadeTo = 0, driven, drsWait; Image black; bool drs, showNew; public float delta { get; private set; } public bool drsOpen => me && me.Sim.flapOpen; public bool drsReady => drs; public int lights { get; private set; } public string mapDrive; public Canvas hudCanvas, menuCanvas, coverCanvas;
+        EngineVoice engine; RivalVoices voices; float lost, wrong, fade = 1, fadeTo = 0, driven, drsWait; Image black; bool drs, showNew; float told, fit = 1, lineAt; public float delta { get; private set; } public bool drsOpen => me && me.Sim.flapOpen; public bool drsReady => drs; public int lights { get; private set; } public string mapDrive; public Canvas hudCanvas, menuCanvas, coverCanvas;
         readonly WheelHelp help = new WheelHelp(); static readonly float[] HelpShare = { 0, .5f, 1 }; public float brakeHint { get; private set; } readonly float[] pace = new float[256], best = new float[256]; bool hasBest;
 
         public static readonly string[] Drivers = { "VARMA", "MOREAU", "OKADA", "BRANDT", "SILVA", "NOVAK", "LINDQVIST", "COSTA", "PETROV", "TANAKA", "KELLER", "ADEYEMI", "OZTURK", "MCKAY", "REYES" };
-        public static readonly string[] Levels = { "ROOKIE", "RACER", "EXPERT", "CHAMPION" }; static readonly float[] Skill = { .84f, .91f, .97f, 1.03f }, RivalGrip = { 1.3f, 1.35f, 1.4f, 1.5f }, HeavySkill = { .83f, .89f, .94f, .99f }, Waits = { 1.8f, 1.3f, 1, 1 };   // against the heavy car of ARCADE
+        public static readonly string[] Levels = { "ROOKIE", "RACER", "EXPERT", "CHAMPION" }; static readonly float[] Skill = { .84f, .91f, .97f, 1.03f }, RivalGrip = { 1.3f, 1.35f, 1.4f, 1.5f };   // for EASY, REAL and PRO; against the heavy car of ARCADE see Field.cs
 
         void Awake()
         {
@@ -145,11 +145,11 @@ namespace ApexDrive
         /// <summary>Puts all cars on their places.</summary>
         public void Set(Mode m)
         {
-            Pause(false); mode = m; laps = m == Mode.Race ? save.laps : 0; ClearRivals(); MakeMine(); stage = Stage.Lights; lights = light_.startLights = 0; light_.yellow = false; hasBest = false; delta = 0; lost = wrong = 0; drs = false; int n = m == Mode.Race ? Mathf.Clamp(save.cars, 2, 14) : 1, mine = m == Mode.Race ? Mathf.Clamp(season.on ? season.Start - 1 : n * 2 / 3, 0, n - 1) : 0; order.Clear();
+            Pause(false); mode = m; told = save.hand; fit = 1; lineAt = 0; laps = m == Mode.Race ? save.laps : 0; ClearRivals(); MakeMine(); stage = Stage.Lights; lights = light_.startLights = 0; light_.yellow = false; hasBest = false; delta = 0; lost = wrong = 0; drs = false; int n = m == Mode.Race ? Mathf.Clamp(save.cars, 2, 14) : 1, mine = m == Mode.Race ? Mathf.Clamp(season.on ? season.Start - 1 : n * 2 / 3, 0, n - 1) : 0; order.Clear();
             if (m == Mode.Race) for (int p = 0, r = 0; p < n; p++)
             {
                 int slot = 21 - p; float s = 20 + slot * 8 - 2.75f, x = slot % 2 == 1 ? 2 : -2; if (p == mine) { me.go = false; me.Place(s, x); me.StartRace(); order.Add(me); continue; }
-                int kind = Cars.Against(Car, r), coat = (save.Coat(Car) + 1 + (r * 5 + 2) % (Coats.Names.Length - 1)) % Coats.Names.Length; var c = F1Car.Make(assets, circuit, Cars.Rival(kind, Car), kind > 0 ? 10 + coat : r % 10, Drivers[r % Drivers.Length], false, coat, kind); c.pilot = new Pilot(r + 1) { heavy = me.Sim.Arcade, skill = (me.Sim.Arcade ? HeavySkill : Skill)[save.level] * (me.Sim.Arcade ? 1.03f - .06f * p / n : (1.022f - .042f * p / n) * Mathf.Sqrt(Cars.Of(Car).slow)) + Random.Range(-.004f, .004f), nerve = Random.value }; c.Sim.helpers = Helpers.Easy; c.Sim.gripScale = RivalGrip[save.level]; c.go = false; c.Place(s, x); c.StartRace(); order.Add(c); r++;
+                int kind = Cars.Against(Car, r), coat = (save.Coat(Car) + 1 + (r * 5 + 2) % (Coats.Names.Length - 1)) % Coats.Names.Length; var c = F1Car.Make(assets, circuit, Cars.Rival(kind, Car), kind > 0 ? 10 + coat : r % 10, Drivers[r % Drivers.Length], false, coat, kind); c.pilot = new Pilot(r + 1) { heavy = me.Sim.Arcade, grid = p, skill = (me.Sim.Arcade ? Field.Skill(save.level, p, n, save.hand) : Skill[save.level] * (1.022f - .042f * p / n) * Mathf.Sqrt(Cars.Of(Car).slow)) + Random.Range(-.004f, .004f), nerve = Random.value }; c.Sim.helpers = Helpers.Easy; c.Sim.gripScale = RivalGrip[save.level]; c.go = false; c.Place(s, x); c.StartRace(); order.Add(c); r++;
             }
             else { me.go = true; var way = Tracks.Of(Track); float from = circuit.Length - way.roll; me.Place(from, circuit.Line(from), way.rollSpeed * Cars.Of(Car).Roll); me.StartRace(); me.rolling = true; order.Add(me); }
             for (int i = 0; i < order.Count; i++) order[i].place = i + 1; Sky(save.weather); input.drift = false; rig.show = false; rig.view = (View)Mathf.Clamp(save.view, 0, 4); rig.turning = false; rig.Fresh(); ViewSet(); effects.Clear(); effects.line = save.racingLine; effects.racing = true; sounds.racing = true; input.Free(); input.Level(); brakeHint = 0; if (m == Mode.TimeAttack) ghost.Begin(Track, save.weather, Car); else ghost.Stop(); menuCanvas.gameObject.SetActive(false); hudCanvas.gameObject.SetActive(true); hud.Fresh(); rewards.Fresh(); goals.Fresh(this); EndOpening(); quality.measure = true; quality.Fresh(); AudioDuck(1); driven = 0;
@@ -213,8 +213,8 @@ namespace ApexDrive
         {
             // Places.
             if (mode == Mode.Race) { for (int i = 1; i < order.Count; i++) { var c = order[i]; int j = i - 1; while (j >= 0 && Before(c, order[j])) { order[j + 1] = order[j]; j--; } order[j + 1] = c; } for (int i = 0; i < order.Count; i++) { int was = order[i].place; order[i].place = i + 1; if (order[i] == me && was != 0 && was != i + 1 && me.raceTime > 4) { if (i + 1 < was) sounds.Play("near_0", .5f); hud.PlaceChanged(i + 1 < was); } } }
-            // The field stays together: who is far behind the person drives a little harder, who is far ahead a little less hard.
-            float strong = save.level < 3 ? 1 : .35f; bool danger = false; foreach (var c in order) { if (c == me || c.pilot == null) continue; c.pilot.push = c.pilot.heavy ? Pilot.Band(me.progress - c.progress, strong, Waits[Mathf.Clamp(save.level, 0, 3)]) : 1 + Mathf.Clamp((me.progress - c.progress) / 260, -.10f, .17f) * strong; if (c.KmH < 25 && circuit.Ahead(me.Sim.s, c.Sim.s) is > 0 and < 300 && me.raceTime > 8) danger = true; } light_.yellow = danger;
+            // The field stays together. Against the heavy car the others go by the pace of the person, see Field.cs; otherwise who is far behind drives a little harder, who is far ahead a little less hard.
+            float strong = save.level < 3 ? 1 : .35f, left = laps > 0 ? Mathf.Clamp01(1 - me.progress / (laps * circuit.Length)) : 1; if (lineAt == 0 && me.lap == 1) lineAt = me.raceTime; bool danger = false; foreach (var c in order) { if (c == me || c.pilot == null) continue; c.pilot.push = c.pilot.heavy ? Field.Push(save.level, c.pilot.grid, me.progress - c.progress, left) * fit : 1 + Mathf.Clamp((me.progress - c.progress) / 260, -.10f, .17f) * strong; if (c.KmH < 25 && circuit.Ahead(me.Sim.s, c.Sim.s) is > 0 and < 300 && me.raceTime > 8) danger = true; } light_.yellow = danger;
             // Time against the best lap.
             int cell = Mathf.Clamp((int)(circuit.Ahead0(F1Car.Line, me.Sim.s) / circuit.Length * 256), 0, 255); pace[cell] = me.lapTime; if (hasBest && best[cell] > 0) delta = me.lapTime - best[cell];
             // Turned around or stuck.
@@ -226,6 +226,7 @@ namespace ApexDrive
         {
             if (c == me && stage == Stage.Racing)
             {
+                if (mode == Mode.Race && !OnlineRace && me.Sim.Arcade) Learn(me.lap == 2 ? t - lineAt : t);
                 if (mode == Mode.TimeAttack) ghost.Lap(me.lap > 1 && (Best <= 0 || t < Best), Track, save.weather, Car);
                 bool record = Handling == save.handling && !(OnlineRace && Car > 0) && (Best <= 0 || t < Best); if (record) { Best = t; save.Keep(); } if (me.bestLap == t) { System.Array.Copy(pace, best, 256); hasBest = true; } System.Array.Clear(pace, 0, 256); if (mode == Mode.TimeAttack && me.lap == 1) { me.bestLap = 0; hasBest = false; }
                 if (mode == Mode.TimeAttack) { hud.Say(Ui.Clock(t), record ? "NEW BEST LAP" : "BEST " + Ui.Clock(Best), 3, false, record ? Ui.Violet : Ui.Text); sounds.Play(record ? "win_0" : "checkpoint_0", .6f); if (record) save.credits += 150; }
@@ -233,6 +234,9 @@ namespace ApexDrive
             }
             if (mode == Mode.Race && c.lap > laps && !c.finished) { c.finished = true; if (c == me) StartCoroutine(OnlineRace ? FinishOnline() : Finish()); }
         }
+
+        /// <summary>A lap of the person in a race: the others learn from it how fast they have to be. A lap that went quite wrong says little.</summary>
+        void Learn(float lap) { float hand = Mathf.Max(Field.Hand(Car, Field.Ideal(me.Sim), lap), save.hand - .1f); save.hand = Field.Learn(save.hand, hand, save.seen); save.seen++; fit = Field.Fit(save.level, save.hand, told); }
 
         IEnumerator Finish()
         {

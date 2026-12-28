@@ -54,7 +54,7 @@ namespace ApexDrive
         public float wallHit, wallScrape; public int wallSide;    // of this step: metres per second into the wall, along it
         public float accelForward, accelSide;                     // felt by the driver, in g
         public float slipstream;                                  // 0 to 1, less air behind another car
-        public float gripScale = 1f, launch; public bool walls = true; public float quick = 1f;   // quick: how fast the front wheels follow the hand, share of what the car has
+        public float gripScale = 1f, launch, leap; public bool walls = true; public float quick = 1f;   // quick: how fast the front wheels follow the hand, share of what the car has
         public float drift;                                       // 0 to 1: the driver asks the rear to step out
 
         // The answer of a step, for the Rigidbody.
@@ -233,7 +233,9 @@ namespace ApexDrive
                 if (net < 0) force -= way * (net * bent * helpers.keep * Math.Min(1, gas * 1.1f) * Math.Clamp(1.6f - Math.Abs(slide) * 2.2f, 0, 1));
             }
 
-            if (launch > 0 && gas > .5f && !Arcade) force += ahead * (spec.mass * launch * Math.Clamp((24 - forward) / 10, 0, 1));   // the others leave the grid like the heavy car
+            if (launch > 0 && gas > .5f && !Arcade) force += ahead * (spec.mass * launch * Math.Clamp((24 - forward) / 10, 0, 1));   // the others come out of slow bends like the heavy car
+            // And from the grid: what their tyres do not hold is added until they pull like the heavy car, or the person has passed half of the field before the first bend.
+            if (leap > 0 && gas > .5f && !Arcade && engine > 0) force += ahead * Math.Clamp(Math.Min(engine / spec.radiusRear * spec.arcPull, spec.mass * spec.arcStart) * leap * gas - Vector3.Dot(force, ahead), 0, spec.mass * 20);
 
             if (wounded > 0) force -= new Vector3(velocity.X, 0, velocity.Z) * (spec.mass * 2.2f * wounded);
             Parting(right, dt);
