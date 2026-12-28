@@ -75,6 +75,8 @@ namespace ApexDrive
             // Its tyres are those of the Formula car, which hold more than it asks of them: computers drive with the real tyre model, and must not slip off the line.
             Pace(c, new CarModel { slow = Mix(k => k.slow), fast = Mix(k => k.fast), stop = Mix(k => k.stop), pull = Mix(k => k.pull), start = Mix(k => k.start), top = Mix(k => k.top), radiusRear = m.radiusRear, gears = m.gears, shift = m.shift, motor = m.motor, revs = m.revs, voice = m.voice }); return c;
         }
+        /// <summary>Races against other people: every car keeps its shape and its sound and goes like the Formula car, so that only the driver counts. A number that this game does not know yet is a Formula car.</summary>
+        public static CarSpec Online(int i) { var c = new CarSpec(); if (i <= 0 || i >= All.Length) return c; var m = All[i]; Shape(c, m); Pace(c, new CarModel { radiusRear = m.radiusRear, revs = m.revs }); Sound(c, m); return c; }
         /// <summary>Who drives against car number mine: Formula cars against a car with open wheels, against a closed one the eleven that come nearest to it, so slow cars meet slow ones and quick ones quick ones.</summary>
         public static int Against(int mine, int r) { if (Of(mine).open || mine <= 0) return 0; var f = Field(mine); return f[r * Apart(f.Length) % f.Length]; }
         const int Others = 11;
@@ -99,12 +101,13 @@ namespace ApexDrive
             float q = m.revs / 13200, faster = m.top / Top, t = m.pull * faster / q; ref var e = ref c.engine; e.idleRpm = m.motor == Motor.Race ? e.idleRpm * q : m.motor == Motor.Electric ? 120 : m.revs * .14f; e.limiterRpm *= q; e.inertia /= q * q; e.frictionBase *= t; e.frictionPerRpm *= t / q;
             var torque = Torque(m.motor); for (int i = 0; i < e.curveRpm.Length; i++) { e.curveRpm[i] *= q; e.curveTorque[i] = (torque == null ? e.curveTorque[i] : 560 * torque[i]) * t; }
             c.gearbox.primaryRatio *= q / faster * (m.radiusRear / .3124f); c.gearbox.launchRpm = m.motor == Motor.Race ? c.gearbox.launchRpm * q : m.motor == Motor.Electric ? 240 : m.revs * .5f; c.gearbox.shiftTime = m.shift; c.upshift *= q; c.downshift *= q; if (m.gears != 8) Gears(c, m.gears);
-            c.voiceLow = e.idleRpm; c.voiceHigh = e.limiterRpm; c.motor = m.motor; c.voicePitch = m.motor == Motor.Race ? m.voice : m.revs / Loops(m.motor); c.drag *= m.pull / (faster * faster);
+            Sound(c, m); c.drag *= m.pull / (faster * faster);
             c.arcSlow *= m.slow; c.arcFast *= m.fast; c.arcBrakeSlow *= m.stop; c.arcBrakeFast *= m.stop; c.arcStart *= m.start; if (m.start < .95f) c.launch = c.mass * c.arcStart * m.radiusRear; c.arcBoost *= .35f + .65f * m.pull; c.arcBoostTop *= faster * .98f + .02f;
             c.arcTurn *= m.turn; c.arcBack *= m.turn; c.arcTail *= m.tail; c.arcHangSlow *= .75f + .25f * m.tail; c.arcHangFast *= .75f + .25f * m.tail; 
             // With less grip the rear answers later: a smaller angle at its best grip and less pull from the gas keep the slides short enough to catch.
             float g = (m.slow + m.fast) * .5f; c.arcPeakRear *= (.8f + .2f * m.tail) * g; c.arcPower *= g;
         }
+        static void Sound(CarSpec c, CarModel m) { c.motor = m.motor; c.voiceLow = c.engine.idleRpm; c.voiceHigh = c.engine.limiterRpm; c.voicePitch = m.motor == Motor.Race ? m.voice : m.revs / Loops(m.motor); }
         // Highest revs that the sounds of the kinds were made for (Tools/audio/engines.py).
         static float Loops(Motor m) => m switch { Motor.V8 => 6800, Motor.V10 => 9800, Motor.V12 => 8900, Motor.Flat => 9200, Motor.Turbo => 8200, _ => 10500 };
         // Torque of the kinds of engines at the revs of CarSpec.curveRpm, 1 near the end of a gear: a V8 pulls from below, a turbo wakes up in the middle, an electric one gives everything at once.
