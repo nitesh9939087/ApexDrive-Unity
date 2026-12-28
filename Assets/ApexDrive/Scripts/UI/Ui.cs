@@ -77,39 +77,40 @@ namespace ApexDrive
         }
     }
 
-    /// <summary>The free part of the screen: a finger on it turns the camera around the car.</summary>
+    /// <summary>The free part of the screen: a finger on it turns the camera around the car, all the way round and from the road up to above the roof.</summary>
     public sealed class LookPad : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IDragHandler
     {
         public DriverInput input; int finger = int.MinValue; float rest;
         public void OnPointerDown(PointerEventData e) { if (finger != int.MinValue) return; finger = e.pointerId; }
-        public void OnDrag(PointerEventData e) { if (e.pointerId != finger) return; float k = 1f / Mathf.Max(1, Screen.height); input.looking = true; rest = .7f; k *= input.lookFeel; input.look = new Vector2(Mathf.Clamp(input.look.x + e.delta.x * k * 230, -180, 180), Mathf.Clamp(input.look.y - e.delta.y * k * 80, -9, 38)); }
+        public void OnDrag(PointerEventData e) { if (e.pointerId != finger) return; float k = 1f / Mathf.Max(1, Screen.height); input.looking = true; rest = 1.4f; k *= input.lookFeel; input.look = new Vector2(Mathf.DeltaAngle(0, input.look.x + e.delta.x * k * 300), Mathf.Clamp(input.look.y - e.delta.y * k * 150, -30, 74)); }
         public void OnPointerUp(PointerEventData e) { if (e.pointerId == finger) finger = int.MinValue; }
         void OnDisable() { finger = int.MinValue; if (input != null) { input.look = Vector2.zero; input.looking = false; } }
-        // Let go, and it comes back behind the car.
-        void Update() { if (finger != int.MinValue || !input.looking) return; rest -= Time.unscaledDeltaTime; if (rest > 0) return; input.look *= Mathf.Exp(-5 * Time.unscaledDeltaTime); if (input.look.sqrMagnitude < .05f) { input.look = Vector2.zero; input.looking = false; } }
+        // Let go, and it comes back behind the car, the short way. In a car that stands it stays where it is.
+        void Update() { if (finger != int.MinValue || !input.looking || input.standing) return; rest -= Time.unscaledDeltaTime; if (rest > 0) return; input.look *= Mathf.Exp(-4 * Time.unscaledDeltaTime); if (input.look.sqrMagnitude < .05f) { input.look = Vector2.zero; input.looking = false; } }
     }
 
-    /// <summary>Gas and brake for a thumb: near the lower edge a little, from the middle on all of it. A thumb may slide from one to the other.</summary>
+    /// <summary>Gas, brake and hand brake for a thumb: near the lower edge of a pedal a little, from the middle on all of it. A thumb may slide from one to the other.</summary>
     public sealed class PedalPad : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IDragHandler, IInitializePotentialDragHandler
     {
-        public DriverInput input; public RectTransform gas, brake; public Shape gasFill, brakeFill; public Action buzz; readonly System.Collections.Generic.Dictionary<int, Vector2> thumbs = new System.Collections.Generic.Dictionary<int, Vector2>(); float shownGas, shownBrake; int last; Camera eye;
+        public DriverInput input; public RectTransform gas, brake, lever; public Shape gasFill, brakeFill; public Action<bool> pull; readonly System.Collections.Generic.Dictionary<int, Vector2> thumbs = new System.Collections.Generic.Dictionary<int, Vector2>(); float shownGas, shownBrake; bool pulled; Camera eye;
         public void OnInitializePotentialDrag(PointerEventData e) => e.useDragThreshold = false;
         public void OnPointerDown(PointerEventData e) { eye = e.pressEventCamera; thumbs[e.pointerId] = e.position; Press(); }
         public void OnDrag(PointerEventData e) { if (thumbs.ContainsKey(e.pointerId)) { thumbs[e.pointerId] = e.position; Press(); } }
         public void OnPointerUp(PointerEventData e) { thumbs.Remove(e.pointerId); Press(); }
         void Press()
         {
-            float g = 0, b = 0; foreach (var p in thumbs.Values)
+            float g = 0, b = 0; bool hand = false; foreach (var p in thumbs.Values)
             {
-                float far = 1e9f; bool stop = true; float much = 0; foreach (var pedal in new[] { brake, gas })
+                float far = 1e9f; var on = brake; float much = 0; foreach (var pedal in new[] { brake, gas, lever })
                 {
-                    if (!pedal || !RectTransformUtility.ScreenPointToLocalPointInRectangle(pedal, p, eye, out var at)) continue; var r = pedal.rect; float off = Mathf.Abs(at.x - r.center.x) / r.width; if (off >= far) continue; far = off; stop = pedal == brake; float k = stop ? input.brakeFeel : input.gasFeel; much = Mathf.Lerp(Mathf.Min(.8f, .3f * k), 1, ((at.y - r.yMin) / r.height - .06f) / (.40f / k));
+                    if (!pedal || !RectTransformUtility.ScreenPointToLocalPointInRectangle(pedal, p, eye, out var at)) continue; var r = pedal.rect; float off = Mathf.Abs(at.x - r.center.x) / r.width; if (lever) off = Mathf.Max(off, Mathf.Abs(at.y - r.center.y) / r.height); if (off >= far) continue; far = off; on = pedal; float k = on == brake ? input.brakeFeel : input.gasFeel; much = Mathf.Lerp(Mathf.Min(.8f, .3f * k), 1, ((at.y - r.yMin) / r.height - .06f) / (.40f / k));
                 }
-                if (stop) b = Mathf.Max(b, much); else g = Mathf.Max(g, much);
+                if (on == lever) hand = true; else if (on == brake) b = Mathf.Max(b, much); else g = Mathf.Max(g, much);
             }
-            input.gas = g; input.brake = b; int now = b > 0 ? 2 : g > 0 ? 1 : 0; if (now != last) { last = now; if (now > 0) buzz?.Invoke(); }
+            input.gas = g; input.brake = b; Pull(hand);
         }
-        void Free() { thumbs.Clear(); last = 0; if (input != null) input.gas = input.brake = 0; }
+        void Pull(bool on) { input.lever = on; if (on != pulled) { pulled = on; pull?.Invoke(on); } }
+        void Free() { thumbs.Clear(); if (input != null) { input.gas = input.brake = 0; Pull(false); } }
         void OnDisable() { Free(); shownGas = shownBrake = 0; Fill(gasFill, 0); Fill(brakeFill, 0); }
         void OnApplicationFocus(bool on) { if (!on) Free(); }
         void Update() { float k = 1 - Mathf.Exp(-22 * Time.unscaledDeltaTime); if (Mathf.Abs(input.gas - shownGas) > .004f) Fill(gasFill, shownGas = Mathf.Lerp(shownGas, input.gas, k)); if (Mathf.Abs(input.brake - shownBrake) > .004f) Fill(brakeFill, shownBrake = Mathf.Lerp(shownBrake, input.brake, k)); }

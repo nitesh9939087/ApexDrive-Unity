@@ -75,13 +75,13 @@ namespace ApexDrive
         // Behind every car that is near: two flames with BOOST, a pop of orange fire when a gear goes in, and brake lamps that shine, also on the road.
         void Rears(float dt, Transform eye)
         {
-            lit = 0; eyeAt = eye.position; bool aboard = false; if (Game.I && Game.I.rig) aboard = Game.I.rig.view > View.Far && !Game.I.rig.show; One(car, dt, 0, aboard); foreach (var c in F1Car.All) if (c != car && c.Sim != null) { float d = (c.transform.position - eyeAt).sqrMagnitude; if (d < 85 * 85) One(c, dt, d, false); } Shown();
+            lit = 0; eyeAt = eye.position; bool aboard = false; if (Game.I && Game.I.rig) aboard = Game.I.rig.view > View.Far && !Game.I.rig.show && !Game.I.rig.Round; One(car, dt, 0, aboard); foreach (var c in F1Car.All) if (c != car && c.Sim != null) { float d = (c.transform.position - eyeAt).sqrMagnitude; if (d < 85 * 85) One(c, dt, d, false); } Shown();
         }
         void One(F1Car c, float dt, float d, bool aboard)
         {
             if (!rears.TryGetValue(c, out var r)) rears[c] = r = new Rear { gear = c.Sim.drive.gear }; var s = c.Sim; var t = c.transform; bool burns = s.spec.motor != Motor.Electric; int gear = s.drive.gear; r.wait -= dt;
             if (gear != r.gear) { if (burns && s.forward > 9 && r.wait <= 0 && (gear > r.gear && s.throttle > .45f || gear < r.gear && s.brake > .2f && Random.value < .5f)) { r.pop = 1; r.popped = Random.value; r.wait = .16f; if (c == car && !aboard) for (int i = 0; i < 4; i++) Ember(c, i & 1); } r.gear = gear; }
-            r.pop = Mathf.Max(0, r.pop - dt / .17f); r.boost = Mathf.MoveTowards(r.boost, s.boosting && s.Arcade ? 1 : 0, dt * (s.boosting ? 9 : 5)); r.lamp = Mathf.Lerp(r.lamp, s.brake > .06f || !c.go && racing ? 1 : 0, 1 - Mathf.Exp(-(s.brake > .06f ? 30 : 16) * dt)); if (aboard) return;
+            r.pop = Mathf.Max(0, r.pop - dt / .17f); r.boost = Mathf.MoveTowards(r.boost, s.boosting && s.Arcade ? 1 : 0, dt * (s.boosting ? 9 : 5)); r.lamp = Mathf.Lerp(r.lamp, s.brake > .06f || s.pulling || !c.go && racing ? 1 : 0, 1 - Mathf.Exp(-(s.brake > .06f || s.pulling ? 30 : 16) * dt)); if (aboard) return;
             var hull = c.Look && c.Look.hull ? c.Look.hull.localPosition.y : 0; var back = -t.forward; var up = t.up;
             if (r.boost > .02f || r.pop > .02f) for (int i = 0; i < 2; i++)
             {

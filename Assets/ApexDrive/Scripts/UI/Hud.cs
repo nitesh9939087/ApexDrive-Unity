@@ -8,7 +8,7 @@ namespace ApexDrive
     public sealed class Hud : MonoBehaviour
     {
         Game g; CanvasGroup veil; RectTransform area, wheelSide, pedalSide, drive; Text place, placeOf, lap, time, sub, gear, speed, unit, big, small, assist; Shape revs, ers, ersBack, drs, placeBar, message, gasBar, brakeBar; readonly Shape[] leds = new Shape[12], lamps = new Shape[5]; RectTransform lampBox, map; readonly List<RectTransform> dots = new List<RectTransform>(); Shape mapLine; readonly Text[] rowName = new Text[5], rowGap = new Text[5], rowPlace = new Text[5]; readonly Shape[] rowBack = new Shape[5]; Text drsWord, meter; RectTransform dotBox;
-        WheelPad wheel; PedalPad pedals; Shape brakeEdge, boostRing; Text toast; RectTransform toastBox; float toastEnd, toastShown; Tap left, right, boost, slide, reset; float messageEnd, messageShown, placeFlash, slowLook; int shownSpeed = -1, shownGear = -1, shownPlace = -1, shownLap = -1, shownLit = -1, shownFps = -1; float shownErs = -1; Vector2 mapMid; float mapScale; GameObject rows;
+        WheelPad wheel; PedalPad pedals; Shape brakeEdge, boostRing, slideEdge; bool? slideOn; Text toast, points; RectTransform toastBox, pointsBox; int shownPoints; float toastEnd, toastShown; Tap left, right, boost, slide, reset; float messageEnd, messageShown, placeFlash, slowLook; int shownSpeed = -1, shownGear = -1, shownPlace = -1, shownLap = -1, shownLit = -1, shownFps = -1; float shownErs = -1; Vector2 mapMid; float mapScale; GameObject rows;
         static readonly Vector2 TL = new Vector2(0, 1), TR = new Vector2(1, 1), BL = Vector2.zero, BR = new Vector2(1, 0), T = new Vector2(.5f, 1), B = new Vector2(.5f, 0), M = new Vector2(.5f, .5f);
 
         public void Build(Game game)
@@ -30,6 +30,7 @@ namespace ApexDrive
             lampBox = Ui.Box(area, "Lamps", T, T, 0, -92, 352, 78); Ui.Panel(lampBox, new Color(.03f, .035f, .04f, .92f), 12); for (int i = 0; i < 5; i++) { var l = Ui.Box(lampBox, "Lamp " + i, M, M, (i - 2) * 66, 0, 52, 52); lamps[i] = Ui.Ring(l, Dark, 60); } lampBox.gameObject.SetActive(false);
             // Small words for what was done well.
             toastBox = Ui.Box(area, "Toast", T, T, 0, -88, 300, 46); Ui.Alone(toastBox); toastPanel = Ui.Panel(toastBox, Ui.Glass, 9, 10); toast = Ui.Label(toastBox, "", 28, Ui.Text, M, 0, 0, 300, 44, TextAnchor.MiddleCenter, Ui.Face.Title); toastBox.gameObject.SetActive(false);
+            pointsBox = Ui.Box(area, "Points", T, T, 0, -140, 300, 60); Ui.Alone(pointsBox); points = Ui.Label(pointsBox, "", 46, new Color(1, .6f, .25f), M, 0, 0, 460, 60, TextAnchor.MiddleCenter, Ui.Face.Title); pointsBox.gameObject.SetActive(false);
             Hands(); Fresh();
         }
         Shape toastPanel;
@@ -56,11 +57,24 @@ namespace ApexDrive
             }
             else if (g.save.steering == 1) { left = Arrow(wheelSide, a, swap ? -268 : 96, 122, true); right = Arrow(wheelSide, a, swap ? -96 : 268, 122, false); left.down = () => input.left = true; left.up = () => input.left = false; right.down = () => input.right = true; right.up = () => input.right = false; }
             // Pedals: the higher the thumb on them, the more. It may slide from one to the other.
-            var b = swap ? BL : BR; bool auto = g.save.autoGas; var reach = Ui.Box(pedalSide, "Pedals reach", b, b, 0, 0, auto ? 250 : 400, 330); Ui.Panel(reach, Color.clear, 0, 0, 0, true); pedals = reach.gameObject.AddComponent<PedalPad>(); pedals.input = input; pedals.buzz = () => g.Buzz(8);
+            var b = swap ? BL : BR; bool auto = g.save.autoGas; var reach = Ui.Box(pedalSide, "Pedals reach", b, b, 0, 0, auto ? 250 : 400, 330); Ui.Panel(reach, Color.clear, 0, 0, 0, true); pedals = reach.gameObject.AddComponent<PedalPad>(); pedals.input = input;
             if (!auto) pedals.gas = Foot(b, px * 98, 142, 138, 236, "GAS", Ui.Green, out pedals.gasFill); pedals.brake = Foot(b, px * (auto ? 112 : 262), auto ? 126 : 112, auto ? 160 : 140, auto ? 204 : 176, "BRAKE", Ui.Red, out pedals.brakeFill); brakeEdge = pedals.brake.Find("Edge").GetComponent<Shape>();
             boost = Pedal(b, px * 262, auto ? 84 : 276, auto ? 116 : 130, "BOOST", Ui.Accent, () => { input.boost = true; input.BoostTap(); }, () => input.boost = false); boost.word.fontSize = 26; boost.transform.Find("Tone").GetComponent<Shape>().Tone(new Color(1, 1, 1, .16f)); boostRing = Ui.Ring(Ui.Fill(boost.transform, "Charge", 5, 5, 5, 5), Ui.Accent, 11);
-            slide = Pedal(b, px * (auto ? 262 : 392), auto ? 216 : 74, auto ? 104 : 94, "DRIFT", Ui.Text, () => input.hand = true, () => input.hand = false); slide.word.fontSize = 21;
+            // The hand brake stands above the gas. It belongs to the pedals, so the thumb may slide up to it from the gas and back.
+            pedals.lever = Lever(reach, b, px * (auto ? 112 : 98), auto ? 300 : 330, auto ? 126 : 124);
+            // DRIFT is a switch: one tap on, one tap off. It shines while it is on.
+            slide = Round(pedalSide, "DRIFT", b, px * (auto ? 262 : 396), auto ? 216 : 78, auto ? 110 : 108, null, 23, .6f); slide.sound = null; slide.down = () => { input.DriftTap(); g.sounds.Play("click_0", .8f, input.drift ? 1.15f : .85f); }; slideEdge = Ui.Ring(Ui.Fill(slide.transform, "Tone", 5, 5, 5, 5), new Color(1, 1, 1, .85f), 5); slideOn = null;
             if (reset) Destroy(reset.gameObject); reset = Round(area, "RESET", TR, -182, -44, 58, () => g.input.resetTap = true, 15);
+        }
+
+        // A round button with the sign of a hand brake lever.
+        RectTransform Lever(RectTransform reach, Vector2 anchor, float x, float y, float size)
+        {
+            var r = Ui.Box(reach, "LEVER", anchor, M, x, y, size, size); var dark = new Color(.05f, .06f, .07f, .6f); var face = Ui.Ring(r, dark, size); face.raycastTarget = true; Ui.Ring(Ui.Fill(r, "Tone", 5, 5, 5, 5), new Color(Ui.Red.r, Ui.Red.g, Ui.Red.b, .9f), 5);
+            void Line(string name, float thick, params Vector2[] at) { var s = Ui.Fill(r, name).gameObject.AddComponent<Shape>(); s.kind = Shape.Kind.Path; s.path = at; s.thick = thick; s.color = Ui.Text; s.raycastTarget = false; }
+            Line("Rod", 6, new Vector2(-24, 2), new Vector2(4, 18)); Line("Grip", 13, new Vector2(-2, 14.5f), new Vector2(25, 30)); Line("Foot", 6, new Vector2(-34, -5), new Vector2(-12, -5)); Line("Joint", 6, new Vector2(-24, 3), new Vector2(-24, -5));
+            Ui.Label(r, "HAND BRAKE", 18, Ui.Text, M, 0, -25, size, 26, TextAnchor.MiddleCenter, Ui.Face.Title);
+            pedals.pull = on => { if (!face) return; face.color = on ? new Color(Ui.Red.r * .75f, Ui.Red.g * .75f, Ui.Red.b * .75f, .9f) : dark; r.localScale = Vector3.one * (on ? .94f : 1); }; return r;
         }
 
         RectTransform Foot(Vector2 anchor, float x, float y, float w, float h, string word, Color tone, out Shape fill)
@@ -70,7 +84,7 @@ namespace ApexDrive
         }
         Tap Pedal(Vector2 anchor, float x, float y, float size, string word, Color tone, System.Action down, System.Action up)
         {
-            var t = Round(pedalSide, word, anchor, x, y, size, null, size > 130 ? 27 : 24, .6f); t.sound = null; var ring = Ui.Ring(Ui.Fill(t.transform, "Tone", 5, 5, 5, 5), new Color(tone.r, tone.g, tone.b, .85f), 5); var face = t.face; t.down = () => { down(); face.color = new Color(tone.r * .55f, tone.g * .55f, tone.b * .55f, .85f); g.Buzz(8); }; t.up = () => { up(); face.color = new Color(.05f, .06f, .07f, .6f); }; return t;
+            var t = Round(pedalSide, word, anchor, x, y, size, null, size > 130 ? 27 : 24, .6f); t.sound = null; var ring = Ui.Ring(Ui.Fill(t.transform, "Tone", 5, 5, 5, 5), new Color(tone.r, tone.g, tone.b, .85f), 5); var face = t.face; t.down = () => { down(); face.color = new Color(tone.r * .55f, tone.g * .55f, tone.b * .55f, .85f); }; t.up = () => { up(); face.color = new Color(.05f, .06f, .07f, .6f); }; return t;
         }
         Tap Arrow(Transform to, Vector2 a, float x, float y, bool l) { var t = Round(to, "", a, x, y, 150, null, 10, .6f); t.sound = null; var s = Ui.Fill(t.transform, "Arrow").gameObject.AddComponent<Shape>(); s.kind = Shape.Kind.Path; s.thick = 9; s.color = Ui.Text; s.raycastTarget = false; float k = l ? 1 : -1; s.path = new[] { new Vector2(14 * k, 30), new Vector2(-16 * k, 0), new Vector2(14 * k, -30) }; return t; }
 
@@ -114,6 +128,7 @@ namespace ApexDrive
             if (g.me.place != shownPlace) { shownPlace = g.me.place; place.text = Mathf.Max(1, shownPlace).ToString(); placeOf.rectTransform.anchoredPosition = new Vector2(shownPlace > 9 ? 86 : 62, -10); } int l = Mathf.Clamp(g.me.lap, 1, Mathf.Max(1, g.laps)); if (l != shownLap) { shownLap = l; lap.text = "LAP\n" + l + "/" + g.laps; }
             placeFlash = Mathf.MoveTowards(placeFlash, 0, real * 1.4f); placeBar.Tone(Color.Lerp(Ui.Glass, placeFlash > 0 ? new Color(.05f, .45f, .2f, .85f) : new Color(.5f, .1f, .08f, .85f), Mathf.Abs(placeFlash)));
             // The brake pedal lights up when it is time. Pressing it stays with the driver.
+            if (slide && slideOn != g.input.drift) { bool on = g.input.drift; slideOn = on; slide.face.color = on ? Ui.Accent : new Color(.05f, .06f, .07f, .6f); slide.word.color = on ? Ui.OnAccent : Ui.Text; slide.Say(on ? "DRIFT\nON" : "DRIFT"); slideEdge.Tone(on ? new Color(1, 1, 1, .95f) : new Color(1, 1, 1, .6f)); }
             if (brakeEdge) { float hint = g.brakeHint * (.65f + .35f * Mathf.Sin(Time.unscaledTime * 26)); brakeEdge.Tone(Color.Lerp(new Color(Ui.Red.r, Ui.Red.g, Ui.Red.b, .85f), new Color(1, .95f, .9f, 1), hint)); pedals.brake.localScale = Vector3.one * (1 + .05f * hint); }
             Dots(); bool lights = g.stage == Stage.Lights; if (lampBox.gameObject.activeSelf != lights) lampBox.gameObject.SetActive(lights); if (lights) for (int i = 0; i < 5; i++) lamps[i].Tone(i < g.lights ? new Color(1, .1f, .06f) : Dark);
             if (message.gameObject.activeSelf) { float left = messageEnd - Time.unscaledTime, age = Time.unscaledTime - messageShown; if (left <= 0) message.gameObject.SetActive(false); else { float a = Mathf.Clamp01(left * 6), z = 1 + .22f * Mathf.Exp(-age * 16); message.transform.localScale = Vector3.one * (z * Mathf.Lerp(.94f, 1, a)); } }
@@ -122,6 +137,8 @@ namespace ApexDrive
                 // Full: the button glows until it is used.
                 bool full = s.charge > .5f && !s.boosting && g.stage == Stage.Racing; float beat = full ? Mathf.Round((.5f + .5f * Mathf.Sin(Time.unscaledTime * 6)) * 8) / 8 : 0; boostRing.Set(0, Mathf.Max(.002f, Mathf.Round(s.charge * 72) / 72)); boostRing.Tone(s.boosting ? new Color(1, .55f, .15f) : s.charge < .12f ? Ui.Red : Ui.Accent); boost.face.Tone(s.boosting ? new Color(.62f, .3f, .04f, .85f) : Color.Lerp(new Color(.05f, .06f, .07f, .6f), new Color(.5f, .4f, .05f, .8f), beat)); boost.word.transform.localScale = Vector3.one * (1 + .06f * beat);
             }
+            // The points of a slide count up under the clock.
+            float score = g.stage == Stage.Racing ? g.rewards.score : 0; bool slides = score > 40; if (pointsBox.gameObject.activeSelf != slides) { pointsBox.gameObject.SetActive(slides); shownPoints = -1; } if (slides) { int q = Mathf.RoundToInt(score / 10) * 10 + g.rewards.times; if (q != shownPoints && Time.frameCount % 4 == 0) { if (shownPoints >= 0 && q % 10 != shownPoints % 10) pointsBox.localScale = Vector3.one * 1.3f; shownPoints = q; points.text = g.rewards.times > 1 ? (q / 10 * 10) + "  <size=30>x" + g.rewards.times + "</size>" : (q / 10 * 10).ToString(); } pointsBox.localScale = Vector3.Lerp(pointsBox.localScale, Vector3.one, 1 - Mathf.Exp(-9 * real)); }
             if (toastBox.gameObject.activeSelf) { float left = toastEnd - Time.unscaledTime, age = Time.unscaledTime - toastShown; if (left <= 0 || g.stage != Stage.Racing) toastBox.gameObject.SetActive(false); else toastBox.localScale = Vector3.one * ((1 + .35f * Mathf.Exp(-age * 14)) * Mathf.Clamp01(left * 8)); }
         }
         readonly List<F1Car> dotCars = new List<F1Car>(); RectTransform own; static readonly Vector2[] Nose = { new Vector2(0, 9), new Vector2(-3.4f, .5f), new Vector2(-6, -7), new Vector2(0, -4), new Vector2(6, -7), new Vector2(3.4f, .5f) };

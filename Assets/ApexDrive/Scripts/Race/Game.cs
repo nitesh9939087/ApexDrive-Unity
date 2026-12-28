@@ -152,15 +152,15 @@ namespace ApexDrive
                 int kind = Cars.Against(Car, r), coat = (save.Coat(Car) + 1 + (r * 5 + 2) % (Coats.Names.Length - 1)) % Coats.Names.Length; var c = F1Car.Make(assets, circuit, Cars.Rival(kind, Car), kind > 0 ? 10 + coat : r % 10, Drivers[r % Drivers.Length], false, coat, kind); c.pilot = new Pilot(r + 1) { heavy = me.Sim.Arcade, skill = (me.Sim.Arcade ? HeavySkill : Skill)[save.level] * (me.Sim.Arcade ? 1.03f - .06f * p / n : (1.022f - .042f * p / n) * Mathf.Sqrt(Cars.Of(Car).slow)) + Random.Range(-.004f, .004f), nerve = Random.value }; c.Sim.helpers = Helpers.Easy; c.Sim.gripScale = RivalGrip[save.level]; c.go = false; c.Place(s, x); c.StartRace(); order.Add(c); r++;
             }
             else { me.go = true; var way = Tracks.Of(Track); float from = circuit.Length - way.roll; me.Place(from, circuit.Line(from), way.rollSpeed * Cars.Of(Car).Roll); me.StartRace(); me.rolling = true; order.Add(me); }
-            for (int i = 0; i < order.Count; i++) order[i].place = i + 1; Sky(save.weather); rig.show = false; rig.view = (View)Mathf.Clamp(save.view, 0, 4); rig.turning = false; rig.Fresh(); ViewSet(); effects.Clear(); effects.line = save.racingLine; effects.racing = true; sounds.racing = true; input.Free(); input.Level(); brakeHint = 0; if (m == Mode.TimeAttack) ghost.Begin(Track, save.weather, Car); else ghost.Stop(); menuCanvas.gameObject.SetActive(false); hudCanvas.gameObject.SetActive(true); hud.Fresh(); rewards.Fresh(); goals.Fresh(this); EndOpening(); quality.measure = true; quality.Fresh(); AudioDuck(1); driven = 0;
+            for (int i = 0; i < order.Count; i++) order[i].place = i + 1; Sky(save.weather); input.drift = false; rig.show = false; rig.view = (View)Mathf.Clamp(save.view, 0, 4); rig.turning = false; rig.Fresh(); ViewSet(); effects.Clear(); effects.line = save.racingLine; effects.racing = true; sounds.racing = true; input.Free(); input.Level(); brakeHint = 0; if (m == Mode.TimeAttack) ghost.Begin(Track, save.weather, Car); else ghost.Stop(); menuCanvas.gameObject.SetActive(false); hudCanvas.gameObject.SetActive(true); hud.Fresh(); rewards.Fresh(); goals.Fresh(this); EndOpening(); quality.measure = true; quality.Fresh(); AudioDuck(1); driven = 0;
         }
 
         public void Go()
         {
-            stage = Stage.Racing; lights = light_.startLights = 0; foreach (var c in F1Car.All) c.go = true; sounds.Play("go_0", .9f); sounds.crowd = .6f; hud.Say("GO!", null, 1.1f); Buzz(40);
+            stage = Stage.Racing; lights = light_.startLights = 0; foreach (var c in F1Car.All) c.go = true; sounds.Play("go_0", .9f); sounds.crowd = .6f; hud.Say("GO!", null, 1.1f);
         }
 
-        void ViewSet() { var look = Look(me); if (!look) return; look.Close(rig.view >= View.Cockpit); look.Inside(rig.view == View.Cockpit); }
+        void ViewSet() { var look = Look(me); if (!look) return; seenIn = rig.Inside; seenRound = rig.Round; look.Close(rig.view >= View.Cockpit || seenRound); look.Inside(seenIn); } bool seenIn, seenRound;
         public void NextView() { rig.view = (View)(((int)rig.view + 1) % 5); save.view = (int)rig.view; input.look = Vector2.zero; rig.Fresh(); ViewSet(); hud.Say(CameraRig.Names[(int)rig.view], null, .9f); }
 
         public void Pause(bool on)
@@ -168,7 +168,6 @@ namespace ApexDrive
             paused = on; Time.timeScale = on && !OnlineRace ? 0 : 1; AudioListener.pause = on && !OnlineRace; if (hudCanvas) { if (on) { menuCanvas.gameObject.SetActive(true); menus.Open(OnlineRace ? "OnlinePause" : "Pause"); input.Free(); } else if (stage != Stage.Menu && stage != Stage.Over) menuCanvas.gameObject.SetActive(false); }
         }
         void OnApplicationPause(bool away) { if (away && (stage == Stage.Racing || stage == Stage.Lights) && !paused && !OnlineRace) Pause(true); if (away) save?.Keep(); }
-        public void Buzz(int ms, int strong = 110) { if (save.vibration) Vibration.Play(ms, strong); }   // strong: up to 255
 
         // --- Every picture ---------------------------------------------------------------------------------------
         void Update()
@@ -182,18 +181,17 @@ namespace ApexDrive
                     if (me.pilot == null) { var c = input.Read(save, me.Sim, dt); if (thumb != null) { var h = circuit.Heading(me.Sim.s); var q = me.Velocity; c = thumb.Drive(me.Sim, q.x * h.Z - q.z * h.X, dt); } if (stage != Stage.Racing) c.back = false; else if (Handling == 2) c.steer = help.Steer(me.Sim, c.steer, HelpShare[Mathf.Clamp(save.steerHelp, 0, 2)]); float need = stage == Stage.Racing ? BrakeHelp.Need(me.Sim, 1) : 0; brakeHint = c.brake > .05f ? 0 : Mathf.Clamp01(need * 6); if (save.brakeHelp > 0 && stage == Stage.Racing) { need = BrakeHelp.Need(me.Sim, save.brakeHelp > 1 ? .96f : BrakeHelp.Little); if (need > .02f) { if (need > .3f) input.BoostOff(); c.brake = Mathf.Max(c.brake, need); c.throttle *= 1 - Mathf.Clamp01(need * 5); } } Flap(ref c); me.controls = c; if (stage == Stage.Lights) rewards.Lights(c.throttle > .3f); }
                 }
             }
-            if (paused && OnlineRace && me.pilot == null) me.controls = default; rig.peek = input.look; if (stage == Stage.Racing && (!paused || OnlineRace)) { Racing(dt); if (stage == Stage.Racing) { rewards.Step(this, dt); if (mode == Mode.Race && !OnlineRace) goals.Step(this, dt); } Feel(dt); if (mode == Mode.TimeAttack) ghost.Drive(me); }
-            var s = me.Sim; driven += s.forward * dt; float inside = Tunnel(s); light_.Clocks(dt, driven, s.speed, save.blur && !rig.show && rig.view != View.Cockpit ? .034f : 0); light_.CarSees(me.transform.forward, driven, inside); light_.Along(me.transform.position, F1Car.V(circuit.Heading(s.s)), s.s, circuit.Length); if (Look(me)) Look(me).hall = inside; if (me.hit > 1.2f) { rig.Hit(me.hit); if (me.hit > 1.8f && hitRest <= 0) { hitRest = .12f; Buzz((int)Mathf.Min(90, 16 + me.hit * 5), (int)Mathf.Clamp(70 + me.hit * 16, 80, 255)); } } hitRest -= dt;
+            if (paused && OnlineRace && me.pilot == null) me.controls = default; rig.peek = input.look; if (stage == Stage.Racing && (seenIn != rig.Inside || seenRound != rig.Round)) ViewSet(); if (stage == Stage.Racing && (!paused || OnlineRace)) { Racing(dt); if (stage == Stage.Racing) { rewards.Step(this, dt); if (mode == Mode.Race && !OnlineRace) goals.Step(this, dt); } Feel(dt); if (mode == Mode.TimeAttack) ghost.Drive(me); }
+            var s = me.Sim; driven += s.forward * dt; float inside = Tunnel(s); light_.Clocks(dt, driven, s.speed, save.blur && !rig.show && rig.view != View.Cockpit ? .034f : 0); light_.CarSees(me.transform.forward, driven, inside); light_.Along(me.transform.position, F1Car.V(circuit.Heading(s.s)), s.s, circuit.Length); if (Look(me)) Look(me).hall = inside; if (me.hit > 1.2f) { rig.Hit(me.hit); }
         }
-        // What the hands feel: kerbs, gears, tyres that let go.
+        // What the eye and ear feel of the body: gears and hard landings.
         void Feel(float dt)
         {
             // The body comes down on its springs: after a jump, a crest or a kerb taken hard.
-            if (me.thud > .8f && thudRest <= 0) { thudRest = .25f; float p = Mathf.Clamp01((me.thud - .6f) / 2); rig.Thud(me.thud); sounds.Play("thump_0", .3f + .7f * p, 1.12f - .3f * p); Buzz((int)(12 + 38 * p)); rumble = .1f; } thudRest -= dt;
-            var s = me.Sim; if (s.boosting && !feltBoost && s.Arcade) { Buzz(42, 170); rumble = .16f; } feltBoost = s.boosting; int g = s.drive.gear; if (g != feltGear) { if (g > feltGear && feltGear > 0 && s.forward > 10) { rig.Nod(.55f); Buzz(9); } feltGear = g; } rumble -= dt; if (rumble > 0 || s.forward < 8) return; bool kerb = false; float loose = 0; for (int i = 0; i < 4; i++) { ref var w = ref s.wheels[i]; kerb |= w.grounded && (w.surface == Surface.Kerb || w.surface == Surface.Gravel || w.surface == Surface.Grass); if (w.grounded) loose = Mathf.Max(loose, w.use); }
-            if (kerb || me.scrape > 3 || me.rub > 4) { Buzz(14, kerb ? 90 : 130); rumble = .085f; } else if (s.boosting && s.Arcade) { Buzz(8, 45); rumble = .12f; } else if (loose > 1.25f) { Buzz(loose > 1.7f ? 7 : 4); rumble = loose > 1.7f ? .1f : .15f; } else if (s.Arcade && s.brake > .65f && s.forward > 16) { Buzz(5); rumble = .14f; }
+            if (me.thud > .8f && thudRest <= 0) { thudRest = .25f; float p = Mathf.Clamp01((me.thud - .6f) / 2); rig.Thud(me.thud); sounds.Play("thump_0", .3f + .7f * p, 1.12f - .3f * p); } thudRest -= dt;
+            var s = me.Sim; int g = s.drive.gear; if (g != feltGear) { if (g > feltGear && feltGear > 0 && s.forward > 10) rig.Nod(.55f); feltGear = g; }
         }
-        int feltGear; bool feltBoost; float rumble, thudRest, hitRest; Ghost ghost;
+        int feltGear; float thudRest; Ghost ghost;
         void LateUpdate() { showNew = true; }
         void FixedUpdate() { if (showNew) { showNew = false; foreach (var c in F1Car.All) c.hit = c.thud = c.rub = 0; } if (stage == Stage.Racing || stage == Stage.Over) Air(); }
 
@@ -238,7 +236,7 @@ namespace ApexDrive
 
         IEnumerator Finish()
         {
-            Racing(0); int p = me.place; me.pilot = new Pilot(99) { skill = .8f }; me.Sim.helpers = Helpers.Easy; stage = Stage.Over; Look(me)?.Inside(false); bool won = p == 1; hud.Say(won ? "WINNER" : Ui.Place(p), won ? "What a race" : null, 3, false, won ? Ui.Accent : Ui.Text); sounds.Play(won ? "win_0" : "over_0", .9f); sounds.crowd = won ? 1 : .6f; if (won) sounds.Play("cheer_0", .8f); Buzz(80);
+            Racing(0); int p = me.place; me.pilot = new Pilot(99) { skill = .8f }; me.Sim.helpers = Helpers.Easy; stage = Stage.Over; Look(me)?.Inside(false); bool won = p == 1; hud.Say(won ? "WINNER" : Ui.Place(p), won ? "What a race" : null, 3, false, won ? Ui.Accent : Ui.Text); sounds.Play(won ? "win_0" : "over_0", .9f); sounds.crowd = won ? 1 : .6f; if (won) sounds.Play("cheer_0", .8f);
             // The own car from the front while it rolls out, the first moment slowly.
             input.Free(); Look(me)?.Close(true); rig.Finish(); Time.timeScale = .45f; yield return new WaitForSecondsRealtime(1.1f); if (!paused) Time.timeScale = 1; yield return new WaitForSeconds(2.3f);
             order.Sort((a, b) => { int k = Total(a).CompareTo(Total(b)); return k != 0 ? k : a.place.CompareTo(b.place); }); if (season.on) season.Count(this);
@@ -251,24 +249,4 @@ namespace ApexDrive
     }
 
     static class CircuitMore { public static float Ahead0(this Circuit c, float from, float to) => c.Wrap(to - from); }
-
-    /// <summary>A short buzz of the phone.</summary>
-    static class Vibration
-    {
-#if UNITY_ANDROID && !UNITY_EDITOR
-        // Made once and kept: a kerb asks for a dozen a second.
-        static AndroidJavaObject device; static AndroidJavaClass maker; static bool tried; static readonly System.Collections.Generic.Dictionary<int, object[]> kept = new System.Collections.Generic.Dictionary<int, object[]>();
-        public static void Play(int ms, int strong)
-        {
-            try
-            {
-                if (!tried) { tried = true; using var p = new AndroidJavaClass("com.unity3d.player.UnityPlayer"); using var a = p.GetStatic<AndroidJavaObject>("currentActivity"); device = a.Call<AndroidJavaObject>("getSystemService", "vibrator"); maker = new AndroidJavaClass("android.os.VibrationEffect"); }
-                if (device == null) { if (ms > 60) Handheld.Vibrate(); return; } strong = Mathf.Clamp((strong + 8) / 16 * 16, 16, 255); int key = ms * 256 + strong; if (!kept.TryGetValue(key, out var one)) kept[key] = one = new object[] { maker.CallStatic<AndroidJavaObject>("createOneShot", (long)ms, strong) }; device.Call("vibrate", one);
-            }
-            catch { device = null; }
-        }
-#else
-        public static void Play(int ms, int strong) { }
-#endif
-    }
 }

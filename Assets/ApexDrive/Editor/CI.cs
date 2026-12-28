@@ -33,7 +33,7 @@ namespace ApexDrive.Build
             PlayerPrefs.DeleteAll(); EditorSettings.enterPlayModeOptionsEnabled = true; EditorSettings.enterPlayModeOptions = EnterPlayModeOptions.DisableDomainReload; EditorApplication.playModeStateChanged += s => { if (s == PlayModeStateChange.EnteredPlayMode) { run = Tour(); started = Time.realtimeSinceStartup; EditorApplication.update += Step; } }; EditorApplication.EnterPlaymode();
         }
 
-        static bool person, slides, hot; static float pace, late, shaky, knocks, tapped, told, wallMost, hitMost; static readonly StringBuilder track = new StringBuilder(); static readonly Queue<Vector2> seen2 = new Queue<Vector2>(); static readonly Queue<(float at, bool left, bool right, float gas, float brake, bool drift)> keys = new Queue<(float, bool, bool, float, float, bool)>(); static float keyed;
+        static bool person, slides, hot; static float pace, late, shaky, knocks, tapped, told, wallMost, hitMost; static readonly StringBuilder track = new StringBuilder(); static readonly Queue<Vector2> seen2 = new Queue<Vector2>(); static readonly Queue<(float at, bool left, bool right, float gas, float brake, bool drift, bool lever)> keys = new Queue<(float, bool, bool, float, float, bool, bool)>(); static float keyed;
         static void Person(Game g)
         {
             if (!person || !g || g.stage != Stage.Racing || g.paused) return; var m = g.me.Sim; var c = m.circuit; float dt = Time.deltaTime, v = Mathf.Max(3, m.forward); if (m.wallHit > 1) knocks++;
@@ -46,13 +46,13 @@ namespace ApexDrive.Build
             float Goal(float q) => beside != 0 ? beside : Mathf.Clamp(c.Line(c.Wrap(q)), -5.5f, 5.5f) * .78f; System.Numerics.Vector3 P(float q) => c.Point(c.Wrap(q), Goal(q)); float Way(float q, float d) { var u = P(q - d); var w = P(q + d); return Mathf.Atan2(w.X - u.X, w.Z - u.Z); } float Turn(float q) => Mathf.DeltaAngle(0, q * Mathf.Rad2Deg) * Mathf.Deg2Rad;
             float off = x - Goal(s), near = s + v * .06f, reach = 4 + v * .7f, bend = .9f * Turn(Way(near + 4, 4) - Way(near - 4, 4)) / 8 + Turn(Way(s, 3) - way) * 1.6f / reach - off / (reach * reach), want = Mathf.Clamp(bend / m.FullBend(v), -1, 1); want = Mathf.Clamp(Mathf.Sign(want) * (-.55f + Mathf.Sqrt(.3025f + 1.8f * Mathf.Abs(want) / g.save.feel)) / .9f + shaky * .1f, -1, 1);
             float allow = Mathf.Min(m.Allowed(c.Wrap(m.s + v * (.05f + late))), m.Allowed(c.Wrap(m.s + v * (.17f + late)))) * pace; foreach (var o in F1Car.Sims) { float gap = c.Ahead(m.s, o.s); if (o != m && gap > 0 && gap < 9 + Mathf.Max(0, v - o.forward) * .6f && Mathf.Abs(o.x - m.x) < 1.9f) allow = Mathf.Min(allow, o.forward - 1); }
-            seen2.Enqueue(new Vector2(want, v > allow ? Mathf.Clamp((v - allow) * .3f, .25f, 1) : 0)); if (seen2.Count < late / dt) return; var now = seen2.Dequeue(); g.input.wheelHeld = true; g.input.wheel = hot && Mathf.Abs(now.x) > .35f ? Mathf.Clamp(now.x * 1.7f, -1, 1) : now.x; if (hot && now.y <= 0 && m.charge > .5f && !m.boosting && Mathf.Abs(now.x) < .4f && v > 15 && Time.time > tapped + 1.5f) { tapped = Time.time; g.input.BoostTap(); } g.input.brake = now.y; g.input.gas = now.y > 0 ? 0 : 1; g.input.hand = slides && Mathf.Abs(now.x) > .35f && v > 10 && v < 45;
+            seen2.Enqueue(new Vector2(want, v > allow ? Mathf.Clamp((v - allow) * .3f, .25f, 1) : 0)); if (seen2.Count < late / dt) return; var now = seen2.Dequeue(); g.input.wheelHeld = true; g.input.wheel = hot && Mathf.Abs(now.x) > .35f ? Mathf.Clamp(now.x * 1.7f, -1, 1) : now.x; if (hot && now.y <= 0 && m.charge > .5f && !m.boosting && Mathf.Abs(now.x) < .4f && v > 15 && Time.time > tapped + 1.5f) { tapped = Time.time; g.input.BoostTap(); } g.input.brake = now.y; g.input.gas = now.y > 0 ? 0 : 1; g.input.drift = slides && Mathf.Abs(now.x) > .35f && v > 10 && v < 45;
         }
 
         static int lastFrame = -1;
         static void Step()
         {
-            if (Time.frameCount == lastFrame) return; lastFrame = Time.frameCount; Tape(); Beat(); while (keys.Count > 0 && Time.time >= keys.Peek().at && Game.I) { var q = keys.Dequeue(); var i = Game.I.input; person = false; Game.I.me.pilot = null; i.wheelHeld = false; i.left = q.left; i.right = q.right; i.gas = q.gas; i.brake = q.brake; i.hand = q.drift; } Person(Game.I); bool more; try { more = run.MoveNext(); } catch (Exception e) { Note("Tour failed: " + e); more = false; failed = true; }
+            if (Time.frameCount == lastFrame) return; lastFrame = Time.frameCount; Tape(); Beat(); while (keys.Count > 0 && Time.time >= keys.Peek().at && Game.I) { var q = keys.Dequeue(); var i = Game.I.input; person = false; Game.I.me.pilot = null; i.wheelHeld = false; i.left = q.left; i.right = q.right; i.gas = q.gas; i.brake = q.brake; i.drift = q.drift; i.lever = q.lever; } Person(Game.I); bool more; try { more = run.MoveNext(); } catch (Exception e) { Note("Tour failed: " + e); more = false; failed = true; }
             if (!more) { EditorApplication.update -= Step; Shaders(); Note("Done after " + (Time.realtimeSinceStartup - started).ToString("0") + " s, problems: " + failed); EditorApplication.Exit(0); }
         }
 
@@ -128,8 +128,8 @@ namespace ApexDrive.Build
                     case "shot": Shoot(cam, name, w.Length < 2 || w[1] != "plain"); break;
                     case "around": { var t = g.me.transform; eye.transform.position = t.TransformPoint(Quaternion.Euler(F(2), F(1), 0) * Vector3.back * F(3, 6)) + Vector3.up * .5f; eye.transform.LookAt(t.position + Vector3.up * .5f); eye.fieldOfView = F(4, 40); eye.nearClipPlane = .05f; g.view.All(eye.transform.position); Shoot(eye, name, false); break; }
                     case "steer": g.me.pilot = null; person = false; g.input.wheel = F(1); g.input.wheelHeld = true; g.input.gas = F(2, 1); g.input.brake = F(3, 0); break;
-                    // keys AFTER LEFT RIGHT GAS BRAKE DRIFT: the buttons, so many seconds after the line of this kind before it; film and wait go on meanwhile
-                    case "keys": keyed = (keys.Count > 0 ? keyed : Time.time) + F(1); g.save.steering = 1; keys.Enqueue((keyed, F(2) > 0, F(3) > 0, F(4), F(5), F(6) > 0)); break;
+                    // keys AFTER LEFT RIGHT GAS BRAKE DRIFT LEVER: the buttons (DRIFT: the switch is on, LEVER: the hand brake), so many seconds after the line of this kind before it; film and wait go on meanwhile
+                    case "keys": keyed = (keys.Count > 0 ? keyed : Time.time) + F(1); g.save.steering = 1; keys.Enqueue((keyed, F(2) > 0, F(3) > 0, F(4), F(5), F(6) > 0, F(7) > 0)); break;
                     // person PACE LATE DRIFT HOT: HOT turns the wheel to its end and taps BOOST. Somebody with slow eyes and a shaky thumb drives through the wheel and the pedals of the game
                     case "person": g.me.pilot = null; person = F(1) > 0; slides = F(3) > 0; hot = F(4) > 0; pace = F(1, .95f); late = F(2, .2f); seen2.Clear(); knocks = 0; told = 0; track.Clear().AppendLine("t,progress,s,x,kmh,allowed,wheel,gas,brake,wall,hit,scrape,boost,near,place"); if (!person) g.input.Free(); break;
                     // thumb NAME HIGH up|down|drag WIDE: touches a thing on the screen the way a finger does, in the race or in the menu
@@ -137,7 +137,7 @@ namespace ApexDrive.Build
                     case "film": { int frames = (int)(F(1, 5) * 15); Directory.CreateDirectory(Out + "/film"); for (int i = 0; i < frames; i++) { Shoot(cam, "film/" + n.ToString("00") + "-" + i.ToString("0000"), true, 80); yield return null; yield return null; } break; }
                     case "finish": { float end = Time.time + 400; float next = 0; while (g.stage != Stage.Over && Time.time < end) { if (Time.time > next) { next = Time.time + 15; Report(g); } yield return null; } if (track.Length > 100) File.WriteAllText(Out + "/" + name + ".csv", track.ToString()); if (F(1, 1) > 0) { var p = Wait(4.2f); while (p.MoveNext()) yield return null; } Report(g); break; }
                     case "record": if (w[1] == "off") TapeOff(); else TapeOn(w[1]); break;
-                    case "hand": g.input.hand = F(1) > 0; break;
+                    case "hand": g.input.lever = F(1) > 0; break;
                     case "look": g.input.look = new Vector2(F(1), F(2)); g.input.looking = true; { var p = Wait(.8f); while (p.MoveNext()) yield return null; } break;
                     // turn: puts the car against the way of the race, to see whether it gets back by itself
                     case "turn": g.me.pilot = null; person = false; g.me.Body.rotation = Quaternion.Euler(0, F(1, 180), 0) * g.me.Body.rotation; g.me.Velocity = Vector3.zero; g.input.Free(); g.input.gas = 1; break;

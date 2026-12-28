@@ -76,6 +76,8 @@ namespace ApexDrive
 
         // The pedals in a bend: how much of the rear tyres the engine takes when the driver lifts, so that the nose tucks in; what is left at speed of arcPower.
         public float arcLift = .65f, arcPowerFast = .7f;
+        // The hand brake: what it takes from the speed by itself, m/s²; how far it throws the car round, slow and fast, radians, and how quickly, 1/s; what is left then of the side of the rear tyres, and how much better all of them hold the car while it still lies across its way, how much of its pace it keeps then with gas, and how hard its way is pulled round to the nose, m/s². How much wider the slide is with DRIFT switched on.
+        public float arcLever = 9f, arcLeverSlow = 1.4f, arcLeverFast = .75f, arcLeverTurn = 3f, arcLeverHold = .6f, arcAcrossMore = .3f, arcAcrossKeep = .6f, arcAcrossPull = 20f, arcWild = 1.25f;
         // While DRIFT is not held the car stays behind its nose: what is left at least of the side of a rear tyre whatever the pedals ask; how softly the body stops turning faster than its way does, 1/s; how much the front wheels steer against a slide, and from which slide on, radians.
         public float arcGrab = .93f, arcCalm = 4f, arcCatch = .9f, arcCatchFrom = .06f;
 
