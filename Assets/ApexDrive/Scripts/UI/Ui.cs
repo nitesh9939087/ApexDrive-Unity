@@ -84,7 +84,7 @@ namespace ApexDrive
         {
             get
             {
-                if (!Application.isMobilePlatform) return false; var glass = UnityEngine.InputSystem.Touchscreen.current; if (glass == null) return false; var mouse = UnityEngine.InputSystem.Mouse.current; if (mouse != null && mouse.leftButton.isPressed) return false;
+                if (!Application.isMobilePlatform) return false; var glass = UnityEngine.InputSystem.Touchscreen.current; if (glass == null) return false; var mouse = UnityEngine.InputSystem.Mouse.current; if (mouse != null && mouse.leftButton.isPressed) return false; var pen = UnityEngine.InputSystem.Pen.current; if (pen != null && pen.tip.isPressed) return false;
                 var all = glass.touches; for (int i = 0; i < all.Count; i++) if (all[i].isInProgress) return false; return true;
             }
         }
