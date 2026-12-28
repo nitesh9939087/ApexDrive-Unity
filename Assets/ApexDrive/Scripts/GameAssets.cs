@@ -3,8 +3,8 @@ using UnityEngine;
 
 namespace ApexDrive
 {
-    /// <summary>What belongs to one circuit: its numbers, the map of the road for the shaders, colours of its plants and places of its palms.</summary>
-    [Serializable] public sealed class TrackAssets { public string id; public TextAsset circuit, lane, plants; public Texture photo; }
+    /// <summary>What belongs to one circuit: its numbers, the map of the road for the shaders, colours of its plants and places of its palms, and what stands beside the road for mirrors.</summary>
+    [Serializable] public sealed class TrackAssets { public string id; public TextAsset circuit, lane, plants; public Texture photo; public Texture2D around; }
 
     /// <summary>Everything the game needs at run time. The editor script Builder fills it.</summary>
     public sealed class GameAssets : ScriptableObject

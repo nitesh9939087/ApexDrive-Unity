@@ -41,7 +41,7 @@ namespace ApexDrive
                 denLamps = Vector4.one * .5f, denSky = new Vector3(.56f, .5f, .46f), denSun = new Vector4(2, 1.35f, .86f, .24f), smoke = new Color(.78f, .74f, .7f) },
             new Weather { name = "Clear day", sunAt = new Vector2(50, 41), sun = Hex(0xfff3e2), power = 6.2f, high = Hex(0xeef3ff), low = Hex(0xa89c8c), soft = .45f, exposure = 1.1f, haze = .0011f, level = .24f, floods = 0, wet = 0, lamps = .2f,
                 air = new[] { .451f, .575f, .699f, .05f, .048f, .043f, .005f, -.003f, -.008f, .196f, .208f, .179f, .766f, .643f }, grade = new Vector3(1.08f, .1f, .3f), tintLow = new Vector3(.97f, .99f, 1.05f), tintHigh = new Vector3(1.01f, 1, .99f), water = new Vector4(.128f, .193f, .283f, .42f),
-                lit = 0, rooms = 0, street = 0, dull = 1, stand = new Vector2(0, .5f), bounce = new Vector3(.15f, .14f, .12f), coast = 0, farHaze = .06f, farLamps = 0,
+                lit = 0, rooms = 0, street = 0, dull = 1, stand = new Vector2(0, .5f), bounce = new Vector3(.15f, .14f, .12f), coast = 0, farHaze = .2f, farLamps = 0,
                 denLamps = Vector4.one * .4f, denSky = new Vector3(.62f, .7f, .82f), denSun = new Vector4(3.1f, 2.8f, 2.35f, .33f), smoke = new Color(.86f, .87f, .9f) },
         };
 

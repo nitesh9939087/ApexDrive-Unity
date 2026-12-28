@@ -61,3 +61,15 @@ attack
 person .95 .2
 wait 4
 shot
+track 0
+sky 4
+race 0 1 12 1
+person .95 .2
+wait 9
+shot
+sky 3
+wait 3
+shot
+sky 0
+wait 3
+shot
