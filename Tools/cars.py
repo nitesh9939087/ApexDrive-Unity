@@ -107,15 +107,63 @@ def proto(q):
     if q['c'] is not None: c = q['c'][q['t']].mean(1).max(1); return np.where(c < .12, 'tyre', np.where(c < .3, 'rim', 'silver'))
     return by([('light', 'front'), ('body', 'paint'), ('glass', 'glass'), ('dark', 'carbon'), ('taillight', 'rear')])(q)
 
+# The five by vinish.dev name what each part is made of. What is inside the car is left out: the glass is dark here.
+INSIDE = 'Skin Seat Carpet Headliner Belt Trim Screen Speaker Pedal Wood Boot_ Bay Engine Hose Reservoir Fluid Radiator Spring Damper Pad Wiper Plate Mirror_Case Frit Bolt Cast Chassis'.split()
+def lamps(parts):
+    """Glass is not see-through here, so what stands behind the glass of a lamp only costs triangles and comes through at its edges."""
+    for outer, inner in (('Lens_Red', ('Lamp_RedDark',)), ('Lens', ('LED', 'Projector', 'Lamp_Wall'))):
+        glass = cKDTree(np.concatenate([sampled(q['v'], q['t'], .01)[0] for q in parts if q['mat'] == outer]))
+        for q in parts:
+            if q['mat'] in inner: q['t'] = q['t'][glass.query(q['v'][q['t']].mean(1))[0] > .06]
+    return [q for q in parts if len(q['t']) and q['mat'] != 'LED_Red']
+def vinish(q):
+    if any(q['mat'].startswith(k) for k in INSIDE): return None
+    if q['mat'] == 'Chrome' and q['v'][:, 1].max() > .9: return np.where(q['v'][q['t']].mean(1)[:, 1] > .93, 'gloss', 'chrome')        # the thin frames of its windows
+    return by([('Paint_Black', 'second'), ('Paint', 'paint'), ('Glass', 'glass'), ('Lens_Red', 'rear'), ('Lamp_RedDark', 'rear'), ('Reflector', 'brake'), ('Lens', 'front'), ('LED', 'front'), ('Projector', 'front'), ('Lamp_Amber', 'turn'), ('Lamp', 'gloss'), ('Chrome_Dark', 'steel'), ('Chrome', 'chrome'), ('Mirror', 'chrome'), ('Alloy_Dark', 'rim'), ('Alloy_Gun', 'rim'), ('Alloy_Black', 'gloss'), ('Alloy', 'silver'), ('Disc_Hat', 'steel'), ('Disc', 'disc'), ('Caliper', 'brake'), ('Tyre', 'tyre'), ('Tread', 'tyre'), ('Sidewall', 'tyre'), ('Exhaust', 'alu'), ('Alu', 'alu'), ('Steel', 'steel'), ('Bolt', 'steel'), ('Carbon', 'carbon'), ('Piano', 'gloss'), ('Cap', 'gloss'), ('Gap', 'matt'), ('Seal', 'gloss'), ('Under', 'matt'), ('Arch', 'matt'), ('Mesh', 'matt'), ('Dark', 'matt')])(q)
+def azura(q):
+    if q['mat'] == 'Azura_Plastic': q['t'] = q['t'][q['v'][q['t']][:, :, 1].max(1) < (1.33 if '/roof' in q['name'] else 9)]      # its aerial
+    if q['mat'] == 'Azura_Glass' and ('/nose' in q['name'] or '/tail' in q['name']): return 'front' if '/nose' in q['name'] else 'rear'
+    if q['mat'] == 'Azura_Textures': c = tint(q); red = c[:, 0] > c[:, 1:].max(1) + .25; return np.where(red, 'brake', 'disc' if '/wheel' in q['name'] else 'matt')
+    return by([('paint', 'paint'), ('Azura_Tire', 'tyre'), ('Azura_Black', 'matt'), ('Azura_Glass_Orange', 'turn'), ('Azura_Glass_Red', 'rear'), ('Azura_Glass', 'glass'), ('Azura_Alloy', 'silver'), ('Azura_Chrome', 'chrome')])(q)
+def kiri(q):
+    if q['mat'].startswith(('UCB_Interiors', 'Carbadges', 'Numberplates')) or q['mat'] == 'UCB_BOTTOM' and '/wheel' in q['name']: return None
+    if q['mat'] == 'RB1c_Tire_1k': c = tint(q); red = c[:, 0] > c[:, 1:].max(1) + .15; return np.where(red, 'brake', np.where(c.max(1) > .22, 'silver', 'tyre'))
+    if q['mat'].startswith('UCB_Lights'):
+        m = q['v'][q['t']].mean(1); c = tint(q); orange = (c[:, 0] > .35) & (c[:, 1] > c[:, 2] * 1.6) & (c[:, 1] > c[:, 0] * .4); return np.where((m[:, 1] > .74) & (np.abs(m[:, 2]) < 1.7), 'glass', np.where(orange, 'turn', np.where(m[:, 2] > 0, 'front', 'rear')))
+    return by([('paint', 'paint'), ('UCB_BOTTOM', 'matt')])(q)
+def comet(q):
+    if q['mat'] == 'Material.213' and '/wheel' in q['name']: return None
+    if q['mat'] == 'Material.214' and '/door' in q['name']: return np.where(q['v'][q['t']].mean(1)[:, 1] > .74, 'glass', 'carbon')
+    # Its rear lamps are two slivers at the ends of a dark band: a light strip runs through that band. The plates in front are dark.
+    if q['mat'] == 'Material.213' and '/tail' in q['name']:
+        back = lambda c: (c[:, :, 2].max(1) < -1.94) & (c[:, :, 1].min(1) > .5)
+        for at in (.622, .652): cut(q, 1, at, back)
+        c = q['v'][q['t']]; m = c.mean(1); return np.where(back(c) & (m[:, 1] > .622) & (m[:, 1] < .652), 'rear', 'matt')
+    if q['mat'] == 'paint' and '/nose' in q['name']: c = q['v'][q['t']]; return np.where((np.abs(c[:, :, 0]).max(1) < .3) & (c[:, :, 1].max(1) < .5) & (c[:, :, 1].min(1) > .2) & (c[:, :, 2].min(1) > 2), 'black', 'paint')
+    return by([('paint', 'paint'), ('Material.213', 'matt'), ('Material.214', 'gloss'), ('Material.216', 'glass'), ('Material.215', 'front'), ('Material.211', None), ('light', None), ('Material.210', None), ('brake', 'rear'), ('Material.212', 'alu'), ('Material.228', 'tyre'), ('Material.227', 'silver')])(q)
+def zero(q):
+    if q['mat'] == 'red_deco': return np.where(q['v'][q['t']].mean(1)[:, 2] < -1.9, 'rear', 'second')
+    return 'gloss' if q['mat'] == 'glass' and '/wheel' in q['name'] else by([('paint', 'paint'), ('plastic_smooth', 'black'), ('glass', 'glass'), ('grill', 'matt'), ('blocker', 'matt'), ('lights', 'front'), ('taillights', 'rear'), ('tire_protector', 'tyre'), ('rubber', 'tyre'), ('rims', 'rim')])(q)
+
 one = lambda *names: (lambda q: any(n in q['name'] for n in names))
+BIG = (18000, 14700, 2600, 700)
 CARS = {
     'goblin': dict(body=['goblin_chassis', 'goblin_windows'], look=goblin, edges=38, up=.35, scale=.95, wheels=[('goblin_wheel', (.86, .35, 1.30), -1), ('goblin_rear_wheel', (.95, .35, -1.44), -1)]),
-    'abyss': dict(body=['tokii_abyss_chassis', 'tokii_abyss_windows'], look=abyss, edges=36, up=.35, scale=.90, wheels=[('tokii_abyss_front_wheel', (.93, .35, 1.43), -1), ('tokii_abyss_rear_wheel', (.98, .35, -1.53), -1)]),
-    'concept': dict(body=['CarConcept'], look=concept, edges=40, safe=('rear', 'gloss'), scale=.97, wheel=one('/WheelRearR'), other=one('/WheelRearL', '/WheelFront'), brake=one('BrakePad'), front=(.982, None, 1.4835)),
+    'abyss': dict(body=['tokii_abyss_chassis', 'tokii_abyss_windows'], look=abyss, layers=True, edges=36, up=.35, scale=.90, wheels=[('tokii_abyss_front_wheel', (.93, .35, 1.43), -1), ('tokii_abyss_rear_wheel', (.98, .35, -1.53), -1)]),
+    'concept': dict(body=['CarConcept'], look=concept, edges=40, scale=.97, wheel=one('/WheelRearR'), other=one('/WheelRearL', '/WheelFront'), brake=one('BrakePad'), front=(.982, None, 1.4835)),
     'cheetah': dict(body=['gn_cheetah'], look=cheetah, edges=34, round=[(.837, .3105, 1.1865, .3105), (.88, .3105, -1.2405, .3105)]),
     'coupe': dict(body=['gn_gt-coupe'], look=coupe, edges=40, wheel=one('/wheel.front.R', '/wheel.rear.R'), other=one('/wheel.')),
     'vanguard': dict(body=['gn_vanguard'], look=vanguard, edges=38, round=[(.8485, .3485, 1.43, .3485), (.8485, .3485, -1.469, .3485)]),
     'proto': dict(body=['pe_lmp2'], look=proto, edges=34, turn=True, wheel=one('/wheel_fr', '/wheel_rr'), other=one('/wheel_', '/brakes')),
+    'muscle': dict(body=['vin_muscle'], look=vinish, first=lamps, budget=BIG, edges=36, wheel=one('/Wheel_FR', '/Wheel_RR'), other=one('/Wheel_', '/Steering_Wheel')),
+    'volta': dict(body=['vin_electric'], look=vinish, first=lamps, budget=BIG, edges=36, wheel=one('/Wheel_FR', '/Wheel_RR'), other=one('/Wheel_', '/Steering_Wheel')),
+    'regent': dict(body=['vin_tourer'], look=vinish, first=lamps, budget=BIG, edges=36, wheel=one('/Wheel_FR', '/Wheel_RR'), other=one('/Wheel_', '/Steering_Wheel')),
+    'kestrel': dict(body=['vin_rear'], look=vinish, first=lamps, budget=BIG, edges=36, wheel=one('/Wheel_FR', '/Wheel_RR'), other=one('/Wheel_', '/Steering_Wheel')),
+    'talon': dict(body=['vin_mid'], look=vinish, first=lamps, budget=BIG, edges=36, wheel=one('/Wheel_FR', '/Wheel_RR'), other=one('/Wheel_', '/Steering_Wheel')),
+    'azura': dict(body=['gn_azura'], look=azura, edges=36, round=[(.74, .3505, 1.2555, .3505), (.74, .3505, -1.3195, .3505)]),
+    'kiri': dict(body=['gn_kiri'], look=kiri, edges=36, wheel=one('/wheel.front.R', '/wheel.rear.R'), other=one('/wheel.')),
+    'comet': dict(body=['gn_sport-lp'], look=comet, edges=50, wheel=one('/wheel.front.R', '/wheel.rear.R'), other=one('/wheel.')),
+    'zero': dict(body=['velo_050'], look=zero, scale=.95, budget=(24000, 17000, 2800, 800), edges=36, wheel=one('/wheel.front.R', '/wheel.rear.R'), other=one('/wheel.')),
 }
 
 @njit(cache=True)
@@ -269,7 +317,7 @@ def disk(w, r, n):
     rear = np.array([k_ != ID['tyre'] or m_[0] > .5 for k_, m_ in zip(k, m)]); print(end='') if rear.any() else print('  the disk is turned inside out'); return c, m, k
 
 def make(f, name, src):
-    c = CARS[name]; k = c.get('scale', 1.); parts = [q for b in c['body'] for q in read(f'{src}/{b}/{b}.gltf')]; look = c['look']
+    c = CARS[name]; k = c.get('scale', 1.); parts = [q for b in c['body'] for q in read(f'{src}/{b}/{b}.gltf')]; look = c['look']; parts = c.get('first', lambda p: p)(parts)
     if c.get('turn'):
         for q in parts: q['v'] = np.stack([-q['v'][:, 2], q['v'][:, 1], q['v'][:, 0]], 1); q['n'] = np.stack([-q['n'][:, 2], q['n'][:, 1], q['n'][:, 0]], 1)
     hubs, wheels, holds = [], [], []
@@ -299,8 +347,10 @@ def make(f, name, src):
     WP, WT = np.concatenate(allP), np.concatenate(allT).astype(np.int64); a, b = seen(WP, WT, None); a, b = a[:len(T)], b[:len(T)]; flip = b > a; T = np.where(flip[:, None], T[:, ::-1], T); many = a + b; keep = many > 1
     # Corners of a turned part need turned directions of their own.
     n0 = len(P); T = np.where(flip[:, None], T + n0, T); P2, N2 = np.r_[P, P], np.r_[N, -N]; fn = -np.cross(P2[T[:, 1]] - P2[T[:, 0]], P2[T[:, 2]] - P2[T[:, 0]]); T, K, many = T[keep], K[keep], many[keep]
-    low, P2 = under(P2, T, K, c.get('safe', ())); T, K, many = T[~low], K[~low], many[~low]; print(f'  {low.sum()} triangles lie right under another layer')
-    if 'edges' in c: P2, N2, T = rounded(P2, T, c['edges'])
+    # layers: a car with whole second skins below its panels. Pushing those in frays the borders of all others. The directions stay those of the shape as it was.
+    was = P2
+    if c.get('layers'): low, P2 = under(P2, T, K, c.get('safe', ())); T, K, many = T[~low], K[~low], many[~low]; print(f'  {low.sum()} triangles lie right under another layer')
+    if 'edges' in c: _, N2, loose = rounded(was, T, c['edges']); P2, T = P2[T].reshape(-1, 3), loose
     lo, hi = P2[np.unique(T)].min(0), P2[np.unique(T)].max(0); print(f'{name}: {full} triangles, seen {len(T)}; size {np.round(hi - lo, 3)}, wheels at {[np.round(h, 3).tolist() for h in hubs]}, radius {np.round(radius, 3)}', flush=True)
     info = dict(half=[round(float(max(-lo[0], hi[0])), 3), round(float(hi[1]), 3), round(float(max(-lo[2], hi[2])), 3)], front=[round(float(v), 4) for v in hubs[0]], rear=[round(float(v), 4) for v in hubs[1]], radius=[round(r, 4) for r in radius])
     # Height of the car along its middle, from the nose backwards every 20 cm: for the cameras on it.
@@ -317,7 +367,7 @@ def make(f, name, src):
         small.append([wheel(w, wheel_budget[1], .1, .3, 18, 2, 2), disk(w, r, 12), disk(w, r, 8)])
     skin = shell(P2, N2, TN, KN, hubs, radius)
     for step, tag in enumerate(('near', 'mid', 'far')):
-        p, n, q = far(skin, budget[1 + step], (0, .06, .03)[step]) if step else lighter(P2, N2, TN, KN, budget[1], .03, .25); A = shade(WP, WT, p, n); kinds = np.zeros(len(p))
+        p, n, q = far(skin, budget[1 + step], (0, .06, .03)[step]) if step else lighter(P2, N2, TN, KN, budget[1], .03, .6); A = shade(WP, WT, p, n); kinds = np.zeros(len(p))
         for i in range(2):
             wp, wn, wq = small[i][step]; r = radius[i]; wa = dish(wp, wq)
             for side in (1, -1): s = 1 if side > 0 else -1; q2 = wp if s > 0 else turned(wp); p = np.r_[p, q2 + hubs[i] * [s, 1, 1]]; n = np.r_[n, wn if s > 0 else turned(wn)]; q = np.r_[q, wq]; A = np.r_[A, wa]; kinds = np.r_[kinds, np.full(len(wp), 8 + 2 * i + (s > 0))]
