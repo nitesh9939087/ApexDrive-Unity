@@ -8,12 +8,12 @@ namespace ApexDrive.Build
     public sealed class ImportRules : AssetPostprocessor
     {
         const string Home = "Assets/ApexDrive/";
-        public override uint GetVersion() => 7;
+        public override uint GetVersion() => 8;
 
         void OnPreprocessTexture()
         {
             if (!assetPath.StartsWith(Home + "Textures/")) return; var n = Path.GetFileNameWithoutExtension(assetPath); var t = (TextureImporter)assetImporter; var s = new TextureImporterSettings(); t.ReadTextureSettings(s);
-            bool data = n == "waves" || n.StartsWith("asphalt_") || n.EndsWith("_info") || n == "rivals_n" || n == "plants" || n == "net" || n == "weave" || n == "far_edge", tower = n == "town_day" || n == "town_night" || n == "ground", sky = n.StartsWith("sky_"), hold = sky || n.StartsWith("far_") || n == "asphalt_marks" || n == "plants" || n == "fx";
+            bool data = n == "waves" || n.StartsWith("asphalt_") || n.EndsWith("_info") || n == "rivals_n" || n == "plants" || n == "net" || n == "weave" || n == "far_edge" || n.StartsWith("sky_"), tower = n == "town_day" || n == "town_night" || n == "ground", sky = n.StartsWith("sky_"), hold = sky || n.StartsWith("far_") || n == "asphalt_marks" || n == "plants" || n == "fx";
             s.textureType = TextureImporterType.Default; s.textureShape = tower ? TextureImporterShape.Texture2DArray : TextureImporterShape.Texture2D; if (tower) { s.flipbookColumns = 1; s.flipbookRows = n == "ground" ? 8 : 16; }
             s.sRGBTexture = !data; s.npotScale = TextureImporterNPOTScale.None; s.readable = false; s.mipmapEnabled = !sky; s.mipmapFilter = n == "net" || n == "plants" || n == "lace" ? TextureImporterMipFilter.KaiserFilter : TextureImporterMipFilter.BoxFilter; s.filterMode = sky ? FilterMode.Bilinear : FilterMode.Trilinear;
             s.aniso = sky || n == "fx" || n == "plants" ? 1 : n.StartsWith("asphalt_") || n == "ground" ? 8 : n.StartsWith("car_") || n.StartsWith("w17_") ? 6 : 4; s.wrapMode = hold ? TextureWrapMode.Clamp : TextureWrapMode.Repeat; if (n.StartsWith("far_") || sky) { s.wrapModeU = TextureWrapMode.Mirror; s.wrapModeV = TextureWrapMode.Clamp; }
