@@ -1,44 +1,18 @@
 # What GitHub looks at, see Editor/CI.cs
-pick 12
-menu Cars
-car 2
-race 0 1 12 1 0
+race 0 1 12 2 0
 person .97 .2 0 0
-view 0
-to 700
-shot
-around 90 4 6 45
-to 752
-shot
-around 180 6 6 45
-around 0 6 6 45
-view 2
-to 1425
-shot
-to 1462
-shot
-around 200 5 6 45
-finish
-car 10
-race 0 1 12 1 0
-person .97 .2 0 0
-to 700
-around 90 4 6 45
-to 752
-around 180 6 6 45
-to 1462
-shot
-around 0 6 6 45
-finish
-car 6
-race 0 1 12 1 0
-person .97 .2 0 0
-view 2
-to 700
-shot
-to 752
-shot
-around 180 6 6 45
+film 24
+view 4
+film 24
 hop .5
 film 3
+view 0
+wait 2
+hop .5
+film 3
+smooth 12
+finish
+race 0 0 12 2 0
+person 99 .27 0 1
+film 14
 finish
