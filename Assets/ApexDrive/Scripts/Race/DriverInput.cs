@@ -7,7 +7,7 @@ namespace ApexDrive
     public sealed class DriverInput
     {
         public float wheel, gas, brake; public bool wheelHeld, left, right, boost, flap, lever, drift; public Vector2 look; public bool looking, standing;       // set by the wheel, pedals and buttons on the screen; lever: the hand brake; drift: a switch, on until the next tap or the next race
-        public bool cameraTap, pauseTap, resetTap, startTap; public int shift;
+        public bool horn, cameraTap, pauseTap, resetTap, startTap; public int shift;
         public float Steer { get; private set; } public bool Touched { get; private set; }
         public float feel { get; private set; } = 1; public float gasFeel { get; private set; } = 1; public float brakeFeel { get; private set; } = 1; public float lookFeel { get; private set; } = 1;   // sensitivity, from the settings
         float tiltBase, still, boostAge; bool tiltOn, boostOn; float raw, button, smooth;
@@ -75,7 +75,7 @@ namespace ApexDrive
             braked = stop; keepFor = foot || stop || c.lever ? 0 : keepFor - dt; if (!stop && !c.lever && (keepFor > 0 || keepGas && tapped)) c.throttle = 1;
         }
         public void Level() { tiltOn = false; }
-        public void Free() { wheel = gas = brake = still = 0; wheelHeld = left = right = boost = flap = lever = looking = boostOn = keepGas = tapReady = braked = tapped = false; gasAge = 9; keepFor = 0; look = Vector2.zero; raw = button = smooth = 0; Steer = 0; cameraTap = pauseTap = resetTap = startTap = false; shift = 0; }
+        public void Free() { wheel = gas = brake = still = 0; wheelHeld = left = right = horn = boost = flap = lever = looking = boostOn = keepGas = tapReady = braked = tapped = false; gasAge = 9; keepFor = 0; look = Vector2.zero; raw = button = smooth = 0; Steer = 0; cameraTap = pauseTap = resetTap = startTap = false; shift = 0; }
     }
 
     /// <summary>Brakes for the person where the bend ahead asks for it, if they want this help.</summary>

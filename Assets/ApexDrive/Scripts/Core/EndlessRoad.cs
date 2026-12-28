@@ -18,6 +18,8 @@ namespace ApexDrive
         public const int Rows = 1600; public const float Step = 2, Lap = Rows * Step, Half = 7.1f;
         /// <summary>Half of a tunnel in rows: the light of the tunnel in Apex.hlsl knows only tunnels of 300 metres.</summary>
         public const int Den = 75;
+        /// <summary>The ride begins at this row: there is road behind it too.</summary>
+        public const int First = 230;
         const float Circle = 1350, Fast = 98;
 
         public readonly Circuit ring = new Circuit(Rows); public readonly int seed;

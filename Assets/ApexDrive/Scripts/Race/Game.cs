@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 namespace ApexDrive
 {
-    public enum Mode { Race, TimeAttack }
+    public enum Mode { Race, TimeAttack, Endless }
     public enum Stage { Menu, Lights, Racing, Over }
 
     /// <summary>Starts everything and leads through menu, start, race and result.</summary>
@@ -109,7 +109,7 @@ namespace ApexDrive
         public void ToMenu(string page = null)
         {
             season.Leave(this); rig.sway = 0;
-            StopAllCoroutines(); Brought(); online.Off(); Show(save.track); Pause(false); EndOpening(); stage = Stage.Menu; quality.Keep(); ClearRivals(); ghost.Stop(); me.pilot = null; me.go = false; me.controls = default; me.Place(Tracks.Of(Track).stage, 2); me.StartRace(); light_.startLights = 0; light_.yellow = false; rig.show = true; rig.side = 0; rig.Fresh(); effects.Clear(); effects.racing = false; sounds.racing = false; Look(me)?.Close(true); Look(me)?.Inside(false); input.Free(); hudCanvas.gameObject.SetActive(false); menuCanvas.gameObject.SetActive(true); menus.Open(page ?? (pick >= 0 ? "Cars" : online.Page)); fade = 1; fadeTo = 0; quality.measure = false; AudioDuck(.35f);
+            StopAllCoroutines(); Brought(); online.Off(); LeaveRoad(); Show(save.track); Pause(false); EndOpening(); stage = Stage.Menu; quality.Keep(); ClearRivals(); ghost.Stop(); me.pilot = null; me.go = false; me.controls = default; me.Place(Tracks.Of(Track).stage, 2); me.StartRace(); light_.startLights = 0; light_.yellow = false; rig.show = true; rig.side = 0; rig.Fresh(); effects.Clear(); effects.racing = false; sounds.racing = false; Look(me)?.Close(true); Look(me)?.Inside(false); input.Free(); hudCanvas.gameObject.SetActive(false); menuCanvas.gameObject.SetActive(true); menus.Open(page ?? (pick >= 0 ? "Cars" : online.Page)); fade = 1; fadeTo = 0; quality.measure = false; AudioDuck(.35f);
         }
         void ClearRivals() { foreach (var c in F1Car.All.ToArray()) if (c != me) { c.gameObject.SetActive(false); Destroy(c.gameObject); } order.Clear(); order.Add(me); }
         void AudioDuck(float v) { engine.duck = v; voices.duck = v; sounds.duck = Mathf.Max(.5f, v); }
@@ -118,7 +118,7 @@ namespace ApexDrive
         public void Begin(Mode m) { StopAllCoroutines(); StartCoroutine(Starting(m)); }
         IEnumerator Starting(Mode m)
         {
-            fadeTo = 1; while (fade < 1) yield return null; var b = Bring(save.track); while (b.MoveNext()) yield return b.Current;
+            fadeTo = 1; while (fade < 1) yield return null; if (m == Mode.Endless) { var road = StartRide(); while (road.MoveNext()) yield return road.Current; yield break; } LeaveRoad(); var b = Bring(save.track); while (b.MoveNext()) yield return b.Current;
             Set(m); fadeTo = 0; yield return null;
             if (m == Mode.TimeAttack) { stage = Stage.Racing; hud.Say("OUT LAP", "The clock starts at the line", 2.6f); yield break; }
             stage = Stage.Lights; if (!quick) { var scene = Opening(); while (scene.MoveNext()) yield return scene.Current; } if (save.races == 0) hud.Say(save.autoGas ? "YOU BRAKE" : "BRAKE BEFORE THE BEND", "Red line on the road: brake there. Tap BOOST on a straight", 5.2f); else if (save.races < 6 && save.handling == 0 && !save.autoGas) hud.Say("GAS WHEN THE LIGHTS GO OUT", "Not before: the right moment gives a perfect start", 4.2f); yield return new WaitForSeconds(quick ? 1.5f : .7f); for (int i = 1; i <= 5; i++) { lights = light_.startLights = i; sounds.Play("light_0", .8f); yield return new WaitForSeconds(quick ? .85f : .7f); }
@@ -167,7 +167,7 @@ namespace ApexDrive
         {
             paused = on; Time.timeScale = on && !OnlineRace ? 0 : 1; AudioListener.pause = on && !OnlineRace; if (hudCanvas) { if (on) { menuCanvas.gameObject.SetActive(true); menus.Open(OnlineRace ? "OnlinePause" : "Pause"); input.Free(); } else if (stage != Stage.Menu && stage != Stage.Over) menuCanvas.gameObject.SetActive(false); }
         }
-        void OnApplicationPause(bool away) { if (away && (stage == Stage.Racing || stage == Stage.Lights) && !paused && !OnlineRace) Pause(true); if (away) save?.Keep(); }
+        void OnApplicationPause(bool away) { if (away && (stage == Stage.Racing || stage == Stage.Lights) && !paused && !OnlineRace) Pause(true); if (away) { KeepFar(); save?.Keep(); } }
 
         // --- Every picture ---------------------------------------------------------------------------------------
         void Update()
@@ -181,7 +181,7 @@ namespace ApexDrive
                     if (me.pilot == null) { var c = input.Read(save, me.Sim, dt); if (thumb != null) { var h = circuit.Heading(me.Sim.s); var q = me.Velocity; c = thumb.Drive(me.Sim, q.x * h.Z - q.z * h.X, dt); } if (stage != Stage.Racing) c.back = false; else if (Handling == 2) c.steer = help.Steer(me.Sim, c.steer, HelpShare[Mathf.Clamp(save.steerHelp, 0, 2)]); float need = stage == Stage.Racing ? BrakeHelp.Need(me.Sim, 1) : 0; brakeHint = c.brake > .05f ? 0 : Mathf.Clamp01(need * 6); if (save.brakeHelp > 0 && stage == Stage.Racing) { need = BrakeHelp.Need(me.Sim, save.brakeHelp > 1 ? .96f : BrakeHelp.Little); if (need > .02f) { if (need > .3f) input.BoostOff(); c.brake = Mathf.Max(c.brake, need); c.throttle *= 1 - Mathf.Clamp01(need * 5); } } Flap(ref c); me.controls = c; if (stage == Stage.Lights) rewards.Lights(c.throttle > .3f); }
                 }
             }
-            if (paused && OnlineRace && me.pilot == null) me.controls = default; rig.peek = input.look; if (stage == Stage.Racing && (seenIn != rig.Inside || seenRound != rig.Round)) ViewSet(); if (stage == Stage.Racing && (!paused || OnlineRace)) { Racing(dt); if (stage == Stage.Racing) { rewards.Step(this, dt); if (mode == Mode.Race && !OnlineRace) goals.Step(this, dt); } Feel(dt); if (mode == Mode.TimeAttack) ghost.Drive(me); }
+            if (paused && OnlineRace && me.pilot == null) me.controls = default; rig.peek = input.look; if (stage == Stage.Racing && (seenIn != rig.Inside || seenRound != rig.Round)) ViewSet(); if (stage == Stage.Racing && (!paused || OnlineRace)) { if (OnRoad) Riding(dt); else Racing(dt); if (stage == Stage.Racing) { rewards.Step(this, dt); if (mode == Mode.Race && !OnlineRace) goals.Step(this, dt); } Feel(dt); if (mode == Mode.TimeAttack) ghost.Drive(me); }
             var s = me.Sim; driven += s.forward * dt; float inside = Tunnel(s); light_.Clocks(dt, driven, s.speed, save.blur && !rig.show && rig.view != View.Cockpit ? .034f : 0); light_.CarSees(me.transform.forward, driven, inside); light_.Along(me.transform.position, F1Car.V(circuit.Heading(s.s)), s.s, circuit.Length); if (Look(me)) Look(me).hall = inside; if (me.hit > 1.2f) { rig.Hit(me.hit); }
         }
         // What the eye and ear feel of the body: gears and hard landings.
@@ -193,15 +193,16 @@ namespace ApexDrive
         }
         int feltGear; float thudRest; Ghost ghost;
         void LateUpdate() { showNew = true; }
-        void FixedUpdate() { if (showNew) { showNew = false; foreach (var c in F1Car.All) c.hit = c.thud = c.rub = 0; } if (stage == Stage.Racing || stage == Stage.Over) Air(); }
+        void FixedUpdate() { if (showNew) { showNew = false; foreach (var c in F1Car.All) c.hit = c.thud = c.rub = 0; } if (OnRoad) RoadStep(Time.fixedDeltaTime); if (stage == Stage.Racing || stage == Stage.Over) Air(); }
 
         float Tunnel(CarSim s) { float a = circuit.InTunnel(circuit.Wrap(s.s - 14)) ? 1 : 0, b = circuit.InTunnel(circuit.Wrap(s.s + 14)) ? 1 : 0; tunnel = Mathf.MoveTowards(tunnel, (a + b) * .5f, Time.deltaTime * 5); return tunnel; } float tunnel;
 
         // Less air behind another car.
-        void Air() { float best = 0; foreach (var c in F1Car.Sims) { if (c == me.Sim) continue; float gap = circuit.Ahead(me.Sim.s, c.s); if (gap > 2 && gap < 45 && Mathf.Abs(c.x - me.Sim.x) < 1.6f) best = Mathf.Max(best, 1 - gap / 45); } me.Sim.slipstream = best; }
+        void Air() { if (OnRoad) { me.Sim.slipstream = traffic != null ? RoadAir() : 0; return; } float best = 0; foreach (var c in F1Car.Sims) { if (c == me.Sim) continue; float gap = circuit.Ahead(me.Sim.s, c.s); if (gap > 2 && gap < 45 && Mathf.Abs(c.x - me.Sim.x) < 1.6f) best = Mathf.Max(best, 1 - gap / 45); } me.Sim.slipstream = best; }
 
         void Flap(ref Controls c)
         {
+            if (OnRoad) { c.flap = drs = false; return; }
             float s = me.Sim.s; foreach (var at in Tracks.Of(Track).drs) if (Mathf.Abs(circuit.Ahead(at, s)) < 6 && drsWait <= 0) { drsWait = 4; bool close = mode == Mode.TimeAttack; foreach (var o in F1Car.Sims) if (o != me.Sim) { float g = circuit.Ahead(s, o.s); if (g > 0 && g < 75) close = true; } if (me.lap < (mode == Mode.Race ? 2 : 1)) close = false; if (close) { drs = true; sounds.Play("checkpoint_0", .5f); } }
             drsWait -= Time.deltaTime; if (drs && (c.brake > .05f || Mathf.Abs(circuit.LineBend(circuit.Wrap(s + me.Sim.forward * .5f))) > .006f)) drs = false; c.flap = drs;
         }
@@ -217,13 +218,18 @@ namespace ApexDrive
             float strong = save.level < 3 ? 1 : .35f, left = laps > 0 ? Mathf.Clamp01(1 - me.progress / (laps * circuit.Length)) : 1; if (lineAt == 0 && me.lap == 1) lineAt = me.raceTime; bool danger = false; foreach (var c in order) { if (c == me || c.pilot == null) continue; c.pilot.push = c.pilot.heavy ? Field.Push(save.level, c.pilot.grid, me.progress - c.progress, left) * fit : 1 + Mathf.Clamp((me.progress - c.progress) / 260, -.10f, .17f) * strong; if (c.KmH < 25 && circuit.Ahead(me.Sim.s, c.Sim.s) is > 0 and < 300 && me.raceTime > 8) danger = true; } light_.yellow = danger;
             // Time against the best lap.
             int cell = Mathf.Clamp((int)(circuit.Ahead0(F1Car.Line, me.Sim.s) / circuit.Length * 256), 0, 255); pace[cell] = me.lapTime; if (hasBest && best[cell] > 0) delta = me.lapTime - best[cell];
-            // Turned around or stuck.
+            Lost(dt);
+        }
+        // Turned around or stuck.
+        void Lost(float dt)
+        {
             float along = Vector3.Dot(me.transform.forward, F1Car.V(circuit.Heading(me.Sim.s))); bool over = me.transform.up.y < .35f; bool away = along < -.25f && !me.Sim.reversing, still = over || me.raceTime > 3 && !me.Sim.Stunned && me.controls.throttle > .2f && (me.KmH < 7 || me.KmH < 45 && along < .35f); wrong = away ? wrong + dt : 0; lost = away || still ? lost + dt : Mathf.Max(0, lost - dt * 1.5f); if (wrong > .7f) hud.Say("WRONG WAY", "Turning you round", .3f, true); else if (me.Sim.Arcade && still && lost > .7f) hud.Say("STUCK", "Steer away from the wall", .3f, true); if (lost > (me.Sim.Arcade && !away && !over ? 3.2f : 1.9f) || me.transform.position.y < -20) PutBack();
         }
-        public void PutBack() { if (stage != Stage.Racing || me.finished) return; lost = wrong = 0; float s = me.Sim.s; for (int i = 0; i < 8; i++) { bool free = true; foreach (var o in F1Car.Sims) if (o != me.Sim && Mathf.Abs(circuit.Ahead(s, o.s)) < 9) free = false; if (free) break; s = circuit.Wrap(s - 6); } fade = 1; fadeTo = 0; me.Place(s, circuit.Line(s), me.Sim.Arcade ? 6 : 20); rig.Fresh(); }
+        public void PutBack() { if (stage != Stage.Racing || me.finished) return; if (OnRoad) { BackOnRoad(); return; } lost = wrong = 0; float s = me.Sim.s; for (int i = 0; i < 8; i++) { bool free = true; foreach (var o in F1Car.Sims) if (o != me.Sim && Mathf.Abs(circuit.Ahead(s, o.s)) < 9) free = false; if (free) break; s = circuit.Wrap(s - 6); } fade = 1; fadeTo = 0; me.Place(s, circuit.Line(s), me.Sim.Arcade ? 6 : 20); rig.Fresh(); }
 
         void LapDone(F1Car c, float t)
         {
+            if (OnRoad) return;
             if (c == me && stage == Stage.Racing)
             {
                 if (mode == Mode.Race && !OnlineRace && me.Sim.Arcade) Learn(me.lap == 2 ? t - lineAt : t);

@@ -36,7 +36,7 @@ namespace ApexDrive
     {
         public Ride ride; public int number, coat; public double at; public float x, speed, want, laneX; public int way = 1; public bool on;
         /// <summary>Turned from the way that it should look, + to the right; sideways: metres each second to the right.</summary>
-        public float yaw, sideways, spin; public bool loose; public float looseFor, still; public float brake, seen; public bool passed, warned; public float wait; public int born;                      // born: another number for each new vehicle in this place
+        public float yaw, sideways, spin; public bool loose; public float looseFor, still; public float brake, seen; public bool passed, warned; public float wait, asked, give; public int born;                      // born: another number for each new vehicle in this place
         /// <summary>Its place in the world, for the picture and for knocks.</summary>
         public Vector3 place, ahead;
         public float roll;                                                          // how far its wheels have turned, radians
@@ -87,7 +87,7 @@ namespace ApexDrive
             // Somebody next to this place? Then the row would be closed: a little gap has to stay.
             int beside = 0; foreach (var o in all) { if (!o.on || o.way != way) continue; double d = Math.Abs(o.at - at); if (LaneOf(o.laneX) == lane) { if (d < 26 + o.ride.half) return false; } else if (d < 24 + o.ride.half) beside++; } if (beside > (oneWay ? 1 : 0)) return false;
             Ride r; do { float k = dice.Next() * shares; int i = 0; while (i < Rides.All.Length - 1 && k > Rides.All[i].share) k -= Rides.All[i++].share; r = Rides.All[i]; } while (r.heavy && !Outer(lane) && dice.Next() < .7f || r.id == "auto" && !Outer(lane));
-            m.on = true; m.ride = r; m.coat = dice.Of(r.coats); m.way = way; m.at = at; m.laneX = m.x = XOf(lane) + dice.In(-.18f, .18f); m.want = dice.In(r.slow, r.fast) * (Outer(lane) ? .92f : 1.06f) * (1 + .12f * (1 - MathF.Exp(-(float)here / 15000))); m.speed = m.want; m.yaw = m.sideways = m.spin = m.looseFor = m.still = m.brake = m.seen = 0; m.loose = m.passed = m.warned = false; m.wait = dice.In(2, 12); m.roll = dice.In(0, 6); Stand(m); m.born = ++count; return true;
+            m.on = true; m.ride = r; m.coat = dice.Of(r.coats); m.way = way; m.at = at; m.laneX = m.x = XOf(lane) + dice.In(-.18f, .18f); m.want = dice.In(r.slow, r.fast) * (Outer(lane) ? .92f : 1.06f) * (1 + .12f * (1 - MathF.Exp(-(float)here / 15000))); m.speed = m.want; m.yaw = m.sideways = m.spin = m.looseFor = m.still = m.brake = m.seen = 0; m.loose = m.passed = m.warned = false; m.asked = m.give = 0; m.wait = dice.In(2, 12); m.roll = dice.In(0, 6); Stand(m); m.born = ++count; return true;
         }
 
         void Stand(Mover m)
@@ -126,17 +126,32 @@ namespace ApexDrive
             float a = Math.Clamp((wish - m.speed) * 1.2f, -7.5f, m.ride.heavy ? .8f : 1.8f); if (a < -1.2f) m.brake = Math.Min(1, m.brake + dt * 9); m.speed = Math.Max(0, m.speed + a * dt); m.at += m.speed * m.way * dt;
             // Somebody comes towards it in its own lane: it keeps to the edge.
             float aside = 0; if (m.way < 0) { float d = (float)(m.at - here); if (d > 0 && d < 150 && Math.Abs(px - m.x) < m.ride.wide + 1.4f) { aside = (LaneOf(m.laneX) == 3 ? .75f : .45f); m.brake = 1; m.speed = Math.Max(m.want * .72f, m.speed - 4 * dt); m.warned = true; } }
-            m.wait -= dt; if (m.wait < 0) { m.wait = dice.In(3, 11); Change(m, room, px, pv); }
+            m.wait -= dt; m.asked = Math.Max(0, m.asked - dt); if (m.wait < 0) { m.wait = dice.In(3, 11); Change(m, room, px, pv); } if (m.give > 0 && (m.give -= dt) <= 0) Give(m, px, pv);
             float goal = m.laneX + aside, off = goal - m.x, side = Math.Clamp(off * 1.1f, -1.5f, 1.5f); side *= Math.Clamp(m.speed / 10, 0, 1); m.sideways += (side - m.sideways) * Math.Min(1, dt * 3); m.x += m.sideways * dt; m.yaw = m.sideways * m.way / Math.Max(m.speed, 8);
+        }
+
+        /// <summary>The player sounds the horn. The one right before him makes room a moment later: into the next lane if it is free, otherwise it drives a little faster. Returns who heard it.</summary>
+        public Mover Honk()
+        {
+            Mover m = null; float near = 80; foreach (var o in all) { if (!o.on || o.loose || o.way < 0) continue; float d = (float)(o.at - here) - o.ride.half; if (d > 0 && d < near && Math.Abs(o.x - hereX) < o.ride.wide + 1.3f) { near = d; m = o; } }
+            if (m == null || m.asked > 0) return null; m.asked = 5; m.give = dice.In(.25f, .7f); return m;
+        }
+        void Give(Mover m, float px, float pv)
+        {
+            int lane = LaneOf(m.laneX); for (int i = 0; i < 2; i++) { int to = lane + (i == 0 ? -1 : 1); if (to < 0 || to > 3 || WayOf(to) != m.way) continue; float x = XOf(to); if (!Free(m, x, px, pv)) continue; m.laneX = x + dice.In(-.18f, .18f); m.wait = dice.In(6, 12); return; }
+            m.want = Math.Min(m.want + 3.5f, m.ride.fast * 1.25f);
         }
 
         void Change(Mover m, float room, float px, float pv)
         {
             int lane = LaneOf(m.laneX); bool blocked = room < 45 && m.speed < m.want - 1.5f; if (!blocked && dice.Next() < (oneWay ? .72f : .82f)) return; if (m.ride.id == "auto") return;
-            int to = lane + (dice.Next() < .5f ? -1 : 1); if (to < 0 || to > 3 || WayOf(to) != m.way) to = 2 * lane - to; if (to < 0 || to > 3 || WayOf(to) != m.way || m.ride.heavy && !Outer(to) && dice.Next() < .7f) return; float x = XOf(to);
+            int to = lane + (dice.Next() < .5f ? -1 : 1); if (to < 0 || to > 3 || WayOf(to) != m.way) to = 2 * lane - to; if (to < 0 || to > 3 || WayOf(to) != m.way || m.ride.heavy && !Outer(to) && dice.Next() < .7f) return; float x = XOf(to); if (Free(m, x, px, pv)) m.laneX = x + dice.In(-.18f, .18f);
+        }
+        bool Free(Mover m, float x, float px, float pv)
+        {
             // Never right in front of the player's nose: he has to see it come.
-            { float d = (float)(m.at - here); float close = Math.Max(0, pv - m.speed * m.way); if (Math.Abs(px - x) < 2.6f && d > -14 && d < 26 + close * 2.6f) return; }
-            foreach (var o in all) { if (!o.on || o == m || Math.Abs(o.x - x) > 2.4f) continue; float d = (float)(o.at - m.at) * m.way; if (d > -22 - o.ride.half - (o.speed - m.speed) * 2 && d < 20 + o.ride.half) return; } m.laneX = x + dice.In(-.18f, .18f);
+            { float d = (float)(m.at - here); float close = Math.Max(0, pv - m.speed * m.way); if (Math.Abs(px - x) < 2.6f && d > -14 && d < 26 + close * 2.6f) return false; }
+            foreach (var o in all) { if (!o.on || o == m || Math.Abs(o.x - x) > 2.4f) continue; float d = (float)(o.at - m.at) * m.way; if (d > -22 - o.ride.half - (o.speed - m.speed) * 2 && d < 20 + o.ride.half) return false; } return true;
         }
 
         // Hit hard: it slides and turns until it stands.

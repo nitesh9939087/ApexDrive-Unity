@@ -1,0 +1,51 @@
+using System;
+using System.Collections;
+using System.Text;
+using UnityEngine;
+
+namespace ApexDrive.Build
+{
+    /// <summary>Drives on the endless road for the pictures: looks for the free lane, turns the wheel and brakes as a person does.</summary>
+    public static partial class CI
+    {
+        static bool cruise, blind; static float cruisePace, lane, laneNow, laneAsked, worst; static int rideSteps;
+
+        static void Cruise(Game g)
+        {
+            if (!cruise || !g || !g.OnRoad || g.stage != Stage.Racing || g.paused || g.traffic == null) return; var m = g.me.Sim; var c = m.circuit; float dt = Time.deltaTime, v = Mathf.Max(3, m.forward), near = 400, lead = 99; var all = g.traffic.all; double here = g.traffic.here; int lanes = g.save.oneWay ? 4 : 2; rideSteps++;
+            // Which lane has the most room?
+            if (!blind && Time.time > laneAsked) { laneAsked = Time.time + .15f; float best = -1e9f; for (int l = 0; l < lanes; l++) { float x_ = (l - 1.5f) * Traffic.Lane, room = 260; foreach (var o in all) { if (!o.on || Mathf.Abs(o.x - x_) > 2.4f) continue; float d = (float)(o.at - here); if (d > -9 && d < 300) room = Mathf.Min(room, d - 6 - Mathf.Max(0, v - o.speed * o.way) * .6f); } float worth = room - Mathf.Abs(x_ - m.x) * 7; if (worth > best) { best = worth; lane = x_; } } }
+            foreach (var o in all) { if (!o.on || Mathf.Abs(o.x - m.x) > o.ride.wide + 1.35f) continue; float d = (float)(o.at - here) - o.ride.half - 2.4f; if (d > -2 && d < near) { near = d; lead = o.speed * o.way; } }
+            laneNow = Mathf.MoveTowards(laneNow, lane, dt * 3.4f); float s = m.s, x; var at = g.me.transform.position + g.me.Velocity * .12f; c.Locate(new System.Numerics.Vector3(at.x, at.y, at.z), ref s, out x); var vel = g.me.Velocity; float way = (vel.sqrMagnitude > 9 ? Mathf.Atan2(vel.x, vel.z) : m.heading) + m.yawRate * .08f; System.Numerics.Vector3 P(float q) => c.Point(c.Wrap(q), laneNow); float Way(float q, float d) { var u = P(q - d); var w = P(q + d); return Mathf.Atan2(w.X - u.X, w.Z - u.Z); } float Turn(float q) => Mathf.DeltaAngle(0, q * Mathf.Rad2Deg) * Mathf.Deg2Rad;
+            float ahead = s + v * .06f, reach = 4 + v * .7f, bend = .9f * Turn(Way(ahead + 4, 4) - Way(ahead - 4, 4)) / 8 + Turn(Way(s, 3) - way) * 1.6f / reach - (x - laneNow) / (reach * reach), want = Mathf.Clamp(bend / m.FullBend(v), -1, 1); want = Mathf.Clamp(Mathf.Sign(want) * (-.55f + Mathf.Sqrt(.3025f + 1.8f * Mathf.Abs(want) / g.save.feel)) / .9f, -1, 1); g.input.wheelHeld = true; g.input.wheel = want;
+            float may = Mathf.Min(cruisePace, m.Allowed(c.Wrap(m.s + v * .2f)) * .95f); if (!blind && near < 200) { float safe = Mathf.Sqrt(Mathf.Max(0, Mathf.Max(lead, 0) * Mathf.Max(lead, 0) + 2 * 7 * (near - 7))); may = Mathf.Min(may, safe); } g.input.brake = v > may + 1.5f ? Mathf.Clamp((v - may) * .2f, .2f, 1) : 0; g.input.gas = g.input.brake > 0 ? 0 : v < may ? 1 : .25f; worst = Mathf.Max(worst, Mathf.Abs(m.x));
+        }
+
+        static void RideNote(Game g)
+        {
+            var r = g.ride; if (r == null) { Note("No ride"); return; } int on = 0, before = 0; if (g.traffic != null) foreach (var o in g.traffic.all) if (o.on) { on++; if (o.at > g.traffic.here) before++; } var t = new StringBuilder("RIDE "); t.Append(r.metres.ToString("0")).Append(" m  ").Append(r.points.ToString("0")).Append(" points  lives ").Append(r.lives).Append("  near ").Append(r.nears).Append("  overtakes ").Append(r.overtakes).Append("  chain ").Append(r.chain).Append(" best ").Append(r.bestChain).Append("  crashes ").Append(r.crashes).Append("  ").Append((g.me.KmH).ToString("0")).Append(" km/h  x ").Append(g.me.Sim.x.ToString("0.0")).Append(" widest ").Append(worst.ToString("0.0")).Append("  y ").Append((g.me.transform.position.y - g.circuit.Height(g.me.Sim.s, g.me.Sim.x)).ToString("0.00")).Append("  traffic ").Append(on).Append(" (").Append(before).Append(" before)  stage ").Append(g.stage).Append("  land ").Append(g.OnRoad ? g.highway.road.LegAt((int)(g.traffic.here / 2)).country.ToString() : "-"); Note(t.ToString()); worst = 0;
+        }
+
+        static IEnumerator RideStep(Game g, string[] w, string number)
+        {
+            float F(int i, float d = 0) => i < w.Length && float.TryParse(w[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float v) ? v : d;
+            switch (w[1])
+            {
+                // ride go SEED COUNTRY ONEWAY DENSE SKY: COUNTRY 0 anywhere, then coast, fields, forest, desert, city; SKY 5: all
+                case "go": person = false; cruise = false; g.me.pilot = null; Game.rideSeed = (int)F(2, 7); g.save.rideFrom = (int)F(3); g.save.oneWay = F(4) > 0; g.save.dense = (int)F(5, 1); g.save.rideSky = (int)F(6); g.Begin(Mode.Endless); { float t0 = Time.realtimeSinceStartup; int frames = 0; while (!(g.OnRoad && g.stage == Stage.Racing && g.traffic != null) && frames < 900) { frames++; yield return null; } Note("The road is there after " + frames + " pictures, " + ((Time.realtimeSinceStartup - t0) * 1000).ToString("0") + " ms"); } break;
+                // ride drive KMH: somebody careful drives; ride blind KMH X: somebody who does not look, X metres right of the middle
+                case "drive": cruise = true; blind = false; cruisePace = F(2, 160) / 3.6f; laneNow = lane = g.me.Sim.x; break;
+                case "blind": cruise = true; blind = true; cruisePace = F(2, 160) / 3.6f; laneNow = g.me.Sim.x; lane = F(3, -1.8f); break;
+                case "off": cruise = false; g.input.Free(); break;
+                case "horn": g.input.horn = F(2, 1) > 0; break;
+                case "how": RideNote(g); break;
+                // ride metres N: until so many metres are driven
+                case "metres": { float end = Time.time + F(3, 300), next = 0; while (g.ride != null && g.ride.metres < F(2) && g.stage == Stage.Racing && Time.time < end) { if (Time.time > next) { next = Time.time + 15; RideNote(g); } yield return null; } RideNote(g); break; }
+                // ride over: until it has ended and its page is there
+                case "over": { float end = Time.time + F(2, 120); while (g.stage != Stage.Over && Time.time < end) yield return null; RideNote(g); { var p = Wait(5.5f); while (p.MoveNext()) yield return null; } cruise = false; break; }
+                case "end": g.EndRide(); { var p = Wait(5.5f); while (p.MoveNext()) yield return null; } cruise = false; break;
+                default: Note("What is ride " + w[1] + "?"); break;
+            }
+        }
+    }
+}

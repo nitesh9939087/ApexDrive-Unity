@@ -111,6 +111,8 @@ namespace ApexDrive
             float power = lamps ? Mathf.Max(gloom, under * .8f) : 0; Shader.SetGlobalFloat(Beams, power * 7.5f); if (power <= 0) return; var p = car.position; var way = car.forward; way.y = 0; way.Normalize(); Shader.SetGlobalVector(BeamAt, new Vector4(p.x, p.z, way.x, way.z));
         }
         static float gloom, under;   // how dark it is, and 1 in the tunnel
+        /// <summary>How much lamps are needed here, 0 to 1.</summary>
+        public static float Gloom => Mathf.Max(gloom, under * .8f);
         public static void CarBones(Matrix4x4[] bones) => Shader.SetGlobalMatrixArray(Bones, bones);
 
         void OnDestroy()

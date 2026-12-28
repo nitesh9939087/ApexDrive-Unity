@@ -12,7 +12,7 @@ namespace ApexDrive
         public void Begin(AudioListener ear)
         {
             I = this; foreach (var s in assets.sounds) clips[s.name] = s; for (int i = 0; i < 10; i++) pool.Add(Source("Short " + i, false));
-            foreach (var n in new[] { "wind", "road", "kerb", "scrape", "squeal", "rain", "hiss", "crowd", "sea", "ers" }) if (clips.TryGetValue("loop_" + n, out var c)) { var s = Source("Loop " + n, true); s.clip = c; s.volume = 0; loops[n] = s; }
+            foreach (var n in new[] { "wind", "road", "kerb", "scrape", "squeal", "rain", "hiss", "crowd", "sea", "ers", "horn" }) if (clips.TryGetValue("loop_" + n, out var c)) { var s = Source("Loop " + n, true); s.clip = c; s.volume = 0; loops[n] = s; }
             for (int i = 0; i < 2; i++) if (clips.TryGetValue(i == 0 ? "music_menu" : "music_race", out var c)) { var s = music[i] = Source("Music " + i, true); s.clip = c; s.volume = 0; s.priority = 10; s.bypassListenerEffects = true; s.ignoreListenerPause = true; }
             hall = ear.gameObject.AddComponent<AudioReverbFilter>(); hall.reverbPreset = AudioReverbPreset.User; hall.dryLevel = 0; hall.room = -10000; hall.roomHF = -900; hall.decayTime = 2.4f; hall.decayHFRatio = .6f; hall.reflectionsLevel = -300; hall.reflectionsDelay = .012f; hall.reverbLevel = 300; hall.reverbDelay = .02f; hall.diffusion = 90; hall.density = 90; hall.enabled = false; Ui.sound = n => Play(n, .7f);
         }
@@ -40,7 +40,7 @@ namespace ApexDrive
         }
 
         /// <summary>The circuit lies by the sea: waves and gulls.</summary>
-        static bool Coast => !Game.I || Game.I.Track == 0;
+        static bool Coast => !Game.I || (Game.I.OnRoad ? Game.I.Shore : Game.I.Track == 0); static bool Road => Game.I && Game.I.OnRoad;
 
         void Update()
         {
@@ -51,7 +51,7 @@ namespace ApexDrive
              slip = Mathf.Clamp01(slip) * Mathf.Clamp01(v / 8); scrape = Mathf.Max(Mathf.Max(car.scrape, car.rub * .7f), scrape * Mathf.Exp(-8 * dt));
             // The wind: hardly there in slow bends, from 160 km/h on it rushes, with a second, brighter layer on top.
             float rush = Mathf.Clamp01((v * 3.6f - 160) / 130); Loop("wind", fast * fast * .34f + Mathf.Pow(rush, 1.3f) * .5f, .7f + fast * .62f + rush * .18f, dt);  Loop("road", Mathf.Clamp01(v / 25) * (.12f + .2f * fast) * (1 + m.wet * .4f), .6f + fast * .8f, dt); Loop("kerb", kerb * Mathf.Clamp01(v / 12) * .95f, .55f + fast * 1.1f, dt, 25); Loop("scrape", on ? Mathf.Clamp01(scrape / 18) : 0, .8f + fast * .4f, dt, 25); Loop("squeal", Mathf.Pow(slip, 1.35f) * .6f * (1 - m.wet * .7f), .80f + .16f * slip + fast * .2f, dt, 14);   // first a whisper, then a scream
-            Loop("rain", m.wet > .5f ? .34f * (1 - inside * .8f) : 0, 1, dt, 3); Loop("hiss", Mathf.Max(m.wet * fast * .4f, rush * .2f), .8f + fast * .5f + rush * .15f, dt); if (m.boosting && !pushed && on && m.Arcade && Time.time > boostAt + 1.5f) { boostAt = Time.time; Play("boost_0", .8f); } pushed = m.boosting; Loop("ers", m.boosting ? m.Arcade ? .5f : .3f : 0, .7f + fast * .9f, dt, 12); int zone = m.circuit.Zone(m.s); float sea = !Coast ? 0 : zone == 1 || zone == 4 || zone == 5 ? .22f : .08f; Loop("sea", sea * (1 - fast * .6f) * (1 - inside), 1, dt, 2); float near = zone == 0 ? .5f : zone == 1 ? .25f : .12f; Loop("crowd", Mathf.Max(crowd, near * .5f) * (1 - inside), 1, dt, 2);
+            Loop("rain", m.wet > .5f ? .34f * (1 - inside * .8f) : 0, 1, dt, 3); Loop("hiss", Mathf.Max(m.wet * fast * .4f, rush * .2f), .8f + fast * .5f + rush * .15f, dt); if (m.boosting && !pushed && on && m.Arcade && Time.time > boostAt + 1.5f) { boostAt = Time.time; Play("boost_0", .8f); } pushed = m.boosting; Loop("ers", m.boosting ? m.Arcade ? .5f : .3f : 0, .7f + fast * .9f, dt, 12); int zone = m.circuit.Zone(m.s); float sea = !Coast ? 0 : zone == 1 || zone == 4 || zone == 5 ? .22f : .08f; Loop("sea", sea * (1 - fast * .6f) * (1 - inside), 1, dt, 2); float near = Road ? 0 : zone == 0 ? .5f : zone == 1 ? .25f : .12f; bool horn = on && Road && Game.I.input.horn; Loop("horn", horn ? .3f : 0, 1, dt, horn ? 60 : 32); Loop("crowd", Mathf.Max(crowd, near * .5f) * (1 - inside), 1, dt, 2);
             bool wet = inside > .02f; if (hall.enabled != wet) hall.enabled = wet; if (wet) hall.room = Mathf.Lerp(-10000, -650, Mathf.Pow(inside, .16f)); gulls -= dt; if (gulls < 0) { gulls = 7 + Random.value * 16; if (Coast && zone != 3 && zone != 2 && v < 40) Play("gull_" + Random.Range(0, 3), .16f, .95f + Random.value * .1f, Random.Range(-.8f, .8f)); } crowd = Mathf.MoveTowards(crowd, 0, dt * .12f);
             if (car.hit > 1.2f) { float p = Mathf.Clamp01(car.hit / 12); Play(p > .55f ? "crash_0" : p > .2f ? "wall_0" : "touch_" + Random.Range(0, 2), .35f + .65f * p, .92f + Random.value * .16f, car.hitSide * .4f); }
         }

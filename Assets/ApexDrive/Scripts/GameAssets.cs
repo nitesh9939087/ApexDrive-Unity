@@ -26,6 +26,9 @@ namespace ApexDrive
         [Header("Closed cars, in the order of Cars.cs without the Formula car")]
         public RacerShapes[] racers; public Material racer;
 
+        [Header("Endless road")]
+        public Material marks; public Material ground, highway, plants, sea, tunnel, traffic; [Tooltip("Trucks, vans and buses: Traffic.apx")] public Mesh[] rides; public Texture endless;   // endless: the picture on the first page
+
         [Header("Palms with real leaves")]
         public Mesh[] palms; public Material palm;
 

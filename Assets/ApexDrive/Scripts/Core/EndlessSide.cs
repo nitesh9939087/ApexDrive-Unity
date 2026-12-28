@@ -66,7 +66,7 @@ namespace ApexDrive
                 if (row % 430 == 140 && far > 330) Gantry(u, row / 430, c);
                 if (row % 118 == 61 && far > 300) Board(u, c, row);
                 if (row % 700 == 350 && far > 330 && c != Country.Coast) Bridge(u, c);
-                if (row == 40) Start(u);
+                if (row == EndlessRoad.First + 24) Start(u);
             }
         }
         void Mast(float u, int hand, Country c)

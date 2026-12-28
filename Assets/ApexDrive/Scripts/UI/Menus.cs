@@ -15,12 +15,12 @@ namespace ApexDrive
         void Later(RectTransform r, float at, bool drop = false, bool sound = false) { var c = r.gameObject.AddComponent<CanvasGroup>(); c.alpha = 0; parts.Add(new Part { r = r, g = c, home = r.anchoredPosition, at = at, drop = drop, sound = sound }); }
         void Moving(float dt)
         {
-            if (now != "Result" && now != "Season") return; age += dt; foreach (var p in parts)
+            if (now != "Result" && now != "Season" && now != "Ride") return; age += dt; foreach (var p in parts)
             {
                 if (!p.r || p.g.alpha >= 1 && p.said) continue; float k = Mathf.Clamp01((age - p.at) / (p.drop ? .24f : .3f)), e = 1 - (1 - k) * (1 - k) * (1 - k); p.g.alpha = k; if (p.drop) p.r.localScale = Vector3.one * (2.2f - 1.2f * e + .16f * Mathf.Sin(k * Mathf.PI)); else p.r.anchoredPosition = p.home + new Vector2(70 * (1 - e), 0);
                 if (k >= 1) { p.said = true; if (p.sound) { g.sounds.Play("pickup_0", .6f); } }
             }
-            if (now == "Season") return; float full = Mathf.Clamp01((age - .5f) / .9f); int count = Mathf.RoundToInt(prize * (1 - (1 - full) * (1 - full))); if (count != counted) { counted = count; resultSub.text = before + count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + after; }
+            if (now != "Result") return; float full = Mathf.Clamp01((age - .5f) / .9f); int count = Mathf.RoundToInt(prize * (1 - (1 - full) * (1 - full))); if (count != counted) { counted = count; resultSub.text = before + count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + after; }
         }
         int counted;
         static readonly Vector2 TL = new Vector2(0, 1), TR = new Vector2(1, 1), BL = Vector2.zero, BR = new Vector2(1, 0), T = new Vector2(.5f, 1), B = new Vector2(.5f, 0), M = new Vector2(.5f, .5f), L = new Vector2(0, .5f), R = new Vector2(1, .5f);
@@ -32,6 +32,7 @@ namespace ApexDrive
             Home(); Setup(); CarsPage(); GaragePage(); Settings(); PausePage(); ResultPage(); OnlinePages(); var w = Ui.Box(area, "Credits", TR, TR, -26, -20, 170, 46); wallet = w.gameObject; Ui.Panel(w, Ui.Glass, 9, 8); credits = Ui.Label(w, "0", 27, Ui.Text, M, 10, 0, 140, 40); var coin = Ui.Box(w, "Coin", L, M, 26, 0, 20, 20); Ui.Ring(coin, Ui.Accent, 6);
             SeasonPage();
             FinePage();
+            RidePages();
         }
         RectTransform Page(string name) { var p = Ui.Fill(area, name); pages[name] = p.gameObject; p.gameObject.SetActive(false); return p; }
 
@@ -43,14 +44,14 @@ namespace ApexDrive
             if (name == "Home" && g.stage == Stage.Over) { g.ToMenu(); return; }
             // In the show room another car than the own one can stand on the grid; whoever leaves it gets his own back.
             if (name == "Cars") { if (g.pick < 0) g.pick = g.save.car; } else if (g.stage == Stage.Menu && g.pick >= 0) { bool other = g.pick != g.save.car; g.pick = -1; if (other) g.Renew(); }
-            OnlineOpens(name); foreach (var p in pages) p.Value.SetActive(p.Key == name); if (name == "Settings" && now != "Settings") back = now ?? "Home"; now = name; shown = 0; bool world = name == "Home" || name == "Garage" || name == "Setup" || name == "Cars" || name == "Online", room = name == "Garage" || name == "Cars"; dim.color = world ? Color.clear : new Color(.01f, .015f, .02f, name == "Result" || name == "OnlineResult" ? .5f : name == "Settings" || name == "Lobby" || name == "Board" ? .87f : .72f); turnPad.gameObject.SetActive(world); wallet.SetActive(world || name == "Result"); var r = g.rig; if (g.stage == Stage.Menu) { r.side = name == "Setup" ? -.24f : room ? -.2f : -.21f; r.away = room ? 8.2f : 8.4f; r.high = room ? 12 : 8; r.look = new Vector3(0, .52f, room ? 0 : .2f); r.showFov = 36; r.turning = name == "Home" || name == "Cars"; if (name == "Home" || name == "Cars") r.turn = 212; if (name == "Setup") r.turn = 158; }
+            OnlineOpens(name); foreach (var p in pages) p.Value.SetActive(p.Key == name); if (name == "Settings" && now != "Settings") back = now ?? "Home"; now = name; shown = 0; bool world = name == "Home" || name == "Garage" || name == "Setup" || name == "Cars" || name == "Online" || name == "Endless", room = name == "Garage" || name == "Cars"; dim.color = world ? Color.clear : new Color(.01f, .015f, .02f, name == "Result" || name == "OnlineResult" || name == "Ride" ? .5f : name == "Settings" || name == "Lobby" || name == "Board" ? .87f : .72f); turnPad.gameObject.SetActive(world); wallet.SetActive(world || name == "Result" || name == "Ride"); var r = g.rig; if (g.stage == Stage.Menu) { r.side = name == "Setup" || name == "Endless" ? -.24f : room ? -.2f : -.21f; r.away = room ? 8.2f : 8.4f; r.high = room ? 12 : 8; r.look = new Vector3(0, .52f, room ? 0 : .2f); r.showFov = 36; r.turning = name == "Home" || name == "Cars"; if (name == "Home" || name == "Cars") r.turn = 212; if (name == "Setup" || name == "Endless") r.turn = 158; }
             if (name == "Season") SeasonOpens();
             Fresh();
         }
         void Fresh() { foreach (var f in refresh) f(); credits.text = g.save.credits.ToString("N0", System.Globalization.CultureInfo.InvariantCulture); }
         void Update() { shown = Mathf.MoveTowards(shown, 1, Time.unscaledDeltaTime * 5); group.alpha = shown; Moving(Time.unscaledDeltaTime); var k = UnityEngine.InputSystem.Keyboard.current; if (shown > .5f && k != null && k.escapeKey.wasPressedThisFrame) { if (now == "Sensitivity") FineDone(); else Back(); } }
         // The back key of the phone.
-        void Back() { if (OnlineBack()) return; if (now == "Pause") g.Pause(false); else if (now == "Settings") { g.save.Keep(); if (back == "Pause") g.hud.Fresh(); Open(back); } else if (now == "Result") g.ToMenu(); else if (now == "Home") { if (Time.unscaledTime - asked < 2.5f) Application.Quit(); asked = Time.unscaledTime; leave.gameObject.SetActive(true); } else { g.save.Keep(); Open("Home"); } }
+        void Back() { if (OnlineBack()) return; if (now == "Pause") g.Pause(false); else if (now == "Settings") { g.save.Keep(); if (back == "Pause") g.hud.Fresh(); Open(back); } else if (now == "Result" || now == "Ride") g.ToMenu(); else if (now == "Home") { if (Time.unscaledTime - asked < 2.5f) Application.Quit(); asked = Time.unscaledTime; leave.gameObject.SetActive(true); } else { g.save.Keep(); Open("Home"); } }
         float asked = -9; Text leave;
 
         // A soft dark side, so that letters can be read before the bright world.
@@ -160,7 +161,7 @@ namespace ApexDrive
 
         void PausePage()
         {
-            var p = Page("Pause"); Ui.Label(p, "PAUSED", 84, Ui.Text, M, 0, 190, 500, 90, TextAnchor.MiddleCenter, Ui.Face.Title); Ui.Button(p, "GO ON", M, M, 0, 82, 360, 82, () => g.Pause(false), true, 40); Ui.Button(p, "START AGAIN", M, M, 0, 0, 360, 62, () => { g.Pause(false); g.Begin(g.mode); }, false, 27); Ui.Button(p, "SETTINGS", M, M, -92, -72, 176, 62, () => Open("Settings"), false, 25); Ui.Button(p, "SENSITIVITY", M, M, 92, -72, 176, 62, FineOpen, false, 25); var stop = Ui.Button(p, "END RACE", M, M, 0, -144, 360, 62, () => { g.Pause(false); g.ToMenu(); }, false, 27); refresh.Add(() => stop.Say(g.mode == Mode.Race ? "END RACE" : "MENU"));
+            var p = Page("Pause"); Ui.Label(p, "PAUSED", 84, Ui.Text, M, 0, 190, 500, 90, TextAnchor.MiddleCenter, Ui.Face.Title); Ui.Button(p, "GO ON", M, M, 0, 82, 360, 82, () => g.Pause(false), true, 40); Ui.Button(p, "START AGAIN", M, M, 0, 0, 360, 62, () => { g.Pause(false); g.Begin(g.mode); }, false, 27); Ui.Button(p, "SETTINGS", M, M, -92, -72, 176, 62, () => Open("Settings"), false, 25); Ui.Button(p, "SENSITIVITY", M, M, 92, -72, 176, 62, FineOpen, false, 25); var stop = Ui.Button(p, "END RACE", M, M, 0, -144, 360, 62, () => { g.Pause(false); if (g.OnRoad) g.EndRide(); else g.ToMenu(); }, false, 27); refresh.Add(() => stop.Say(g.mode == Mode.Race ? "END RACE" : g.OnRoad ? "END RIDE" : "MENU"));
         }
 
         void ResultPage()

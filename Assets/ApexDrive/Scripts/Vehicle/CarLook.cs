@@ -11,14 +11,14 @@ namespace ApexDrive
         public virtual void Paint(int s) { } public virtual void Close(bool on) { } public virtual void Inside(bool on) { } [System.NonSerialized] public float hall;
         public virtual Vector3 Eye => new Vector3(0, .765f, .06f); public virtual Vector3 Roof => new Vector3(0, 1.17f, -.34f); public virtual Vector3 Nose => new Vector3(0, .56f, 1.95f);
 
-        protected static Transform Part(Transform to, string name, Mesh m, Material mat, UnityEngine.Rendering.ShadowCastingMode shadow)
+        internal static Transform Part(Transform to, string name, Mesh m, Material mat, UnityEngine.Rendering.ShadowCastingMode shadow)
         {
             var o = new GameObject(name); o.transform.SetParent(to, false); if (m) { o.AddComponent<MeshFilter>().sharedMesh = m; var r = o.AddComponent<MeshRenderer>(); r.sharedMaterial = mat; r.shadowCastingMode = shadow; r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off; r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off; } return o.transform;
         }
 
         static Mesh quad;
         /// <summary>The soft shade right below a car, where the sky does not reach.</summary>
-        protected static Transform Shade(Transform to, Material m, float wide, float len, float solid)
+        internal static Transform Shade(Transform to, Material m, float wide, float len, float solid)
         {
             if (!quad) { quad = new Mesh { name = "Shade" }; quad.vertices = new[] { new Vector3(-.5f, 0, -.5f), new Vector3(.5f, 0, -.5f), new Vector3(-.5f, 0, .5f), new Vector3(.5f, 0, .5f) }; quad.uv = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(1, 1) }; quad.colors = new[] { new Color(0, 0, 0, solid), new Color(0, 0, 0, solid), new Color(0, 0, 0, solid), new Color(0, 0, 0, solid) }; quad.triangles = new[] { 0, 2, 3, 0, 3, 1 }; }
             var t = Part(to, "Shade", quad, m, UnityEngine.Rendering.ShadowCastingMode.Off); t.localScale = new Vector3(wide, 1, len); return t;

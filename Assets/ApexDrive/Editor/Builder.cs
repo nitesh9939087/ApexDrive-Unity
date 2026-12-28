@@ -97,6 +97,8 @@ namespace ApexDrive.Build
             // Cars in the colours of their team: a sharp picture for the own car, a small one for the others.
             foreach (var k in a.racers.Where(k => k.id == "w17")) { k.coat = Mat("Racer " + k.id, "Racer", ("_Skin", Pic(k.id + "_skin")), ("APEX_SKIN", true)); k.others = Mat("Racer " + k.id + " others", "Racer", ("_Skin", Pic(k.id + "_others")), ("APEX_SKIN", true)); }
             c = Shapes("Plants"); a.palms = new[] { c["palm0"], c["palm1"] };
+            // The endless road: its own signs and boards, and the vehicles that no race knows.
+            a.marks = marks; a.ground = mats["ground"]; a.plants = mats["plants"]; a.sea = mats["sea"]; a.tunnel = mats["tunnel"]; a.highway = Mat("Highway", "Side", ("_Main", Pic("highway")), ("_Relief", Pic("highway_n"))); a.traffic = Mat("Traffic", "Racer", ("_Skin", Pic("traffic")), ("APEX_SKIN", true)); a.rides = Shapes("Traffic").OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => k.Value).ToArray(); a.endless = Pic("map_endless");
             a.text = Get<Font>("Fonts/BarlowCondensed-Medium.ttf"); a.bold = Get<Font>("Fonts/BarlowCondensed-SemiBold.ttf"); a.title = Get<Font>("Fonts/BarlowCondensed-BoldItalic.ttf"); a.engineOn = Files<AudioClip>("Audio", "engine_on_"); a.engineOff = Files<AudioClip>("Audio", "engine_off_"); a.engines = Files<AudioClip>("Audio", "engine_").Where(s => !s.name.StartsWith("engine_on_") && !s.name.StartsWith("engine_off_")).ToArray(); a.sounds = Files<AudioClip>("Audio", "").Where(s => !s.name.StartsWith("engine_")).ToArray();
             EditorUtility.SetDirty(a); return a;
         }
