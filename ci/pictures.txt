@@ -20,3 +20,9 @@ attack
 person .95 .2
 wait 5
 shot
+track 1
+sky 0
+race .95 1 12 1
+person .95 .2
+wait 8
+film 32
