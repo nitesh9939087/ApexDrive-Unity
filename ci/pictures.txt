@@ -1,71 +1,68 @@
-# What GitHub looks at, see Editor/CI.cs. Here: the endless road
+# What GitHub looks at, see Editor/CI.cs. Here: the endless road, now with a fuller road and close passes
 sky 0
 car 5
 menu Home
+shot
 menu Endless
+shot
 meter
 ride go 7 1 0 1 0
+ride close 170
+ride near 1 90
 shot
-ride drive 150
-wait 5
+ride near 3 120
 shot
-ride how
 film 8
 wait 8
+shot
+ride near 6 120
+shot
+smooth 10
+garbage
+ride metres 3000 200
 shot
 ride horn 1
 wait 1
 shot
 ride horn 0
-ride metres 2300 200
-shot
-ride metres 3300 200
-shot
 ride how
-ride metres 6200 200
-shot
-smooth 12
-ride how
-# Somebody who does not look: into the others until the ride is over
 ride blind 170 1.8
-wait 4
-shot
-wait 3
-shot
 ride over 200
 shot
 menu Home
+shot
 # One way, everything full, at night, from the city
 ride go 11 5 1 2 3
-ride drive 170
-wait 6
+ride close 200
+ride near 2 90
 shot
-film 4
+film 6
 wait 6
 shot
 view 2
-wait 2
+ride near 4 60
 shot
 view 0
+smooth 8
 ride how
 ride end
 shot
-# Rain in the hills, sunset in the desert, sunrise in the fields, all skies one after the other
+# Rain in the hills, sunset in the desert, sunrise in the fields
 ride go 5 3 0 2 4
-ride drive 130
-wait 8
+ride close 150
+ride near 1 60
 shot
 ride end
-ride go 9 4 0 1 1
-ride drive 170
-wait 10
-shot
-ride end
-ride go 3 2 0 1 5
+ride go 9 4 0 0 1
 ride drive 190
 wait 12
 shot
-ride metres 3400 200
+ride end
+ride go 3 2 0 1 2
+ride close 180
+ride near 2 90
+shot
+ride metres 2600 200
 shot
 ride how
 ride end
@@ -74,8 +71,5 @@ track 0
 race 0 1 12 1
 wait 6
 shot
-menuend
-track 1
-attack
-wait 3
-shot
+smooth 8
+garbage
