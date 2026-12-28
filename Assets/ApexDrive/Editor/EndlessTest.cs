@@ -10,9 +10,17 @@ namespace ApexDrive.Build
     {
         static bool cruise, blind, tight; static float cruisePace, lane, laneNow, laneAsked, worst; static int rideSteps, looks, shutLooks, ownSum, ownMost;
 
+        // Somebody who drifts from side to side with the arrows, DRIFT on, and lets go for a moment in between. The road is empty for him.
+        static bool weave; static float weaveX, weaveAt; static int weaveTo;
+        static void Weave(Game g, CarSim m)
+        {
+            foreach (var o in g.traffic.all) o.on = false; var i = g.input; float dt = Time.deltaTime; if (dt <= 0) return; float to = m.x + (m.x - weaveX) / dt * 1.1f; weaveX = m.x; if (weaveTo == 0) { weaveTo = -1; weaveAt = Time.time; }
+            if (Time.time - weaveAt > .3f && weaveTo * to > 4) { weaveTo = -weaveTo; weaveAt = Time.time; } bool rest = Time.time - weaveAt < .12f; i.wheelHeld = false; i.left = !rest && weaveTo < 0; i.right = !rest && weaveTo > 0; i.brake = 0; i.gas = m.forward > cruisePace + 2 ? .3f : 1;
+        }
+
         static void Cruise(Game g)
         {
-            if (!cruise || !g || !g.OnRoad || g.stage != Stage.Racing || g.paused || g.traffic == null) return; var m = g.me.Sim; var c = m.circuit; float dt = Time.deltaTime, v = Mathf.Max(3, m.forward), near = 400, lead = 99; var all = g.traffic.all; double here = g.traffic.here; rideSteps++; Shut(g);
+            if (!cruise || !g || !g.OnRoad || g.stage != Stage.Racing || g.paused || g.traffic == null) return; var m = g.me.Sim; if (weave) { Weave(g, m); return; } var c = m.circuit; float dt = Time.deltaTime, v = Mathf.Max(3, m.forward), near = 400, lead = 99; var all = g.traffic.all; double here = g.traffic.here; rideSteps++; Shut(g);
             // Which lane has the most room?
             if (!blind && Time.time > laneAsked) { laneAsked = Time.time + .15f; float best = -1e9f; for (int l = g.save.oneWay ? 0 : 2; l < 4; l++) { float x_ = (l - 1.5f) * Traffic.Lane, room = 260; foreach (var o in all) { if (!o.on || Mathf.Abs(o.x - x_) > 2.4f) continue; float d = (float)(o.at - here); if (d > -9 && d < 300) room = Mathf.Min(room, d - 6 - Mathf.Max(0, v - o.speed * o.way) * .6f); } float worth = room - Mathf.Abs(x_ - m.x) * 7; if (worth > best) { best = worth; lane = x_; } } }
             // Somebody who wants points leaves half a metre to the one in the next lane.
@@ -52,13 +60,15 @@ namespace ApexDrive.Build
             switch (w[1])
             {
                 // ride go SEED COUNTRY ONEWAY DENSE SKY: COUNTRY 0 anywhere, then coast, fields, forest, desert, city; SKY 5: all
-                case "go": person = false; cruise = false; g.me.pilot = null; Game.rideSeed = (int)F(2, 7); g.save.rideFrom = (int)F(3); g.save.oneWay = F(4) > 0; g.save.dense = (int)F(5, 1); g.save.rideSky = (int)F(6); var last = g.ride; g.Begin(Mode.Endless); { float t0 = Time.realtimeSinceStartup; int frames = 0; while (!(g.ride != last && g.OnRoad && g.stage == Stage.Racing && g.traffic != null) && frames < 900) { frames++; yield return null; } Note("The road is there after " + frames + " pictures, " + ((Time.realtimeSinceStartup - t0) * 1000).ToString("0") + " ms"); } break;
+                case "go": person = false; cruise = weave = false; g.me.pilot = null; Game.rideSeed = (int)F(2, 7); g.save.rideFrom = (int)F(3); g.save.oneWay = F(4) > 0; g.save.dense = (int)F(5, 1); g.save.rideSky = (int)F(6); var last = g.ride; g.Begin(Mode.Endless); { float t0 = Time.realtimeSinceStartup; int frames = 0; while (!(g.ride != last && g.OnRoad && g.stage == Stage.Racing && g.traffic != null) && frames < 900) { frames++; yield return null; } Note("The road is there after " + frames + " pictures, " + ((Time.realtimeSinceStartup - t0) * 1000).ToString("0") + " ms"); } break;
                 // ride drive KMH: somebody careful drives; ride close KMH: the same, but close past the others; ride blind KMH X: somebody who does not look, X metres right of the middle
                 case "drive": case "close": cruise = true; blind = false; tight = w[1] == "close"; cruisePace = F(2, 160) / 3.6f; laneNow = lane = g.me.Sim.x; break;
+                // ride weave KMH: drifts from side to side
+                case "weave": cruise = weave = true; cruisePace = F(2, 170) / 3.6f; weaveTo = 0; weaveX = g.me.Sim.x; g.save.steering = 1; if (!g.input.drift) g.input.DriftTap(); break;
                 case "blind": cruise = true; blind = true; tight = false; cruisePace = F(2, 160) / 3.6f; laneNow = g.me.Sim.x; lane = F(3, 1.8f); break;
                 // ride put X KMH: the car stands X metres right of the middle and drives so fast, straight on
                 case "put": cruise = person = false; g.me.pilot = null; g.input.Free(); g.me.Place(g.me.Sim.s, F(2), F(3) / 3.6f); g.rig.Fresh(); break;
-                case "off": cruise = false; g.input.Free(); break;
+                case "off": if (weave) { g.input.left = g.input.right = false; if (g.input.drift) g.input.DriftTap(); } cruise = weave = false; g.input.Free(); break;
                 // ride far N: the traffic is as if N metres were driven already; ride who: a list of everybody before the car
                 case "far": typeof(Traffic).GetField("from", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance).SetValue(g.traffic, g.traffic.here - F(2)); break;
                 case "who": Who(g); break;

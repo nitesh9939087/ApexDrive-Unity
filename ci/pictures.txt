@@ -1,51 +1,17 @@
-# What GitHub looks at, see Editor/CI.cs. Slides on the highway at 170 to 220 km/h, by day and by night: DRIFT on, gas, the arrows left and right
+# What GitHub looks at, see Editor/CI.cs. Drifts on the highway at 170 km/h and more, by day and by night
 menu Settings
 sky 0
-car 8
+car 9
 ride go 7 2 1 0 0
-ride drive 170
-ride metres 470 60
-keys 0 0 0 1 0 1 0
-ride put 5 170
-keys .4 1 0 1 0 1 0
-keys .8 0 0 1 0 1 0
-keys .3 0 1 1 0 1 0
-keys 1.7 0 0 1 0 1 0
-keys .3 1 0 1 0 1 0
-keys 1.2 0 0 1 0 1 0
-keys 1.2 0 0 1 0 0 0
-film 7 30
-keyend
-car 5
+ride drive 175
+ride metres 330 60
+ride weave 175
+film 11 30
+ride off
+car 8
 ride go 7 5 1 0 3
-ride drive 170
-ride metres 470 60
-keys 0 0 0 1 0 1 0
-ride put 5 170
-keys .4 1 0 1 0 1 0
-keys .6 0 0 1 0 1 0
-keys .5 0 1 1 0 1 0
-keys 1.4 0 0 1 0 1 0
-keys .3 1 0 1 0 1 0
-keys 1.2 0 0 1 0 1 0
-keys 1.2 0 0 1 0 0 0
-film 7 30
-keyend
-# Rain by day, and the forest by night
-ride go 7 3 0 1 4
-ride drive 150
-ride metres 420 60
-shot
-ride go 7 3 0 1 3
-ride drive 150
-ride metres 420 60
-shot
-# VALLEY by day and by night: the same asphalt
-track 1
-attack
-slide 1412 2 190 -1 0.3 2.0 0.7 1
-shot
-sky 3
-attack
-wait 3
-shot
+ride drive 175
+ride metres 330 60
+ride weave 175
+film 11 30
+ride off
