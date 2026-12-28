@@ -75,7 +75,7 @@ Shader "Apex/Road"
                 // Rubber: two broad bands on the ideal line, skid marks where the cars brake.
                 half aside = abs(off), band = (1.0 - smoothstep(0.0, 1.3, abs(aside - 0.85))) * 0.6 + (1.0 - smoothstep(0.8, 4.4, aside)) * 0.4, streak = min(w.g * 2.0, 1.0), skid = max(w.g * 2.0 - 1.0, 0.0);
                 half rubber = min(1.0, band * 0.85 * (0.42 + 1.1 * streak) + skid * (braked * (1.0 - smoothstep(2.5, 6.0, aside)) + 0.22 * band));
-                half tone = 1.0 + (w.r - 0.5) * 1.9; half3 c = half3(0.0945, 0.0935, 0.0915) * (tone * i.paint.a * 2.0 * (1.0 + grain * 0.36));
+                half tone = 1.0 + (w.r - 0.5) * 1.9; half3 c = half3(0.0945, 0.0935, 0.0915) * (tone * i.paint.a * 2.0 * (1.0 + grain * 0.29));
                 // Dust off the line and next to the walls.
                 half dust = smoothstep(2.4, 6.5, aside) * (0.12 + 0.36 * w.b) * (1.0 - 0.5 * streak) + smoothstep(wall - 1.2, wall + 0.1, ax) * 0.4; c = lerp(c, float3(0.175, 0.163, 0.142) * (1.0 + grain * 0.3), min(dust, 0.7) * 0.5); c *= 1.0 - rubber * 0.74;
                 half rough = lerp(0.74 - grain * 0.04 - (w.r - 0.5) * 0.3 - rubber * 0.2, 0.36, tar), worn = smoothstep(-2.4, -0.7, grain) * (1.0 - 0.5 * rubber), cover = 0.0; half3 paint = half3(0.66, 0.655, 0.63); half2 slope = 0.0;

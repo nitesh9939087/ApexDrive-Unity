@@ -15,6 +15,7 @@ place 300 0 2 0 3 54
 place 1500 0 2 20 3 54
 place 3300 -2 2 -25 2 54
 place 3300 -5 1.5 -70 0 50
+place 1205 0 2 0 3 60
 cost 240
 to 2440
 shot
@@ -45,6 +46,8 @@ wait 1
 shot
 view 0
 track 1
+menu Home
+menu Setup
 car 17
 race .9 1 10 1
 wait 5
@@ -56,6 +59,7 @@ film 5
 place 1500 0 2 20 3 54
 place 2300 -2 2 -25 2 54
 place 1050 0 2 -60 0 40
+place 2830 0 2 0 3 60
 cost 240
 sky 1
 wait 1
