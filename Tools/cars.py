@@ -107,7 +107,46 @@ def proto(q):
     if q['c'] is not None: c = q['c'][q['t']].mean(1).max(1); return np.where(c < .12, 'tyre', np.where(c < .3, 'rim', 'silver'))
     return by([('light', 'front'), ('body', 'paint'), ('glass', 'glass'), ('dark', 'carbon'), ('taillight', 'rear')])(q)
 
+# The five by vinish.dev name what each part is made of. What is inside the car is left out: the glass is dark here.
+INSIDE = 'Skin Seat Carpet Headliner Belt Trim Screen Speaker Pedal Wood Boot_ Bay Engine Hose Reservoir Fluid Radiator Spring Damper Pad Wiper Plate Mirror_Case Frit Bolt Cast Chassis'.split()
+def lamps(parts):
+    """Glass is not see-through here, so what stands behind the glass of a lamp only costs triangles and comes through at its edges."""
+    for outer, inner in (('Lens_Red', ('Lamp_RedDark',)), ('Lens', ('LED', 'Projector', 'Lamp_Wall'))):
+        glass = cKDTree(np.concatenate([sampled(q['v'], q['t'], .01)[0] for q in parts if q['mat'] == outer]))
+        for q in parts:
+            if q['mat'] in inner: q['t'] = q['t'][glass.query(q['v'][q['t']].mean(1))[0] > .06]
+    return [q for q in parts if len(q['t']) and q['mat'] != 'LED_Red']
+def vinish(q):
+    if any(q['mat'].startswith(k) for k in INSIDE): return None
+    if q['mat'] == 'Chrome' and q['v'][:, 1].max() > .9: return np.where(q['v'][q['t']].mean(1)[:, 1] > .93, 'gloss', 'chrome')        # the thin frames of its windows
+    return by([('Paint_Black', 'second'), ('Paint', 'paint'), ('Glass', 'glass'), ('Lens_Red', 'rear'), ('Lamp_RedDark', 'rear'), ('Reflector', 'brake'), ('Lens', 'front'), ('LED', 'front'), ('Projector', 'front'), ('Lamp_Amber', 'turn'), ('Lamp', 'gloss'), ('Chrome_Dark', 'steel'), ('Chrome', 'chrome'), ('Mirror', 'chrome'), ('Alloy_Dark', 'rim'), ('Alloy_Gun', 'rim'), ('Alloy_Black', 'gloss'), ('Alloy', 'silver'), ('Disc_Hat', 'steel'), ('Disc', 'disc'), ('Caliper', 'brake'), ('Tyre', 'tyre'), ('Tread', 'tyre'), ('Sidewall', 'tyre'), ('Exhaust', 'alu'), ('Alu', 'alu'), ('Steel', 'steel'), ('Bolt', 'steel'), ('Carbon', 'carbon'), ('Piano', 'gloss'), ('Cap', 'gloss'), ('Gap', 'matt'), ('Seal', 'gloss'), ('Under', 'matt'), ('Arch', 'matt'), ('Mesh', 'matt'), ('Dark', 'matt')])(q)
+def azura(q):
+    if q['mat'] == 'Azura_Plastic': q['t'] = q['t'][q['v'][q['t']][:, :, 1].max(1) < (1.33 if '/roof' in q['name'] else 9)]      # its aerial
+    if q['mat'] == 'Azura_Glass' and ('/nose' in q['name'] or '/tail' in q['name']): return 'front' if '/nose' in q['name'] else 'rear'
+    if q['mat'] == 'Azura_Textures': c = tint(q); red = c[:, 0] > c[:, 1:].max(1) + .25; return np.where(red, 'brake', 'disc' if '/wheel' in q['name'] else 'matt')
+    return by([('paint', 'paint'), ('Azura_Tire', 'tyre'), ('Azura_Black', 'matt'), ('Azura_Glass_Orange', 'turn'), ('Azura_Glass_Red', 'rear'), ('Azura_Glass', 'glass'), ('Azura_Alloy', 'silver'), ('Azura_Chrome', 'chrome')])(q)
+def kiri(q):
+    if q['mat'].startswith(('UCB_Interiors', 'Carbadges', 'Numberplates')) or q['mat'] == 'UCB_BOTTOM' and '/wheel' in q['name']: return None
+    if q['mat'] == 'RB1c_Tire_1k': c = tint(q); red = c[:, 0] > c[:, 1:].max(1) + .15; return np.where(red, 'brake', np.where(c.max(1) > .22, 'silver', 'tyre'))
+    if q['mat'].startswith('UCB_Lights'):
+        m = q['v'][q['t']].mean(1); c = tint(q); orange = (c[:, 0] > .35) & (c[:, 1] > c[:, 2] * 1.6) & (c[:, 1] > c[:, 0] * .4); return np.where((m[:, 1] > .74) & (np.abs(m[:, 2]) < 1.7), 'glass', np.where(orange, 'turn', np.where(m[:, 2] > 0, 'front', 'rear')))
+    return by([('paint', 'paint'), ('UCB_BOTTOM', 'matt')])(q)
+def comet(q):
+    if q['mat'] == 'Material.213' and '/wheel' in q['name']: return None
+    if q['mat'] == 'Material.214' and '/door' in q['name']: return np.where(q['v'][q['t']].mean(1)[:, 1] > .74, 'glass', 'carbon')
+    # Its rear lamps are two slivers at the ends of a dark band: a light strip runs through that band. The plates in front are dark.
+    if q['mat'] == 'Material.213' and '/tail' in q['name']:
+        back = lambda c: (c[:, :, 2].max(1) < -1.94) & (c[:, :, 1].min(1) > .5)
+        for at in (.622, .652): cut(q, 1, at, back)
+        c = q['v'][q['t']]; m = c.mean(1); return np.where(back(c) & (m[:, 1] > .622) & (m[:, 1] < .652), 'rear', 'matt')
+    if q['mat'] == 'paint' and '/nose' in q['name']: c = q['v'][q['t']]; return np.where((np.abs(c[:, :, 0]).max(1) < .3) & (c[:, :, 1].max(1) < .5) & (c[:, :, 1].min(1) > .2) & (c[:, :, 2].min(1) > 2), 'black', 'paint')
+    return by([('paint', 'paint'), ('Material.213', 'matt'), ('Material.214', 'gloss'), ('Material.216', 'glass'), ('Material.215', 'front'), ('Material.211', None), ('light', None), ('Material.210', None), ('brake', 'rear'), ('Material.212', 'alu'), ('Material.228', 'tyre'), ('Material.227', 'silver')])(q)
+def zero(q):
+    if q['mat'] == 'red_deco': return np.where(q['v'][q['t']].mean(1)[:, 2] < -1.9, 'rear', 'second')
+    return 'gloss' if q['mat'] == 'glass' and '/wheel' in q['name'] else by([('paint', 'paint'), ('plastic_smooth', 'gloss'), ('glass', 'glass'), ('grill', 'matt'), ('blocker', 'matt'), ('lights', 'front'), ('taillights', 'rear'), ('tire_protector', 'tyre'), ('rubber', 'tyre'), ('rims', 'rim')])(q)
+
 one = lambda *names: (lambda q: any(n in q['name'] for n in names))
+BIG = (18000, 10500, 2600, 700)
 CARS = {
     'goblin': dict(body=['goblin_chassis', 'goblin_windows'], look=goblin, edges=38, up=.35, scale=.95, wheels=[('goblin_wheel', (.86, .35, 1.30), -1), ('goblin_rear_wheel', (.95, .35, -1.44), -1)]),
     'abyss': dict(body=['tokii_abyss_chassis', 'tokii_abyss_windows'], look=abyss, edges=36, up=.35, scale=.90, wheels=[('tokii_abyss_front_wheel', (.93, .35, 1.43), -1), ('tokii_abyss_rear_wheel', (.98, .35, -1.53), -1)]),
@@ -116,6 +155,15 @@ CARS = {
     'coupe': dict(body=['gn_gt-coupe'], look=coupe, edges=40, wheel=one('/wheel.front.R', '/wheel.rear.R'), other=one('/wheel.')),
     'vanguard': dict(body=['gn_vanguard'], look=vanguard, edges=38, round=[(.8485, .3485, 1.43, .3485), (.8485, .3485, -1.469, .3485)]),
     'proto': dict(body=['pe_lmp2'], look=proto, edges=34, turn=True, wheel=one('/wheel_fr', '/wheel_rr'), other=one('/wheel_', '/brakes')),
+    'muscle': dict(body=['vin_muscle'], look=vinish, first=lamps, safe=('front', 'rear'), budget=BIG, edges=36, wheel=one('/Wheel_FR', '/Wheel_RR'), other=one('/Wheel_', '/Steering_Wheel')),
+    'volta': dict(body=['vin_electric'], look=vinish, first=lamps, safe=('front', 'rear'), budget=BIG, edges=36, wheel=one('/Wheel_FR', '/Wheel_RR'), other=one('/Wheel_', '/Steering_Wheel')),
+    'regent': dict(body=['vin_tourer'], look=vinish, first=lamps, safe=('front', 'rear'), budget=BIG, edges=36, wheel=one('/Wheel_FR', '/Wheel_RR'), other=one('/Wheel_', '/Steering_Wheel')),
+    'kestrel': dict(body=['vin_rear'], look=vinish, first=lamps, safe=('front', 'rear'), budget=BIG, edges=36, wheel=one('/Wheel_FR', '/Wheel_RR'), other=one('/Wheel_', '/Steering_Wheel')),
+    'talon': dict(body=['vin_mid'], look=vinish, first=lamps, safe=('front', 'rear'), budget=BIG, edges=36, wheel=one('/Wheel_FR', '/Wheel_RR'), other=one('/Wheel_', '/Steering_Wheel')),
+    'azura': dict(body=['gn_azura'], look=azura, safe=('front', 'rear'), edges=36, round=[(.74, .3505, 1.2555, .3505), (.74, .3505, -1.3195, .3505)]),
+    'kiri': dict(body=['gn_kiri'], look=kiri, edges=36, wheel=one('/wheel.front.R', '/wheel.rear.R'), other=one('/wheel.')),
+    'comet': dict(body=['gn_sport-lp'], look=comet, safe=('front', 'rear'), edges=50, wheel=one('/wheel.front.R', '/wheel.rear.R'), other=one('/wheel.')),
+    'zero': dict(body=['velo_050'], look=zero, safe=('front', 'rear', 'second'), budget=BIG, edges=36, wheel=one('/wheel.front.R', '/wheel.rear.R'), other=one('/wheel.')),
 }
 
 @njit(cache=True)
@@ -269,7 +317,7 @@ def disk(w, r, n):
     rear = np.array([k_ != ID['tyre'] or m_[0] > .5 for k_, m_ in zip(k, m)]); print(end='') if rear.any() else print('  the disk is turned inside out'); return c, m, k
 
 def make(f, name, src):
-    c = CARS[name]; k = c.get('scale', 1.); parts = [q for b in c['body'] for q in read(f'{src}/{b}/{b}.gltf')]; look = c['look']
+    c = CARS[name]; k = c.get('scale', 1.); parts = [q for b in c['body'] for q in read(f'{src}/{b}/{b}.gltf')]; look = c['look']; parts = c.get('first', lambda p: p)(parts)
     if c.get('turn'):
         for q in parts: q['v'] = np.stack([-q['v'][:, 2], q['v'][:, 1], q['v'][:, 0]], 1); q['n'] = np.stack([-q['n'][:, 2], q['n'][:, 1], q['n'][:, 0]], 1)
     hubs, wheels, holds = [], [], []
