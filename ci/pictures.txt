@@ -1,15 +1,11 @@
 # What GitHub looks at, see Editor/CI.cs
-sky 0
-car 5
 menu Home
-beside 17 8 -1.5
-beside 18 9 2.2
-beside 17 45 -3
-beside 18 45 1
-beside 17 110 -3
-beside 18 110 1
-wait 1
-around 0 12 9 50
-around 0 8 5 22
-around 0 6 5 9
-around 0 5 4 4
+menu Sensitivity
+race 0 1 12 2 0
+person .97 .2 0 0
+film 30
+finish
+race 0 0 12 2 0
+person 99 .27 0 1
+film 30
+finish
