@@ -64,12 +64,12 @@ namespace ApexDrive
 
         // How fast this car can be along the ideal line: what its own tyres hold in the bends, and before them what its own brakes can take away.
         // A weaker driver is slower in the bends, but he brakes as late as the others.
-        float[] line; float lineWet, lineOf; const float LineStep = 4; public float bendShare = 1, brakeShare = .8f;
+        float[] line; float lineWet, lineOf; int lineAge; const float LineStep = 4; public float bendShare = 1, brakeShare = .8f;
         public float ArcadePace(float at)
         {
-            if (line == null || lineWet != wet || lineOf != bendShare)
+            if (line == null || lineWet != wet || lineOf != bendShare || lineAge != circuit.Age)
             {
-                int n = (int)(circuit.Length / LineStep); var q = new float[n]; lineWet = wet; lineOf = bendShare;
+                int n = (int)(circuit.Length / LineStep); var q = line ?? new float[n]; lineAge = circuit.Age; lineWet = wet; lineOf = bendShare;
                 for (int i = 0; i < n; i++) { float k = Math.Max(1e-5f, Math.Abs(circuit.LineBend(i * LineStep))), v = 95; for (int j = 0; j < 12; j++) v = .5f * (v + Math.Min(200, MathF.Sqrt(ArcadeGrip(v) * .97f / k))); q[i] = Math.Min(95, v * bendShare); }
                 for (int i = 2 * n - 1; i >= 0; i--) { float next = q[(i + 1) % n]; q[i % n] = Math.Min(q[i % n], MathF.Sqrt(next * next + 2 * ArcadeStop(next) * brakeShare * LineStep)); }
                 line = q;

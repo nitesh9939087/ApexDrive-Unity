@@ -20,7 +20,7 @@ namespace ApexDrive
 
         public const float KerbFrom = 7.24f, KerbTo = 8.1f, KerbHigh = .075f;
 
-        readonly float[] v; readonly int rows, cols; readonly float step;
+        readonly float[] v; readonly int rows, cols; readonly float step; readonly bool ring;
         public readonly float Length;
         public readonly List<Corner> Corners = new List<Corner>();
 
@@ -35,6 +35,20 @@ namespace ApexDrive
                 Corners.Add(new Corner { at = float.Parse(p[0], c), degrees = float.Parse(p[1], c), radius = float.Parse(p[2], c), name = p[3] });
             }
         }
+
+        /// <summary>An empty ring for the endless road: its rows are written again and again ahead of the car, see EndlessRoad.cs.</summary>
+        public Circuit(int rows) { this.rows = rows; cols = SOFT_R + 1; step = 2; v = new float[rows * cols]; Length = rows * step; ring = true; }
+
+        public void Put(int row, Vector3 at, Vector3 heading, float bank, float left, float right, float line, float bend, int zone, float softLeft, float softRight)
+        {
+            int i = row % rows * cols; v[i + X] = at.X; v[i + UP] = at.Y; v[i + Z] = at.Z; v[i + HX] = heading.X; v[i + HZ] = heading.Z; v[i + BANK] = bank; v[i + WALL_L] = left; v[i + WALL_R] = right; v[i + LINE] = line; v[i + BEND] = bend; v[i + ZONE] = zone; v[i + SOFT_L] = softLeft; v[i + SOFT_R] = softRight; v[i + KERB_L] = v[i + KERB_R] = 0;
+        }
+        /// <summary>Grows whenever rows were written: what was worked out from the old ones has to be worked out again.</summary>
+        public int Age;
+        /// <summary>The speed of the ideal line comes after the rows: it needs the road that follows.</summary>
+        public void Pace(int row, float speed, float brake) { int i = row % rows * cols; v[i + SPEED] = speed; v[i + BRAKE] = brake; }
+        // Bumps and waves go by the metres of the lap, which jump where a ring begins again: there the road is smooth.
+        float Calm(float s) { if (!ring) return 1; s = Wrap(s); return Math.Clamp(Math.Min(s, Length - s) / 25, 0, 1); }
 
         public float Wrap(float s) { s %= Length; return s < 0 ? s + Length : s; }
 
@@ -131,7 +145,7 @@ namespace ApexDrive
         float Waves(float s, float x)
         {
             if (Wavy <= 0) return 0; float much = .55f + .3f * MathF.Sin(s * .0131f + 1) + .35f * Math.Clamp(At(BRAKE, s), 0, 1);
-            return Wavy * much * (.010f * MathF.Sin(s * .148f + .22f * x + 1.4f * MathF.Sin(s * .0173f)) + .007f * MathF.Sin(s * .271f - .33f * x + MathF.Sin(s * .031f)) + .004f * MathF.Sin(s * .447f + .52f * x));
+            return Wavy * Calm(s) * much * (.010f * MathF.Sin(s * .148f + .22f * x + 1.4f * MathF.Sin(s * .0173f)) + .007f * MathF.Sin(s * .271f - .33f * x + MathF.Sin(s * .031f)) + .004f * MathF.Sin(s * .447f + .52f * x));
         }
         /// <summary>How much of the long waves is there.</summary>
         public float Wavy = 1f;
@@ -139,7 +153,7 @@ namespace ApexDrive
         public void Ground(float s, float x, out float height, out Vector3 normal)
         {
             float up = Soft(UP, s, out float slope), bank = At(BANK, s); var h = Heading(s);
-            float bumps = Rough * (.0022f * MathF.Sin(s * .83f + x * .9f) + .0016f * MathF.Sin(s * 1.91f - x * 1.7f + 1) + .003f * MathF.Sin(s * .237f + x * .31f + 2)) + Waves(s, x);
+            float bumps = Rough * Calm(s) * (.0022f * MathF.Sin(s * .83f + x * .9f) + .0016f * MathF.Sin(s * 1.91f - x * 1.7f + 1) + .003f * MathF.Sin(s * .237f + x * .31f + 2)) + Waves(s, x);
             height = up - bank * Math.Clamp(x, -11, 11) + bumps + KerbLift(s, x);
             float side = Math.Abs(x) < 11 ? -bank : 0;                  // rise for each metre to the right
             var right = new Vector3(h.Z, 0, -h.X);
