@@ -125,11 +125,11 @@ half3 ApexLit(half3 colour, float3 n, float3 v, half rough, half metal, half ope
     half3 around = lerp(ApexSkyAt(r, rough), _ApexHemiLow.rgb * (0.4 * INV_PI) + _ApexBounce.rgb, 1.0 - smoothstep(-0.25 - 0.4 * rough, 0.15, r.y)) * (flood * open);
     return matt * light * INV_PI + beam * (glint * (shine + (1.0 - shine) * ApexFifth(1.0 - vh))) + around * ApexMirror(shine, rough, nv);
 }
-// The same for grass, gravel and rock: so rough that the soft light of the whole sky is all they mirror.
+// The same for grass, gravel and rock: so rough that the soft light of the whole sky is all they mirror, and half of that is lost between blades and stones.
 half3 ApexChalk(half3 colour, float3 n, float3 v, half rough, half open, half shadow, half flood)
 {
     half3 round_ = ApexRound(n) * (flood * open), beam = _ApexSun.rgb * (saturate(dot(n, _ApexSunWay.xyz)) * shadow * flood); float vh, glint = min(ApexGlint(n, v, _ApexSunWay.xyz, rough, vh), 1.6);
-    return colour * ((lerp(_ApexHemiLow.rgb, _ApexHemiHigh.rgb, n.y * 0.5 + 0.5) * ((0.35 + 0.65 * flood) * open) + beam) * (half)INV_PI + round_) + beam * (glint * (0.04 + 0.96 * ApexFifth(1.0 - vh))) + round_ * ApexMirror(0.04, rough, saturate(dot(n, v)) + 1e-3);
+    return colour * ((lerp(_ApexHemiLow.rgb, _ApexHemiHigh.rgb, n.y * 0.5 + 0.5) * ((0.35 + 0.65 * flood) * open) + beam) * (half)INV_PI + round_) + (beam * (glint * (0.04 + 0.96 * ApexFifth(1.0 - vh))) + round_ * ApexMirror(0.04, rough, saturate(dot(n, v)) + 1e-3)) * 0.45;
 }
 // What stands beside the road, as a mirror at this place shows it: a picture with one column for every step of the lap (Tools/view/around.py).
 // along: ApexAlong of the place, side: metres right of the middle, blur: 0 sharp to 1, bent: how much the way turns from one pixel to the next.
