@@ -1,6 +1,7 @@
-"""The line of the valley circuit. Its course and its heights are those of "Race Track - C .001 - 3.3km" by Kristo.V
+"""The line of the valley circuit. Its course is that of "Race Track - C .001 - 3.3km" by Kristo.V
 (CC BY-NC 4.0, https://sketchfab.com/3d-models/race-track-c-001-33km-ae5378bd1cde4f13830eec4bf71eb3bd), made 1.4 % longer so
-that all patterns fit into one lap, driven clockwise, with a road as wide as the one of the harbour.
+that all patterns fit into one lap, driven clockwise, with a road as wide as the one of the harbour. Its three levels are those of the model, too; the slopes between
+them are longer, so that parts of the road that pass close to each other do not need a wall like a house between them.
 
 python3 line.py MODEL.glb   reads the model again and writes line.json. Everything else starts from line.json.
 
@@ -42,8 +43,11 @@ def bend(x, z):
 
 NAMES = ['Mill Hill', 'Orchard', 'Long Meadow', 'Saddle', 'Chapel', 'Brook', 'Water Mill', 'Low Step', 'High Step', 'Forest Gate', 'Last Oak']
 
+HEIGHTS = [(0, 10.9), (100, 11.7), (200, 13), (400, 16), (560, 17.6), (640, 17), (760, 13.8), (880, 11.2), (960, 10.8), (1060, 12.3), (1139, 14.8), (1220, 16.6), (1326, 17), (1440, 16.3), (1500, 15.6), (1560, 14.6), (1640, 13.6), (1760, 12.4), (1880, 11.3),
+           (1980, 10.8), (2050, 10.4), (2150, 9.3), (2250, 9), (2380, 9.2), (2440, 8.9), (2530, 7.4), (2608, 5.6), (2700, 3), (2800, 1.6), (2890, 1), (2940, 1.8), (2990, 5), (3050, 9.4), (3117, 10.9), (3200, 11.1), (3306, 10.9)]
+
 def make(path):
-    from scipy.interpolate import CubicSpline
+    from scipy.interpolate import CubicSpline, PchipInterpolator
     m = read(path); first = np.linalg.norm(np.diff(m[:, [0, 2]], axis=0), axis=1); m = m[np.r_[True, first > .2]]
     if np.linalg.norm(m[0] - m[-1]) < .5: m = m[:-1]
     for turn in range(3):                                     # spread evenly, soften, spread again
@@ -53,8 +57,7 @@ def make(path):
     print('length in the model', d[-1].round(1)); m = m * (LAP / d[-1])
     # The grid lies on the long straight, right behind the last corner.
     k = bend(m[:, 0], m[:, 2]); calm = np.convolve(np.r_[np.abs(k), np.abs(k)] < 1 / 900, np.ones(420), 'valid'); at = int(np.argmax(calm[:N])) + 10; m = np.roll(m, -at, 0); print('the lap starts at', at)
-    # The climb of the start straight is spread over all of it, so that grid and stands lie nearly level.
-    up = m[:, 1]; a, b = -40, 620; i = np.arange(a, b); lo, hi = up[a], up[b]; up[i % N] = lo + (hi - lo) * ramp(a, b, i) ; up = smooth(up, 16); m[:, 1] = up - up.min() + .6
+    at, up = np.array(HEIGHTS, float).T; m[:, 1] = smooth(PchipInterpolator(np.r_[at - LAP, at, at + LAP], np.tile(up, 3))(S), 16)
     m[:, 0] -= m[:, 0].mean(); m[:, 2] -= m[:, 2].mean(); k = smooth(bend(m[:, 0], m[:, 2]), 3)
     corners = []; soft = np.abs(smooth(k, 6)); on = np.abs(k) > 1 / 420; i = 0; assert not on[0]
     def corner(i, j):

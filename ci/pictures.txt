@@ -1,21 +1,39 @@
 # What GitHub looks at, see Editor/CI.cs
-menu Setup
 track 1
 menu Setup
-place 150 0 3
-place 1100 0 3
+sky 0
+place 8 0 2.4
+place 60 -2 12
+place 440 3 2.4
+place 700 0 3
+place 900 0 3
+place 1120 0 3
+place 1320 0 3
+place 1620 0 3
 place 1960 0 3
+place 2330 0 3
+place 2560 0 3
+place 2690 0 3
+place 2900 0 3
+place 3100 0 3
+place 3290 0 3
+sky 1
+place 1120 0 3
+sky 3
+place 2560 0 3
+place 700 0 3
+sky 4
+place 1960 0 3
+sky 2
+place 2690 0 3
+sky 0
 race .95 1 12 1
 wait 9
-shot
-to 700
 shot
 to 1160
 shot
 to 2000
 shot
-finish
-shot
+cost 120
 track 0
-menu Home
-menu Season
+place 1190 0 3
