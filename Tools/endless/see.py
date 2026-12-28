@@ -9,9 +9,9 @@ TMP = '/tmp/endless'
 class Road(view.World):
     """The world of view.py with the shapes of the endless road in it. at: metres of the road where the picture is taken."""
     def __init__(self, seed, country, at, size=(1280, 720), oneway=0, reach=1500):
-        self.world = []; super().__init__(1, size); self.world = []; out = f'{TMP}/{seed}-{country}'; subprocess.run(['dotnet', TMP + '/dump.dll', str(seed), str(country), str(int(at)), out, str(oneway), str(reach)], check=True)
+        self.world = []; super().__init__(1, size); self.world = []; out = f'{TMP}/{seed}-{country}-{os.getpid()}'; subprocess.run(['dotnet', TMP + '/dump.dll', str(seed), str(country), str(int(at)), out, str(oneway), str(reach)], check=True)
         self.circuit = view.Circuit(out + '.circuit'); root = view.ROOT; view_shapes = open(out + '.apx', 'rb').read(); import json; n = struct.unpack('<i', view_shapes[4:8])[0]
-        self.mats['Highway'] = ('Side', {'_Main': 'highway', '_Relief': 'highway_n'}, dict(self.mats['Side'][2]), list(self.mats['Side'][3])); names = dict(road='Road', marks='Marks', ground='Ground', side='Side', signs='Highway', plants='Plants', town='Town', sea='Sea', den='Tunnel')
+        self.mats['Highway'] = ('Side', {'_Main': 'highway', '_Relief': 'highway_n'}, dict(self.mats['Side'][2]), list(self.mats['Side'][3])); self.mats['Neon'] = ('Neon', {}, dict(_Power=[3.0, .5, .5, .42]), []); names = dict(road='Road', marks='Marks', ground='Ground', side='Side', signs='Highway', plants='Plants', town='Town', sea='Sea', den='Tunnel', neon='Neon')
         for m in json.loads(view_shapes[8:8 + n])['meshes']: k = m['name'].split(' ')[0]; self.world.append((names[k], view.Mesh(self.ctx, m, view_shapes[8 + n:]), k))
         lane = open(out + '.lane', 'rb').read(); self.lane = self.ctx.texture((256, 256), 4, lane, dtype='f2'); self.lane.repeat_x = self.lane.repeat_y = True
     def ride(self, id, s, x, coat, turned=0, far=False):

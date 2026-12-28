@@ -60,6 +60,12 @@ def highway():
     a = Image.new('RGB', (128, 192), (236, 236, 230)); g = ImageDraw.Draw(a); g.rectangle((0, 0, 128, 66), fill=(250, 200, 20)); words(g, (64, 36), 'NH 48', 46, (16, 16, 16)); words(g, (64, 106), 'MUMBAI', 40, (20, 20, 20)); words(g, (64, 152), '214', 56, (20, 20, 20)); im.paste(dirt(a, .14), (384, 1280))
     a = Image.new('RGB', (128, 128), (176, 178, 180)); im.paste(dirt(a, .16), (512, 1280)); im.paste(dirt(Image.new('RGB', (128, 128), (238, 238, 234)), .1), (640, 1280))
     a = Image.new('RGB', (64, 192), (238, 238, 232)); g = ImageDraw.Draw(a); g.rectangle((0, 22, 64, 74), fill=(24, 24, 26)); g.rectangle((18, 30, 46, 66), fill=(220, 60, 20)); im.paste(dirt(a, .12), (832, 1280))
+    # Signs and the steel rail of Road Architect (MIT, see roadarchitect.py), and galvanised steel for posts and street lights.
+    import glob
+    for i, f in enumerate(sorted(glob.glob(HERE + '/roadarchitect/sign-*.png'))): im.paste(Image.open(f), (i % 8 * 256, 1536 + i // 8 * 256))
+    a = Image.open(HERE + '/roadarchitect/beam.png'); im.paste(a.crop((0, 0, 512, 256)), (1024, 1264)); im.paste(a.crop((0, 262, 250, 512)), (1552, 1264))
+    # Kerb stones, and dark steel of the arches.
+    a = np.full((64, 512, 3), 158.) + rng.normal(0, 9, (64, 512, 1)); a[:, ::128] = a[:, 1::128] = 84; a[:5] += 26; im.paste(dirt(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)), .18), (0, 1472))
     return im
 
 if __name__ == '__main__':

@@ -176,7 +176,7 @@ class World:
     # Rules of Editor/ImportRules.cs, as far as they matter here.
     def tex(self, n):
         if n not in self.cache:
-            data = n == 'waves' or n.startswith('asphalt_') or n.endswith(('_info', '_n', '_pbr')) or n in ('plants', 'net', 'weave', 'far_edge', 'blades'); tower = {'town_day': 16, 'town_night': 16, 'ground': 8, 'ground_n': 8, 'town_n': 16}.get(n, 0); hold = n.startswith(('sky_', 'far_')) or n in ('asphalt_marks', 'plants', 'fx')
+            data = n == 'waves' or n.startswith('asphalt_') or n.endswith(('_info', '_n', '_pbr')) or n in ('plants', 'net', 'weave', 'far_edge', 'blades'); tower = {'town_day': 16, 'town_night': 16, 'ground': 10, 'ground_n': 10, 'town_n': 16}.get(n, 0); hold = n.startswith(('sky_', 'far_')) or n in ('asphalt_marks', 'plants', 'fx')
             self.cache[n] = self.pics(n, srgb=not data, layers=tower, wrap='cc' if hold else 'rr', mips=not n.startswith('sky_'), aniso=1 if n in ('fx', 'plants', 'blades') or n.startswith('around_') else 8)
         return self.cache[n]
     def light(self, i, time=3., smear=0.):
@@ -232,7 +232,7 @@ class World:
     def setup(self, n, defs=None, pic=None, which='Forward'):
         shader, pics, nums, on = self.mats[n]; on = tuple(on) + tuple(defs or ()); p = Program(self.ctx, shader, which, on); t = dict(self.T); [t.__setitem__(k, self.tex(v)) for k, v in pics.items()]
         for k, v in (pic or {}).items(): t[k] = self.tex(v) if v else self.white
-        return p, {k: float(v) for k, v in nums.items()}, t
+        return p, {k: v if isinstance(v, list) else float(v) for k, v in nums.items()}, t
     def draw(self, eye, fwd, fov, name=None, up=(0, 1, 0), quality=92):
         c = self.ctx; W, H = self.size; c.enable(moderngl.DEPTH_TEST); fwd = np.asarray(fwd, float) / np.linalg.norm(fwd); V = look(eye, fwd, up); P = persp(fov, W / H, .12, 4200); self.white = getattr(self, 'white', None) or c.texture((1, 1), 4, b'\xff' * 4); ORDER = dict(Car=-20, Racer=-15, Side=0, Stands=0, Lawn=0, People=0, Coast=0, Town=10, Tunnel=10, Road=20, Marks=25, Ground=40, Sea=60)
         base = dict(self.V, _WorldSpaceCameraPos=eye, _ScreenParams=[W, H, 1 + 1 / W, 1 + 1 / H], _LightDirection=self.way, _KindNone=0)
@@ -241,7 +241,7 @@ class World:
         for f, r in zip(self.dark, (14., 76.)):
             mid = eye + fwd * r * .82 * np.array([1, 0, 1]); L = look(mid, -self.way); O = np.diag([1 / r, 1 / r, -1 / 260, 1.]); step = 2 * r / 2048; o = (L @ np.append([0, 0, 0], 1))[:2]; L[:2, 3] -= o % step; S = O @ L; maps.append(S); f.use(); f.clear(depth=1.); c.disable(moderngl.CULL_FACE)
             for n, m, M, v, defs, pic, d, near in things:
-                if n in ('Road', 'Marks', 'Ground', 'Sea', 'Net', 'Lace', 'People', 'Lawn') or np.linalg.norm((M @ np.append(m.center, 1))[:3] - mid) > r * 1.5 + np.linalg.norm(m.size) / 2: continue
+                if n in ('Road', 'Marks', 'Ground', 'Sea', 'Net', 'Lace', 'People', 'Lawn', 'Neon') or np.linalg.norm((M @ np.append(m.center, 1))[:3] - mid) > r * 1.5 + np.linalg.norm(m.size) / 2: continue
                 p, nums, t = self.setup(n, defs, pic, 'Shadow')
                 if not p.ok: continue
                 p.use({**base, **nums, **v, '_M': M, '_VP': S, '_V': L, '_P': O}, t); m.draw(p)
@@ -250,17 +250,20 @@ class World:
         if not hasattr(self, 'fine'): self.fine = c.framebuffer([c.renderbuffer((W, H), 4, samples=4, dtype='f2')], c.depth_renderbuffer((W, H), samples=4)); self.flat = c.framebuffer([c.texture((W, H), 4, dtype='f2')]); self.out = c.framebuffer([c.texture((W, H), 4)]); self.half = [c.framebuffer([c.texture((max(1, W >> (2 + i)), max(1, H >> (2 + i))), 4, dtype='f2')]) for i in range(5)]
         self.fine.use(); self.fine.clear(0, 0, 0, 1, depth=1.); VP = P @ V
         for n, m, M, v, defs, pic, d, near in things:
-            if not near or n in ('Net', 'Lace', 'Plants'): continue
+            if not near or n in ('Net', 'Lace', 'Plants', 'Neon'): continue
             self.one(n, m, M, v, defs, pic, base, VP, V, P)
         for M, w, l in getattr(self, 'shades', []): self.shade(M, w, l, base, VP)
-        for g in ('Plants', 'Lace', 'Net'):
+        for g in ("Plants", "Lace", "Net"):
             for n, m, M, v, defs, pic, d, near in sorted(things, key=lambda q: -q[6]):
                 if n == g and near: self.one(n, m, M, v, defs, pic, base, VP, V, P)
-        self.backdrop(base, eye, VP, V, P); c.copy_framebuffer(self.flat, self.fine); return self.film(name, quality)
+        self.backdrop(base, eye, VP, V, P)
+        for n, m, M, v, defs, pic, d, near in things:
+            if n == "Neon" and near: self.one(n, m, M, v, defs, pic, base, VP, V, P)
+        c.copy_framebuffer(self.flat, self.fine); return self.film(name, quality)
     def one(self, n, m, M, v, defs, pic, base, VP, V, P):
         c = self.ctx; p, nums, t = self.setup(n, defs, pic); s = p.state; c.front_face = 'cw'; c.cull_face = 'back'
         (c.disable if 'Cull Off' in s or n in ('Lawn', 'People') or self.mats[n][0] == 'Stands' and n != 'Stands' else c.enable)(moderngl.CULL_FACE); blend = n in ('Marks', 'Net', 'Lace', 'Far') or 'Blend' in s and '[_Src]' not in s
-        if blend: c.enable(moderngl.BLEND); c.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA; self.fine.depth_mask = False
+        if blend: c.enable(moderngl.BLEND); c.blend_func = (moderngl.ONE, moderngl.ONE) if 'Blend One One' in s else (moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA); self.fine.depth_mask = False
         if 'AlphaToMask On' in s: c.enable_direct(0x809E)
         p.use({**base, **nums, **v, '_M': M, '_VP': VP, '_V': V, '_P': P}, t); m.draw(p); c.disable(moderngl.BLEND); c.disable_direct(0x809E); self.fine.depth_mask = True
     def shade(self, M, wide, long, base, VP):

@@ -12,7 +12,7 @@ namespace ApexDrive
         static Bit T(float x, float y, float w, float h) => new Bit(x + 1, y + 1, w - 2, h - 2, 2048, 2048);                     // trackside.jpg
         static Bit H(float x, float y, float w, float h) => new Bit(x + 1, y + 1, w - 2, h - 2, 2048, 2048);                     // highway.jpg, see Tools/endless/pictures.py
         static readonly Bit Metal = T(746, 1860, 180, 170), Black = T(1056, 1940, 60, 50), White = T(944, 1856, 32, 30), Lamp = T(944, 1856, 32, 30), Truss = T(1134, 1970, 490, 62), Plank = T(1644, 1956, 196, 76), Plain = T(1024, 4, 500, 130);
-        static readonly Bit SignMetal = H(520, 1288, 112, 112), Chevron = H(0, 1280, 128, 128), Speed = H(256, 1280, 128, 128), Stone = H(384, 1280, 128, 192), Post = H(832, 1280, 64, 192);
+        static readonly Bit SignMetal = H(520, 1288, 112, 112), Chevron = H(0, 1280, 128, 128), Speed = H(256, 1280, 128, 128), Stone = H(384, 1280, 128, 192), Post = H(832, 1280, 64, 192), Beam_ = H(1024, 1264, 512, 256), Zinc = H(1552, 1264, 250, 250), Glass = H(650, 1290, 108, 108), Kerb = H(0, 1472, 512, 64);
 
         static readonly Vector3 Grey = new Vector3(.62f, .64f, .66f), Pale = new Vector3(.9f, .9f, .88f), One = new Vector3(1, 1, 1);
 
@@ -37,11 +37,44 @@ namespace ApexDrive
                 int hand = h * 2 - 1; float u = j * 2, mid = Den(u); if (Math.Abs(mid + 2) < 150) continue; int i = I(first + j); var c = (Country)r.country[i]; bool sea_ = c == Country.Coast && r.shore[i] == hand; float x0 = Wall(u, hand), x1 = Wall(u + 4, hand); int row = first + j; float s0 = row * 2 % 1024;
                 // Before a tunnel, in the city and along the sea a wall, elsewhere a rail; in tight bends of the hills red and white blocks.
                 bool city = c == Country.City, near = Math.Abs(mid) < 178, tight = c == Country.Forest && Bend(u + 2) * -hand > 1 / 330f;
-                if (city || near) Strip(hand, u, x0, x1, 0, .92f, .2f, new Bit(0, 2, 1024, 146, 2048, 2048), s0, 8, near ? One : Pale);
+                if (city || near) Rail(side, hand, u, x0, x1, Jersey, new Bit(0, 2, 1024, 146, 2048, 2048), s0, 8, near ? One : Pale);
                 else if (sea_) Strip(hand, u, x0, x1, 0, .98f, .3f, new Bit(0, 156, 1024, 90, 2048, 2048), s0, 8, One);
                 else if (tight) Strip(hand, u, x0, x1, 0, .82f, .35f, new Bit(0, 255, 1024, 92, 2048, 2048), s0, 8, One);
-                else { Strip(hand, u, x0, x1, .36f, .76f, .06f, new Bit(0, 372, 512, 70, 2048, 2048), s0, 4, One); Vector3 a = Way(u); Box(side, At(u + .3f, hand * (x0 + .16f), -.4f), Right(a) * .055f, a * .045f, new Vector3(0, 1.14f, 0), Metal, Grey, false); }
+                else { Rail(signs, hand, u, x0, x1, WBeam, Beam_, 0, 4, One); Vector3 a = Way(u); Box(signs, At(u + .3f, hand * (x0 + .20f), -.4f), Right(a) * .07f, a * .05f, new Vector3(0, 1.22f, 0), Zinc, Grey, false); }
+                // A kerb where the hard shoulder ends and the grass begins.
+                if (!city && !near && !sea_ && c != Country.Desert) Rail(signs, hand, u, x0 - .5f, x1 - .5f, Stones, Kerb, s0, 4, One);
             }
+        }
+        // Cross sections: metres behind the face, height, place in the picture from below. The steel rail and the concrete barrier are those of Road Architect (MIT).
+        static readonly Vector3[] WBeam = { new Vector3(.08f, .43f, .06f), new Vector3(0, .48f, .24f), new Vector3(0, .515f, .29f), new Vector3(.07f, .57f, .45f), new Vector3(.07f, .63f, .58f), new Vector3(0, .685f, .73f), new Vector3(0, .72f, .78f), new Vector3(.08f, .78f, .95f), new Vector3(.12f, .77f, .98f) };
+        static readonly Vector3[] Jersey = { new Vector3(0, -.2f, 0), new Vector3(0, .07f, .08f), new Vector3(.21f, .29f, .32f), new Vector3(.235f, .95f, .96f), new Vector3(.50f, .95f, 1), new Vector3(.53f, -.1f, .1f) };
+        static readonly Vector3[] Stones = { new Vector3(0, -.1f, .05f), new Vector3(.02f, .11f, .85f), new Vector3(.24f, .13f, .98f), new Vector3(.26f, -.1f, .7f) };
+        /// <summary>Four metres of something with a cross section, along the road.</summary>
+        void Rail(Shape<LandV> to, int hand, float u, float x0, float x1, Vector3[] cut, Bit p, float s, float long_, Vector3 tone)
+        {
+            int m = cut.Length; if (!to.Room(m * 2)) return; float a = s % long_ / long_, wide = p.c - p.a; p.c = p.a + Math.Min(1, a + 4 / long_) * wide; p.a += a * wide; int q = to.n; var o = Right(Way(u)) * hand; uint c = Pack.Tone(tone);
+            for (int k = 0; k < m; k++)
+            {
+                Vector3 e = cut[Math.Min(k + 1, m - 1)] - cut[Math.Max(k - 1, 0)]; uint n = Pack.Way(Vector3.Normalize(o * -e.Y + new Vector3(0, e.X, 0))); float v = p.b + cut[k].Z * (p.d - p.b);
+                for (int f = 0; f < 2; f++) { var at = At(u + f * 4, hand * ((f == 0 ? x0 : x1) + cut[k].X), cut[k].Y); to.Add(new LandV { at = at, n = n, c = c, uv = new Vector2(f == 0 ? p.a : p.c, v) }, at); }
+                if (k == 0) continue; int i = q + k * 2 - 2; if (hand > 0) to.Quad(i + 1, i + 3, i + 2, i); else to.Quad(i, i + 2, i + 3, i + 1);
+            }
+        }
+        /// <summary>A shape of Road Architect. x: where its side points to (from the lamp to the road, or to the left of who looks at a sign).</summary>
+        void Part(RoadPart p, Vector3 at, Vector3 x, float size, in Bit cell, Vector3 tone, uint own, bool lamp = false)
+        {
+            if (!signs.Room(p.at.Length)) return; var y = new Vector3(-x.Z, 0, x.X); var up = new Vector3(0, 1, 0); int q = signs.n; uint c = Pack.Tone(tone), white = Pack.Tone(One);
+            for (int i = 0; i < p.at.Length; i++)
+            {
+                var a = p.at[i] * size; var w = p.way[i]; var t = p.uv[i]; bool glass = lamp && t.X > .9f; var b = glass ? Glass : cell; var g = at + x * a.X + y * a.Y + up * a.Z; signs.Add(new LandV { at = g, n = Pack.Way(x * w.X + y * w.Y + up * w.Z), c = glass ? white : c, uv = glass ? new Vector2((b.a + b.c) / 2, (b.b + b.d) / 2) : new Vector2(b.a + t.X * (b.c - b.a), b.b + t.Y * (b.d - b.b)), own = glass ? Glow : own }, g);
+            }
+            for (int i = 0; i < p.tri.Length; i += 3) signs.Tri(q + p.tri[i], q + p.tri[i + 2], q + p.tri[i + 1]);
+        }
+        /// <summary>Road signs on the right, where everybody who goes this way drives: a warning before a bend, a tunnel or in the wind of the coast, else a rule of the road.</summary>
+        void RoadSign(float u, int row, Country c)
+        {
+            int next = I(row + 75); float k = r.bend[next], den_ = Den(u); int kind = MathF.Abs(k) > 1 / 520f ? (k > 0 ? 14 : 13) : den_ < -200 && den_ > -420 ? 11 : 0; if (kind == 0) { int n = (row / 75 + seed) % 6; if (n < 0) n += 6; kind = c == Country.Forest && n < 2 ? 9 : c == Country.Coast && n == 1 ? 12 : c == Country.Desert && n == 1 ? 10 : new[] { 0, 2, oneWay ? 5 : 4, 1, 3, n % 2 == 0 ? 7 : 6 }[n]; }
+            var a = Way(u); var part = kind == 0 ? RoadArchitect.SignTall : kind < 8 ? RoadArchitect.SignWide : kind == 8 ? RoadArchitect.SignSquare : RoadArchitect.SignDiamond; Part(part, At(u, Wall(u, 1) + .95f, -.3f), -Right(Vector3.Normalize(a + Right(a) * .12f)), kind == 0 ? 2.1f : kind < 8 ? 1.9f : 1.55f, H(kind % 8 * 256, 1536 + kind / 8 * 256, 256, 256), One, Print);
         }
         /// <summary>Four metres of a wall: its face to the road, its top and its back. long_: metres that the picture is wide.</summary>
         void Strip(int hand, float u, float x0, float x1, float low, float high, float thick, Bit p, float s, float long_, Vector3 tone)
@@ -62,33 +95,37 @@ namespace ApexDrive
                 float k = Bend(u); int out_ = k > 0 ? -1 : 1;
                 if (Math.Abs(k) > 1 / 430f && row % 10 == 0 && c != Country.City) Arrow(u, out_);
                 else if (row % 25 == 7 && c != Country.City) for (int hand = -1; hand < 2; hand += 2) Box(signs, At(u, hand * (Wall(u, hand) + .5f), -.3f), Right(Way(u)) * .07f, Way(u) * .05f, new Vector3(0, 1.35f, 0), Post, One);
+                if (row % 75 == 37 && far > 190 && row % 118 != 61) RoadSign(u, row, c);
                 if (row % 500 == 220 && far > 260) Kilometre(u, row);
                 if (row % 430 == 140 && far > 330) Gantry(u, row / 430, c);
                 if (row % 118 == 61 && far > 300) Board(u, c, row);
                 if (row % 700 == 350 && far > 330 && c != Country.Coast) Bridge(u, c);
+                if (far > 260) Arches(u, row, c);
                 if (row == EndlessRoad.First + 24) Start(u);
             }
         }
         void Mast(float u, int hand, Country c)
         {
-            Vector3 a = Way(u), o = Right(a) * hand; float x = Wall(u, hand) + .55f; var foot = At(u, hand * x, -1); float high = 9.4f; Box(side, foot, o * .11f, a * .11f, new Vector3(0, high + 1, 0), Metal, Grey * .8f, false);
-            var top = foot + new Vector3(0, high + 1, 0); Vector3 arm = -o * 2.7f + new Vector3(0, .35f, 0), up = new Vector3(0, .11f, 0); Face(side, top - a * .05f, top - a * .05f + up, top + arm - a * .05f + up, top + arm - a * .05f, Metal, Grey * .8f); Face(side, top + arm + a * .05f, top + arm + a * .05f + up, top + a * .05f + up, top + a * .05f, Metal, Grey * .8f); if (hand < 0) { var q = side; Face(q, top - a * .05f + arm, top - a * .05f + arm + up, top - a * .05f + up, top - a * .05f, Metal, Grey * .8f); }
-            var head = top + arm - o * .45f + new Vector3(0, -.02f, 0); Box(side, head, o * .5f, a * .16f, new Vector3(0, .12f, 0), Metal, Grey * .7f); Vector3 l = o * .42f, w = a * .12f, down = new Vector3(0, -.01f, 0); if (hand > 0) Face(side, head - l - w + down, head + l - w + down, head + l + w + down, head - l + w + down, Lamp, new Vector3(1, .95f, .84f), Glow); else Face(side, head + l - w + down, head - l - w + down, head - l + w + down, head + l + w + down, Lamp, new Vector3(1, .95f, .84f), Glow);
+            // In the city a double one: the second arm hangs over the pavement.
+            { Vector3 w = Right(Way(u)) * hand; Part(c == Country.City ? RoadArchitect.LampTwo : RoadArchitect.LampOne, At(u, hand * (Wall(u, hand) + .62f), -.15f), -w, 1.02f, Zinc, Grey * .72f, 0, true); }
         }
         /// <summary>A board on two posts that looks back to those who come. turn: radians that it looks to the road.</summary>
         void Panel(Shape<LandV> to, Vector3 mid, Vector3 ahead, float wide, float high, float over, in Bit front, float posts, uint own, bool flip = false)
         {
             var o = Right(ahead); Vector3 a = mid - o * (wide / 2) + new Vector3(0, over, 0), b = mid + o * (wide / 2) + new Vector3(0, over, 0), up = new Vector3(0, high, 0); var p = front; if (flip) { p.a = front.c; p.c = front.a; }
             Face(to, a, a + up, b + up, b, p, One, own); var back = ahead * .07f; bool main = to == side; Face(to, b + back, b + up + back, a + up + back, a + back, main ? Metal : SignMetal, Grey * .8f); Face(to, a + up, a + up + back, b + up + back, b + up, main ? Metal : SignMetal, Grey);
-            for (int e = -1; e < 2; e += 2) if (posts > 0 && (wide > .9f || e > 0)) Box(to, mid + o * (wide > .9f ? e * wide * .36f : 0) + back * 1.6f + new Vector3(0, -2, 0), o * posts, ahead * posts, new Vector3(0, over + high * .9f + 2, 0), main ? Metal : SignMetal, Grey * .7f, false);
+            for (int e = -1; e < 2; e += 2) if (posts > 0 && (wide > .9f || e > 0)) Box(to, mid + o * (wide > .9f ? e * wide * .36f : 0) + ahead * (.10f + posts) + new Vector3(0, -2, 0), o * posts, ahead * posts, new Vector3(0, over + high * .9f + 2, 0), main ? Metal : SignMetal, Grey * .7f, false);
         }
-        void Arrow(float u, int hand) { var a = Way(u); var m = At(u, hand * (Wall(u, hand) + .75f), 0); Panel(signs, m, Vector3.Normalize(a + Right(a) * hand * .25f), .95f, .95f, .95f, Chevron, .05f, Print, hand > 0); }
+        void Arrow(float u, int hand) { var a = Way(u); var m = At(u, hand * (Wall(u, hand) + .75f), 0); Panel(signs, m, Vector3.Normalize(a + Right(a) * hand * .25f), .95f, .95f, .95f, Chevron, .05f, Print, hand > 0); { var o = Right(Vector3.Normalize(a + Right(a) * hand * .25f)) * -hand; var f = m - a * .09f + new Vector3(0, 1.42f, 0); var y = new Vector3(0, .3f, 0); Tube(f - o * .16f + y, f + o * .2f, Amber, .16f); Tube(f - o * .16f - y, f + o * .2f, Amber, .16f); } }
         void Kilometre(float u, int row) { var a = Way(u); Box(signs, At(u, Wall(u, 1) + .9f, -.4f), Right(a) * .34f, a * .1f, new Vector3(0, 1.5f, 0), Stone, One); }
         void Board(float u, Country c, int row)
         {
             int hand = dice.Next() < .62f ? 1 : -1; if (c == Country.Coast && hand == r.shore[I(first + (int)(u / 2))]) hand = -hand; float off = c == Country.City ? 4.2f : 6.5f; var p = On(hand, u, Col(off)); var a = Vector3.Normalize(Way(u) + Right(Way(u)) * hand * .3f); float road_ = At(u, 0, 0).Y, over = Math.Max(2.2f, road_ + 1.6f - p.Y); int k = dice.Of(13);
             if (k < 8) Panel(signs, p, a, 8, 4, over, H(k % 4 * 512, 512 + k / 4 * 256, 512, 256), .16f, Print); else Panel(side, p, a, 11, 1.55f, over + .6f, T(dice.Of(2) * 1024, 762 + dice.Of(9) * 109, 1020, 106), .13f, Print);
+            // Neon round it.
+            { float w = k < 8 ? 4.12f : 5.62f, y0 = over - .12f + (k < 8 ? 0 : .6f), y1 = y0 + (k < 8 ? 4.24f : 1.79f); var o = Right(a) * w; var f = p - a * .1f; Vector3 h0 = new Vector3(0, y0, 0), h1 = new Vector3(0, y1, 0); var hue = Frames[k % 8]; Tube(f - o + h0, f - o + h1, hue, .24f); Tube(f + o + h0, f + o + h1, hue, .24f); Tube(f - o + h1, f + o + h1, hue, .24f); Tube(f - o + h0, f + o + h0, hue, .24f); }
         }
+        static readonly Vector3[] Frames = { Amber, Mint, Amber, Red, Cyan, Amber, Violet, Rose };
         void Gantry(float u, int number, Country c)
         {
             Vector3 a = Way(u), o = Right(a), up = new Vector3(0, 1, 0); float l = Wall(u, -1) + .8f, rr = Wall(u, 1) + .8f; Vector3 A_ = At(u, -l, 0), B_ = At(u, rr, 0); A_.Y = B_.Y = At(u, 0, 0).Y;
@@ -181,22 +218,25 @@ namespace ApexDrive
         }
         void Rows_(float off, int every, int hand, float a, float b, params int[] kinds) { for (int j = 0; j < Long; j++) if ((first + j) % every == 0 && Math.Abs(Den(j * 2)) > 175) { var p = On(hand, j * 2, Col(off)); if (Free(p, 1, hand, off)) { int kind = kinds[dice.Of(kinds.Length)]; Plant(p, kind, dice.In(a, b), off < 30 && kind < 10); } } }
 
+        /// <summary>What grows next to the rail: high grass, then bushes. from, to: metres behind it.</summary>
+        void Hem(int grass, int bushes, params int[] kinds) { Some(grass, .5f, 3.4f, .45f, .95f, false, Tall, Tuft, Tall, Tuft, Tuft); Some(bushes, 2.6f, 9, .5f, 1.05f, false, kinds); }
+
         void Grow()
         {
             built = 0; palms.Clear(); Places(); int i = I(first + Long / 2), shore = r.shore[i];
             switch (country)
             {
                 case Country.Coast:
-                    Rows_(1.6f, 9, shore, .85f, 1.1f, Wash0, Wash1, Date0, Date1); Rows_(3.6f, 12, -shore, .8f, 1.1f, Date0, Date1, Wash0); Some(16, 9, 24, .7f, 1.1f, true, Agave, Tuft, Tall, Tuft);
+                    Hem(46, 16, Oleander, Bush, Oleander, Agave); Rows_(1.6f, 9, shore, .85f, 1.1f, Wash0, Wash1, Date0, Date1); Rows_(3.6f, 12, -shore, .8f, 1.1f, Date0, Date1, Wash0); Some(16, 9, 24, .7f, 1.1f, true, Agave, Tuft, Tall, Tuft);
                     Some(34, 2, 24, .7f, 1.2f, false, Oleander, Bush, Tuft, Tall, Agave, Oleander); Some(44, 14, 190, .8f, 1.25f, false, Pine0, Pine1, Cypress, Oak0, Date0, Bush); Some(5, 190, 340, .9f, 1.3f, false, Wood); break;
                 case Country.Fields:
-                    Some(52, 1.2f, 16, .7f, 1.2f, false, Tuft, Tall, Tuft, Tall, Bush); Rows_(8, 14, dice.Next() < .5f ? -1 : 1, .85f, 1.25f, Oak0, Oak1, Oak1); Some(30, 14, 150, .8f, 1.3f, false, Oak0, Oak1, Bush, Cypress, Oak1); Some(9, 120, 360, .9f, 1.5f, false, Wood); break;
+                    Hem(64, 22, Bush, Bush, Oleander, Tall); Rows_(6.5f, 8, 1, .7f, 1.05f, Oak0, Oak1, Cypress, Bush); Some(52, 1.2f, 16, .7f, 1.2f, false, Tuft, Tall, Tuft, Tall, Bush); Rows_(8, 14, dice.Next() < .5f ? -1 : 1, .85f, 1.25f, Oak0, Oak1, Oak1); Some(30, 14, 150, .8f, 1.3f, false, Oak0, Oak1, Bush, Cypress, Oak1); Some(9, 120, 360, .9f, 1.5f, false, Wood); break;
                 case Country.Forest:
-                    Some(44, 1.4f, 12, .7f, 1.2f, false, Tuft, Tall, Bush, Tall); Some(112, 5, 80, .8f, 1.35f, false, Pine0, Pine1, Oak0, Pine0, Oak1, Pine1, Bush); Some(44, 60, 200, .95f, 1.5f, false, Pine0, Pine1, Oak1); Some(15, 130, 360, .9f, 1.6f, false, Wood); break;
+                    Hem(56, 26, Bush, Tall, Bush); Some(44, 1.4f, 12, .7f, 1.2f, false, Tuft, Tall, Bush, Tall); Some(112, 5, 80, .8f, 1.35f, false, Pine0, Pine1, Oak0, Pine0, Oak1, Pine1, Bush); Some(44, 60, 200, .95f, 1.5f, false, Pine0, Pine1, Oak1); Some(15, 130, 360, .9f, 1.6f, false, Wood); break;
                 case Country.Desert:
-                    Some(58, 1.2f, 40, .6f, 1.3f, false, Tuft, Agave, Tall, Tuft, Agave); Some(20, 20, 130, .7f, 1.4f, false, Bush, Agave, Tall); if (seed % 3 == 0 || first / Long % 7 == 3) Some(7, 14, 40, .7f, 1.1f, false, Date0, Date1); break;
+                    Hem(16, 10, Agave, Tuft, Tall); Some(58, 1.2f, 40, .6f, 1.3f, false, Tuft, Agave, Tall, Tuft, Agave); Some(20, 20, 130, .7f, 1.4f, false, Bush, Agave, Tall); if (seed % 3 == 0 || first / Long % 7 == 3) Some(7, 14, 40, .7f, 1.1f, false, Date0, Date1); break;
                 default:
-                    Rows_(2.2f, 11, -1, .75f, 1, Date0, Wash0, Oak0); Rows_(2.2f, 11, 1, .75f, 1, Date1, Wash1, Oak1); Some(10, 60, 180, .8f, 1.2f, false, Oak0, Oak1, Cypress); Some(6, 200, 360, .9f, 1.4f, false, Wood); break;
+                    for (int hand = -1; hand < 2; hand += 2) Rows_(1.1f, 2, hand, .34f, .46f, Bush, Bush, Oleander); Rows_(2.2f, 11, -1, .75f, 1, Date0, Wash0, Oak0); Rows_(2.2f, 11, 1, .75f, 1, Date1, Wash1, Oak1); Some(10, 60, 180, .8f, 1.2f, false, Oak0, Oak1, Cypress); Some(6, 200, 360, .9f, 1.4f, false, Wood); break;
             }
         }
 
@@ -247,6 +287,8 @@ namespace ApexDrive
                 if (tile == 13) { int doors = Math.Max(1, (int)(l / 3.4f)); var out_ = Vector3.Normalize(Vector3.Cross(new Vector3(0, 1, 0), p1 - p0)) * .03f; for (int f = 0; f < floors; f++) for (int e = 0; e < doors; e++) { var c = Vector3.Lerp(p0, p1, (e + .5f) / doors) + out_; var g = Vector3.Normalize(p1 - p0) * .55f; Piece(c - g, c + g, f * step + (f == 0 && e == 0 ? 0 : .9f), f * step + 2.2f, 0, .15f, 0, .1f, 13, new Vector3(.20f, .15f, .12f), .8f, .9f, .05f); } }
                 if (kind != 2) Piece(p0, p1, up, up + .8f, .25f, .32f, 0, l / 10, 13, paint * .95f, 1, 1, 0);
             }
+            if (kind == 1 && dice.Next() < .5f) Edges(ring, up);
+            if (kind == 0 && floors > 2) { var front = mid - o * d; if (dice.Next() < .55f) Blade(front + a * (w * dice.In(-.8f, .8f)), a, -o, foot + .7f, up - foot - 1.2f); if (dice.Next() < .3f) Name(front, a, -o, foot + .55f); }
             Vector3 H_(int k, float y) => ring[k] + new Vector3(0, y, 0);
             if (kind != 2) { Flat(H_(0, up + .1f), H_(3, up + .1f), H_(2, up + .1f), H_(1, up + .1f), 13, new Vector3(.62f, .60f, .57f), (ring[0] - ring[1]).Length() / 10, (ring[1] - ring[2]).Length() / 10); if (Vector3.Cross(ring[3] - ring[0], ring[2] - ring[0]).Y < 0) { town.m -= 6; int q = town.n - 4; town.Quad(q + 3, q + 2, q + 1, q); } if (kind == 1 || kind == 3) Block(mid + new Vector3(0, up, 0), a * w * .4f, o * d * .4f, 2.8f, paint * .85f, num); return; }
             // A roof of tiles: its top runs along the longer side of the house.

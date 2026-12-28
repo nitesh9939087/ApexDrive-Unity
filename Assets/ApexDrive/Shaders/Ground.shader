@@ -1,7 +1,7 @@
 // The land beside the road (Ground.apx). colour: shade, mix, the two tiles; uv: metres along and across.
 Shader "Apex/Ground"
 {
-    Properties { [NoScaleOffset] _Tiles ("Paving, slabs, concrete, sand, grass, rock, scrub, tarmac", 2DArray) = "" {} [NoScaleOffset] _Relief ("Lean and hollows of the same", 2DArray) = "" {} }
+    Properties { [NoScaleOffset] _Tiles ("Paving, slabs, concrete, sand, grass, rock, scrub, tarmac, soil, wild grass", 2DArray) = "" {} [NoScaleOffset] _Relief ("Lean and hollows of the same", 2DArray) = "" {} }
     SubShader
     {
         Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry+40" }
@@ -12,8 +12,8 @@ Shader "Apex/Ground"
             float4 _Spare;
         CBUFFER_END
         struct In { float4 at : POSITION; float3 n : NORMAL; float4 colour : COLOR; float2 uv : TEXCOORD0; float4 own : TEXCOORD1; };
-        static const float2 SIZES[8] = { float2(0.33333, 0.33333), float2(0.26667, 0.26667), float2(0.20833, 0.20833), float2(0.25, 0.16), float2(0.2, 0.13333), float2(0.078125, 0.053333), float2(0.033333, 0.023333), float2(0.25, 0.25) };
-        static const float ROUGH[8] = { 0.72, 0.7, 0.72, 0.95, 0.85, 0.95, 1.0, 0.78 };
+        static const float2 SIZES[10] = { float2(0.33333, 0.33333), float2(0.26667, 0.26667), float2(0.20833, 0.20833), float2(0.25, 0.16), float2(0.2, 0.13333), float2(0.078125, 0.053333), float2(0.033333, 0.023333), float2(0.25, 0.25), float2(0.22, 0.15), float2(0.17, 0.12) };
+        static const float ROUGH[10] = { 0.72, 0.7, 0.72, 0.95, 0.85, 0.95, 1.0, 0.86, 0.95, 0.95 };
         ENDHLSL
         Pass
         {
@@ -36,7 +36,7 @@ Shader "Apex/Ground"
                 // The brighter one of both comes through first, with a torn edge.
                 half mix_ = smoothstep(0.32h, 0.68h, (half)i.shade.y + (two.g - one.g) * 0.55h); half3 c = lerp(one, two, mix_); bool over = mix_ > 0.5; int top = over ? b : a;
                 // Grass: mown in stripes, and never the same green for long.
-                if (top == 4) { float2 m = i.uv.xy; float far = 0.5 * sin(m.x * 0.113 + 1.7 * sin(m.y * 0.071)) + 0.5 * sin(m.y * 0.157 + 1.3 * sin(m.x * 0.047 + 2.0)); c *= (1.03h + 0.16h * smoothstep(-0.12h, 0.12h, (half)sin((m.x + m.y * 0.5) * 0.5236))) * (1.0h + half3(0.16, 0.09, 0.05) * (half)far); }
+                if (top == 9) c *= 1.0h + half3(0.16, 0.09, 0.05) * (half)sin(i.uv.x * 0.31 + 1.7 * sin(i.uv.y * 0.23)); else if (top == 4) { float2 m = i.uv.xy; float far = 0.5 * sin(m.x * 0.113 + 1.7 * sin(m.y * 0.071)) + 0.5 * sin(m.y * 0.157 + 1.3 * sin(m.x * 0.047 + 2.0)); c *= (1.03h + 0.16h * smoothstep(-0.12h, 0.12h, (half)sin((m.x + m.y * 0.5) * 0.5236))) * (1.0h + half3(0.16, 0.09, 0.05) * (half)far); }
                 if (a == 5) c *= half3(0.80, 0.77, 0.76);
                 // Damp and dark where waves reach, and in the rain.
                 half damp = 1.0 - smoothstep(0.06, 0.55, i.world.y + 1.6 + (one.g - 0.3) * 0.5), wet = max(damp, 0.55 * _ApexMood.z); c *= lerp(1.0h, half3(0.5, 0.52, 0.5), wet); c *= (half)i.shade.x;

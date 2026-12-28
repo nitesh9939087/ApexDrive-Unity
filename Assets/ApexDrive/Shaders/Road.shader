@@ -3,7 +3,7 @@ Shader "Apex/Road"
 {
     Properties
     {
-        [NoScaleOffset] _Grain ("Stones: lean, light", 2D) = "grey" {}
+        [NoScaleOffset] _Grain ("Stones: lean, light, roughness", 2D) = "grey" {}
         [NoScaleOffset] _Streaks ("The same at speed", 2D) = "grey" {}
         [NoScaleOffset] _Wide ("Paving, rubber, height", 2D) = "grey" {}
         [NoScaleOffset] _Marks ("Figures and arrows", 2D) = "black" {}
@@ -67,7 +67,7 @@ Shader "Apex/Road"
                 // The road fills half of the picture: what only its edges, water, night or the tunnel need is worked out only there, and in half numbers where they are fine enough.
                 float2 at = i.road, dx = ddx(at), dy = ddy(at), foot = sqrt(dx * dx + dy * dy) + 1e-4; float ax = abs(at.x); foot.y += _ApexTime.z * 0.2;
                 // Stones at rest, lines at speed.
-                float2 tile = at / 3.2; half3 g; if (_ApexTime.w < 0.01) g = SAMPLE_TEXTURE2D(_Grain, sampler_Grain, tile).rgb; else if (_ApexTime.w > 0.99) g = SAMPLE_TEXTURE2D(_Streaks, sampler_Streaks, tile).rgb; else g = lerp(SAMPLE_TEXTURE2D(_Grain, sampler_Grain, tile).rgb, SAMPLE_TEXTURE2D(_Streaks, sampler_Streaks, tile).rgb, (half)_ApexTime.w); half3 w = SAMPLE_TEXTURE2D(_Wide, sampler_Wide, float2(at.x / 16.0 + 0.5, at.y / 160.0)).rgb;
+                float2 tile = at / 3.2; half4 g; if (_ApexTime.w < 0.01) g = SAMPLE_TEXTURE2D(_Grain, sampler_Grain, tile); else if (_ApexTime.w > 0.99) g = SAMPLE_TEXTURE2D(_Streaks, sampler_Streaks, tile); else g = lerp(SAMPLE_TEXTURE2D(_Grain, sampler_Grain, tile), SAMPLE_TEXTURE2D(_Streaks, sampler_Streaks, tile), (half)_ApexTime.w); half3 w = SAMPLE_TEXTURE2D(_Wide, sampler_Wide, float2(at.x / 16.0 + 0.5, at.y / 160.0)).rgb;
                 half grain = (g.b - 0.5h) * 7.3h, tar = 1.0h - smoothstep(0.1h, 0.22h, w.r); half2 lean = (0.5h - g.rg) * 1.5h, slope = 0.0h;
                 #if defined(APEX_MARKS)
                 half off = 3.0h, braked = 0.0h; float2 walls = 8.1; float wall = 8.1;
@@ -106,12 +106,13 @@ Shader "Apex/Road"
                 }
                 #endif
                 #if defined(APEX_MARKS)
-                half3 c = half3(0.0945, 0.0935, 0.0915);
+                half3 c = half3(0.050, 0.050, 0.051);
                 #else
-                half3 c = half3(0.0945, 0.0935, 0.0915) * (tone * i.paint.a * 2.0h * (1.0h + grain * 0.29h)); c = lerp(c, half3(0.175, 0.163, 0.142) * (1.0h + grain * 0.3h), min(dust, 0.7h) * 0.5h) * (1.0h - rubber * 0.74h); if (gutter > 0.0h) c = lerp(c, half3(0.2, 0.195, 0.18) * ((1.0h + grain * 0.12h) * tone), gutter);
+                half3 c = half3(0.050, 0.050, 0.051) * (tone * i.paint.a * 2.0h * (1.0h + grain * 0.29h)); c = lerp(c, half3(0.108, 0.101, 0.090) * (1.0h + grain * 0.3h), min(dust, 0.7h) * 0.4h) * (1.0h - rubber * 0.62h); if (gutter > 0.0h) c = lerp(c, half3(0.2, 0.195, 0.18) * ((1.0h + grain * 0.12h) * tone), gutter);
                 #endif
-                half rough = lerp(0.74h - grain * 0.04h - (w.r - 0.5h) * 0.3h - rubber * 0.2h, 0.36h, tar);
-                cover *= worn; c = lerp(c, paint * (1.0h + grain * 0.05h), cover); rough = lerp(rough, 0.55h, cover * 0.7h); lean *= 1.0h - cover * 0.5h;
+                // Dark matt asphalt: no metal in it, and as rough as its map says. Its smoothness never gets above 0.15, so neither lamps nor the moon shine on it. Only water makes it smooth.
+                half rough = max(0.85h, 0.85h + 0.15h * g.a - rubber * 0.05h - tar * 0.1h);
+                cover *= worn; c = lerp(c, paint * (1.0h + grain * 0.05h), cover); rough = lerp(rough, 0.85h, cover * 0.7h); lean *= 1.0h - cover * 0.5h;
 
                 // Light. inside: in the tunnel.
                 float deep = 150.0 - abs(i.spot.y); half inside = 0.0h, mouth = 1.0h, wet = _ApexMood.z, sunny = ApexShadow(i.world); half3 sky = i.up * open;
@@ -145,7 +146,7 @@ Shader "Apex/Road"
                 half night = _ApexMood.y;
                 if (night > 0.0h)
                 {
-                    half lit = night * (1.0h - inside), under = ApexPool(at.x, i.spot.x); light += half3(1.0, 0.97, 0.915) * (2.35h * lit); light *= 1.0h - lit * (0.68h - 0.84h * under);
+                    half lit = night * (1.0h - inside), under = ApexPool(at.x, i.spot.x); light = light * (1.0h - 0.35h * lit) + half3(1.0, 0.86, 0.66) * (lit * (0.10h + 2.5h * under));
                     if (film > 0.0h) around += half3(1.0, 0.95, 0.86) * (lit * film * (0.25h + 2.2h * ApexFifth(1.0h - ny) * (0.3h + under)));
                 }
                 if (inside > 0.0h)

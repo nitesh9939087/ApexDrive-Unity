@@ -26,7 +26,7 @@ namespace ApexDrive
         public void Build(EndlessRoad road_, int first_, bool oneWay_)
         {
             r = road_; first = first_; oneWay = oneWay_; dice = new EndlessRoad.Dice(r.seed * 977 + first); int i = I(first + Long / 2); country = (Country)r.country[i]; seed = r.seed * 31 + r.leg[i] * 7;
-            road.Clear(); marks.Clear(); ground.Clear(); side.Clear(); signs.Clear(); town.Clear(); plants.Clear(); sea.Clear(); den.Clear(); dark = Math.Abs(r.den[I(first)]) < 152 || Math.Abs(r.den[I(first + Long)]) < 152;
+            road.Clear(); marks.Clear(); ground.Clear(); side.Clear(); signs.Clear(); town.Clear(); plants.Clear(); sea.Clear(); den.Clear(); neon.Clear(); said = (first / Long * 7 + seed) % 12; if (said < 0) said += 12; dark = Math.Abs(r.den[I(first)]) < 152 || Math.Abs(r.den[I(first + Long)]) < 152;
             Sums(); Road(); Marks(); Ground(); Sea(); Tunnel(); Walls(); Furniture(); Grow(); Houses();
         }
 
@@ -89,10 +89,14 @@ namespace ApexDrive
             // Dashes between the lanes, 4.5 metres every 12.5. In the middle a double line where cars come towards you.
             for (int k = (int)MathF.Ceiling(from / 12.5f); k * 12.5f < from + Metres; k++) { float u = k * 12.5f - from; Line(u, u + 4.5f, -3.55f, .15f, white, true); Line(u, u + 4.5f, 3.55f, .15f, white, true); if (oneWay) Line(u, u + 4.5f, 0, .15f, white, true); }
             if (!oneWay) { Line(0, Metres, -.14f, .12f, yellow, false); Line(0, Metres, .14f, .12f, yellow, false); }
-            // Arrows: the right half goes your way, the left half comes towards you. Painted in short strips, for the head is a triangle.
+            // Arrows: the right half goes your way, the left half comes towards you. Their shape is in asphalt_marks.png.
+            void Arrow(float mid, float x, float way)
+            {
+                const float W = .62f, L = 2.7f; int q = marks.n; for (int k = 0; k < 4; k++) { float a = k == 1 || k == 2 ? L : -L, e = k > 1 ? W : -W; var p = At(mid + a, x + e, .014f); marks.Add(new MarkV { at = p, n = up, c = Pack.Tone(1, 1, 1, .25f), uv = new Vector2(x + e, (first % Rows) * 2 + mid + a), a = new Vector4(e * way, a * way, W, L), b = new Vector4(.252f, .01f, .373f, .49f) }, p); } marks.Quad(q, q + 1, q + 2, q + 3);
+            }
             for (int j = 0; j < Long; j++)
             {
-                if ((first + j) % 180 != 90 || Math.Abs(Den(j * 2)) < 170) continue; for (int lane = 0; lane < 4; lane++) { float x = (lane - 1.5f) * 3.55f, way = oneWay || lane > 1 ? 1 : -1, u = j * 2 + 2; void Bar(float a, float b, float wide) => Line(Math.Min(u + way * a, u + way * b), Math.Max(u + way * a, u + way * b), x, wide, white, true); Bar(-3.2f, 1.1f, .2f); for (int k = 0; k < 7; k++) Bar(1.1f + k * .3f, 1.1f + (k + 1) * .3f, .92f * (1 - k / 7f) + .05f); }
+                if ((first + j) % 180 != 90 || Math.Abs(Den(j * 2)) < 170) continue; for (int lane = 0; lane < 4; lane++) { float x = (lane - 1.5f) * 3.55f, way = oneWay || lane > 1 ? 1 : -1, u = j * 2 + 2; Arrow(u, x, way); }
             }
         }
 
@@ -173,7 +177,7 @@ namespace ApexDrive
         }
         float Other(Vector3 p, out float y) { float best = 1e9f; y = 0; foreach (var o in other) { float dx = o.X - p.X, dz = o.Z - p.Z, d = dx * dx + dz * dz; if (d < best) { best = d; y = o.Y; } } return MathF.Sqrt(best); }
 
-        const int PAVING = 0, SLABS = 1, CONCRETE = 2, SAND = 3, GRASS = 4, ROCK = 5, SCRUB = 6, TARMAC = 7;              // the pictures of Ground.shader
+        const int PAVING = 0, SLABS = 1, CONCRETE = 2, SAND = 3, GRASS = 4, ROCK = 5, SCRUB = 6, TARMAC = 7, SOIL = 8, VERGE = 9;              // the pictures of Ground.shader
         void Ground()
         {
             Heights();
@@ -190,13 +194,15 @@ namespace ApexDrive
         }
         static void Tiles(Country c, bool sea, int k, float den, out int one, out int two, out float much)
         {
+            // Next to the road: the hard shoulder up to the kerb, then wild grass with earth in it.
+            if (k == 0 && c != Country.City && !(sea && c == Country.Coast)) { one = TARMAC; two = c == Country.Desert ? SAND : SOIL; much = c == Country.Desert ? .22f : .06f; return; }
             if (sea && den < 390 && k > 2) { one = GRASS; two = ROCK; much = .28f; return; }                       // the ridge at the shore
             switch (c)
             {
-                case Country.Coast: if (sea) { if (k < 2) { one = SLABS; two = PAVING; much = 0; } else { one = SAND; two = k < 4 ? GRASS : ROCK; much = k < 4 ? .22f : .05f; } } else if (k < 2) { one = GRASS; two = SAND; much = .3f; } else { one = GRASS; two = k < 7 ? SAND : SCRUB; much = k < 7 ? .16f : .6f; } break;
-                case Country.Fields: one = GRASS; two = k < 7 ? SAND : SCRUB; much = k < 2 ? .28f : k < 7 ? .1f : .4f; break;
-                case Country.Forest: one = GRASS; two = k < 7 ? ROCK : SCRUB; much = k < 2 ? .1f : k < 7 ? .24f : .6f; break;
-                case Country.Desert: one = SAND; two = k < 2 ? CONCRETE : ROCK; much = k < 2 ? .1f : .22f; break;
+                case Country.Coast: if (sea) { if (k < 2) { one = SLABS; two = PAVING; much = 0; } else { one = SAND; two = k < 4 ? GRASS : ROCK; much = k < 4 ? .22f : .05f; } } else { one = k < 6 ? VERGE : GRASS; two = k < 6 ? SOIL : SCRUB; much = k < 2 ? .22f : k < 6 ? .08f : .5f; } break;
+                case Country.Fields: one = k < 6 ? VERGE : GRASS; two = k < 6 ? SOIL : SCRUB; much = k < 2 ? .2f : k < 6 ? .04f : .34f; break;
+                case Country.Forest: one = k < 5 ? VERGE : GRASS; two = k < 5 ? SOIL : k < 7 ? ROCK : SCRUB; much = k < 5 ? .18f : k < 7 ? .2f : .6f; break;
+                case Country.Desert: one = SAND; two = k < 5 ? SOIL : ROCK; much = k < 5 ? .26f : .22f; break;
                 default: if (k < 3) { one = SLABS; two = PAVING; much = 0; } else if (k < 8) { one = k < 5 ? PAVING : CONCRETE; two = GRASS; much = k < 5 ? .1f : .32f; } else { one = GRASS; two = SCRUB; much = .5f; } break;
             }
         }

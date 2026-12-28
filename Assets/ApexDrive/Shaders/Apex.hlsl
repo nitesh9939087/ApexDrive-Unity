@@ -68,7 +68,7 @@ half ApexFlood(float4 spot, float y)
     if (_ApexMood.y > 0.0)
     {
         half2 off = smoothstep(half2(13.0, 6.0), half2(46.0, 24.0), half2(abs(spot.x), max(0.0, y - spot.y)));
-        lit = 1.0 - _ApexMood.y * (1.0 - (1.0 - off.x) * (1.0 - off.y * 0.85) * (0.62 + 0.5 * ApexPool(spot.x, spot.z)));
+        lit = 1.0 - _ApexMood.y * (1.0 - (1.0 - 0.5 * off.x) * (1.0 - off.y * 0.35) * (0.75 + 2.2 * ApexPool(spot.x, spot.z) * (1.0 - off.x) * (1.0 - off.y)));
     }
     return lit;
 }

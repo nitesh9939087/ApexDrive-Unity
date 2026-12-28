@@ -3,7 +3,7 @@
     pip install numpy pillow scipy opencv-python-headless
     python3 pbr.py [asphalt] [wide] [ground] [side]        writes to Assets/ApexDrive/Textures
 
-asphalt_grain.png    3.2 m: lean of the stones to the right and ahead, how bright they are (hollows are dark)
+asphalt_grain.png    1024 x 1024 for 3.2 m, dark matt asphalt: lean of the stones to the right and ahead, how bright they are (hollows are dark), and in alpha how rough (0.85 to 1, never a shine)
 asphalt_streaks.png  the same seen at speed
 asphalt_wide.png     16 m x 160 m: paving with seams, repairs, cracks and tar; rubber of the tyres; low and high places
 ground.jpg           its grass is painted here, blade by blade, the other seven tiles stay as they are; lawn.jpg is the same grass
@@ -36,14 +36,16 @@ def asphalt():
     # Stones of 8 to 20 mm in bitumen, some of them light. The tops are worn flat by the tyres.
     d1, d2, i = cells(rng, big, 34000); gap = (d2 - d1) * metres; size = rng.random(34000); high = rng.random(34000); kind = rng.random(34000)
     dome = smooth(0, .0052, gap) * (.55 + .45 * high[i]); dome *= smooth(.12, .3, size[i]); dome = np.minimum(dome, .8) / .8; fine = noise(rng, big, big, 256, steps=3)
-    tone = .34 + dome * (.30 + .16 * (rng.random(34000)[i] - .5)) + .30 * (kind[i] > .9) * dome + .14 * (kind[i] < .08) * dome + fine * .035
+    tone = .32 + dome * (.26 + .22 * (rng.random(34000)[i] - .5)) + .36 * (kind[i] > .93) * dome + .16 * (kind[i] < .08) * dome + fine * .045
+    # Bitumen in the hollows is the roughest, worn tops of the stones a little less, and spots of old binder in between.
+    dull = .955 - .075 * dome - .03 * (kind[i] > .93) * dome + fine * .012
     # Bald and rough spots, a hand wide: what is left to see from a few metres away.
-    spots = noise(rng, big, big, 19, steps=5, fall=.62); tone += spots * .036; relief = dome * .0024 * (1 + .25 * spots) + fine * .00012
-    small = lambda a: a.reshape(n, 2, n, 2).mean((1, 3)); x, y = slopes(relief, metres); x, y, tone = small(x), small(y), small(tone); tone = .5 + (tone - tone.mean()) * .92
-    k = .34 / np.sqrt((x * x + y * y).mean() / 2) * .5; x, y = np.clip(.5 + x * k * .5, 0, 1), np.clip(.5 + y * k * .5, 0, 1); save('asphalt_grain', x, 1 - y, tone[::1])
+    spots = noise(rng, big, big, 19, steps=5, fall=.62); tone += spots * .040; dull = np.clip(dull - .012 * spots, .85, 1); relief = dome * .0024 * (1 + .25 * spots) + fine * .00012
+    small = lambda a: a.reshape(n, 2, n, 2).mean((1, 3)); x, y = slopes(relief, metres); x, y, tone, dull = small(x), small(y), small(tone), np.clip((small(dull) - .85) / .15, 0, 1); tone = .5 + (tone - tone.mean()) * .92
+    k = .34 / np.sqrt((x * x + y * y).mean() / 2) * .5; x, y = np.clip(.5 + x * k * .5, 0, 1), np.clip(.5 + y * k * .5, 0, 1); save('asphalt_grain', x, 1 - y, tone[::1], dull)
     # At speed the stones run together to lines. The lean is what is left across them.
     f = np.fft.rfft(tone, axis=0); m = int(n * .55 / metres); box = np.zeros(n); box[:m] = 1. / m; box = np.roll(box, -m // 2); s = np.fft.irfft(f * np.fft.rfft(box)[:, None], n, axis=0); s = (s - s.mean()) * 2.6; lx = np.roll(s, -1, 1) - np.roll(s, 1, 1)
-    shrink = lambda a: np.asarray(Image.fromarray(a.astype(np.float32)).resize((n, 256), Image.BOX)); s -= gaussian_filter(s, (0, 40), mode='wrap'); save('asphalt_streaks', shrink(.5 + lx * .5), shrink(.5 + 0 * s), shrink(.5 + s))
+    shrink = lambda a: np.asarray(Image.fromarray(a.astype(np.float32)).resize((n, 256), Image.BOX)); s -= gaussian_filter(s, (0, 40), mode='wrap'); save('asphalt_streaks', shrink(.5 + lx * .5), shrink(.5 + 0 * s), shrink(.5 + s), shrink(np.repeat(dull.mean(0)[None], n, 0)))
 
 def wide():
     rng = np.random.default_rng(23); h, w = 4096, 1024; mx, my = 16. / w, 160. / h; X, Y = np.meshgrid((np.arange(w) + .5) * mx, (np.arange(h) + .5) * my); wrap = lambda a, b: (a + b / 2) % b - b / 2
@@ -89,27 +91,55 @@ blur = lambda a, s: gaussian_filter(a, s, mode='wrap')
 def relief(l, fine, broad, deep):
     """Height from how bright a photograph is: dark is low. Big differences of colour do not count."""
     return (blur(l, fine) - blur(l, broad)) / deep
-def grass(n=512):
-    """A square of cut grass seen from above: blades of three ages over dark earth."""
-    rng = np.random.default_rng(3); big = n * 4; c = np.zeros((big, big, 3), np.float32); c[:] = (.030, .034, .014); high = np.zeros((big, big), np.float32); tone = noise(rng, 64, 64, 4, steps=3); dry = noise(rng, 64, 64, 6, steps=3); lay = noise(rng, 64, 64, 3, steps=2)
-    young, old, straw = np.array([.105, .150, .030]), np.array([.070, .105, .026]), np.array([.235, .205, .085]); many = 30000
+def tufts(rng, c, high, many, hues, long_, wide, where=None, up0=0., lean=1.):
+    """Blades of grass on c (linear light, drawn twice as large as it is needed). hues: colour and how often. where: how dense, 0 to 1."""
+    big = c.shape[0]; lay = noise(rng, 64, 64, 3, steps=2); tone = noise(rng, 64, 64, 5, steps=4); hue = np.array([h for h, _ in hues]); often = np.cumsum([o for _, o in hues]); often = often / often[-1]
+    at = rng.random((many, 2)) * big; roll, pick, size, turn, bright = rng.random(many), rng.random(many), rng.uniform(*long_, many), rng.normal(0, .9, many), rng.uniform(.82, 1.18, many); t = np.arange(4) / 3
     for k in range(many):
-        up = k / many; x, y = rng.random(2) * big; i, j = int(y / big * 64) % 64, int(x / big * 64) % 64; way = lay[i, j] * 1.1 + rng.normal(0, .9); l = rng.uniform(26, 62); m = rng.random(); a = np.clip(.5 + .3 * tone[i, j] + rng.normal(0, .25), 0, 1); col = old + (young - old) * a
-        if rng.random() < .06 + .05 * max(0., dry[i, j]): col = straw * rng.uniform(.6, 1.1)
-        col = col * (.42 + .72 * up) * rng.uniform(.85, 1.15); bend = rng.normal(0, .35); pts = []
-        for q in range(4): pts.append((x + np.cos(way + bend * q / 3) * l * q / 3, y + np.sin(way + bend * q / 3) * l * q / 3))
-        p = np.array(pts)
-        for ox in (0, -big) if p[:, 0].max() > big else (0, big) if p[:, 0].min() < 0 else (0,):
-            for oy in (0, -big) if p[:, 1].max() > big else (0, big) if p[:, 1].min() < 0 else (0,):
-                q = (np.round((p + (ox, oy)) * 8)).astype(np.int32).reshape(-1, 1, 2); cv2.polylines(c, [q], False, col.tolist(), 4 if m < .5 else 5, cv2.LINE_AA, 3); cv2.polylines(high, [q], False, float(.2 + .8 * up), 4, cv2.LINE_AA, 3)
-    small = lambda a: cv2.resize(a, (n, n), interpolation=cv2.INTER_AREA); return small(c), small(high)
+        x, y = at[k]; i, j = int(y / big * 64) % 64, int(x / big * 64) % 64
+        if where is not None and roll[k] > where[int(y), int(x)]: continue
+        up = up0 + (1 - up0) * k / many; way = lay[i, j] * lean + turn[k]; l = size[k]; bend = roll[k] - .5; a = way + bend * t; p = np.stack([x + np.cos(a) * l * t, y + np.sin(a) * l * t], -1); col = hue[np.searchsorted(often, pick[k])] * ((.42 + .70 * up) * bright[k] * (1 + .16 * tone[i, j]))
+        for ox in (0, -big) if p[:, 0].max() > big - 4 else (0, big) if p[:, 0].min() < 4 else (0,):
+            for oy in (0, -big) if p[:, 1].max() > big - 4 else (0, big) if p[:, 1].min() < 4 else (0,):
+                q = np.round((p + (ox, oy)) * 8).astype(np.int32).reshape(-1, 1, 2); w = wide if k % 3 else wide + 1; cv2.polylines(c, [q], False, col.tolist(), w, cv2.LINE_AA, 3); cv2.polylines(high, [q], False, float(.25 + .75 * up), w, cv2.LINE_AA, 3)
+def dot(c, high, x, y, r, s, turn, col, h):
+    """A small round thing without a seam at the edges of the picture: its shadow, itself, its light side."""
+    big = c.shape[0]
+    for ox in (0, -big) if x > big - 40 else (0, big) if x < 40 else (0,):
+        for oy in (0, -big) if y > big - 40 else (0, big) if y < 40 else (0,):
+            at = lambda dx, dy: (int((x + ox + dx) * 8), int((y + oy + dy) * 8)); size = lambda f: (max(4, int(r * f * 8)), max(4, int(r * s * f * 8)))
+            cv2.ellipse(c, at(r * .22, r * .3), size(1.12), turn, 0, 360, (col * .28).tolist(), -1, cv2.LINE_AA, 3)
+            cv2.ellipse(c, at(0, 0), size(1), turn, 0, 360, col.tolist(), -1, cv2.LINE_AA, 3); cv2.ellipse(c, at(-r * .18, -r * .2), size(.6), turn, 0, 360, (col * 1.22).tolist(), -1, cv2.LINE_AA, 3); cv2.ellipse(high, at(0, 0), size(1), turn, 0, 360, h, -1, cv2.LINE_AA, 3); cv2.ellipse(high, at(-r * .1, -r * .1), size(.55), turn, 0, 360, h * 1.25, -1, cv2.LINE_AA, 3)
+GREENS = [(np.array(c), o) for c, o in (((.092, .128, .034), 5), ((.066, .094, .028), 5), ((.120, .138, .040), 3), ((.235, .205, .098), .8))]
+def earth(rng, big):
+    """Brown soil with small stones: linear light, height."""
+    a, d, f = noise(rng, big, big, 5, steps=6), noise(rng, big, big, 24, steps=5, fall=.65), noise(rng, big, big, 160, steps=3, fall=.8); v = np.clip(.5 + .16 * a + .16 * d + .10 * f, 0, 1)[..., None]
+    c = (np.array([.062, .044, .027]) * (1 - v) + np.array([.225, .172, .112]) * v).astype(np.float32); high = (.28 + .10 * d + .07 * f).astype(np.float32); x = rng.random((5200, 2)) * big; r = 1.6 + 8.5 * rng.random(5200) ** 5
+    for k in np.argsort(r): g = rng.uniform(.6, 1.3); dot(c, high, *x[k], r[k], rng.uniform(.6, .95), rng.uniform(0, 180), np.array([.205, .185, .158]) * g + rng.normal(0, .008, 3), .62)
+    return c, high
+def halved(c, high): return cv2.resize(c, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA), cv2.resize(high, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA)
+def grass(n=1024):
+    """A square of cut grass seen from above: blades of three ages over dark earth."""
+    rng = np.random.default_rng(3); c = np.zeros((2 * n, 2 * n, 3), np.float32); c[:] = (.030, .034, .014); high = np.zeros((2 * n, 2 * n), np.float32); tufts(rng, c, high, 62000, GREENS, (20, 52), 3); return halved(c, high)
+def soil(n=1024): rng = np.random.default_rng(8); c, high = earth(rng, 2 * n); w = np.clip(noise(rng, 2 * n, 2 * n, 5, steps=3) * .35 - .25, 0, .5); tufts(rng, c, high, 15000, GREENS, (12, 34), 2, w, .5); return halved(c, high)
+def verge(n=1024):
+    """What grows by itself next to a road: tufts, weeds with round leaves, straw, and the earth between them."""
+    rng = np.random.default_rng(11); c, high = earth(rng, 2 * n); w = np.clip(.72 + .42 * noise(rng, 2 * n, 2 * n, 6, steps=4), 0, 1); tufts(rng, c, high, 42000, GREENS, (18, 60), 3, w, 0, .6); x = rng.random((60, 2)) * 2 * n
+    for q in x:
+        for _ in range(26): a, r = rng.uniform(0, 6.28), rng.uniform(0, 34); dot(c, high, *((q + [np.cos(a) * r, np.sin(a) * r]) % (2 * n)), rng.uniform(3.4, 6), .8, rng.uniform(0, 180), np.array([.070, .118, .036]) * rng.uniform(.8, 1.35), .9)
+    tufts(rng, c, high, 14000, GREENS, (24, 70), 2, w * .9, .8, .6); return halved(c, high)
 def ground():
-    a = picture('ground.jpg'); n = 512; a = a.reshape(8, n, n, 3).copy(); col, high = grass(); col = np.clip(col, 0, 1); a[4] = np.where(col <= .0031308, col * 12.92, 1.055 * np.power(np.maximum(col, 1e-6), 1 / 2.4) - .055); pic = lambda q, f: Image.fromarray(np.clip(q * 255 + .5, 0, 255).astype(np.uint8)).save(f'{OUT}/{f}.jpg', quality=93, subsampling=0); pic(a.reshape(8 * n, n, 3), 'ground'); pic(a[4], 'lawn')
-    out = []; strong = [1.1, 1.0, .8, 1.5, 1.3, 1.5, 1.6, .7]
-    for i in range(8):
-        l = light(a[i]) if i != 4 else high * .5; h = relief(l, .7, 24, .30) if i in (5, 6) else relief(l, .6, 9, .30) + .5 * relief(l, 2.5, 30, .3); x, y = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / 2, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / 2; k = strong[i] * .30 / max(1e-4, np.sqrt((x * x + y * y).mean())) * .62
-        hollow = np.clip(1 + 1.5 * np.minimum(0, relief(l, 1, 14, .3)) - .5 * np.maximum(0, .4 - l), .25, 1); out.append(np.stack([.5 + np.clip(x * k, -1, 1) * .5, .5 - np.clip(y * k, -1, 1) * .5, hollow], -1))
-    Image.fromarray(np.clip(np.concatenate(out) * 255 + .5, 0, 255).astype(np.uint8)).save(f'{OUT}/ground_n.jpg', quality=92, subsampling=0); print('ground, ground_n')
+    """ground.jpg: 1024 x 1024 each. Paving, slabs, concrete, sand, grass, rock, scrub, tarmac, soil with gravel, wild grass."""
+    a = picture('ground.jpg'); n = 1024; old = a.shape[1]; a = a.reshape(-1, old, old, 3)[:8]; dress = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.power(np.maximum(c, 1e-6), 1 / 2.4) - .055); big = lambda q: np.clip(cv2.resize(np.pad(q, ((8, 8), (8, 8), (0, 0)), mode='wrap').astype(np.float32), None, fx=n / old, fy=n / old, interpolation=cv2.INTER_CUBIC)[8 * n // old:-8 * n // old, 8 * n // old:-8 * n // old], 0, 1) if old < n else q
+    from concurrent.futures import ProcessPoolExecutor
+    with ProcessPoolExecutor(3) as pool: made = dict(zip((4, 8, 9), pool.map(call, ('grass', 'soil', 'verge'))))
+    a = [dress(np.clip(made[i][0], 0, 1)) if i in made else big(a[i]) for i in range(10)]; pic = lambda q, f: Image.fromarray(np.clip(q * 255 + .5, 0, 255).astype(np.uint8)).save(f'{OUT}/{f}.jpg', quality=90, subsampling=0); pic(np.concatenate(a), 'ground'); pic(cv2.resize(a[4].astype(np.float32), (512, 512), interpolation=cv2.INTER_AREA), 'lawn')
+    out = []; strong = [1.1, 1.0, .8, 1.5, 1.3, 1.5, 1.6, .7, 1.4, 1.35]
+    for i in range(10):
+        l = light(a[i]) if i not in made else made[i][1] * .5; h = relief(l, 1.2, 48, .30) if i in (5, 6) else relief(l, .9, 18, .30) + .5 * relief(l, 5, 60, .3); x, y = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / 2, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / 2; k = strong[i] * .30 / max(1e-4, np.sqrt((x * x + y * y).mean())) * .62
+        hollow = np.clip(1 + 1.5 * np.minimum(0, relief(l, 2, 28, .3)) - .5 * np.maximum(0, .4 - l), .25, 1); out.append(np.stack([.5 + np.clip(x * k, -1, 1) * .5, .5 - np.clip(y * k, -1, 1) * .5, hollow], -1))
+    Image.fromarray(np.clip(np.concatenate(out) * 255 + .5, 0, 255).astype(np.uint8)).save(f'{OUT}/ground_n.jpg', quality=88, subsampling=0); print('ground, ground_n')
+def call(name): return globals()[name]()
 def blades(w=1024, h=128):
     """A row of grass that goes on without an end: red how much light a blade gets, alpha where there is one. Drawn four times as large."""
     from PIL import ImageDraw
