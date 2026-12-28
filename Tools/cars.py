@@ -143,7 +143,7 @@ def comet(q):
     return by([('paint', 'paint'), ('Material.213', 'matt'), ('Material.214', 'gloss'), ('Material.216', 'glass'), ('Material.215', 'front'), ('Material.211', None), ('light', None), ('Material.210', None), ('brake', 'rear'), ('Material.212', 'alu'), ('Material.228', 'tyre'), ('Material.227', 'silver')])(q)
 def zero(q):
     if q['mat'] == 'red_deco': return np.where(q['v'][q['t']].mean(1)[:, 2] < -1.9, 'rear', 'second')
-    return 'gloss' if q['mat'] == 'glass' and '/wheel' in q['name'] else by([('paint', 'paint'), ('plastic_smooth', 'gloss'), ('glass', 'glass'), ('grill', 'matt'), ('blocker', 'matt'), ('lights', 'front'), ('taillights', 'rear'), ('tire_protector', 'tyre'), ('rubber', 'tyre'), ('rims', 'rim')])(q)
+    return 'gloss' if q['mat'] == 'glass' and '/wheel' in q['name'] else by([('paint', 'paint'), ('plastic_smooth', 'black'), ('glass', 'glass'), ('grill', 'matt'), ('blocker', 'matt'), ('lights', 'front'), ('taillights', 'rear'), ('tire_protector', 'tyre'), ('rubber', 'tyre'), ('rims', 'rim')])(q)
 
 one = lambda *names: (lambda q: any(n in q['name'] for n in names))
 BIG = (18000, 10500, 2600, 700)
@@ -163,7 +163,7 @@ CARS = {
     'azura': dict(body=['gn_azura'], look=azura, safe=('front', 'rear'), edges=36, round=[(.74, .3505, 1.2555, .3505), (.74, .3505, -1.3195, .3505)]),
     'kiri': dict(body=['gn_kiri'], look=kiri, edges=36, wheel=one('/wheel.front.R', '/wheel.rear.R'), other=one('/wheel.')),
     'comet': dict(body=['gn_sport-lp'], look=comet, safe=('front', 'rear'), edges=50, wheel=one('/wheel.front.R', '/wheel.rear.R'), other=one('/wheel.')),
-    'zero': dict(body=['velo_050'], look=zero, safe=('front', 'rear', 'second'), budget=BIG, edges=36, wheel=one('/wheel.front.R', '/wheel.rear.R'), other=one('/wheel.')),
+    'zero': dict(body=['velo_050'], look=zero, scale=.95, safe=('front', 'rear', 'second'), budget=(24000, 11500, 2800, 800), edges=36, wheel=one('/wheel.front.R', '/wheel.rear.R'), other=one('/wheel.')),
 }
 
 @njit(cache=True)
