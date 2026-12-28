@@ -81,7 +81,7 @@ namespace ApexDrive
         {
             if (!rears.TryGetValue(c, out var r)) rears[c] = r = new Rear { gear = c.Sim.drive.gear }; var s = c.Sim; var t = c.transform; bool burns = s.spec.motor != Motor.Electric; int gear = s.drive.gear; r.wait -= dt;
             if (gear != r.gear) { if (burns && s.forward > 9 && r.wait <= 0 && (gear > r.gear && s.throttle > .45f || gear < r.gear && s.brake > .2f && Random.value < .5f)) { r.pop = 1; r.popped = Random.value; r.wait = .16f; if (c == car && !aboard) for (int i = 0; i < 4; i++) Ember(c, i & 1); } r.gear = gear; }
-            r.pop = Mathf.Max(0, r.pop - dt / .13f); r.boost = Mathf.MoveTowards(r.boost, s.boosting && s.Arcade ? 1 : 0, dt * (s.boosting ? 9 : 5)); r.lamp = Mathf.Lerp(r.lamp, s.brake > .06f || !c.go && racing ? 1 : 0, 1 - Mathf.Exp(-(s.brake > .06f ? 30 : 16) * dt)); if (aboard) return;
+            r.pop = Mathf.Max(0, r.pop - dt / .17f); r.boost = Mathf.MoveTowards(r.boost, s.boosting && s.Arcade ? 1 : 0, dt * (s.boosting ? 9 : 5)); r.lamp = Mathf.Lerp(r.lamp, s.brake > .06f || !c.go && racing ? 1 : 0, 1 - Mathf.Exp(-(s.brake > .06f ? 30 : 16) * dt)); if (aboard) return;
             var hull = c.Look && c.Look.hull ? c.Look.hull.localPosition.y : 0; var back = -t.forward; var up = t.up;
             if (r.boost > .02f || r.pop > .02f) for (int i = 0; i < 2; i++)
             {
@@ -91,7 +91,7 @@ namespace ApexDrive
             }
             if (r.lamp > .03f)
             {
-                int n = Tail.Lamps(c.model); float far = Mathf.Clamp01(1 - d / (85 * 85)), much = r.lamp * far; for (int i = 0; i < n; i++) { var at = t.TransformPoint(Tail.Lamp(c.model, i) + Vector3.up * hull) + back * .05f; Light(at, back, .02f, .95f, Tone(1, .035f, .02f, .55f * much)); Light(at, back, .02f, .30f, Tone(1, .16f, .10f, .75f * much)); }
+                int n = Tail.Lamps(c.model); float far = Mathf.Clamp01(1 - d / (85 * 85)), much = r.lamp * far; for (int i = 0; i < n; i++) { var at = t.TransformPoint(Tail.Lamp(c.model, i) + Vector3.up * hull) + back * .05f; Light(at, back, .02f, .66f, Tone(1, .035f, .02f, .34f * much)); Light(at, back, .02f, .24f, Tone(1, .16f, .10f, .62f * much)); }
                 // Red light on the road behind the car, stronger where it is wet or dark.
                 if (d < 45 * 45) { s.circuit.Ground(s.s, s.x, out float y, out var u); var g = F1Car.V(u); var p = t.position; p.y = y + .03f; var ahead = Vector3.ProjectOnPlane(t.forward, g).normalized; var right = Vector3.Cross(g, ahead) * 1.75f; var a = p + ahead * (s.spec.tailZ + .5f); var z = p + ahead * (s.spec.tailZ - 3.0f); Piece(z - right, z + right, a - right, a + right, Tone(1, .03f, .015f, (s.wet > .5f ? .34f : .17f) * much)); }
             }

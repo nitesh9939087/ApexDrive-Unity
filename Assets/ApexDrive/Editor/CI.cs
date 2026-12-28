@@ -33,7 +33,7 @@ namespace ApexDrive.Build
             PlayerPrefs.DeleteAll(); EditorSettings.enterPlayModeOptionsEnabled = true; EditorSettings.enterPlayModeOptions = EnterPlayModeOptions.DisableDomainReload; EditorApplication.playModeStateChanged += s => { if (s == PlayModeStateChange.EnteredPlayMode) { run = Tour(); started = Time.realtimeSinceStartup; EditorApplication.update += Step; } }; EditorApplication.EnterPlaymode();
         }
 
-        static bool person, slides, hot; static float pace, late, shaky, knocks, tapped, told, wallMost, hitMost; static readonly StringBuilder track = new StringBuilder(); static readonly Queue<Vector2> seen2 = new Queue<Vector2>();
+        static bool person, slides, hot; static float pace, late, shaky, knocks, tapped, told, wallMost, hitMost; static readonly StringBuilder track = new StringBuilder(); static readonly Queue<Vector2> seen2 = new Queue<Vector2>(); static readonly Queue<(float at, bool left, bool right, float gas, float brake, bool drift)> keys = new Queue<(float, bool, bool, float, float, bool)>(); static float keyed;
         static void Person(Game g)
         {
             if (!person || !g || g.stage != Stage.Racing || g.paused) return; var m = g.me.Sim; var c = m.circuit; float dt = Time.deltaTime, v = Mathf.Max(3, m.forward); if (m.wallHit > 1) knocks++;
@@ -52,7 +52,7 @@ namespace ApexDrive.Build
         static int lastFrame = -1;
         static void Step()
         {
-            if (Time.frameCount == lastFrame) return; lastFrame = Time.frameCount; Tape(); Beat(); Person(Game.I); bool more; try { more = run.MoveNext(); } catch (Exception e) { Note("Tour failed: " + e); more = false; failed = true; }
+            if (Time.frameCount == lastFrame) return; lastFrame = Time.frameCount; Tape(); Beat(); while (keys.Count > 0 && Time.time >= keys.Peek().at && Game.I) { var q = keys.Dequeue(); var i = Game.I.input; person = false; Game.I.me.pilot = null; i.wheelHeld = false; i.left = q.left; i.right = q.right; i.gas = q.gas; i.brake = q.brake; i.hand = q.drift; } Person(Game.I); bool more; try { more = run.MoveNext(); } catch (Exception e) { Note("Tour failed: " + e); more = false; failed = true; }
             if (!more) { EditorApplication.update -= Step; Shaders(); Note("Done after " + (Time.realtimeSinceStartup - started).ToString("0") + " s, problems: " + failed); EditorApplication.Exit(0); }
         }
 
@@ -128,6 +128,8 @@ namespace ApexDrive.Build
                     case "shot": Shoot(cam, name, w.Length < 2 || w[1] != "plain"); break;
                     case "around": { var t = g.me.transform; eye.transform.position = t.TransformPoint(Quaternion.Euler(F(2), F(1), 0) * Vector3.back * F(3, 6)) + Vector3.up * .5f; eye.transform.LookAt(t.position + Vector3.up * .5f); eye.fieldOfView = F(4, 40); eye.nearClipPlane = .05f; g.view.All(eye.transform.position); Shoot(eye, name, false); break; }
                     case "steer": g.me.pilot = null; person = false; g.input.wheel = F(1); g.input.wheelHeld = true; g.input.gas = F(2, 1); g.input.brake = F(3, 0); break;
+                    // keys AFTER LEFT RIGHT GAS BRAKE DRIFT: the buttons, so many seconds after the line of this kind before it; film and wait go on meanwhile
+                    case "keys": keyed = (keys.Count > 0 ? keyed : Time.time) + F(1); g.save.steering = 1; keys.Enqueue((keyed, F(2) > 0, F(3) > 0, F(4), F(5), F(6) > 0)); break;
                     // person PACE LATE DRIFT HOT: HOT turns the wheel to its end and taps BOOST. Somebody with slow eyes and a shaky thumb drives through the wheel and the pedals of the game
                     case "person": g.me.pilot = null; person = F(1) > 0; slides = F(3) > 0; hot = F(4) > 0; pace = F(1, .95f); late = F(2, .2f); seen2.Clear(); knocks = 0; told = 0; track.Clear().AppendLine("t,progress,s,x,kmh,allowed,wheel,gas,brake,wall,hit,scrape,boost,near,place"); if (!person) g.input.Free(); break;
                     // thumb NAME HIGH up|down|drag WIDE: touches a thing on the screen the way a finger does, in the race or in the menu
