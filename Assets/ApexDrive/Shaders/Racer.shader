@@ -24,7 +24,7 @@ Shader "Apex/Racer"
         CBUFFER_START(UnityPerMaterial)
             float4 _Paint, _Second, _Front, _Rear, _Rim, _Motion, _Body; float _Alone;
         CBUFFER_END
-        float4 _ApexRoadLight;    // light that comes up from the road
+        half4 _ApexRoadLight;    // light that comes up from the road
         struct In
         {
             float4 at : POSITION; float4 n : NORMAL; float4 colour : COLOR; float4 look : TEXCOORD0;
@@ -54,53 +54,53 @@ Shader "Apex/Racer"
             TEXTURE2D(_Skin); SAMPLER(sampler_Skin);
             struct Mid
             {
-                float4 clip : SV_POSITION; float4 dye : TEXCOORD0; float4 n : TEXCOORD1; float3 world : TEXCOORD2; float3 look : TEXCOORD3; float4 own : TEXCOORD4; float3 glow : TEXCOORD5; float4 spot : TEXCOORD6; float4 air : TEXCOORD7;
+                float4 clip : SV_POSITION; half4 dye : TEXCOORD0; float4 n : TEXCOORD1; float3 world : TEXCOORD2; half3 look : TEXCOORD3; float4 own : TEXCOORD4; half3 glow : TEXCOORD5; float4 spot : TEXCOORD6; float4 air : TEXCOORD7; half2 night : TEXCOORD9;
                 #if defined(APEX_SKIN)
                     float2 uv : TEXCOORD8;
                 #endif
             };
             Mid vert(In v)
             {
-                Mid o; float3 p, n; float kind; Placed(v, p, n, o.own, kind); o.world = TransformObjectToWorld(p); o.clip = TransformWorldToHClip(o.world); o.n = float4(TransformObjectToWorldNormal(n), v.n.w); o.spot = ApexSpot(o.world); o.air = ApexFogAt(o.world);
+                Mid o; float3 p, n; float kind; Placed(v, p, n, o.own, kind); o.world = TransformObjectToWorld(p); o.clip = TransformWorldToHClip(o.world); o.n = float4(TransformObjectToWorldNormal(n), v.n.w); o.spot = ApexSpot(o.world); o.air = ApexFogAt(o.world); o.night = half2(ApexFlood(o.spot, o.world.y), ApexInside(o.spot, o.world.y));
                 float share = v.look.z; float4 coat = kind > 4.5 ? _Second : _Paint; o.dye = float4(v.colour.rgb * v.colour.rgb * lerp(1.0, coat.rgb, share), v.colour.a); o.look = float3(lerp(v.look.x, coat.w, share), v.look.y, share); o.glow = 0.0;
                 #if defined(APEX_SKIN)
                     o.uv = v.uv; o.dye.rgb = v.colour.rgb * v.colour.rgb; o.look.x = v.look.x;
                 #endif
-                // In the dark and in the rain the lamps are on, at the rear faintly until the driver brakes.
-                float dark = saturate((_ApexMood.w - 1.3) / 3.2 + _ApexMood.z); if (kind > 0.5 && kind < 1.5) o.glow = float3(1.0, 0.95, 0.86) * max(_Motion.w, dark * 1.5); else if (kind > 1.5 && kind < 2.5) o.glow = float3(1.0, 0.018, 0.02) * max(_Motion.z, dark * 0.6);
+                // The front lamps are always on, in the dark and in the rain so bright that they glow; at the rear faintly there until the driver brakes.
+                float dark = saturate((_ApexMood.w - 1.3) / 3.2 + _ApexMood.z); if (kind > 0.5 && kind < 1.5) o.glow = float3(1.0, 0.95, 0.86) * max(_Motion.w, 0.55 + dark * 3.2); else if (kind > 1.5 && kind < 2.5) o.glow = float3(1.0, 0.018, 0.02) * max(_Motion.z, dark * 0.9);
                 return o;
             }
             half4 frag(Mid i, bool front : SV_IsFrontFace) : SV_Target
             {
-                float3 base = i.dye.rgb, V = normalize(_WorldSpaceCameraPos - i.world), N = normalize(i.n.xyz) * (front ? 1.0 : -1.0); float metal = i.look.x, coat = i.look.y, open = saturate(i.n.w), rough = i.dye.a;
+                float3 V = normalize(_WorldSpaceCameraPos - i.world), N = normalize(i.n.xyz) * (front ? 1.0 : -1.0); half3 base = i.dye.rgb; half metal = i.look.x, coat = i.look.y, open = saturate(i.n.w), rough = i.dye.a;
                 #if defined(APEX_SKIN)
-                    base *= lerp(1.0, SAMPLE_TEXTURE2D_BIAS(_Skin, sampler_Skin, i.uv, -0.4).rgb, i.look.z);
+                    base *= lerp(1.0h, (half3)SAMPLE_TEXTURE2D_BIAS(_Skin, sampler_Skin, i.uv, -0.4).rgb, i.look.z);
                 #endif
                 // The spokes of a wheel that turns fast run together to one shallow dish.
                 if (i.own.w > 0.0 && _Rim.w > 0.0)
                 {
-                    float ring = length(i.own.yz) / i.own.w, disc = (1.0 - smoothstep(0.70, 0.76, ring)) * _Rim.w; float3 dish = normalize(TransformObjectToWorldDir(float3(-1.0, -i.own.yz * 0.8))); dish *= sign(dot(dish, V));
-                    base = lerp(base, _Rim.rgb * (0.55 + 0.6 * smoothstep(0.15, 0.66, ring)), disc); metal = lerp(metal, 0.7, disc); rough = lerp(rough, 0.42, disc); coat *= 1.0 - disc; N = normalize(lerp(N, dish, disc)); open = lerp(open, 0.35 + 0.5 * smoothstep(0.1, 0.7, ring), disc);
+                    float ring = length(i.own.yz) / i.own.w; half disc = (1.0 - smoothstep(0.70, 0.76, ring)) * _Rim.w; float3 dish = normalize(TransformObjectToWorldDir(float3(-1.0, -i.own.yz * 0.8))); dish *= sign(dot(dish, V));
+                    base = lerp(base, (half3)(_Rim.rgb * (0.55 + 0.6 * smoothstep(0.15, 0.66, ring))), disc); metal = lerp(metal, 0.7h, disc); rough = lerp(rough, 0.42h, disc); coat *= 1.0h - disc; N = normalize(lerp(N, dish, disc)); open = lerp(open, (half)(0.35 + 0.5 * smoothstep(0.1, 0.7, ring)), disc);
                 }
                 // Rain: a film of water on all that looks up.
-                float film = _ApexMood.z * saturate(N.y * 1.4) * saturate(open * 1.5 - 0.4); coat = max(coat, film * 0.8); rough = lerp(rough, rough * 0.7, film);
-                float3 turns = max(abs(ddx(i.n.xyz)), abs(ddy(i.n.xyz))); float bent = max(max(turns.x, turns.y), turns.z); rough = min(rough + bent * 0.6, 1.0); float slick = min(0.05 + bent * 0.7, 0.6);
-                float nv = saturate(dot(N, V)) + 1e-3, nl = dot(N, _ApexSunWay.xyz), edge = ApexFifth(1.0 - nv), flood = ApexFlood(i.spot, i.world.y), in_ = ApexInside(i.spot, i.world.y); float3 F0 = lerp(0.04, base, metal), matt = base * (1.0 - metal), R = reflect(-V, N), lit = 0.0, shine = 0.0;
-                if (nl > 0.0 && in_ < 1.0)
+                if (_ApexMood.z > 0.0) { half film = _ApexMood.z * saturate(N.y * 1.4) * saturate(open * 1.5h - 0.4h); coat = max(coat, film * 0.8h); rough = lerp(rough, rough * 0.7h, film); }
+                half3 turns = max(abs(ddx(i.n.xyz)), abs(ddy(i.n.xyz))); half bent = max(max(turns.x, turns.y), turns.z); rough = min(rough + bent * 0.6h, 1.0h); half slick = min(0.05h + bent * 0.7h, 0.6h);
+                float nl = dot(N, _ApexSunWay.xyz), dv = dot(N, V); half nv = saturate(dv) + 1e-3, edge = ApexFifth(1.0h - nv), flood = i.night.x, in_ = i.night.y; half3 F0 = lerp(0.04h, base, metal), matt = base * (1.0h - metal), lit = 0.0h, shine = 0.0h; float3 R = 2.0 * dv * N - V;
+                if (nl > 0.0 && in_ < 1.0h)
                 {
-                    float3 H = normalize(_ApexSunWay.xyz + V); float nh = saturate(dot(N, H)), vh = saturate(dot(V, H)), a = max(rough * rough, 0.03), a2 = a * a, q = nh * nh * (a2 - 1.0) + 1.0, k = 0.5 / max(lerp(2.0 * nl * nv, nl + nv, a), 1e-3), fh = ApexFifth(1.0 - vh);
-                    float3 beam = _ApexSun.rgb * (nl * ApexShadow(i.world) * flood * saturate(open * 1.7 - 0.1) * (1.0 - in_)); lit = matt * INV_PI * beam; shine = beam * min(a2 * INV_PI / (q * q) * k, 40.0) * (F0 + (1.0 - F0) * fh);
-                    if (coat > 0.0) { float b = max(slick * slick, 0.0016), cq = nh * nh * (b - 1.0) + 1.0; shine += beam * (coat * min(b * INV_PI / (cq * cq) * k, 130.0) * (0.04 + 0.96 * fh)); }
+                    float vs = dot(V, _ApexSunWay.xyz), mid = rsqrt(2.0 + 2.0 * vs + 1e-4), nh = saturate((nl + dv) * mid), a = max(rough * rough, 0.03), a2 = a * a, q = nh * nh * (a2 - 1.0) + 1.0; half fh = ApexFifth(1.0h - saturate((half)((1.0 + vs) * mid))), s = nl, k = 0.5h / max(lerp(2.0h * s * nv, s + nv, (half)a), 1e-3h);
+                    half3 beam = _ApexSun.rgb * (s * ApexShadow(i.world) * flood * saturate(open * 1.7h - 0.1h) * (1.0h - in_)); lit = matt * HINV_PI * beam; shine = beam * (half)min(a2 * INV_PI / (q * q) * k, 40.0) * (F0 + (1.0h - F0) * fh);
+                    if (coat > 0.0h) { float b = max(slick * slick, 0.0016), cq = nh * nh * (b - 1.0) + 1.0; shine += beam * (coat * (half)min(b * INV_PI / (cq * cq) * k, 130.0) * (0.04h + 0.96h * fh)); }
                 }
                 // The sky, what stands beside the road, and the road below: on matt parts, in the metal and in the lacquer.
-                float cone = rough * rough; float3 up = float3(N.y, R.y, R.y), wide = float3(0.6, rough * 0.6, slick * 0.6), below = 1.0 - smoothstep(-0.10 - wide, 0.04 + wide, up), road = _ApexRoadLight.rgb;
-                float3 at = ApexAroundUv(R, ApexAlong(i.world), i.spot.x, bent); bool lacquer = coat > 0.01; half4 beside = ApexAroundAs(at, lacquer ? slick * slick : cone * 0.5), hazy = beside; if (lacquer && metal > 0.1 && i.air.w < 30.0) hazy = ApexAroundAs(at, cone * 0.5); float wall = 0.55 - 0.55 * smoothstep(0.02, 0.9, abs(N.y - 0.04));
-                float3 round_ = lerp(lerp(ApexRound(N) * 1.6, road, wall), road, below.x) * PI, dull = lerp(lerp(ApexSkyAt(R, rough) * 1.4, hazy.rgb * 1.3, hazy.a), road, below.y), clear = 0.0; if (lacquer) clear = lerp(lerp(ApexSkyAt(R, slick) * 1.2, beside.rgb, beside.a), road * (0.55 + 0.45 * smoothstep(0.0, -0.5, R.y)), below.z);
-                float3 soft = matt * INV_PI * open * (round_ + lerp(_ApexHemiLow.rgb, _ApexHemiHigh.rgb, 0.5 * N.y + 0.5)), back = dull * ApexMirror(F0, rough, nv) * open; float seen = coat * (0.055 + 0.75 * edge); float3 skin = clear * (seen * saturate(open * 1.35));
+                half3 n = N; half cone = rough * rough, up = R.y; half3 wide = half3(0.6h, rough * 0.6h, slick * 0.6h), below = 1.0h - smoothstep(-0.10h - wide, 0.04h + wide, half3(n.y, up, up)), road = _ApexRoadLight.rgb;
+                float3 at = ApexAroundUv(R, ApexAlong(i.world), i.spot.x, bent); bool lacquer = coat > 0.01h; half4 beside = ApexAroundAs(at, lacquer ? slick * slick : cone * 0.5h), hazy = beside; if (lacquer && metal > 0.1h && i.air.w < 30.0) hazy = ApexAroundAs(at, cone * 0.5h); half wall = 0.55h - 0.55h * smoothstep(0.02h, 0.9h, abs(n.y - 0.04h));
+                half3 round_ = lerp(lerp(ApexRound(n) * 1.6h, road, wall), road, below.x) * HPI, dull = lerp(lerp(ApexSkyAt(R, rough) * 1.4h, hazy.rgb * 1.3h, hazy.a), road, below.y), clear = 0.0h; if (lacquer) clear = lerp(lerp(ApexSkyAt(R, slick) * 1.2h, beside.rgb, beside.a), road * (0.55h + 0.45h * smoothstep(0.0h, -0.5h, up)), below.z);
+                half3 soft = matt * (HINV_PI * open) * (round_ + ApexHemi(n.y)), back = dull * ApexMirror(F0, rough, nv) * open; half seen = coat * (0.055h + 0.75h * edge); half3 skin = clear * (seen * saturate(open * 1.35h));
                 // Masts of the night race: their light on the paint, and the lamps themselves in the lacquer.
-                float3 night = 0.0; if (_ApexMood.y > 0.0) night = _ApexMood.y * open * ((matt + F0 * 0.35) * (0.34 + 0.2 * N.y + 0.16 * abs(N.x)) + coat * 0.5 * pow(saturate(R.y), 20.0) * (0.4 + 0.6 * ApexPool(i.spot.x, i.spot.z)));
-                if (in_ > 0.0) { float3 den = ApexDen(float3(i.spot.x, i.world.y - i.spot.y, i.spot.w), N); soft = lerp(soft, (matt + F0 * 0.3) * den * open, in_); back *= 1.0 - in_ * 0.72; skin = lerp(skin, den * seen * (0.35 + 1.6 * pow(saturate(R.y), 12.0)), in_); night *= 1.0 - in_; }
-                float3 light = (soft + lit + night) * (1.0 - seen) + shine + back * (1.0 - seen) + skin + i.glow * (0.35 + 0.65 * nv);
+                half3 night = 0.0h; if (_ApexMood.y > 0.0) night = (half)_ApexMood.y * open * ((matt + F0 * 0.35h) * (0.34h + 0.2h * n.y + 0.16h * abs(n.x)) + coat * 0.5h * pow(saturate(up), 20.0h) * (0.4h + 0.6h * ApexPool(i.spot.x, i.spot.z)));
+                if (in_ > 0.0h) { half3 den = ApexDen(float3(i.spot.x, i.world.y - i.spot.y, i.spot.w), N); soft = lerp(soft, (matt + F0 * 0.3h) * den * open, in_); back *= 1.0h - in_ * 0.72h; skin = lerp(skin, den * seen * (0.35h + 1.6h * pow(saturate(up), 12.0h)), in_); night *= 1.0h - in_; }
+                half3 light = (soft + lit + night) * (1.0h - seen) + shine + back * (1.0h - seen) + skin + i.glow * (0.35h + 0.65h * nv);
                 return half4(ApexThrough(light, i.air), 1);
             }
             ENDHLSL

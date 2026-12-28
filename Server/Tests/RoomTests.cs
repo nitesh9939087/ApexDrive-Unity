@@ -89,7 +89,9 @@ public class LeavingTests(ITestOutputHelper say)
     [Fact] public void Who_is_away_for_too_long_is_out()
     {
         using var w = new World(); var line = w.Line(20, 5, 0); var a = w.Phone("ANNA"); var b = w.Phone("BEN", 1, line); a.net.Create(new Rules { laps = 2 }); w.Until(() => a.net.room != null, 3, "room"); b.net.Join(a.net.room.code); w.Until(() => a.net.room.members.Count == 2, 3, "both"); a.net.Start(); w.Until(() => b.net.race != null && b.net.RaceNow > 8000, 6, "racing"); byte car = b.net.race.mine;
-        line.cut = true; w.Until(() => a.net.cars[car].marks == CarMarks.Away, 3, "the computer keeps the car going"); w.Until(() => a.net.cars[car].marks.HasFlag(CarMarks.Gone), 6, "but not for ever"); Assert.Single(a.net.room.members); line.cut = false; w.Until(() => b.net.link == Link.On && b.net.room == null, 8, "it hears of it"); Assert.Null(b.net.race); w.Until(() => a.net.resultFinal, 45, "the race goes on for the other one"); Assert.Equal(new[] { a.net.race.mine, car }, a.net.result.Select(r => r.car)); Assert.Equal(0, a.net.result[1].time);
+        line.cut = true; w.Until(() => a.net.cars[car].marks == CarMarks.Away, 3, "the computer keeps the car going"); w.Until(() => a.net.cars[car].marks.HasFlag(CarMarks.Gone), 6, "but not for ever");
+        // That a car is gone comes with the next news of the cars, who is left in the room in a message of its own a moment later.
+        w.Until(() => a.net.room.members.Count == 1, 3, "and out of the room"); line.cut = false; w.Until(() => b.net.link == Link.On && b.net.room == null, 8, "it hears of it"); Assert.Null(b.net.race); w.Until(() => a.net.resultFinal, 45, "the race goes on for the other one"); Assert.Equal(new[] { a.net.race.mine, car }, a.net.result.Select(r => r.car)); Assert.Equal(0, a.net.result[1].time);
     }
 
     [Fact] public void Who_does_not_drive_makes_room()

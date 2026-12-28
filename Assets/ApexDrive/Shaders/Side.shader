@@ -28,7 +28,7 @@ Shader "Apex/Side"
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
-            struct Mid { float4 clip : SV_POSITION; float2 uv : TEXCOORD0; float4 colour : TEXCOORD1; float3 n : TEXCOORD2; float3 world : TEXCOORD3; float4 spot : TEXCOORD4; float4 air : TEXCOORD5; float2 night : TEXCOORD6; };
+            struct Mid { float4 clip : SV_POSITION; float2 uv : TEXCOORD0; half4 colour : TEXCOORD1; half3 n : TEXCOORD2; float3 world : TEXCOORD3; float4 spot : TEXCOORD4; float4 air : TEXCOORD5; half2 night : TEXCOORD6; };
             Mid vert(In v)
             {
                 Mid o; o.world = TransformObjectToWorld(v.at.xyz); o.clip = TransformWorldToHClip(o.world); o.uv = v.uv; o.n = TransformObjectToWorldNormal(v.n); o.colour = float4(v.colour.rgb, 0);
@@ -39,12 +39,12 @@ Shader "Apex/Side"
             }
             half4 frag(Mid i) : SV_Target
             {
-                half3 c = SAMPLE_TEXTURE2D_BIAS(_Main, sampler_Main, i.uv, -0.4).rgb * i.colour.rgb; float3 n = normalize(i.n);
+                half3 c = SAMPLE_TEXTURE2D_BIAS(_Main, sampler_Main, i.uv, -0.4).rgb; c *= (half3)i.colour.rgb; half3 n = normalize((half3)i.n);
                 half3 light; half shadow = ApexShadow(i.world);
-                if (_ApexFine > 0.5) { half4 r = SAMPLE_TEXTURE2D(_Relief, sampler_Relief, i.uv); n = ApexLean(n, i.world, i.uv, (r.rg - 0.5) * 2.4); c *= 1.0 + 0.6 * r.a; light = ApexLit(c, n, normalize(_WorldSpaceCameraPos - i.world), lerp(r.b, 0.12, 0.6 * _ApexMood.z), r.a, 1.0, shadow, i.night.x); }
+                if (_ApexFine > 0.5) { half4 r = SAMPLE_TEXTURE2D(_Relief, sampler_Relief, i.uv); n = ApexLean(n, i.world, i.uv, (r.rg - 0.5h) * 2.4h); c *= 1.0h + 0.6h * r.a; light = ApexLit(c, n, normalize(_WorldSpaceCameraPos - i.world), lerp(r.b, 0.12h, 0.6h * (half)_ApexMood.z), r.a, 1.0h, shadow, i.night.x); }
                 else light = ApexMatt(c, n, shadow, i.night.x);
                 if (i.night.y > 0.003) light = lerp(light, c * ApexDen(float3(i.spot.x, i.world.y - i.spot.y, i.spot.w), n), i.night.y);
-                return half4(ApexThrough(light + c * i.colour.a, i.air), 1);
+                return half4(ApexThrough(light + c * (half)i.colour.a, i.air), 1);
             }
             ENDHLSL
         }

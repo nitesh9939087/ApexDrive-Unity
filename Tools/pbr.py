@@ -110,6 +110,19 @@ def ground():
         l = light(a[i]) if i != 4 else high * .5; h = relief(l, .7, 24, .30) if i in (5, 6) else relief(l, .6, 9, .30) + .5 * relief(l, 2.5, 30, .3); x, y = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / 2, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / 2; k = strong[i] * .30 / max(1e-4, np.sqrt((x * x + y * y).mean())) * .62
         hollow = np.clip(1 + 1.5 * np.minimum(0, relief(l, 1, 14, .3)) - .5 * np.maximum(0, .4 - l), .25, 1); out.append(np.stack([.5 + np.clip(x * k, -1, 1) * .5, .5 - np.clip(y * k, -1, 1) * .5, hollow], -1))
     Image.fromarray(np.clip(np.concatenate(out) * 255 + .5, 0, 255).astype(np.uint8)).save(f'{OUT}/ground_n.jpg', quality=92, subsampling=0); print('ground, ground_n')
+def blades(w=1024, h=128):
+    """A row of grass that goes on without an end: red how much light a blade gets, alpha where there is one. Drawn four times as large."""
+    from PIL import ImageDraw
+    rng = np.random.default_rng(12); k = 4; light = Image.new('L', (w * k, h * k), 110); mask = Image.new('L', (w * k, h * k), 0); a, b = ImageDraw.Draw(light), ImageDraw.Draw(mask)
+    for i in np.argsort(rng.random(330)):
+        x = rng.integers(22) * w / 22 + rng.normal(0, 13); tall = h * rng.uniform(.25, .98); lean = rng.normal(0, .42) * tall; wide = rng.uniform(2.6, 4.8); t = np.linspace(0, 1, 7); shade = rng.uniform(.72, 1.05)
+        mx = x + lean * t ** 2; my = h - tall * t; half = wide * (1 - t ** 1.6) * .5 + .15
+        for j in range(6):
+            q = np.array([[mx[j] - half[j], my[j]], [mx[j] + half[j], my[j]], [mx[j + 1] + half[j + 1], my[j + 1]], [mx[j + 1] - half[j + 1], my[j + 1]]]); up = (h - my[j]) / h; c = int(255 * np.clip((.30 + .66 * up ** .8) * shade, 0, 1))
+            for off in (-w, 0, w): p = [tuple(v) for v in (q + [off, 0]) * k]; a.polygon(p, fill=c); b.polygon(p, fill=255)
+    small = lambda m: np.asarray(m.resize((w, h), Image.BOX), float) / 255
+    r, m = small(light), small(mask); save('blades', r, r, r, m)
+
 def side():
     a = picture('trackside.jpg'); n = 2048; l = light(a); x, y, rough, metal = np.zeros((n, n)), np.zeros((n, n)), np.full((n, n), .6), np.zeros((n, n)); lean = lambda h: ((np.roll(h, -1, 1) - np.roll(h, 1, 1)) / 2, -(np.roll(h, -1, 0) - np.roll(h, 1, 0)) / 2)
     def row(a_, b_): return slice(a_, b_)

@@ -19,7 +19,7 @@ namespace ApexDrive
         static int Id(string n) => Shader.PropertyToID(n);
         static readonly int Sun = Id("_ApexSun"), SunWay = Id("_ApexSunWay"), High = Id("_ApexHemiHigh"), Low = Id("_ApexHemiLow"), Round = Id("_ApexRound"), Airs = Id("_ApexAirs"), Water = Id("_ApexWater"), Mood = Id("_ApexMood"), Night = Id("_ApexNight"),
             Bounce = Id("_ApexBounce"), Lane = Id("_ApexLane"), LaneMap = Id("_ApexLaneMap"), Sky = Id("_ApexSky"), DenLamps = Id("_ApexDenLamps"), DenSky = Id("_ApexDenSky"), DenSun = Id("_ApexDenSun"), Clock = Id("_ApexTime"), Grade = Id("_ApexGrade"),
-            RoadLight = Id("_ApexRoadLight"), RoadWay = Id("_ApexRoadWay"), Lit = Id("_Lit"), Flag = Id("_Flag"), Street = Id("_Street"), Rooms = Id("_Rooms"), FarHaze = Id("_FarHaze"), Main = Id("_Main"), Leaf = Id("_ApexLeaf"), Bark = Id("_ApexBark"), Bloom = Id("_ApexBloom"), CarNow = Id("_ApexCarNow"), Around = Id("_ApexAround"), AroundAt = Id("_ApexAroundAt"), AroundLight = Id("_ApexAroundLight"), Bones = Id("_ApexBones");
+            RoadLight = Id("_ApexRoadLight"), RoadWay = Id("_ApexRoadWay"), Lit = Id("_Lit"), Flag = Id("_Flag"), Street = Id("_Street"), Rooms = Id("_Rooms"), FarHaze = Id("_FarHaze"), Main = Id("_Main"), Leaf = Id("_ApexLeaf"), Bark = Id("_ApexBark"), Bloom = Id("_ApexBloom"), CarNow = Id("_ApexCarNow"), Around = Id("_ApexAround"), AroundAt = Id("_ApexAroundAt"), AroundLight = Id("_ApexAroundLight"), Bones = Id("_ApexBones"), BeamAt = Id("_ApexBeam"), Beams = Id("_ApexBeams");
         readonly Vector4[] air = new Vector4[5], grade = new Vector4[4];
 
 
@@ -66,7 +66,7 @@ namespace ApexDrive
             Load(); if (cubes == null) return; Now = w; var l = Look; var way = WayTo(l.sunAt);
             Shader.SetGlobalVector(Sun, Light(l.sun, l.power)); Shader.SetGlobalVector(SunWay, way); Shader.SetGlobalVector(High, Light(l.high, l.soft)); Shader.SetGlobalVector(Low, Light(l.low, l.soft));
             Shader.SetGlobalVectorArray(Round, rounds[w]); for (int i = 0; i < 4; i++) air[i] = new Vector4(l.air[i * 3], l.air[i * 3 + 1], l.air[i * 3 + 2]); air[4] = new Vector4(l.air[12], l.air[13]); Shader.SetGlobalVectorArray(Airs, air);
-            Shader.SetGlobalVector(Water, l.water); Shader.SetGlobalVector(Mood, new Vector4(l.haze * (own?.haze ?? Tracks.Of(track).haze), l.floods, l.wet, l.lamps)); float dark = Mathf.Clamp01((l.lamps - 1.3f) / 3.2f); Shader.SetGlobalVector(Night, new Vector4(l.lit, l.stand.x, l.stand.y, l.coast)); Shader.SetGlobalVector(Bounce, l.bounce);
+            Shader.SetGlobalVector(Water, l.water); Shader.SetGlobalVector(Mood, new Vector4(l.haze * (own?.haze ?? Tracks.Of(track).haze), l.floods, l.wet, l.lamps)); float dark = Mathf.Clamp01((l.lamps - 1.3f) / 3.2f); gloom = Mathf.Max(dark, l.wet * .4f); Shader.SetGlobalVector(Night, new Vector4(l.lit, l.stand.x, l.stand.y, l.coast)); Shader.SetGlobalVector(Bounce, l.bounce);
             Road(); Shader.SetGlobalTexture(Sky, cubes[w]); Shader.SetGlobalVector(DenLamps, l.denLamps); Shader.SetGlobalVector(DenSky, l.denSky * (own?.denSky ?? 1)); Shader.SetGlobalVector(DenSun, own != null ? new Vector4(0, 0, 0, 1) : l.denSun);
             grade[0] = new Vector4(l.grade.x, l.grade.y, l.grade.z, 0); grade[1] = l.tintLow; grade[2] = l.tintHigh; grade[3] = new Vector4(l.exposure, .22f + .2f * dark, 0, 0); Shader.SetGlobalVectorArray(Grade, grade);
             if (sun) { sun.transform.rotation = Quaternion.LookRotation(-way); sun.color = l.sun; sun.intensity = 1; sun.shadowStrength = 1; }
@@ -99,11 +99,18 @@ namespace ApexDrive
         /// <summary>What the paint of the player's car sees: the road below it.</summary>
         public void CarSees(Vector3 heading, float driven, float inside)
         {
-            Tunnel = inside; var l = Look; var s = l.sun.linear; float up = .115f * (1 - .35f * l.wet), flat = Flat(l), lamps = Mathf.Max(l.floods, inside * .7f), sky = l.level * (1 - inside * .9f) + lamps * .75f;
+            Tunnel = under = inside; var l = Look; var s = l.sun.linear; float up = .115f * (1 - .35f * l.wet), flat = Flat(l), lamps = Mathf.Max(l.floods, inside * .7f), sky = l.level * (1 - inside * .9f) + lamps * .75f;
             Shader.SetGlobalVector(RoadLight, new Vector4(up * (sky + flat * s.r * (1 - inside)), up * (sky + flat * s.g * (1 - inside)), up * (sky + flat * s.b * (1 - inside)), 1)); Shader.SetGlobalVector(RoadWay, new Vector4(heading.x, heading.z, driven, inside));
         }
 
-        public static void CarLamps(float rear, float heat, float blur, float hall) => Shader.SetGlobalVector(CarNow, new Vector4(rear, heat, blur, hall));
+        public static void CarLamps(float rear, float heat, float blur, float hall) { Shader.SetGlobalVector(CarNow, new Vector4(rear, heat, blur, hall)); Shader.SetGlobalFloat(Beams, 0); }
+
+        /// <summary>The front lamps of the player's car on the road: in the dark, in the rain and in the tunnel. A formula car has none.</summary>
+        public static void Beam(Transform car, bool lamps)
+        {
+            float power = lamps ? Mathf.Max(gloom, under * .8f) : 0; Shader.SetGlobalFloat(Beams, power * 7.5f); if (power <= 0) return; var p = car.position; var way = car.forward; way.y = 0; way.Normalize(); Shader.SetGlobalVector(BeamAt, new Vector4(p.x, p.z, way.x, way.z));
+        }
+        static float gloom, under;   // how dark it is, and 1 in the tunnel
         public static void CarBones(Matrix4x4[] bones) => Shader.SetGlobalMatrixArray(Bones, bones);
 
         void OnDestroy()

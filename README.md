@@ -19,7 +19,7 @@ Unity **6000.3.31f1** with Android Build Support. Open the folder, wait for the 
 
 | | Phone | Keyboard | Gamepad |
 |---|---|---|---|
-| Steer | round wheel at the lower left: pull the thumb to the side | A D or arrows | left stick |
+| Steer | two arrow buttons at the lower left (SETTINGS has a round wheel and tilting the phone too) | A D or arrows | left stick |
 | Gas | GAS: the higher the thumb on the pedal, the more | W or up | right trigger |
 | Brake | BRAKE, or slide over from GAS | S or down | left trigger |
 | Backwards | hold BRAKE in a standing car | S or down | left trigger |
@@ -75,8 +75,11 @@ Light works on every surface as in nature (PBR): how rough it is, whether it is 
 - **Road:** `Tools/pbr.py` works out the stones, cracks, seams of tar and the rubber on the racing line, all from numbers. The sun glints on the stones, and rain makes a mirror of the low places first.
 - **Reflections:** paint, glass, chrome and the wet road mirror what really stands beside the road at that place. `Tools/view/around.py` draws it once for the whole lap (`Textures/around_0.png`, `around_1.png`). Run it again when much of a track's scenery changes.
 - **Walls, rails, boards, grass, gravel and rock** have maps for bumps, roughness and metal (`trackside_n.png`, `ground_n.jpg`). The picture quality LOW leaves these out for weak phones.
+- **Grass:** beside the road of VALLEY stand real blades (`Grass.apx`, `Blades.shader`, made by `Tools/valley/world.py` and `Tools/pbr.py blades`), 60 m around the viewer, 45 m with MEDIUM, none with LOW.
+- **Lamps:** the front lamps of closed cars are always on. In the dark, in the rain and in the tunnel they glow, and those of the own car light up the road.
+- **How sharp:** the game draws as many lines as the phone can manage (`Quality.cs`): MEDIUM 560 to 810, HIGH from 660, ULTRA from 820. It draws fewer when pictures come late, and more again when the phone has time. If fewer lines do not help, it goes back and leaves out small things instead. With FPS METER on, the result page tells how many lines it was.
 
-**See it without Unity:** `python3 Tools/view/view.py` draws the game's own shaders on this computer in seconds; `view.py check` compiles all of them and prints what each costs per pixel.
+**See it without Unity:** `python3 Tools/view/view.py` draws the game's own shaders on this computer in seconds; `view.py check` compiles all of them and prints what each costs per pixel. `HALF=1` draws with the short numbers that phones use, and `cost.py` counts the steps of each shader for a pixel. Phones work twice as fast with `half`, but keep places, directions and highlights in `float`.
 
 ## What is where
 

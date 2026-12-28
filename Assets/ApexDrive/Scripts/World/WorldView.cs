@@ -9,13 +9,13 @@ namespace ApexDrive
     public sealed class WorldView : MonoBehaviour
     {
         public GameAssets assets; [Tooltip("Which circuit this world belongs to, see Tracks.cs")] public int track;
-        public Renderer[] near, mid, net, coastFine, coastPlain, people, plants, large; public Transform sky, farLand;
+        public Renderer[] near, mid, net, coastFine, coastPlain, people, plants, blades, large; public Transform sky, farLand;
         /// <summary>1 as made, less for weak phones.</summary>
         public float reach = 1; public int palmsNear = 26;
         Camera seen; int turn; Matrix4x4[][] palms; Vector4[][] looks; Vector3[][] spots; readonly Matrix4x4[] draw = new Matrix4x4[64]; readonly Vector4[] drawLook = new Vector4[64]; MaterialPropertyBlock block; static readonly int Look = Shader.PropertyToID("_Look");
         readonly List<int> close = new List<int>(64);
 
-        void OnEnable() { RenderPipelineManager.beginCameraRendering += Before; palms = null; }
+        void OnEnable() { RenderPipelineManager.beginCameraRendering += Before; palms = null; Grass = grass; }
         void OnDisable() { RenderPipelineManager.beginCameraRendering -= Before; }
 
         void Before(ScriptableRenderContext c, Camera cam)
@@ -27,13 +27,17 @@ namespace ApexDrive
         {
             var cam = Camera.main; if (!cam) return; var p = cam.transform.position; float zoom = Mathf.Min(1.6f, 55f / Mathf.Max(20, cam.fieldOfView));
             // A sixth of the world is looked at in each picture.
-            Step(near, p, 125 * zoom, turn); Step(mid, p, 220 * zoom, turn); Step(net, p, 330 * zoom, turn); Step(people, p, 700 * zoom, turn); Step(plants, p, 520 * zoom, turn); Coast(p, zoom, turn); turn = (turn + 1) % 6; Palms(p);
+            Step(near, p, 125 * zoom, turn); Step(mid, p, 220 * zoom, turn); Step(net, p, 330 * zoom, turn); Step(people, p, 700 * zoom, turn); Step(plants, p, 520 * zoom, turn); Step(blades, p, Grass / reach, turn); Coast(p, zoom, turn); turn = (turn + 1) % 6; Palms(p);
         }
-        public void All(Vector3 p) { for (int i = 0; i < 6; i++) { Step(near, p, 125, i); Step(mid, p, 220, i); Step(net, p, 330, i); Step(people, p, 700, i); Step(plants, p, 520, i); Coast(p, 1, i); } }
+        public void All(Vector3 p) { for (int i = 0; i < 6; i++) { Step(near, p, 125, i); Step(mid, p, 220, i); Step(net, p, 330, i); Step(people, p, 700, i); Step(plants, p, 520, i); Step(blades, p, Grass / reach, i); Coast(p, 1, i); } }
+
+        /// <summary>So far, in metres, grass beside the road has blades (Blades.shader); 0: nowhere.</summary>
+        public static float Grass { get => grass; set { grass = value; Shader.SetGlobalFloat(GrassAt, Mathf.Max(1, value)); } }
+        static float grass = 60; static readonly int GrassAt = Shader.PropertyToID("_ApexGrass");
 
         void Step(Renderer[] all, Vector3 p, float far, int from)
         {
-            if (all == null) return; far *= reach; for (int i = from; i < all.Length; i += 6) { var r = all[i]; if (!r) continue; float d = r.bounds.SqrDistance(p); bool on = d < far * far; if (r.enabled != on && (on || d > far * far * 1.08f)) r.enabled = on; }
+            if (all == null) return; far *= reach; for (int i = from; i < all.Length; i += 6) { var r = all[i]; if (!r) continue; float d = r.bounds.SqrDistance(p); bool on = far > 0 && d < far * far; if (r.enabled != on && (on || d > far * far * 1.08f)) r.enabled = on; }
         }
         void Coast(Vector3 p, float zoom, int from)
         {
