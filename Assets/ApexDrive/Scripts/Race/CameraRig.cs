@@ -56,7 +56,7 @@ namespace ApexDrive
         void LateUpdate()
         {
             if (!car || !cam) return; float dt = Mathf.Min(Time.deltaTime, .05f); if (show) { finish = false; scene = 0; Around(Time.unscaledDeltaTime); return; } if (scene > 0) { Scene(dt); return; } if (finish) { Flag(dt); return; } if (dt <= 0 && !fresh) return; clock += dt; hitTime += dt;
-            var sim = car.Sim; var t = car.transform; float v = sim.forward, fast = Mathf.Clamp01((v * 3.6f - 90) / 230); float push = hitTime < .7f ? Mathf.Exp(-7 * hitTime) * Mathf.Sin(hitTime * 31) * hitPower : 0; bool onKerb = false; for (int i = 0; i < 4; i++) onKerb |= sim.wheels[i].surface == Surface.Kerb; kerb = Ease(kerb, onKerb && v > 8 ? 1 : 0, 14, dt);
+            var sim = car.Sim; var t = car.transform; float v = sim.forward, fast = Mathf.Clamp01((v * 3.6f - 90) / 230); float push = hitTime < .7f ? Mathf.Exp(-7 * hitTime) * Mathf.Sin(hitTime * 31) * hitPower : 0; float onKerb = 0; for (int i = 0; i < 4; i++) { var on = sim.wheels[i].surface; onKerb = Mathf.Max(onKerb, on == Surface.Kerb ? 1 : on == Surface.Gravel ? .9f : on == Surface.Grass ? .45f : 0); } kerb = Ease(kerb, v > 8 ? onKerb : 0, 14, dt);
             float want; if (view <= View.Far) Behind(sim, t, v, fast, push, dt, out want); else On(sim, t, v, fast, push, dt, out want); thrust = fresh ? 0 : Ease(thrust, sim.boosting ? 1 : 0, sim.boosting ? 5 : 3, dt); want += thrust * (view <= View.Far ? sim.Arcade ? 11 : 5 : sim.Arcade ? 6 : 3); fov = fresh ? want : Ease(fov, want, 5, dt); cam.fieldOfView = Mathf.Clamp(fov, 20, 100); fresh = false;
         }
 

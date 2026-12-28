@@ -45,7 +45,7 @@ online board
 wait 1
 shot
 online leave
-car 0
+car 18
 online quick
 wait 6
 shot
