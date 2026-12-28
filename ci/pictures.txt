@@ -1,11 +1,58 @@
 # What GitHub looks at, see Editor/CI.cs
-menu Home
-menu Sensitivity
-race 0 1 12 2 0
-person .97 .2 0 0
-film 30
-finish
-race 0 0 12 2 0
-person 99 .27 0 1
-film 30
-finish
+sky 0
+pick 17
+menu Cars
+around 325 9 5.6 40
+around 200 9 5.6 40
+around 90 6 5.6 44
+pick 18
+menu Cars
+around 325 9 6.2 40
+around 200 9 6.2 40
+around 90 6 6.2 46
+around 0 60 6.5 46
+around 320 20 2.6 40
+menu Garage
+car 18
+race .95 1 12 1
+wait 6
+shot
+film 6
+view 2
+wait 1
+shot
+view 3
+wait 1
+shot
+view 4
+wait 1
+shot
+view 0
+around 325 9 6.2 40
+around 190 9 6.2 40
+sky 4
+attack 0
+beside 18 7 3
+beside 17 7 -3
+beside 18 40 3
+beside 18 110 0
+wait 1
+shot
+view 2
+wait 2
+shot
+view 0
+car 17
+sky 1
+race .95 2 12 1
+wait 9
+shot
+view 2
+wait 1
+shot
+view 0
+around 200 9 6.0 44
+around 325 9 6.0 44
+finish 0
+wait 4
+shot

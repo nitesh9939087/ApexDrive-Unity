@@ -3,9 +3,9 @@ using UnityEngine;
 
 namespace ApexDrive
 {
-    /// <summary>The shapes of one closed car (Cars.apx, made by Tools/cars.py).</summary>
+    /// <summary>The shapes of one car (Cars.apx, made by Tools/cars.py). driver: helmet, helm: steering wheel with hands around its hub, both only in open cars. coat, others: materials of a car that wears a picture (Tools/painted.py).</summary>
     [Serializable]
-    public sealed class RacerShapes { public string id; public Mesh body, wheelFront, wheelRear, holdFront, holdRear, near, mid, far; }
+    public sealed class RacerShapes { public string id; public Mesh body, wheelFront, wheelRear, holdFront, holdRear, near, mid, far, driver, helm; public Material coat, others; }
 
     /// <summary>The paints of the closed cars: two colours, and how metallic each of them is.</summary>
     public static class Coats
@@ -14,28 +14,28 @@ namespace ApexDrive
         public static readonly Vector4[] First = { new Vector4(.80f, .17f, .012f, .10f), new Vector4(.70f, .70f, .68f, 0), new Vector4(.42f, .008f, .014f, .35f), new Vector4(.80f, .48f, .015f, 0), new Vector4(.015f, .075f, .42f, .40f), new Vector4(.012f, .013f, .017f, .30f), new Vector4(.004f, .22f, .25f, .40f), new Vector4(.13f, .02f, .34f, .45f) };
         public static readonly Vector4[] Second = { new Vector4(.018f, .018f, .020f, .2f), new Vector4(.52f, .015f, .012f, 0), new Vector4(.05f, .05f, .056f, .5f), new Vector4(.018f, .018f, .020f, .2f), new Vector4(.68f, .68f, .67f, 0), new Vector4(.60f, .60f, .60f, .2f), new Vector4(.80f, .20f, .012f, 0), new Vector4(.55f, .55f, .57f, .5f) };
         /// <summary>The paint that a car wears when it is new.</summary>
-        public static readonly int[] New = { 0, 6, 4, 3, 2, 0, 1, 1, 6, 4, 0, 1, 2, 7, 5, 3, 3 };
+        public static readonly int[] New = { 0, 6, 4, 3, 2, 0, 1, 1, 6, 4, 0, 1, 2, 7, 5, 3, 3, 3, 0 };
         static readonly int PaintId = Shader.PropertyToID("_Paint"), SecondId = Shader.PropertyToID("_Second");
         public static void Put(Material m, int i) { i = Mathf.Clamp(i, 0, First.Length - 1); m.SetVector(PaintId, First[i]); m.SetVector(SecondId, Second[i]); }
         /// <summary>As it is seen on the screen, for the buttons.</summary>
         public static Color Seen(Vector4 v) => new Color(Mathf.LinearToGammaSpace(v.x), Mathf.LinearToGammaSpace(v.y), Mathf.LinearToGammaSpace(v.z));
     }
 
-    /// <summary>The player's closed car: body, four wheels on springs, brakes that do not turn.</summary>
+    /// <summary>The player's car with a shape of Cars.apx: body, four wheels on springs, brakes that do not turn; in an open car also the driver and his steering wheel.</summary>
     public sealed class RacerLook : CarLook
     {
         public static readonly int Front = Shader.PropertyToID("_Front"), Rear = Shader.PropertyToID("_Rear"), Rim = Shader.PropertyToID("_Rim"), Motion = Shader.PropertyToID("_Motion"), Alone = Shader.PropertyToID("_Alone");
-        readonly Transform[] hubs = new Transform[4], wheels = new Transform[4]; readonly float[] turned = new float[4], sag = new float[4]; Material coat, front, rear; Transform shade; CarModel model; float sway, swayV, nod, nodV, lamp;
+        readonly Transform[] hubs = new Transform[4], wheels = new Transform[4]; readonly float[] turned = new float[4], sag = new float[4]; Material coat, front, rear; Transform shade, helm; GameObject driver; WheelScreen screen; CarModel model; float sway, swayV, nod, nodV, lamp;
 
         public override Vector3 Eye => new Vector3(0, model.eyeY, model.eyeZ);
         public override Vector3 Roof => new Vector3(0, model.roof + .13f, -.30f);
-        public override Vector3 Nose => new Vector3(0, .52f, model.half + .04f);
+        public override Vector3 Nose => model.open ? new Vector3(0, .67f, 1.95f) : new Vector3(0, .52f, model.half + .04f);
 
         public override void Build(GameAssets a, F1Car c, int s)
         {
-            car = c; model = Cars.Of(c.model); var shape = a.racers[c.model - 1]; a.racer.SetPass(0);   // the shader has to be there first: else the first picture of the first car wears the colours that stand in the shader
-            hull = new GameObject("Hull").transform; hull.SetParent(transform, false); var on = UnityEngine.Rendering.ShadowCastingMode.On; coat = new Material(a.racer) { name = "Coat" }; front = new Material(a.racer) { name = "Wheel" }; rear = new Material(a.racer) { name = "Wheel" };
-            Part(hull, "Body", shape.body, coat, on);
+            car = c; model = Cars.Of(c.model); var shape = a.racers[c.model - 1]; var paint = shape.coat ? shape.coat : a.racer; paint.SetPass(0);   // the shader has to be there first: else the first picture of the first car wears the colours that stand in the shader
+            hull = new GameObject("Hull").transform; hull.SetParent(transform, false); var on = UnityEngine.Rendering.ShadowCastingMode.On; coat = new Material(paint) { name = "Coat" }; front = new Material(paint) { name = "Wheel" }; rear = new Material(paint) { name = "Wheel" };
+            Part(hull, "Body", shape.body, coat, on); if (shape.driver) driver = Part(hull, "Driver", shape.driver, coat, on).gameObject; if (shape.helm) { helm = Part(hull, "Helm", shape.helm, coat, UnityEngine.Rendering.ShadowCastingMode.Off); helm.localPosition = Hub; }
             for (int i = 0; i < 4; i++)
             {
                 bool f = i < 2; hubs[i] = new GameObject("Hub " + i).transform; hubs[i].SetParent(transform, false); wheels[i] = Part(hubs[i], "Wheel", f ? shape.wheelFront : shape.wheelRear, f ? front : rear, on);
@@ -58,24 +58,27 @@ namespace ApexDrive
             for (int i = 0; i < 4; i++)
             {
                 ref var w = ref sim.wheels[i]; bool f = i < 2, r = (i & 1) == 1; float rest = f ? sim.spec.sagFront : sim.spec.sagRear; sag[i] = Mathf.Lerp(sag[i], w.spring.compression - rest, 1 - Mathf.Exp(-dt * 40)); turned[i] = Mathf.Repeat(turned[i] + w.tyre.omega * Mathf.Rad2Deg * dt, 360);
-                hubs[i].localPosition = new Vector3(w.mount.X, w.radius - .006f + Mathf.Clamp(sag[i], -.05f, .05f), w.mount.Z); hubs[i].localRotation = Quaternion.Euler(0, f ? sim.steerAngle * Mathf.Rad2Deg : 0, r ? 1 : -1); wheels[i].localRotation = Quaternion.Euler(turned[i], 0, 0) * Side(i);
+                hubs[i].localPosition = new Vector3(w.mount.X, w.radius - .006f + Mathf.Clamp(sag[i], -.05f, .05f), w.mount.Z); hubs[i].localRotation = Quaternion.Euler(0, f ? sim.steerAngle * Mathf.Rad2Deg : 0, (model.open && f ? 3 : 1) * (r ? 1 : -1)); wheels[i].localRotation = Quaternion.Euler(turned[i], 0, 0) * Side(i);
             }
             // The body sways on its springs: outwards in a bend, nose down under the brakes, the soft old cars more than the new ones.
             if (dt > 0) { float step = Mathf.Min(dt, .03f), share = inside ? .4f : 1, lean = model.lean, wantRoll = sim.Arcade ? Mathf.Clamp(sim.accelSide * 1.35f * lean, -2.9f * lean, 2.9f * lean) * share : 0, wantPitch = sim.Arcade ? Mathf.Clamp(-sim.accelForward * .72f * lean, -1.2f * lean, 1.5f * lean) * share : 0, firm = 150 / Mathf.Lerp(1, lean, .5f); swayV += ((wantRoll - sway) * firm - swayV * 13) * step; sway += swayV * step; nodV += ((wantPitch - nod) * (firm + 15) - nodV * 14) * step; nod += nodV * step; hull.localRotation = Quaternion.Euler(nod, 0, sway); hull.localPosition = new Vector3(0, Mathf.Abs(nod) * .010f + Mathf.Abs(sway) * .004f, 0); }
+            if (helm) { helm.localRotation = Quaternion.Euler(0, 0, -sim.steerAngle * Mathf.Rad2Deg * 5.2f); if (inside && screen) screen.Show(car, Matrix4x4.TRS(Hub, helm.localRotation, Vector3.one)); }
             lamp = Mathf.Lerp(lamp, sim.brake > .05f || !car.go && Game.I && Game.I.stage != Stage.Menu ? 1 : 0, 1 - Mathf.Exp(-26 * dt)); coat.SetVector(Motion, new Vector4(0, 0, lamp * 2.4f, 0)); float blur = Mathf.Clamp01((v - 40) / 60); var rim = front.GetVector(Rim); rim.w = blur; front.SetVector(Rim, rim); rear.SetVector(Rim, rim); PlayerLook.Ground(sim, shade, transform);
         }
 
-        public override void Inside(bool on) => inside = on; bool inside;
+        /// <summary>The driver sees his own hands and the display on his wheel, not his own helmet.</summary>
+        public override void Inside(bool on) { inside = on; if (driver) driver.SetActive(!on); if (helm && on && !screen) screen = WheelScreen.Make(hull, Display); if (screen) screen.gameObject.SetActive(on); }
+        bool inside; static readonly Vector3 Hub = new Vector3(0, .5967f, .4331f), Display = new Vector3(0, .027f, -.034f);   // of the W17: its steering wheel, and the display seen from there
     }
 
-    /// <summary>A closed car of the others: three steps of detail, one material and one piece for each car.</summary>
+    /// <summary>A car of the others with a shape of Cars.apx: three steps of detail, one material and one piece for each car.</summary>
     public sealed class RacerRival : CarLook
     {
         Material mine; Transform shade; MeshRenderer near, mid, far, cast; float turned, lamp; int level = -1; Vector4 rim;
 
         public override void Build(GameAssets a, F1Car c, int s)
         {
-            car = c; var model = Cars.Of(c.model); var shape = a.racers[c.model - 1]; a.racer.SetPass(0); mine = new Material(a.racer) { name = "Rival " + s }; RacerLook.Shapes(mine, model); rim = new Vector4(model.rim, model.rim, model.rim * 1.02f, 0); hull = new GameObject("Hull").transform; hull.SetParent(transform, false); var off = UnityEngine.Rendering.ShadowCastingMode.Off;
+            car = c; var model = Cars.Of(c.model); var shape = a.racers[c.model - 1]; var paint = shape.others ? shape.others : a.racer; paint.SetPass(0); mine = new Material(paint) { name = "Rival " + s }; RacerLook.Shapes(mine, model); rim = new Vector4(model.rim, model.rim, model.rim * 1.02f, 0); hull = new GameObject("Hull").transform; hull.SetParent(transform, false); var off = UnityEngine.Rendering.ShadowCastingMode.Off;
             near = Part(hull, "Near", shape.near, mine, off).GetComponent<MeshRenderer>(); mid = Part(hull, "Middle", shape.mid, mine, off).GetComponent<MeshRenderer>(); far = Part(hull, "Far", shape.far, mine, off).GetComponent<MeshRenderer>(); cast = Part(hull, "Shadow", shape.mid, mine, UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly).GetComponent<MeshRenderer>(); shade = Shade(transform, a.shade, model.wide * 2 + .30f, model.half * 2 + .45f, .82f); Paint(s); Level(0);
         }
         void OnDestroy() { if (mine) Destroy(mine); }

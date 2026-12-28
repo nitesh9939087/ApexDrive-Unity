@@ -8,7 +8,7 @@ namespace ApexDrive.Build
     public sealed class ImportRules : AssetPostprocessor
     {
         const string Home = "Assets/ApexDrive/";
-        public override uint GetVersion() => 6;
+        public override uint GetVersion() => 7;
 
         void OnPreprocessTexture()
         {
@@ -16,10 +16,10 @@ namespace ApexDrive.Build
             bool data = n == "waves" || n.StartsWith("asphalt_") || n.EndsWith("_info") || n == "rivals_n" || n == "plants" || n == "net" || n == "weave" || n == "far_edge", tower = n == "town_day" || n == "town_night" || n == "ground", sky = n.StartsWith("sky_"), hold = sky || n.StartsWith("far_") || n == "asphalt_marks" || n == "plants" || n == "fx";
             s.textureType = TextureImporterType.Default; s.textureShape = tower ? TextureImporterShape.Texture2DArray : TextureImporterShape.Texture2D; if (tower) { s.flipbookColumns = 1; s.flipbookRows = n == "ground" ? 8 : 16; }
             s.sRGBTexture = !data; s.npotScale = TextureImporterNPOTScale.None; s.readable = false; s.mipmapEnabled = !sky; s.mipmapFilter = n == "net" || n == "plants" || n == "lace" ? TextureImporterMipFilter.KaiserFilter : TextureImporterMipFilter.BoxFilter; s.filterMode = sky ? FilterMode.Bilinear : FilterMode.Trilinear;
-            s.aniso = sky || n == "fx" || n == "plants" ? 1 : n.StartsWith("asphalt_") || n == "ground" ? 8 : n.StartsWith("car_") ? 6 : 4; s.wrapMode = hold ? TextureWrapMode.Clamp : TextureWrapMode.Repeat; if (n.StartsWith("far_") || sky) { s.wrapModeU = TextureWrapMode.Mirror; s.wrapModeV = TextureWrapMode.Clamp; }
+            s.aniso = sky || n == "fx" || n == "plants" ? 1 : n.StartsWith("asphalt_") || n == "ground" ? 8 : n.StartsWith("car_") || n.StartsWith("w17_") ? 6 : 4; s.wrapMode = hold ? TextureWrapMode.Clamp : TextureWrapMode.Repeat; if (n.StartsWith("far_") || sky) { s.wrapModeU = TextureWrapMode.Mirror; s.wrapModeV = TextureWrapMode.Clamp; }
             bool alpha = n == "town_day" || n == "crowd" || n == "lace" || n == "plants"; s.alphaSource = alpha ? TextureImporterAlphaSource.FromInput : TextureImporterAlphaSource.None; s.alphaIsTransparency = n == "crowd" || n == "lace"; if (n == "plants" || n == "crowd" || n == "lace") { s.mipMapsPreserveCoverage = true; s.alphaTestReferenceValue = .45f; }
             int most = 8192; t.SetTextureSettings(s); t.maxTextureSize = most;
-            var a = t.GetPlatformTextureSettings("Android"); a.overridden = true; a.maxTextureSize = most; a.compressionQuality = 50; a.format = n.EndsWith("_info") || n == "rivals_n" || n == "waves" || n.StartsWith("asphalt_") || sky ? TextureImporterFormat.ASTC_4x4 : n.StartsWith("car_") || n == "rivals" || n == "trackside" ? TextureImporterFormat.ASTC_5x5 : TextureImporterFormat.ASTC_6x6; t.SetPlatformTextureSettings(a);
+            var a = t.GetPlatformTextureSettings("Android"); a.overridden = true; a.maxTextureSize = most; a.compressionQuality = 50; a.format = n.EndsWith("_info") || n == "rivals_n" || n == "waves" || n.StartsWith("asphalt_") || sky ? TextureImporterFormat.ASTC_4x4 : n.StartsWith("car_") || n.StartsWith("w17_") || n == "rivals" || n == "trackside" ? TextureImporterFormat.ASTC_5x5 : TextureImporterFormat.ASTC_6x6; t.SetPlatformTextureSettings(a);
         }
 
         void OnPreprocessAudio()

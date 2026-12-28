@@ -84,7 +84,7 @@ namespace ApexDrive
         void PaintRow(Transform p, float y)
         {
             var paint = Ui.Box(p, "Paint", TL, TL, 48, y, 470, 100); Ui.Label(paint, "PAINT", 18, Ui.Muted, TL, 3, 0, 300, 24, TextAnchor.UpperLeft, Ui.Face.Bold, TL); var name = Ui.Label(paint, "", 18, Ui.Text, TR, 0, 0, 300, 24, TextAnchor.UpperRight, Ui.Face.Bold, TR); Color[] low = { new Color(.05f, .12f, .32f), new Color(1, .45f, .02f), new Color(.8f, .02f, .04f), new Color(.02f, .3f, .2f), new Color(.05f, .05f, .05f) }, high = { new Color(.35f, .8f, .95f), new Color(.1f, .12f, .14f), new Color(.95f, .95f, .95f), new Color(.95f, .95f, .93f), new Color(.85f, .66f, .25f) };
-            var formula = Ui.Fill(paint, "Formula"); var closed = Ui.Fill(paint, "Closed"); refresh.Add(() => { formula.gameObject.SetActive(g.Car == 0); closed.gameObject.SetActive(g.Car > 0); });
+            var formula = Ui.Fill(paint, "Formula"); var closed = Ui.Fill(paint, "Closed"); refresh.Add(() => { formula.gameObject.SetActive(g.Car == 0); closed.gameObject.SetActive(g.Car > 0 && Cars.Of(g.Car).livery == null); if (Cars.Of(g.Car).livery != null) name.text = Cars.Of(g.Car).livery; });
             for (int i = 0; i < 5; i++)
             {
                 int k = i; var r = Ui.Box(formula, "Paint " + i, TL, TL, i * 95, -28, 86, 58); var edge = Ui.Panel(r, Ui.Line, 9, 6, 0, true); var a = Ui.Panel(Ui.Fill(r, "Low", 4, 4, 4, 4), low[i], 7, 5); var b = Ui.Panel(Ui.Box(a.transform, "High", R, R, -8, 0, 22, 50), high[i], 3, 5); var price = Ui.Label(Ui.Fill(r, "Price"), "", 20, Color.white); var t = r.gameObject.AddComponent<Tap>();
@@ -93,7 +93,7 @@ namespace ApexDrive
             for (int i = 0; i < Coats.Names.Length; i++)
             {
                 int k = i; var r = Ui.Box(closed, "Coat " + i, TL, TL, i * 59, -28, 53, 58); var edge = Ui.Panel(r, Ui.Line, 9, 5, 0, true); var a = Ui.Panel(Ui.Fill(r, "First", 4, 4, 4, 4), Coats.Seen(Coats.First[i]), 7, 4); Ui.Panel(Ui.Box(a.transform, "Second", R, R, -5, 0, 13, 50), Coats.Seen(Coats.Second[i]), 3, 4); var t = r.gameObject.AddComponent<Tap>();
-                t.click = () => { g.save.coats[g.Car] = k + 1; g.save.Keep(); Game.Look(g.me).Paint(k); Fresh(); }; refresh.Add(() => { bool on = g.Car > 0 && g.save.Coat(g.Car) == k; edge.Tone(on ? Ui.Accent : Ui.Line); if (on) name.text = Coats.Names[k]; });
+                t.click = () => { g.save.coats[g.Car] = k + 1; g.save.Keep(); Game.Look(g.me).Paint(k); Fresh(); }; refresh.Add(() => { bool on = g.Car > 0 && Cars.Of(g.Car).livery == null && g.save.Coat(g.Car) == k; edge.Tone(on ? Ui.Accent : Ui.Line); if (on) name.text = Coats.Names[k]; });
             }
         }
 

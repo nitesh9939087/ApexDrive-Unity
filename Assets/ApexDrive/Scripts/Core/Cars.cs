@@ -8,6 +8,8 @@ namespace ApexDrive
     /// </summary>
     public sealed class CarModel
     {
+        public bool open;       // wheels and driver in the open, like the Formula car
+        public string livery;   // name of the only paint it has, for cars in the colours of a team
         public string id, name, note, by, licence = "CC BY 4.0"; public int price;   // by: who made the 3D model; the licences ask for the name
         // Shape (Tools/cars.py writes these numbers): half width over the tyres, height, half length; place of the right wheels; height and place of the eye above the bonnet; height of the roof.
         public float wide = .97f, high = .95f, half = 2.63f, frontX = .777f, frontZ = 1.416f, rearX = .746f, rearZ = -2.070f, radiusFront = .3123f, radiusRear = .3124f, eyeY = .765f, eyeZ = .06f, roof = 1.0f, rim = .2f;
@@ -42,6 +44,9 @@ namespace ApexDrive
             new CarModel { id = "comet", name = "COMET LM", note = "Flat and slippery, made for long fast bends", by = "Han66st", price = 6000, wide = .99f, high = 1.15f, half = 2.25f, frontX = .802f, frontZ = 1.1162f, rearX = .802f, rearZ = -1.4835f, radiusFront = .3317f, radiusRear = .3317f, eyeY = 1.10f, eyeZ = .85f, roof = 1.16f, rim = .26f, slow = .87f, fast = .92f, stop = .92f, pull = .94f, top = 334, turn = 1.0f, tail = 1.0f, lean = .8f, revs = 8800, voice = .76f, later = 4f },
             new CarModel { id = "talon", name = "TALON V10", note = "Sharp as a knife: turns the moment you do", by = "vinish.dev", price = 6500, wide = 1.02f, high = 1.16f, half = 2.228f, frontX = .830f, frontZ = 1.3067f, rearX = .825f, rearZ = -1.3333f, radiusFront = .330f, radiusRear = .355f, eyeY = 1.08f, eyeZ = .80f, roof = 1.12f, rim = .10f, slow = .92f, fast = .87f, stop = .94f, pull = 1.0f, top = 322, turn = 1.12f, tail = 1.4f, lean = .8f, revs = 9600, voice = .86f, later = 4f },
             new CarModel { id = "zero", name = "ZERO 50", note = "From the day after tomorrow, quick everywhere", by = "Unity Fan", licence = "CC0", price = 12000, wide = 1.08f, high = 1.17f, half = 2.09f, frontX = .9785f, frontZ = 1.2868f, rearX = .9785f, rearZ = -1.4492f, radiusFront = .3634f, radiusRear = .3634f, eyeY = 1.12f, eyeZ = .85f, roof = 1.18f, rim = .08f, slow = .97f, fast = 1.0f, stop = 1.0f, pull = 1.03f, top = 342, turn = 1.06f, tail = .9f, lean = .6f, revs = 10800, voice = .98f, later = 1f },
+            // The licence of this model forbids to earn money with it.
+            new CarModel { id = "aventador", name = "LAMBORGHINI AVENTADOR", note = "Roof off, V12 behind your ears, all four wheels push", by = "vecarz", licence = "CC BY-NC 4.0", wide = 1.137f, high = 1.12f, half = 2.385f, frontX = .861f, frontZ = 1.2548f, rearX = .854f, rearZ = -1.4477f, radiusFront = .3253f, radiusRear = .3459f, eyeY = 1.07f, eyeZ = .62f, roof = 1.12f, rim = .07f, slow = .91f, fast = .88f, stop = .94f, pull = 1.05f, top = 338, turn = 1.0f, tail = 1.25f, lean = .85f, revs = 8700, voice = .72f, later = 3f },
+            new CarModel { id = "w17", name = "MERCEDES W17", note = "The silver arrow of 2026: light, sharp, brutal brakes", by = "Dave Love SketchFab", open = true, livery = "TEAM COLOURS", wide = .959f, high = .95f, half = 2.695f, frontX = .7789f, frontZ = 1.4464f, rearX = .7367f, rearZ = -1.9538f, radiusFront = .3544f, radiusRear = .3543f, eyeY = .847f, eyeZ = -.05f, roof = 1.12f, rim = .035f, pull = 1.02f, top = 356 },
         };
         /// <summary>The numbers of the cars in the order of the show room: from cheap to dear.</summary>
         public static readonly int[] Shelf = All.Select((c, i) => i).OrderBy(i => All[i].price).ThenBy(i => i).ToArray();
@@ -57,8 +62,9 @@ namespace ApexDrive
             // Its tyres are those of the Formula car, which hold more than it asks of them: computers drive with the real tyre model, and must not slip off the line.
             Pace(c, new CarModel { slow = Mix(o.slow, m.slow), fast = Mix(o.fast, m.fast), stop = Mix(o.stop, m.stop), pull = Mix(o.pull, m.pull), top = Mix(o.top, m.top), radiusRear = m.radiusRear, revs = m.revs, voice = m.voice }); return c;
         }
-        /// <summary>Who drives against car number mine: Formula cars against a Formula car, all others in a mixed field without a second one of the own kind.</summary>
-        public static int Against(int mine, int r) { int n = All.Length - 1; return mine <= 0 || mine > n ? 0 : (mine - 1 + (r + 1) * Apart(n)) % n + 1; }
+        /// <summary>Who drives against car number mine: Formula cars against a car with open wheels, all others in a mixed field without a second one of the own kind.</summary>
+        public static int Against(int mine, int r) { int n = Closed.Length, at = Array.IndexOf(Closed, mine); return at < 0 ? 0 : Closed[(at + (r + 1) * Apart(n)) % n]; }
+        static readonly int[] Closed = All.Select((c, i) => i).Where(i => i > 0 && !All[i].open).ToArray();
         // Steps through the list, so that neighbours in it do not always meet. Without a common divisor nobody comes twice before all were there.
         static int Apart(int n) { int s = 5; while (Shared(s, n) > 1) s++; return s; }
         static int Shared(int a, int b) => b == 0 ? a : Shared(b, a % b);
@@ -67,7 +73,7 @@ namespace ApexDrive
         static void Shape(CarSpec c, CarModel m)
         {
             float old = c.Wheelbase, share = (c.massZ - c.rearAxle) / old, oldTrack = c.frontTrack; c.frontAxle = m.frontZ; c.rearAxle = m.rearZ; c.frontTrack = m.frontX; c.rearTrack = m.rearX; c.radiusFront = m.radiusFront; c.radiusRear = m.radiusRear;
-            c.halfWidth = m.wide; c.halfLength = c.noseZ = m.half; c.tailZ = -m.half; c.massZ = c.rearAxle + share * c.Wheelbase; c.massY = .31f; c.ride = 0; c.mechanicalLock = .42f; c.tightest = .19f;
+            c.halfWidth = m.wide; c.halfLength = c.noseZ = m.half; c.tailZ = -m.half; c.massZ = c.rearAxle + share * c.Wheelbase; c.ride = 0; if (!m.open) { c.massY = .31f; c.mechanicalLock = .42f; c.tightest = .19f; }
             // A shorter car with the same mass turns and nods as before when its inertia shrinks with it.
             float k = c.Wheelbase / old, w = m.rearX / oldTrack; c.inertiaYaw *= k * k; c.inertiaPitch *= k * k; c.inertiaRoll *= w * w;
         }

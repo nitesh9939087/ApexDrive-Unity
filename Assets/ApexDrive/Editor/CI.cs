@@ -110,6 +110,8 @@ namespace ApexDrive.Build
                     case "pick": g.pick = (int)F(1); g.Renew(); yield return null; break;
                     case "car": g.save.car = (int)F(1); g.save.bought[g.save.car] = true; g.pick = -1; g.Renew(); yield return null; break;
                     case "coat": g.save.coats[g.save.car] = (int)F(1) + 1; Game.Look(g.me).Paint((int)F(1)); yield return null; break;
+                    // beside N AHEAD X: car number N as others see it stands on the road, AHEAD metres in front of the person
+                    case "beside": { int k = (int)F(1); var c = F1Car.Make(g.assets, g.circuit, Cars.Rival(k, g.Car), 10, "NEXT", false, Coats.New[k], k); c.go = false; c.Place(g.me.Sim.s + F(2, 8), F(3, 3)); yield return null; yield return null; break; }
                     case "livery": g.save.livery = (int)F(1); Game.Look(g.me).Paint((int)F(1)); yield return null; break;
                     // place S X HEIGHT TURN TILT FOV: a camera standing at the road
                     case "place": { var c = g.circuit; float s = c.Wrap(F(1)); var q = c.Point(s, F(2)); var h = c.Heading(s); eye.transform.position = new Vector3(q.X, c.Height(s, Mathf.Clamp(F(2), -9, 9)) + F(3, 2.3f), q.Z); eye.transform.rotation = Quaternion.LookRotation(new Vector3(h.X, 0, h.Z)) * Quaternion.Euler(F(5, 4), F(4), 0); eye.fieldOfView = F(6, 54); eye.nearClipPlane = .3f; g.view.All(eye.transform.position); Shoot(eye, name, false); g.view.All(cam.transform.position); break; }
