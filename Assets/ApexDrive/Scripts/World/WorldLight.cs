@@ -48,7 +48,7 @@ namespace ApexDrive
                 var b = assets.tracks[track].lane.bytes; int w = BitConverter.ToInt32(b, 4), h = BitConverter.ToInt32(b, 8); lanesAt[track] = new Vector4(BitConverter.ToSingle(b, 12), BitConverter.ToSingle(b, 16), 1f / BitConverter.ToSingle(b, 20), 1f / BitConverter.ToSingle(b, 24));
                 var lane = new Texture2D(w, h, TextureFormat.RGBAHalf, false, true) { name = "Lane " + track, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave }; var raw = new byte[w * h * 8]; Buffer.BlockCopy(b, 28, raw, 0, raw.Length); lane.LoadRawTextureData(raw); lane.Apply(false, true); lanes[track] = lane;
             }
-            Shader.SetGlobalVector(Lane, lanesAt[track]); Shader.SetGlobalTexture(LaneMap, lanes[track]); var p = PlantData.Read(assets.tracks[track].plants.text); Shader.SetGlobalVectorArray(Leaf, p.leaf); Shader.SetGlobalVectorArray(Bark, p.bark); Shader.SetGlobalVectorArray(Bloom, p.blooms);
+            Shader.SetGlobalVector(Lane, lanesAt[track]); Shader.SetGlobalTexture(LaneMap, lanes[track]); var p = PlantData.Read(assets.tracks[track].plants.text); Shader.SetGlobalVectorArray(Leaf, p.leaf); Shader.SetGlobalVectorArray(Bark, p.bark); Shader.SetGlobalVectorArray(Bloom, p.blooms); if (Now >= 0) Set(Now);
         }
 
         static Vector4 Light(Color c, float power) { c = c.linear; return new Vector4(c.r * power, c.g * power, c.b * power, 0); }
@@ -60,7 +60,7 @@ namespace ApexDrive
             Load(); if (cubes == null) return; Now = w; var l = Look; var way = WayTo(l.sunAt);
             Shader.SetGlobalVector(Sun, Light(l.sun, l.power)); Shader.SetGlobalVector(SunWay, way); Shader.SetGlobalVector(High, Light(l.high, l.soft)); Shader.SetGlobalVector(Low, Light(l.low, l.soft));
             Shader.SetGlobalVectorArray(Round, rounds[w]); for (int i = 0; i < 4; i++) air[i] = new Vector4(l.air[i * 3], l.air[i * 3 + 1], l.air[i * 3 + 2]); air[4] = new Vector4(l.air[12], l.air[13]); Shader.SetGlobalVectorArray(Airs, air);
-            Shader.SetGlobalVector(Water, l.water); Shader.SetGlobalVector(Mood, new Vector4(l.haze, l.floods, l.wet, l.lamps)); float dark = Mathf.Clamp01((l.lamps - 1.3f) / 3.2f); Shader.SetGlobalVector(Night, new Vector4(l.lit, l.stand.x, l.stand.y, l.coast)); Shader.SetGlobalVector(Bounce, l.bounce);
+            Shader.SetGlobalVector(Water, l.water); Shader.SetGlobalVector(Mood, new Vector4(l.haze * Tracks.Of(track).haze, l.floods, l.wet, l.lamps)); float dark = Mathf.Clamp01((l.lamps - 1.3f) / 3.2f); Shader.SetGlobalVector(Night, new Vector4(l.lit, l.stand.x, l.stand.y, l.coast)); Shader.SetGlobalVector(Bounce, l.bounce);
             Shader.SetGlobalVector(Lane, lanesAt[track]); Shader.SetGlobalTexture(LaneMap, lanes[track]); Shader.SetGlobalTexture(Sky, cubes[w]); Shader.SetGlobalVector(DenLamps, l.denLamps); Shader.SetGlobalVector(DenSky, l.denSky); Shader.SetGlobalVector(DenSun, l.denSun);
             grade[0] = new Vector4(l.grade.x, l.grade.y, l.grade.z, 0); grade[1] = l.tintLow; grade[2] = l.tintHigh; grade[3] = new Vector4(l.exposure, .22f + .2f * dark, 0, 0); Shader.SetGlobalVectorArray(Grade, grade);
             if (sun) { sun.transform.rotation = Quaternion.LookRotation(-way); sun.color = l.sun; sun.intensity = 1; sun.shadowStrength = 1; }
