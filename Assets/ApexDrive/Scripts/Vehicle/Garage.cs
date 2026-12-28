@@ -45,7 +45,7 @@ namespace ApexDrive
         bool Whole => bought != null && bought.Length == Room && tuned != null && tuned.Length == Room * 5 && coats != null && coats.Length == Room && times != null && times.Length == Room * 5;
         void Mend() { if (!Whole) { bought = new bool[Room]; tuned = new int[Room * 5]; coats = new int[Room]; times = new float[Room * 5]; } if (car < 0 || car >= Cars.All.Length || !Has(car)) car = 0; if (track < 0 || track >= Tracks.All.Length) track = 0; int laps = (Tracks.All.Length - 1) * Room * 5; if (elsewhere == null) elsewhere = new float[laps]; else if (elsewhere.Length != laps) Array.Resize(ref elsewhere, laps); }
 
-        const string Key = "apex-drive-save"; const int Now = 9;
+        const string Key = "apex-drive-save"; const int Now = 10;
         // Since version 2 gas and brake belong to the driver.
         void Renew() { if (version < 2) { autoGas = autoBrake = false; steerHelp = 2; } if (version < 3) handling = pro ? 2 : 0; if (version < 4) handling = 0;
             // Since version 5 the car of ARCADE is heavy: the laps of the light one cannot be compared with it.
@@ -57,7 +57,9 @@ namespace ApexDrive
             // Since version 8 the steering is a fifth more sensitive, and each thing has a sensitivity of its own.
             if (version < 8) { float own = Mathf.Clamp(feel * Usual, Slide.Low, Slide.High); Plain(); feel = Mathf.Round(own * 20) / 20; }
             // Version 9 opens once on the newest circuit, so that nobody has to look for it. Each closed car has a pace of its own since then: its laps of before cannot be compared with it.
-            if (version < 9) { track = Tracks.All.Length - 1; times = new float[Room * 5]; if (elsewhere != null) for (int i = 0; i < elsewhere.Length; i++) if (i / 5 % Room > 0) elsewhere[i] = 0; } version = Now; }
+            if (version < 9) { track = Tracks.All.Length - 1; times = new float[Room * 5]; if (elsewhere != null) for (int i = 0; i < elsewhere.Length; i++) if (i / 5 % Room > 0) elsewhere[i] = 0; }
+            // Since version 10 two arrows steer. The round wheel was there because it was the first one, not because somebody chose it; SETTINGS still has it.
+            if (version < 10 && steering == 0) steering = 1; version = Now; }
         public static Save Load() { try { var j = PlayerPrefs.GetString(Key, ""); if (j != "") { var s = JsonUtility.FromJson<Save>(j); if (s != null && s.upgrades != null && s.upgrades.Length == 5 && s.owned != null && s.owned.Length == 5 && s.best != null && s.best.Length == 5) { s.Renew(); s.Mend(); return s; } } } catch (Exception e) { Debug.LogWarning("Save: " + e.Message); } return new Save(); }
         public void Keep() { PlayerPrefs.SetString(Key, JsonUtility.ToJson(this)); PlayerPrefs.Save(); }
     }
