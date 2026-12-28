@@ -73,22 +73,23 @@ namespace ApexDrive
         }
 
         /// <summary>The driver sees his own hands, not his own helmet.</summary>
-        public override void Inside(bool on) { inside = on; if (glassPart) glassPart.SetActive(!on); if (on && !screen) screen = WheelScreen.Make(hull); if (screen) screen.gameObject.SetActive(on); }
+        public override void Inside(bool on) { inside = on; if (glassPart) glassPart.SetActive(!on); if (on && !screen) screen = WheelScreen.Make(hull, new Vector3(0, .629f, .4085f)); if (screen) screen.gameObject.SetActive(on); }
         bool inside; WheelScreen screen; public Matrix4x4 WheelBone => bones[5];
     }
 
     /// <summary>The display on the steering wheel: gear, speed, shift lights, battery.</summary>
     public sealed class WheelScreen : MonoBehaviour
     {
-        static readonly Vector3 At = new Vector3(0, .629f, .4085f); UnityEngine.UI.Text gear, speed; readonly Shape[] lamps = new Shape[15]; Shape charge; int shownGear = -1, shownSpeed = -1, shownLit = -1;
-        public static WheelScreen Make(Transform car)
+        Vector3 at; UnityEngine.UI.Text gear, speed; readonly Shape[] lamps = new Shape[15]; Shape charge; int shownGear = -1, shownSpeed = -1, shownLit = -1;
+        /// <summary>at: its place, in the space of the matrix that Show gets.</summary>
+        public static WheelScreen Make(Transform car, Vector3 at)
         {
-            var o = new GameObject("Wheel screen", typeof(Canvas)); var s = o.AddComponent<WheelScreen>(); o.transform.SetParent(car, false); var c = o.GetComponent<Canvas>(); c.renderMode = RenderMode.WorldSpace; var r = (RectTransform)o.transform; r.sizeDelta = new Vector2(460, 280); r.localScale = Vector3.one * .0002f; var m = new Vector2(.5f, .5f);
+            var o = new GameObject("Wheel screen", typeof(Canvas)); var s = o.AddComponent<WheelScreen>(); s.at = at; o.transform.SetParent(car, false); var c = o.GetComponent<Canvas>(); c.renderMode = RenderMode.WorldSpace; var r = (RectTransform)o.transform; r.sizeDelta = new Vector2(460, 280); r.localScale = Vector3.one * .0002f; var m = new Vector2(.5f, .5f);
             Ui.Panel(Ui.Fill(r, "Back"), new Color(.012f, .015f, .02f), 12); for (int i = 0; i < 15; i++) s.lamps[i] = Ui.Panel(Ui.Box(r, "Lamp", m, m, (i - 7) * 28.5f, 112, 21, 26), Ui.Line, 5); s.gear = Ui.Label(r, "N", 190, Ui.Text, m, 70, -4, 140, 200, TextAnchor.MiddleCenter, Ui.Face.Bold); s.speed = Ui.Label(r, "0", 92, Ui.Text, m, -40, 20, 200, 100, TextAnchor.MiddleRight, Ui.Face.Bold, new Vector2(1, .5f)); Ui.Panel(Ui.Box(r, "Energy back", m, m, 0, -118, 424, 20), Ui.Line, 5); s.charge = Ui.Panel(Ui.Box(r, "Energy", m, new Vector2(0, .5f), -212, -118, 424, 20), Ui.Accent, 5); return s;
         }
         public void Show(F1Car car, Matrix4x4 bone)
         {
-            transform.localPosition = bone.MultiplyPoint3x4(At); transform.localRotation = bone.rotation; var s = car.Sim; int g = s.drive.gear, v = Mathf.RoundToInt(car.KmH), lit = Mathf.Clamp(Mathf.RoundToInt(Mathf.InverseLerp(8400, 12700, s.drive.engineRpm) * 15), 0, 15); if (g != shownGear) { shownGear = g; gear.text = g.ToString(); } if (v != shownSpeed) { shownSpeed = v; speed.text = v.ToString(); }
+            transform.localPosition = bone.MultiplyPoint3x4(at); transform.localRotation = bone.rotation; var s = car.Sim; int g = s.drive.gear, v = Mathf.RoundToInt(car.KmH), lit = Mathf.Clamp(Mathf.RoundToInt(Mathf.InverseLerp(8400, 12700, s.drive.engineRpm) * 15), 0, 15); if (g != shownGear) { shownGear = g; gear.text = g.ToString(); } if (v != shownSpeed) { shownSpeed = v; speed.text = v.ToString(); }
             if (lit != shownLit) { shownLit = lit; for (int i = 0; i < 15; i++) lamps[i].Tone(i >= lit ? Ui.Line : i < 5 ? Ui.Green : i < 10 ? Ui.Red : new Color(.2f, .4f, 1)); } charge.rectTransform.sizeDelta = new Vector2(424 * s.charge, 20);
         }
     }
