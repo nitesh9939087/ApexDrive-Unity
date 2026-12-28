@@ -1,6 +1,6 @@
 # Apex Drive
 
-A Grand Prix racing game for Android, made with Unity 6.3 LTS and the Universal Render Pipeline: two cars with open wheels and seventeen closed ones, eleven rivals, two tracks (a 4.8 km street circuit between the sea and the town, and a 3.4 km road circuit in a green valley), five skies, race, time attack, and races against other people online.
+A Grand Prix racing game for Android, made with Unity 6.3 LTS and the Universal Render Pipeline: two cars with open wheels and seventeen closed ones, eleven rivals, two tracks (a 4.8 km street circuit between the sea and the town, and a 3.4 km road circuit in a green valley), five skies, race, time attack, an endless highway with traffic, and races against other people online.
 
 ## Get the APK
 
@@ -27,6 +27,7 @@ Unity **6000.3.31f1** with Android Build Support. Open the folder, wait for the 
 | Drift | DRIFT: one tap on, one tap off | Left Ctrl or X | X |
 | Boost | tap BOOST | hold Shift | hold A |
 | Look around | a finger on the free part of the screen: all the way round the car, and from below to nearly straight above | | |
+| Horn, on the endless road | HORN above the arrows | | |
 | Camera, five views | CAM | C | View |
 | Back on the road | RESET | R | |
 | Pause | II | P or Esc | Menu |
@@ -38,6 +39,8 @@ The cards under CHOOSE YOUR MAP, on the first page and on the page before the ra
 CARS on the first page shows all nineteen cars, their class (S to D), what each can do, and its paints. They really differ: from 0 to 100 km/h in 2.0 to 5.6 seconds, 231 to 371 km/h at the end of the straight, one to eight gears, and a sound for each kind of engine. TEST DRIVE takes any of them round the track alone, also one that is not bought yet. Five cars are free, the others cost credits from races. Every car has its own upgrades in the GARAGE, its own best laps and its own ghost. Who races a car with open wheels (FORMULA APEX, MERCEDES W17) meets formula cars; who races a closed car meets eleven different ones of the other sixteen, as quick as the own car, so that every car can win.
 
 CHAMPIONSHIP on the first page is five races, each under another sky, against the same eleven drivers. The first ten of each race get 25, 18, 15, 12, 10, 8, 6, 4, 2 and 1 points, the next race starts from the place where the last one ended (4th at best), and the table at the end decides about the title and the prize. It can be left after any race and goes on where it stopped (`Season.cs`).
+
+ENDLESS ROAD on the first page is a highway that never stops, with everyday traffic: cars, vans, auto rickshaws, trucks, tankers and buses that keep to the left, follow each other, change lanes and brake. A record counts the metres. Points come from metres, from overtaking, and most from passing closely: each close pass raises the factor up to x10 while the chain lasts, and fills BOOST. On the road with two ways the side of those who come towards you gives more points. A hard crash takes one of three lives, and one comes back every ten kilometres. HORN makes the one in front clear the lane if he can. Coast, fields, forest hills, desert and city follow each other through tunnels, each time in another order; the page before the ride chooses one or two ways, how full it is, the sky, and where it begins (`Race/Endless.cs`, `Core/EndlessRoad.cs`, `Core/Traffic.cs`, notes in `Tools/endless/NOTES.md`).
 
 ## Online
 
@@ -134,7 +137,7 @@ These have to be named wherever the game is published:
 - The engine is sent through exhaust recordings from [engine-sim](https://github.com/ange-yaghi/engine-sim), copyright 2022 AngeTheGreat (Ange Yaghi), MIT licence.
 - The engines of the closed cars (V8, V10, V12, flat six, turbo, electric): made for this game, worked out from the firing order and the pipes by `Tools/audio/engines.py`. No samples of anybody.
 - Music: made for this game, worked out note by note by `Tools/audio/music.py`. No samples of anybody.
-- Letters: Barlow Condensed by Jeremy Tribby, SIL Open Font License 1.1 (`Assets/ApexDrive/Fonts/OFL.txt`).
+- Letters: Barlow Condensed by Jeremy Tribby, SIL Open Font License 1.1 (`Assets/ApexDrive/Fonts/OFL.txt`). The Hindi words on the trucks: Noto Sans Devanagari by the Noto Project, SIL Open Font License 1.1; the font itself is not in the game.
 
 Free to use without a credit (CC0), with thanks: photo textures and sky colours by [Poly Haven](https://polyhaven.com), [ambientCG](https://ambientcg.com) and rubberduck (OpenGameArt), height maps by ambientCG and Chris J. Mitchell, sounds by authors of Freesound and OpenGameArt and by [Kenney](https://kenney.nl).
 
