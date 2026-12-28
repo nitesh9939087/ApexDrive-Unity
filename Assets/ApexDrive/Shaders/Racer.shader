@@ -66,8 +66,8 @@ Shader "Apex/Racer"
                 #if defined(APEX_SKIN)
                     o.uv = v.uv; o.dye.rgb = v.colour.rgb * v.colour.rgb; o.look.x = v.look.x;
                 #endif
-                // In the dark and in the rain the lamps are on, at the rear faintly until the driver brakes.
-                float dark = saturate((_ApexMood.w - 1.3) / 3.2 + _ApexMood.z); if (kind > 0.5 && kind < 1.5) o.glow = float3(1.0, 0.95, 0.86) * max(_Motion.w, dark * 1.5); else if (kind > 1.5 && kind < 2.5) o.glow = float3(1.0, 0.018, 0.02) * max(_Motion.z, dark * 0.6);
+                // The front lamps are always on, in the dark and in the rain so bright that they glow; at the rear faintly there until the driver brakes.
+                float dark = saturate((_ApexMood.w - 1.3) / 3.2 + _ApexMood.z); if (kind > 0.5 && kind < 1.5) o.glow = float3(1.0, 0.95, 0.86) * max(_Motion.w, 0.55 + dark * 3.2); else if (kind > 1.5 && kind < 2.5) o.glow = float3(1.0, 0.018, 0.02) * max(_Motion.z, dark * 0.9);
                 return o;
             }
             half4 frag(Mid i, bool front : SV_IsFrontFace) : SV_Target

@@ -165,8 +165,8 @@ class World:
         self.ctx = c = moderngl.create_standalone_context(backend='egl'); self.size = size; self.track = track; self.folder = 'Valley/' if track else ''; self.circuit = Circuit(f'{ROOT}/World/{self.folder}circuit.bytes'); P = lambda *a, **k: picture(c, *a, **k)
         self.T = {}; self.pics = P; builder = open(f'{ROOT}/Editor/Builder.cs').read(); self.mats = {}
         for name, shader, sets in re.findall(r'Mat\("([^"]+)", "(\w+)"((?:, \((?:[^()]|\([^()]*\))*\))*)\)', builder): self.mats[name] = (shader, dict(re.findall(r'\("(_\w+)", Pic\("([^"]+)"\)\)', sets)), dict(re.findall(r'\("(_\w+)", (-?[\d.]+)f?\)', sets)), re.findall(r'\("([A-Z]\w+|_KIND\w+)", true\)', sets))
-        self.cache = {}; self.world = []; mat = dict(road='Road', marks='Marks', sea='Sea', ground='Ground', net='Net', lace='Lace', coast_hi='Coast', plants='Plants', woods='Plants', town='Town')
-        for f in ('Road', 'Ground', 'Roadside', 'Stands', 'Town', 'Coast', 'Plants'):
+        self.cache = {}; self.world = []; mat = dict(road='Road', marks='Marks', sea='Sea', ground='Ground', net='Net', lace='Lace', coast_hi='Coast', plants='Plants', woods='Plants', blades='Blades', town='Town')
+        for f in ('Road', 'Ground', 'Roadside', 'Stands', 'Town', 'Coast', 'Plants', 'Grass'):
             if not os.path.exists(f'{ROOT}/World/{self.folder}{f}.apx'): continue
             for m in shapes(c, self.folder + f):
                 k = m.name.split(' ')[0]
@@ -176,8 +176,8 @@ class World:
     # Rules of Editor/ImportRules.cs, as far as they matter here.
     def tex(self, n):
         if n not in self.cache:
-            data = n == 'waves' or n.startswith('asphalt_') or n.endswith(('_info', '_n', '_pbr')) or n in ('plants', 'net', 'weave', 'far_edge'); tower = {'town_day': 16, 'town_night': 16, 'ground': 8, 'ground_n': 8, 'town_n': 16}.get(n, 0); hold = n.startswith(('sky_', 'far_')) or n in ('asphalt_marks', 'plants', 'fx')
-            self.cache[n] = self.pics(n, srgb=not data, layers=tower, wrap='cc' if hold else 'rr', mips=not n.startswith('sky_'), aniso=1 if n in ('fx', 'plants') or n.startswith('around_') else 8)
+            data = n == 'waves' or n.startswith('asphalt_') or n.endswith(('_info', '_n', '_pbr')) or n in ('plants', 'net', 'weave', 'far_edge', 'blades'); tower = {'town_day': 16, 'town_night': 16, 'ground': 8, 'ground_n': 8, 'town_n': 16}.get(n, 0); hold = n.startswith(('sky_', 'far_')) or n in ('asphalt_marks', 'plants', 'fx')
+            self.cache[n] = self.pics(n, srgb=not data, layers=tower, wrap='cc' if hold else 'rr', mips=not n.startswith('sky_'), aniso=1 if n in ('fx', 'plants', 'blades') or n.startswith('around_') else 8)
         return self.cache[n]
     def light(self, i, time=3., smear=0.):
         w = self.w = weather(i); c = self.ctx; b = open(f'{ROOT}/World/skies.bytes', 'rb').read(); n, size, steps = struct.unpack('<iii', b[4:16]); rounds = np.frombuffer(b, np.float32, n * 30, 16).reshape(n, 10, 3); at = 16 + n * 120; whole = sum(6 * (size >> m) ** 2 * 4 for m in range(steps)); at += whole * i
@@ -191,7 +191,7 @@ class World:
         p = json.load(open(f'{ROOT}/World/{self.folder}plants.json')); dark = np.clip((w['lamps'] - 1.3) / 3.2, 0, 1); G = w['grade']; haze = .55 if self.track else 1; up = .115 * (1 - .35 * w['wet']); flat = max(0, np.sin(e)) * w['power'] / np.pi; sun = linear(w['sun']); air = w['air']
         fill = lambda k, n: np.array([four(x) for x in (p[k] + [[0, 0, 0]] * n)[:n]]); night = 1 if w['floods'] >= .9 else 0
         self.V = dict(_ApexSun=L('sun', 'power'), _ApexSunWay=four(way), _ApexHemiHigh=L('high', 'soft'), _ApexHemiLow=L('low', 'soft'), _ApexRound=np.array([four(r) for r in rounds[i]]), _ApexAirs=np.array([four(air[k * 3:k * 3 + 3]) for k in range(4)] + [four([air[12], air[13]])]), _ApexWater=w['water'], _ApexMood=[w['haze'] * haze, w['floods'], w['wet'], w['lamps']], _ApexNight=[w['lit'], *w['stand'], w['coast']], _ApexBounce=four(w['bounce']),
-            _ApexLane=[x0, z0, 1 / sx, 1 / sz], _ApexDenLamps=w['denLamps'], _ApexDenSky=four(w['denSky']), _ApexDenSun=w['denSun'], _ApexTime=[time, 0, 0, 0], _ApexGrade=np.array([four(G, 0), four(w['tintLow']), four(w['tintHigh']), [w['exposure'], .22 + .2 * dark, smear, 0]]), _ApexLeaf=fill('leaf', 32), _ApexBark=fill('bark', 32), _ApexBloom=fill('blooms', 8), _ApexPalmFar=0., _ApexRoadLight=np.append(up * (w['level'] + w['floods'] * .75 + flat * sun), 1), _ApexRoadWay=[0, 1, 0, 0], _ApexCarNow=[0, 0, 0, 0], _ApexAroundAt=[0, 0, 0, 1], _ApexFine=float(os.environ.get('FINE', 1)), _ApexAroundLight=self.beside(w, flat, sun),
+            _ApexLane=[x0, z0, 1 / sx, 1 / sz], _ApexDenLamps=w['denLamps'], _ApexDenSky=four(w['denSky']), _ApexDenSun=w['denSun'], _ApexTime=[time, 0, 0, 0], _ApexGrade=np.array([four(G, 0), four(w['tintLow']), four(w['tintHigh']), [w['exposure'], .22 + .2 * dark, smear, 0]]), _ApexLeaf=fill('leaf', 32), _ApexBark=fill('bark', 32), _ApexBloom=fill('blooms', 8), _ApexPalmFar=0., _ApexGrass=60., _ApexRoadLight=np.append(up * (w['level'] + w['floods'] * .75 + flat * sun), 1), _ApexRoadWay=[0, 1, 0, 0], _ApexCarNow=[0, 0, 0, 0], _ApexAroundAt=[0, 0, 0, 1], _ApexBeam=[0, 0, 0, 1], _ApexBeams=0., _ApexFine=float(os.environ.get('FINE', 1)), _ApexAroundLight=self.beside(w, flat, sun),
             _Lit=[max(.1, dark * .4), .12 + (w['lamps'] * .34 - .12) * min(1, dark * 4), 1.5 - dark * .4, 0], _Flag=[.05, .95, .22, 1], _Street=four(np.array([1, .64, .34]) * w['street']), _Rooms=[w['rooms'], w['dull'], 0, 0], _FarHaze=[w['farHaze'], .3 if i == 2 else 1, w['farLamps'], 0], _ApexSharp=0.)
         self.T.update(_ApexSky=self.cube, _ApexLaneMap=t, _ApexAround=self.tex(f'around_{self.track}')); self.sky = 'sky_' + ('golden', 'night', 'rain', 'sunrise', 'day')[i]
     def beside(self, w, flat, sun):
@@ -212,7 +212,7 @@ class World:
                 for m in shapes(self.ctx, f): a, b = m.name.split(' ')[:2]; self.cars.setdefault(a, {})[b] = m
         cs = open(f'{ROOT}/Scripts/Core/Cars.cs').read(); line_ = next(l for l in cs.split('\n') if f'id = "{id}"' in l); g = lambda k: float(re.search(rf'\b{k} = (-?[\d.]+)f?', line_).group(1)); look_ = open(f'{ROOT}/Scripts/Vehicle/RacerLook.cs').read()
         rows = lambda k: [[float(q.replace('f', '')) for q in v.split(',')] for v in re.findall(r'new Vector4\(([^)]*)\)', re.search(rf'Vector4\[\] {k} = (.*?);', look_).group(1))]; first, second = rows('First')[coat], rows('Second')[coat]
-        p, h = self.circuit.at(s, x); long = self.circuit.n * self.circuit.step; self.V['_ApexAroundAt'] = [(s - p[0] * h[0] - p[2] * h[2]) / long, 1 / long, h[0], h[2]] if not near else self.V['_ApexAroundAt']; M = move(p) @ rot('y', np.degrees(np.arctan2(h[0], h[2])) + turned); front, rear = [g('frontX'), g('radiusFront'), g('frontZ'), g('radiusFront')], [g('rearX'), g('radiusRear'), g('rearZ'), g('radiusRear')]; rim = [g('rim')] * 3 + [0]; base = dict(_Paint=first, _Second=second, _Rim=rim, _Motion=[0, 0, 0, 0]); sh = self.cars[id]; defs = ('APEX_SKIN',) if id == 'w17' else (); pic = {'_Skin': 'w17_skin' if id == 'w17' else None}
+        p, h = self.circuit.at(s, x); long = self.circuit.n * self.circuit.step; self.V['_ApexAroundAt'] = [(s - p[0] * h[0] - p[2] * h[2]) / long, 1 / long, h[0], h[2]] if not near else self.V['_ApexAroundAt']; self.V.update({} if near or id == 'w17' else dict(_ApexBeam=[p[0], p[2], h[0], h[2]], _ApexBeams=7.5 * max(np.clip((self.w['lamps'] - 1.3) / 3.2, 0, 1), self.w['wet'] * .4))); M = move(p) @ rot('y', np.degrees(np.arctan2(h[0], h[2])) + turned); front, rear = [g('frontX'), g('radiusFront'), g('frontZ'), g('radiusFront')], [g('rearX'), g('radiusRear'), g('rearZ'), g('radiusRear')]; rim = [g('rim')] * 3 + [0]; base = dict(_Paint=first, _Second=second, _Rim=rim, _Motion=[0, 0, 0, 0]); sh = self.cars[id]; defs = ('APEX_SKIN',) if id == 'w17' else (); pic = {'_Skin': 'w17_skin' if id == 'w17' else None}
         out = []
         if near: out.append((sh['near'], M, dict(base, _Front=front, _Rear=rear, _Alone=0)))
         else:
@@ -226,7 +226,7 @@ class World:
     def items(self, eye, fwd):
         """What Unity would draw, in its order."""
         for n, m, k in self.world:
-            far = {'nearSide': 125, 'midSide': 220, 'net': 330, 'lace': 330, 'people': 700, 'plants': 520}.get(re.sub(r'\d+$', '', k), 9999); d = np.linalg.norm(np.maximum(0, np.abs(eye - m.center) - m.size / 2)); near = np.dot(m.center - eye, fwd) > -np.linalg.norm(m.size) / 2
+            far = {'nearSide': 125, 'midSide': 220, 'net': 330, 'lace': 330, 'people': 700, 'plants': 520, 'blades': 60}.get(re.sub(r'\d+$', '', k), 9999); d = np.linalg.norm(np.maximum(0, np.abs(eye - m.center) - m.size / 2)); near = np.dot(m.center - eye, fwd) > -np.linalg.norm(m.size) / 2
             if d < far: yield n, m, np.eye(4), {}, None, None, d, near
         for n, m, M, v, defs, pic in getattr(self, 'things', []): yield n, m, M, v, defs, pic, np.linalg.norm(M[:3, 3] - eye), True
     def setup(self, n, defs=None, pic=None, which='Forward'):
