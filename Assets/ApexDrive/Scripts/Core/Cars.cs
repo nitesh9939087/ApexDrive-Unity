@@ -98,7 +98,7 @@ namespace ApexDrive
         }
 
         // The springs: a closed car leans, dives and squats more than the flat Formula car and swings slower, an old heavy one most of all. It hardly changes how the car drives (see ArcadeDrive), only how it feels.
-        static void Body(CarSpec c, CarModel m) { if (m.open) return; float l = m.lean; c.arcRoll = 5.2f * l; c.arcNod = 3f * l; c.arcRise = 2.7f * l; c.arcFloat = 1.75f / MathF.Pow(l, .45f); c.arcTravel = .085f * MathF.Pow(l, .4f); c.arcDamp = .3f; c.arcShift /= MathF.Max(1, MathF.Pow(l, 1.2f)); }   // arcShift: a soft body that still swings must not throw the car off its line
+        static void Body(CarSpec c, CarModel m) { if (m.open) return; float l = m.lean; c.arcRoll = 6.5f * l; c.arcNod = 3f * l; c.arcRise = 2.7f * l; c.arcFloat = 1.75f / MathF.Pow(l, .45f); c.arcTravel = .085f * MathF.Pow(l, .4f); c.arcDamp = .3f; c.arcShift /= MathF.Max(1, MathF.Pow(l, 1.2f)); }   // arcShift: a soft body that still swings must not throw the car off its line
 
         static void Pace(CarSpec c, CarModel m)
         {

@@ -79,7 +79,7 @@ namespace ApexDrive
         {
             var shot = Shots[(int)view]; var c = sim.circuit; var vel = car.Velocity; float head = Mathf.Atan2(t.forward.x, t.forward.z) * Mathf.Rad2Deg, way = vel.sqrMagnitude > 16 && sim.forward > -1 ? Mathf.Atan2(vel.x, vel.z) * Mathf.Rad2Deg : head, goal = head + Mathf.Clamp(Mathf.DeltaAngle(head, way), -92, 92) * (sim.Arcade ? .92f * Mathf.Clamp01((v - 4) / 9) : .4f);
             // The eye hangs on a loose spring behind the way that the car takes, not behind its nose. So the car turns in the picture first and the eye swings round after it, and in a slide one sees the car from the side.
-            float swift = sim.Arcade ? 3.7f + 2.4f * fast : 8 + 4 * fast;
+            float swift = sim.Arcade ? 3.3f + 1.7f * fast : 8 + 4 * fast;
             // The camera looks along the road, and the car moves in the picture: first it, then the eye.
             float beside = 0; if (sim.easy > .1f) { var way_ = c.Heading(c.Wrap(sim.s + 7 + v * .12f)); float road = Mathf.Atan2(way_.X, way_.Z) * Mathf.Rad2Deg, off = Mathf.DeltaAngle(road, head); if (Mathf.Abs(off) < 55) { goal = road + off * .16f; swift = 13; if (fresh || Mathf.Abs(sim.x - camX) > 3) { camX = sim.x; camV = 0; } camV += (sim.x - camX) * 78 * dt; camV *= Mathf.Exp(-15 * dt); camX += camV * dt; beside = Mathf.Clamp(camX - sim.x, -2.2f, 2.2f); } else camX = sim.x; } else camX = sim.x;
             if (fresh) { yaw = goal; yawV = 0; } else yaw = Mathf.Repeat(yaw + Spring(Mathf.DeltaAngle(yaw, goal), ref yawV, swift, sim.Arcade ? .86f : 1, dt), 360);

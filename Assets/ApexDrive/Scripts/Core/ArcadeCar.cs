@@ -26,7 +26,7 @@ namespace ApexDrive
         public static float Limit(float v) => At(limit, Math.Abs(v) * 3.6f) * Degree;
         /// <summary>What his tyres take away of the speed to the side, share in a second: friction .6, half of it in each of 50 steps.</summary>
         public const float Hold = .6f * .5f * 50;
-        const float Press = 5, Quicker = 1.3f;   // his keys: 3 a second, and his turn as it is; a thumb on glass is later than a finger on a key, so here both are quicker
+        const float First = .3f, Press = 5, Quicker = 1.3f;   // his keys: 3 a second, and his turn as it is; a thumb on glass is later than a finger on a key, so here both are quicker
 
         /// <summary>
         /// From an arrow that is pressed or not to the front wheels. button: how far the arrow counts as pressed, -1 to 1; wheel: share of the furthest turn at this speed, -1 to 1.
@@ -36,7 +36,7 @@ namespace ApexDrive
         {
             float kmh = Math.Abs(v) * 3.6f, most = At(limit, kmh), home = At(back, kmh) / most * Math.Clamp(kmh / 2, 0, 1) * dt;
             if (side * button <= 0) button = 0; if (side == 0 || side * wheel < 0) wheel = Math.Sign(wheel) * Math.Max(0, Math.Abs(wheel) - home);
-            if (side == 0) return wheel; button = Math.Sign(side) * Math.Min(Math.Abs(side), Math.Abs(button) + Press * dt); float far = Math.Abs(side);
+            if (side == 0) return wheel; button = Math.Sign(side) * Math.Min(Math.Abs(side), Math.Max(Math.Abs(button), First) + Press * dt); float far = Math.Abs(side);
             float to = wheel + button * At(turn, kmh) * 50 * Quicker / most * dt; return wheel = Math.Abs(wheel) > far ? Math.Sign(wheel) * Math.Max(far, Math.Abs(wheel) - home) : Math.Clamp(to, -far, far);
         }
     }
