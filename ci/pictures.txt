@@ -1,41 +1,28 @@
-# What GitHub looks at, see Editor/CI.cs. Here: the brake that lets the rear go softly, and a road that fills slowly
-menu Sensitivity
+# What GitHub looks at, see Editor/CI.cs. Here: the brake that lets the rear go softly, and a road that fills slowly and evenly
+menu Settings
 shot
 sky 0
 car 5
-# VALLEY alone, with the arrow buttons: a tap on the brake, then the brake held in three bends
+# VALLEY alone, with the arrow buttons: a tap on the brake, then the brake held
 track 1
 attack
 slide 1231 -2 165 1 0.2 0.27 2.3 1
-slide 1044 -2 137 1 0.8 2.0 0.2 1
 slide 1412 2 190 -1 0.3 2.0 0.7 1
-slide 3022 -4.5 155 1 0.5 2.0 0
-# DRIFT on: with gas, and with the brake
-slide 1044 -2 137 1 0.6 1.6 0 1 0 1
+# DRIFT on, brake held
 slide 1412 2 190 -1 0.3 2.0 0.7 0 1 1
-# HARBOUR by the sea, the FORMULA and the MERCEDES
-car 0
-track 0
-attack
-slide 3073 2 190 -1 0.4 1.7 0 1
-slide 2276 2 190 -1 0.4 2.0 0.4
+# HARBOUR by the sea, dry and in the rain
 car 18
 track 0
 attack
 slide 3073 2 190 -1 0.4 1.7 0 1
-# The same road in the rain
 sky 3
 attack
-slide 3073 2 175 -1 0.4 1.7 0
+slide 3073 2 175 -1 0.4 1.3 0
 sky 0
 # Both ways, normal: from the start
-meter
 ride go 7 1 0 1 0
-wait 1
-shot
-ride who
 ride drive 170
-film 12
+film 10
 shot
 ride metres 1500 120
 ride who
@@ -47,15 +34,13 @@ ride metres 3500 200
 ride who
 shot
 around 0 24 34 60
-film 8
+film 14 30
+shot
 ride metres 6000 200
+ride who
 shot
 smooth 10
 garbage
-# A brake slide on the highway
-slide -1 0 0 1 0.2 0.9 0 1
-ride drive 170
-wait 6
 # A crash, and the road after it
 ride blind 170 1.8
 wait 14
@@ -70,28 +55,30 @@ shot
 ride go 9 1 1 1 0
 wait 1
 shot
-ride who
 ride drive 180
 film 8
 ride metres 1500 120
+ride who
 shot
 ride far 10000
 ride metres 3500 200
 ride who
 shot
 around 0 24 34 60
-film 10
+film 14 30
+shot
 ride metres 6500 200
+ride who
 shot
 smooth 8
 # Very slowly: the others go past
 ride drive 40
-wait 25
+wait 20
+film 8
 ride how
 ride who
 shot
 ride end
-shot
 # Full, one way, in the city at night
 ride go 11 5 1 2 3
 ride far 10000
