@@ -168,7 +168,7 @@ namespace ApexDrive
             paused = on; Time.timeScale = on && !OnlineRace ? 0 : 1; AudioListener.pause = on && !OnlineRace; if (hudCanvas) { if (on) { menuCanvas.gameObject.SetActive(true); menus.Open(OnlineRace ? "OnlinePause" : "Pause"); input.Free(); } else if (stage != Stage.Menu && stage != Stage.Over) menuCanvas.gameObject.SetActive(false); }
         }
         void OnApplicationPause(bool away) { if (away && (stage == Stage.Racing || stage == Stage.Lights) && !paused && !OnlineRace) Pause(true); if (away) save?.Keep(); }
-        public void Buzz(int ms) { if (save.vibration) Vibration.Play(ms); }
+        public void Buzz(int ms, int strong = 110) { if (save.vibration) Vibration.Play(ms, strong); }   // strong: up to 255
 
         // --- Every picture ---------------------------------------------------------------------------------------
         void Update()
@@ -183,17 +183,17 @@ namespace ApexDrive
                 }
             }
             if (paused && OnlineRace && me.pilot == null) me.controls = default; rig.peek = input.look; if (stage == Stage.Racing && (!paused || OnlineRace)) { Racing(dt); if (stage == Stage.Racing) { rewards.Step(this, dt); if (mode == Mode.Race && !OnlineRace) goals.Step(this, dt); } Feel(dt); if (mode == Mode.TimeAttack) ghost.Drive(me); }
-            var s = me.Sim; driven += s.forward * dt; float inside = Tunnel(s); light_.Clocks(dt, driven, s.speed, save.blur && !rig.show && rig.view != View.Cockpit ? .034f : 0); light_.CarSees(me.transform.forward, driven, inside); light_.Along(me.transform.position, F1Car.V(circuit.Heading(s.s)), s.s, circuit.Length); if (Look(me)) Look(me).hall = inside; if (me.hit > 1.2f) { rig.Hit(me.hit); if (me.hit > 3) Buzz((int)Mathf.Min(90, 20 + me.hit * 5)); }
+            var s = me.Sim; driven += s.forward * dt; float inside = Tunnel(s); light_.Clocks(dt, driven, s.speed, save.blur && !rig.show && rig.view != View.Cockpit ? .034f : 0); light_.CarSees(me.transform.forward, driven, inside); light_.Along(me.transform.position, F1Car.V(circuit.Heading(s.s)), s.s, circuit.Length); if (Look(me)) Look(me).hall = inside; if (me.hit > 1.2f) { rig.Hit(me.hit); if (me.hit > 1.8f && hitRest <= 0) { hitRest = .12f; Buzz((int)Mathf.Min(90, 16 + me.hit * 5), (int)Mathf.Clamp(70 + me.hit * 16, 80, 255)); } } hitRest -= dt;
         }
         // What the hands feel: kerbs, gears, tyres that let go.
         void Feel(float dt)
         {
             // The body comes down on its springs: after a jump, a crest or a kerb taken hard.
             if (me.thud > .8f && thudRest <= 0) { thudRest = .25f; float p = Mathf.Clamp01((me.thud - .6f) / 2); rig.Thud(me.thud); sounds.Play("thump_0", .3f + .7f * p, 1.12f - .3f * p); Buzz((int)(12 + 38 * p)); rumble = .1f; } thudRest -= dt;
-            var s = me.Sim; int g = s.drive.gear; if (g != feltGear) { if (g > feltGear && feltGear > 0 && s.forward > 10) { rig.Nod(.55f); Buzz(9); } feltGear = g; } rumble -= dt; if (rumble > 0 || s.forward < 8) return; bool kerb = false; float loose = 0; for (int i = 0; i < 4; i++) { ref var w = ref s.wheels[i]; kerb |= w.grounded && (w.surface == Surface.Kerb || w.surface == Surface.Gravel || w.surface == Surface.Grass); if (w.grounded) loose = Mathf.Max(loose, w.use); }
-            if (kerb || me.scrape > 3) { Buzz(14); rumble = .085f; } else if (loose > 1.25f) { Buzz(loose > 1.7f ? 7 : 4); rumble = loose > 1.7f ? .1f : .15f; } else if (s.Arcade && s.brake > .65f && s.forward > 16) { Buzz(5); rumble = .14f; }
+            var s = me.Sim; if (s.boosting && !feltBoost && s.Arcade) { Buzz(42, 170); rumble = .16f; } feltBoost = s.boosting; int g = s.drive.gear; if (g != feltGear) { if (g > feltGear && feltGear > 0 && s.forward > 10) { rig.Nod(.55f); Buzz(9); } feltGear = g; } rumble -= dt; if (rumble > 0 || s.forward < 8) return; bool kerb = false; float loose = 0; for (int i = 0; i < 4; i++) { ref var w = ref s.wheels[i]; kerb |= w.grounded && (w.surface == Surface.Kerb || w.surface == Surface.Gravel || w.surface == Surface.Grass); if (w.grounded) loose = Mathf.Max(loose, w.use); }
+            if (kerb || me.scrape > 3 || me.rub > 4) { Buzz(14, kerb ? 90 : 130); rumble = .085f; } else if (s.boosting && s.Arcade) { Buzz(8, 45); rumble = .12f; } else if (loose > 1.25f) { Buzz(loose > 1.7f ? 7 : 4); rumble = loose > 1.7f ? .1f : .15f; } else if (s.Arcade && s.brake > .65f && s.forward > 16) { Buzz(5); rumble = .14f; }
         }
-        int feltGear; float rumble, thudRest; Ghost ghost;
+        int feltGear; bool feltBoost; float rumble, thudRest, hitRest; Ghost ghost;
         void LateUpdate() { showNew = true; }
         void FixedUpdate() { if (showNew) { showNew = false; foreach (var c in F1Car.All) c.hit = c.thud = c.rub = 0; } if (stage == Stage.Racing || stage == Stage.Over) Air(); }
 
@@ -256,10 +256,19 @@ namespace ApexDrive
     static class Vibration
     {
 #if UNITY_ANDROID && !UNITY_EDITOR
-        static AndroidJavaObject device; static bool tried;
-        public static void Play(int ms) { try { if (!tried) { tried = true; using var p = new AndroidJavaClass("com.unity3d.player.UnityPlayer"); using var a = p.GetStatic<AndroidJavaObject>("currentActivity"); device = a.Call<AndroidJavaObject>("getSystemService", "vibrator"); } if (device == null) { if (ms > 60) Handheld.Vibrate(); return; } using var e = new AndroidJavaClass("android.os.VibrationEffect"); using var one = e.CallStatic<AndroidJavaObject>("createOneShot", (long)ms, 110); device.Call("vibrate", one); } catch { device = null; } }
+        // Made once and kept: a kerb asks for a dozen a second.
+        static AndroidJavaObject device; static AndroidJavaClass maker; static bool tried; static readonly System.Collections.Generic.Dictionary<int, object[]> kept = new System.Collections.Generic.Dictionary<int, object[]>();
+        public static void Play(int ms, int strong)
+        {
+            try
+            {
+                if (!tried) { tried = true; using var p = new AndroidJavaClass("com.unity3d.player.UnityPlayer"); using var a = p.GetStatic<AndroidJavaObject>("currentActivity"); device = a.Call<AndroidJavaObject>("getSystemService", "vibrator"); maker = new AndroidJavaClass("android.os.VibrationEffect"); }
+                if (device == null) { if (ms > 60) Handheld.Vibrate(); return; } strong = Mathf.Clamp((strong + 8) / 16 * 16, 16, 255); int key = ms * 256 + strong; if (!kept.TryGetValue(key, out var one)) kept[key] = one = new object[] { maker.CallStatic<AndroidJavaObject>("createOneShot", (long)ms, strong) }; device.Call("vibrate", one);
+            }
+            catch { device = null; }
+        }
 #else
-        public static void Play(int ms) { }
+        public static void Play(int ms, int strong) { }
 #endif
     }
 }

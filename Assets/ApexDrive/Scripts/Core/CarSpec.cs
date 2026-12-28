@@ -84,7 +84,7 @@ namespace ApexDrive
 
         // The body of the heavy car on its springs. How often it swings in a second when somebody pushes it down and lets go, and how soon that ends (1: it does not swing at all); how far the wheels can still go up from where they stand, metres.
         // How far it leans in the hardest bend, how far the nose goes down on the brakes and up on the gas, degrees. How much of the air's pressure goes into the springs. How much the swinging body counts for the tyres, and how much it counts that the whole car gets light over a crest. How far a hit rocks the body.
-        public float arcFloat = 2.3f, arcDamp = .34f, arcTravel = .055f, arcRoll = 1.9f, arcNod = 1f, arcRise = .9f, arcSink = .15f, arcShift = .15f, arcLight = .8f, arcJolt = 1f;
+        public float arcFloat = 2f, arcDamp = .34f, arcTravel = .08f, arcRoll = 2.6f, arcNod = 1.3f, arcRise = 1.1f, arcSink = .15f, arcShift = .15f, arcLight = .8f, arcJolt = 1f;
 
         public float power = 1f, aero = 1f;         // upgrades of the garage
 

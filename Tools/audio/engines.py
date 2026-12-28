@@ -10,7 +10,7 @@ FS = 44100; ON = (1720, 2640, 3960, 5540, 7390, 9500, 11600, 13200); OFF = (1980
 def order(text, step): return [(i * step, 0 if c == 'L' else 1) for i, c in enumerate(text)]
 # Highest revs that the loops are made for; angle and bank of each cylinder; sharing of the banks; length of the pipes, m; softness of the silencer, Hz; body tones (Hz, width, dB); noise; roughness.
 KINDS = dict(
-    v8=dict(revs=6800, fire=order('LRRLRLLR', 90), banks=(1, .52), pipe=(3.1, 3.5), soft=2600, body=((95, .8, 5), (240, .7, 4), (620, .6, 3)), noise=.20, rough=.09, bite=1.9),
+    v8=dict(revs=6800, fire=order('LRRLRLLR', 90), banks=(1, .36), pipe=(3.9, 4.4), soft=1700, body=((95, .8, 7), (215, .8, 7), (430, .6, 3)), noise=.17, rough=.10, bite=2.0),
     v10=dict(revs=9800, fire=order('LRLRLRLRLR', 72), banks=(1, .8), pipe=(1.5, 1.62), soft=5200, body=((310, .7, 3), (900, .6, 4), (2300, .5, 3)), noise=.16, rough=.05, bite=2.2),
     v12=dict(revs=8900, fire=order('LRLRLRLRLRLR', 60), banks=(1, .9), pipe=(1.7, 1.78), soft=4600, body=((260, .7, 3), (700, .6, 4), (1700, .5, 4)), noise=.13, rough=.035, bite=2.0),
     flat=dict(revs=9200, fire=order('LRLRLR', 120), banks=(1, .62), pipe=(1.35, 1.6), soft=4300, body=((210, .7, 4), (560, .5, 5), (1500, .5, 4)), noise=.22, rough=.07, bite=2.3),

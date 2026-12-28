@@ -82,8 +82,9 @@ namespace ApexDrive
             hull.localPosition = new Vector3(0, Low.Lift(0, sim.spec, sag), 0);
             float turn = sim.steerAngle * Mathf.Rad2Deg; flap = Mathf.MoveTowards(flap, sim.flapOpen ? 1 : 0, dt * (sim.flapOpen ? 6 : 9)); look = Mathf.Lerp(look, sim.steerAngle * 1.3f * Mathf.Rad2Deg, 1 - Mathf.Exp(-7 * dt)); tilt = Mathf.Lerp(tilt, Mathf.Clamp(-sim.accelSide * 2.2f, -9, 9), 1 - Mathf.Exp(-7 * dt)); float fast = Mathf.Clamp01((v - 190) / 150);
             bones[0] = Matrix4x4.identity; Bone(1, Quaternion.Euler(-41 * flap, 0, 0)); Bone(2, Quaternion.Euler(0, turn, 0)); Bone(3, Quaternion.Euler(0, turn, 0)); Bone(4, Quaternion.Euler(-Mathf.Clamp(sim.accelForward * 1.3f, -6, 4) + Mathf.Sin(clock * 83) * .25f * fast, look, tilt)); Bone(5, Quaternion.Euler(0, 0, -turn * 5.2f)); if (inside) bones[4] = Matrix4x4.Scale(Vector3.zero); WorldLight.CarBones(bones); if (inside && screen) screen.Show(car, bones[5]);
-            bool hard = sim.brake > .3f && v > 90; heat = Mathf.Lerp(heat, hard ? 1 : 0, 1 - Mathf.Exp(-(hard ? 2.6f : .75f) * dt)); bool loads = (sim.brake > .1f || sim.throttle < .1f) && v > 40; bool rain = sim.wet > .5f;
-            float lamp = loads ? Mathf.Repeat(clock * 9, 1) < .5f ? 1.5f : .1f : rain ? Mathf.Repeat(clock * 3.6f, 1) < .55f ? 1.3f : .06f : 0; WorldLight.CarLamps(lamp, heat < .02f ? 0 : heat, Mathf.Clamp01((v - 45) / 70), hall); Ground(sim, shade, transform);
+            bool hard = sim.brake > .3f && v > 90; heat = Mathf.Lerp(heat, hard ? 1 : 0, 1 - Mathf.Exp(-(hard ? 2.6f : .75f) * dt)); bool rain = sim.wet > .5f;
+            // One lamp for all: it shines while the car brakes and blinks in the rain.
+            float lamp = sim.brake > .06f || !car.go && Game.I && Game.I.stage != Stage.Menu ? 2.2f : rain ? Mathf.Repeat(clock * 3.6f, 1) < .55f ? 1.3f : .06f : 0; WorldLight.CarLamps(lamp, heat < .02f ? 0 : heat, Mathf.Clamp01((v - 45) / 70), hall); Ground(sim, shade, transform);
         }
         void Bone(int i, Quaternion q) => bones[i] = Matrix4x4.Translate(Pivots[i]) * Matrix4x4.Rotate(q) * Matrix4x4.Translate(-Pivots[i]);
 
@@ -139,7 +140,7 @@ namespace ApexDrive
         void LateUpdate()
         {
             if (car.Sim == null) return; var sim = car.Sim; float dt = Time.deltaTime; clock += dt; var cam = Camera.main; float d = cam ? (cam.transform.position - transform.position).magnitude * (cam.fieldOfView / 60) : 50; Level(d < 30 + (level == 0 ? 4 : 0) ? 0 : d < 110 + (level == 1 ? 8 : 0) ? 1 : 2);
-            bool f = car.KmH > 75; if (f != fast) { fast = f; Skin(); } turned = Mathf.Repeat(turned + sim.forward / .35f * dt, Mathf.PI * 2); bool loads = sim.brake > .1f && car.KmH > 40, rain = sim.wet > .5f; float lamp = loads ? Mathf.Repeat(clock * 9, 1) < .5f ? 3 : .1f : rain ? Mathf.Repeat(clock * 3.6f, 1) < .55f ? 2.5f : .1f : .1f;
+            bool f = car.KmH > 75; if (f != fast) { fast = f; Skin(); } turned = Mathf.Repeat(turned + sim.forward / .35f * dt, Mathf.PI * 2); bool loads = sim.brake > .1f || !car.go, rain = sim.wet > .5f; float lamp = loads ? 3 : rain ? Mathf.Repeat(clock * 3.6f, 1) < .55f ? 2.5f : .1f : .1f;
             mine.SetVector(Motion, new Vector4(-turned, -sim.steerAngle, lamp, 0)); mine.SetVector(Sway.Id, sway.Step(sim, dt)); PlayerLook.Ground(sim, shade, transform);
         }
     }
