@@ -50,4 +50,14 @@ online quick
 wait 6
 shot
 online ready
-wait 3
+online racing
+online how
+person .95 .2
+wait 12
+shot
+online leave
+track 1
+attack
+person .95 .2
+wait 4
+shot
