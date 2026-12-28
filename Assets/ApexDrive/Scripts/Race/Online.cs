@@ -22,7 +22,7 @@ namespace ApexDrive
 
         public static Online Make(Game g)
         {
-            var o = new GameObject("Online").AddComponent<Online>(); o.g = g; o.mark = Wire.Mark(g.assets.circuit.bytes); NameTags.Make(g); var n = o.net;
+            var o = new GameObject("Online").AddComponent<Online>(); o.g = g; o.mark = Wire.Mark(Array.ConvertAll(g.assets.tracks, t => t.circuit.bytes)); NameTags.Make(g); var n = o.net;
             n.Changed += () => { if (n.link == Link.Off && o.racing) o.Broken(); o.Fresh?.Invoke(); }; n.RoomChanged += r => { if (r == null && o.racing) o.Broken(); o.Fresh?.Invoke(); }; n.Refused += why => { o.note = Why(why); o.Fresh?.Invoke(); };
             n.RaceStarts += r => { o.race = r; o.note = ""; o.reward = 0; o.rewarded = false; o.others.Clear(); o.called = true; o.Fresh?.Invoke(); g.BeginOnline(r); }; n.CarMoved += o.Moved; n.Resumed += o.PutWhere; n.CarFinished += o.Through; n.ResultReady += o.Results; n.Said += (who, p) => { o.words.RemoveAll(w => w.who == who); o.words.Add((who, p, Time.unscaledTime + 4)); g.sounds.Play("pop_0", .4f); o.Fresh?.Invoke(); }; return o;
         }
@@ -47,9 +47,9 @@ namespace ApexDrive
         /// <summary>The race is no longer on the screen. Who has not driven it to the end leaves the room; the others wait there for the next one.</summary>
         public void Off() { if (!racing) return; racing = false; others.Clear(); Home(); if (net.room != null && net.room.phase == Phase.Racing && !g.me.finished) net.Leave(); }
         void Broken() { note = net.trouble != "" ? net.trouble.ToUpperInvariant() : note; racing = false; others.Clear(); Home(); g.ToMenu(); }
-        void Home() { if (homeSky >= 0) { LastSky = g.save.weather; g.Sky(homeSky); } homeSky = -1; }
-        /// <summary>The sky of the last race here, -1 before the first. The best laps open with it.</summary>
-        public int LastSky { get; private set; } = -1;
+        void Home() { if (homeSky >= 0) { LastBoard = Wire.Board(race.rules.track, g.save.weather); g.Sky(homeSky); } homeSky = -1; }
+        /// <summary>The list of best laps that the last race here belongs to (Wire.Board), -1 before the first. The leaderboard opens with it.</summary>
+        public int LastBoard { get; private set; } = -1;
 
         // --- Time ------------------------------------------------------------------------------------------------
         // The physics may do two steps in one picture and none in the next. They count in the time of the game, which is tied softly to that of the server.
@@ -107,7 +107,7 @@ namespace ApexDrive
         public void BeginOnline(RaceInfo r) { StopAllCoroutines(); StartCoroutine(StartingOnline(r)); }
         IEnumerator StartingOnline(RaceInfo r)
         {
-            fadeTo = 1; while (fade < 1) yield return null; if (online.race != r) yield break; var b = Bring(0); while (b.MoveNext()) yield return b.Current; if (online.race != r) yield break; online.Begin();   // the server knows only the first circuit
+            fadeTo = 1; while (fade < 1) yield return null; if (online.race != r) yield break; var b = Bring(r.rules.track); while (b.MoveNext()) yield return b.Current; if (online.race != r) yield break; online.Begin();
             SetOnline(r); fadeTo = 0; yield return null; yield return null;
             bool late = online.Now > 400; if (late) { online.AskPlace(); hud.Say("YOU ARE BACK", "The race is running", 2); }
             else { var scene = OpeningOnline(r); while (scene.MoveNext()) yield return scene.Current; hud.Say(r.rules.laps == 1 ? "1 LAP" : r.rules.laps + " LAPS", "Place " + me.place + " of " + order.Count + " on the grid", 2.4f); while (online.Now < 0) { int l = r.Lights(online.Now); if (l != lights) { lights = light_.startLights = l; if (l > 0) sounds.Play("light_0", .8f); } yield return null; } }
@@ -117,14 +117,14 @@ namespace ApexDrive
         // The scene before the lights, as long as the server leaves time for it.
         IEnumerator OpeningOnline(RaceInfo r)
         {
-            double first = -r.hold - 5 * RaceInfo.LightEvery - 250; float free = (float)(first - online.Now) / 1000; if (quick || free < 1.5f) yield break; float all = Mathf.Min(4.6f, free);
+            double first = -r.hold - 5 * RaceInfo.LightEvery - 250; float free = (float)(first - online.Now) / 1000; if (quick || free < 1.5f) yield break; float all = Mathf.Min(6.5f, free);
             hudCanvas.enabled = false; card = CardOnline(r); Look(me)?.Close(true); Look(me)?.Inside(false); rig.Opening(all); float end = Time.time + all; while (Time.time < end && online.Now < first) { if (Tapped() && Time.time > end - all + .4f) break; yield return null; } rig.Opening(0); EndOpening(); ViewSet();
         }
         RectTransform CardOnline(RaceInfo r)
         {
             Vector2 bl = Vector2.zero, left = new Vector2(0, 1); var o = new GameObject("Opening", typeof(RectTransform), typeof(CanvasGroup)); var all = (RectTransform)o.transform; all.SetParent(coverCanvas.transform, false); all.SetAsFirstSibling(); all.anchorMin = Vector2.zero; all.anchorMax = Vector2.one; all.offsetMin = all.offsetMax = Vector2.zero;
             var people = new List<Starter>(); for (int i = 0; i < r.grid.Count; i++) if (!r.grid[i].bot && i != r.mine) people.Add(r.grid[i]); int rows = Mathf.Min(4, people.Count); var box = Ui.Box(all, "Box", bl, bl, 48, 44, 560, 104 + rows * 32); Ui.Panel(box, new Color(.03f, .035f, .045f, .8f), 12, 16); Ui.Panel(Ui.Box(box, "Bar", left, left, 22, -24, 6, 62), Ui.Accent, 2, 4);
-            Ui.Label(box, "ONLINE RACE", 40, Ui.Text, left, 44, -38, 480, 44, TextAnchor.MiddleLeft, Ui.Face.Title, new Vector2(0, .5f)); Ui.Label(box, r.rules.laps + (r.rules.laps == 1 ? " LAP" : " LAPS") + "     " + r.grid.Count + " CARS     START FROM " + Ui.Place(me.place), 20, Ui.Muted, left, 44, -72, 480, 26, TextAnchor.MiddleLeft, Ui.Face.Bold, new Vector2(0, .5f));
+            Ui.Label(box, "ONLINE RACE  " + Tracks.Of(r.rules.track).short_, 40, Ui.Text, left, 44, -38, 480, 44, TextAnchor.MiddleLeft, Ui.Face.Title, new Vector2(0, .5f)); Ui.Label(box, r.rules.laps + (r.rules.laps == 1 ? " LAP" : " LAPS") + "     " + r.grid.Count + " CARS     START FROM " + Ui.Place(me.place), 20, Ui.Muted, left, 44, -72, 480, 26, TextAnchor.MiddleLeft, Ui.Face.Bold, new Vector2(0, .5f));
             for (int i = 0; i < rows; i++) { bool more = i == 3 && people.Count > 4; Ui.Label(box, more ? "AND " + (people.Count - 3) + " MORE" : people[i].who.name, 22, more ? Ui.Muted : Ui.Text, left, 44, -112 - i * 32, 204, 30, TextAnchor.MiddleLeft, Ui.Face.Bold, new Vector2(0, .5f)); if (!more) Ui.Label(box, Cars.Of(people[i].who.car < Cars.All.Length ? people[i].who.car : 0).name, 18, Ui.Muted, left, 252, -112 - i * 32, 180, 30, TextAnchor.MiddleLeft, Ui.Face.Text, new Vector2(0, .5f)); if (!more) Ui.Label(box, Rank.Name(people[i].rating) + "  " + people[i].rating, 20, Ui.Muted, new Vector2(1, 1), -30, -112 - i * 32, 200, 30, TextAnchor.MiddleRight, Ui.Face.Text, new Vector2(1, .5f)); }
             return all;
         }
@@ -138,7 +138,7 @@ namespace ApexDrive
             Pause(false); EndOpening(); mode = Mode.Race; laps = r.rules.laps; ClearRivals(); pick = -1; MakeMine(); stage = Stage.Lights; lights = light_.startLights = 0; light_.yellow = false; hasBest = false; delta = 0; lost = wrong = 0; drs = false; order.Clear(); var worn = new HashSet<int> { Teams[Mathf.Clamp(save.livery, 0, Teams.Length - 1)] };
             for (int i = 0; i < r.grid.Count; i++)
             {
-                Wire.GridPlace(i, out float s, out float x); var who = r.grid[i].who; int kind = who.car < Cars.All.Length ? who.car : 0, coat = who.paint % Coats.Names.Length; if (i == r.mine) { me.driver = r.grid[i].who.name; me.go = false; me.Place(s, x); me.StartRace(); order.Add(me); continue; }
+                Wire.GridPlace(Tracks.Of(r.rules.track), i, out float s, out float x); var who = r.grid[i].who; int kind = who.car < Cars.All.Length ? who.car : 0, coat = who.paint % Coats.Names.Length; if (i == r.mine) { me.driver = r.grid[i].who.name; me.go = false; me.Place(s, x); me.StartRace(); order.Add(me); continue; }
                 var c = F1Car.Make(assets, circuit, Cars.Online(kind), kind > 0 ? 10 + coat : Team(r.grid[i], worn), who.name, false, coat, kind); c.go = false; c.Place(s, x); c.StartRace(); order.Add(c); online.others[(byte)i] = new NetCar(c, (byte)i, circuit); if (online.net.cars.TryGetValue((byte)i, out var news)) online.others[(byte)i].News(news, online.net.RaceNow);
             }
             for (int i = 0; i < order.Count; i++) order[i].place = i + 1; Sky(r.rules.sky); rig.show = false; rig.view = (View)Mathf.Clamp(save.view, 0, 4); rig.turning = false; rig.Fresh(); ViewSet(); effects.Clear(); effects.line = save.racingLine; effects.racing = true; sounds.racing = true; input.Free(); input.Level(); brakeHint = 0; ghost.Stop(); menuCanvas.gameObject.SetActive(false); hudCanvas.gameObject.SetActive(true); hud.Fresh(); rewards.Fresh(); quality.measure = true; quality.Fresh(); AudioDuck(1); driven = 0;

@@ -16,20 +16,20 @@ static class Setup { [ModuleInitializer] public static void Begin() { NetClient.
 /// <summary>A real server on a free port with make-believe phones, all on real UDP. The clock runs eight times as fast as life.</summary>
 public sealed class World : IDisposable
 {
-    public static readonly byte[] File = Program.CircuitFile(); public static readonly Circuit Circuit = new(File); public static readonly uint Mark = Wire.Mark(File);
+    public static readonly byte[][] Files = Program.Circuits(); public static readonly Circuit[] Circuits = Array.ConvertAll(Files, f => new Circuit(f)); public static readonly Circuit Circuit = Circuits[0]; public static readonly uint Mark = Wire.Mark(Files);
     public Lobby lobby; public readonly Store store; public readonly List<Robot> robots = new(); readonly List<BadLine> lines = new(); readonly Thread thread; volatile bool stop; public readonly List<string> troubles = new(); readonly string folder;
 
     public World(string folder = null)
     {
-        this.folder = folder; store = new Store(folder); lobby = new Lobby(File, store); Assert.True(lobby.Open(0));
+        this.folder = folder; store = new Store(folder); lobby = new Lobby(Files, store); Assert.True(lobby.Open(0));
         thread = new Thread(() => { while (!stop) { try { lock (lobby) lobby.Tick(); } catch (Exception e) { lock (troubles) troubles.Add(e.ToString()); } Thread.Sleep(1); } }) { IsBackground = true }; thread.Start();
     }
     public string Address(BadLine line = null) => "127.0.0.1:" + (line?.Port ?? lobby.Port);
     public BadLine Line(int delay, int shake, double loss) { var l = new BadLine(lobby.Port, delay, shake, loss); lines.Add(l); return l; }
 
-    public Robot Phone(string name, float share = 1, BadLine line = null, byte[] token = null, bool wait = true, int car = 0)
+    public Robot Phone(string name, float share = 1, BadLine line = null, byte[] token = null, bool wait = true, int car = 0, int knows = 99)
     {
-        var r = new Robot(Circuit, name, robots.Count, share, token, car); robots.Add(r); r.Connect(Address(line), Mark); if (wait) Until(() => r.net.link == Link.On && r.net.ClockGood, 8, name + " connects"); return r;
+        var r = new Robot(Circuits, name, robots.Count, share, token, car); robots.Add(r); r.Connect(Address(line), Wire.Mark(Files.Take(knows).ToArray())); if (wait) Until(() => r.net.link == Link.On && r.net.ClockGood, 8, name + " connects"); return r;
     }
 
     /// <summary>Lets everything run until something is so. seconds: of real time.</summary>

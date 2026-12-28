@@ -10,16 +10,16 @@ namespace ApexDrive.Net
         /// <summary>Goes up when an old game and a new server no longer understand each other.</summary>
         public const ushort Version = 1;
         public const string Hello = "apex-drive";
-        public const int Port = 7777, MostCars = 12, MostPlayers = 12, NameMost = 12, Skies = 5, ByPoints = Skies;   // ByPoints: the board of all drivers by points, behind those of the skies
+        public const int Port = 7777, MostCars = 12, MostPlayers = 12, NameMost = 12, Skies = 5, ByPoints = Skies;
         /// <summary>So often a second a phone sends its car, and the server sends all cars.</summary>
         public const int Beat = 20;
         public static readonly int[] Laps = { 1, 2, 3, 5, 8 };
         public static readonly string[] Phrases = { "HELLO!", "GOOD LUCK", "NICE RACE", "SORRY!", "ONE MORE?", "WELL DRIVEN" };
 
-        /// <summary>Metres from the beginning of the circuit to the painted start line (F1Car.Line).</summary>
-        public const float Line = 196.5f;
         /// <summary>Place number p (0 is the first row) on the painted grid.</summary>
-        public static void GridPlace(int p, out float s, out float x) { int slot = 21 - p; s = 20 + slot * 8 - 2.75f; x = slot % 2 == 1 ? 2 : -2; }
+        public static void GridPlace(Track t, int p, out float s, out float x) { s = t.grid - p * 8; x = p % 2 == 0 ? 2 : -2; }
+        /// <summary>The number of a list of best laps. ByPoints is the one of all drivers by points.</summary>
+        public static int Board(int track, int sky) => track << 4 | sky;
 
         /// <summary>A name of simple letters that every phone can show.</summary>
         public static string CleanName(string raw)
@@ -33,8 +33,8 @@ namespace ApexDrive.Net
             var s = b.ToString().Trim(); return s.Length == 0 ? "RACER" : s;
         }
 
-        /// <summary>A number for the circuit: phone and server must have the same one.</summary>
-        public static uint Mark(byte[] file) { uint h = 2166136261; foreach (byte b in file) h = (h ^ b) * 16777619; return h; }
+        /// <summary>A number for circuits: phone and server must have the same ones. New circuits only come at the end, so a server can tell from it how many of them an older phone knows.</summary>
+        public static uint Mark(params byte[][] files) { uint h = 2166136261; foreach (var file in files) foreach (byte b in file) h = (h ^ b) * 16777619; return h; }
     }
 
     public enum FromPhone : byte { Time = 1, State, Profile, Quick, Create, Join, Leave, Ready, Rules, Start, Back, Say, Board }
@@ -48,14 +48,14 @@ namespace ApexDrive.Net
     /// <summary>What the host of a room chooses.</summary>
     public struct Rules
     {
-        public byte laps, sky, cars, level; public bool bots;
+        public byte laps, sky, track, cars, level; public bool bots;     // track: see Tracks.cs. It travels in the upper half of the byte of the sky, where phones from before the second circuit find the 0 that they know
         public static Rules Default => new Rules { laps = 2, sky = 0, cars = 8, level = 1, bots = true };
-        public void Write(NetDataWriter w) { w.Put(laps); w.Put(sky); w.Put(cars); w.Put(level); w.Put(bots); }
-        public static Rules Read(NetDataReader r) => new Rules { laps = r.GetByte(), sky = r.GetByte(), cars = r.GetByte(), level = r.GetByte(), bots = r.GetBool() }.Checked();
+        public void Write(NetDataWriter w) { w.Put(laps); w.Put((byte)(sky | track << 4)); w.Put(cars); w.Put(level); w.Put(bots); }
+        public static Rules Read(NetDataReader r) { var a = new Rules { laps = r.GetByte() }; byte both = r.GetByte(); a.sky = (byte)(both & 15); a.track = (byte)(both >> 4); a.cars = r.GetByte(); a.level = r.GetByte(); a.bots = r.GetBool(); return a.Checked(); }
         public Rules Checked()
         {
             var a = this; if (Array.IndexOf(Wire.Laps, a.laps) < 0) a.laps = 2;
-            a.sky = Math.Min(a.sky, (byte)(Wire.Skies - 1)); a.cars = Math.Clamp(a.cars, (byte)2, (byte)Wire.MostCars); a.level = Math.Min(a.level, (byte)3); return a;
+            a.sky = Math.Min(a.sky, (byte)(Wire.Skies - 1)); if (a.track >= Tracks.All.Length) a.track = 0; a.cars = Math.Clamp(a.cars, (byte)2, (byte)Wire.MostCars); a.level = Math.Min(a.level, (byte)3); return a;
         }
     }
 

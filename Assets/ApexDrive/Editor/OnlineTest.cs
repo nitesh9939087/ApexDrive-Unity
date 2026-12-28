@@ -24,7 +24,7 @@ namespace ApexDrive.Build
             if (n.race != null) { t.Append(" | race ").Append((n.RaceNow / 1000).ToString("0.0")).Append(" own ").Append((o.Now / 1000).ToString("0.0")).Append(" age"); foreach (var c in o.others.Values) t.Append(' ').Append((c.Age((float)o.Now) * 1000).ToString("0")); } return t.Append(" | stage ").Append(Game.I.stage).ToString();
         }
 
-        /// <summary>online on | quick | create LAPS CARS | start | ready | say N | racing | room | away SECONDS | how | leave</summary>
+        /// <summary>online on | quick | create LAPS CARS SKY TRACK | start | ready | say N | racing | room | away SECONDS | how | leave</summary>
         static IEnumerator OnlineStep(Game g, string[] w)
         {
             var o = g.online; var n = o.net; int N(int i, int other) => i < w.Length ? int.Parse(w[i]) : other;
@@ -32,7 +32,7 @@ namespace ApexDrive.Build
             {
                 case "on": beat = new UdpClient(); Beat(); NetClient.Source = () => Time.timeAsDouble * 1000; o.Name = "Nitesh"; o.wanted = true; o.Address = "127.0.0.1:7801"; g.menus.Open("Online"); { var p = Until(() => n.link == Link.On && n.ClockGood, 60, "the server"); while (p.MoveNext()) yield return null; } break;
                 case "quick": n.Quick(); { var p = Until(() => n.room != null, 20, "a room"); while (p.MoveNext()) yield return null; } break;
-                case "create": n.Create(new Rules { laps = (byte)N(2, 2), sky = (byte)N(4, 0), cars = (byte)N(3, 12), level = 1, bots = true }); { var p = Until(() => n.room != null, 20, "a room"); while (p.MoveNext()) yield return null; } break;
+                case "create": n.Create(new Rules { laps = (byte)N(2, 2), sky = (byte)N(4, 0), cars = (byte)N(3, 12), track = (byte)N(5, 0), level = 1, bots = true }); { var p = Until(() => n.room != null, 20, "a room"); while (p.MoveNext()) yield return null; } break;
                 case "start": n.Start(); break;
                 case "ready": n.Ready(true); break;
                 case "say": n.Say((byte)N(2, 0)); break;
