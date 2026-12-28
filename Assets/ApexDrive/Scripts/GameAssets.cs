@@ -4,7 +4,7 @@ using UnityEngine;
 namespace ApexDrive
 {
     /// <summary>What belongs to one circuit: its numbers, the map of the road for the shaders, colours of its plants and places of its palms, and what stands beside the road for mirrors.</summary>
-    [Serializable] public sealed class TrackAssets { public string id; public TextAsset circuit, lane, plants; public Texture2D around; }
+    [Serializable] public sealed class TrackAssets { public string id; public TextAsset circuit, lane, plants; public Texture photo; public Texture2D around; }
 
     /// <summary>Everything the game needs at run time. The editor script Builder fills it.</summary>
     public sealed class GameAssets : ScriptableObject
@@ -36,7 +36,7 @@ namespace ApexDrive
         public Font text, bold, title;
 
         [Header("Sounds")]
-        public AudioClip[] engineOn; public AudioClip[] engineOff;
+        public AudioClip[] engineOn; public AudioClip[] engineOff; public AudioClip[] engines;   // engines: those of the closed cars, engine_KIND_on_TURNS (Tools/audio/engines.py)
         public AudioClip[] sounds;
 
         public AudioClip Sound(string name) { foreach (var s in sounds) if (s && s.name == name) return s; return null; }
