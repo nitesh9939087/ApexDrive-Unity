@@ -42,6 +42,7 @@ namespace ApexDrive.Build
                 case "away": { o.enabled = false; o.SendMessage("OnApplicationPause", true); var was = g.me.Sim.s; { var p = Wait(N(2, 5)); while (p.MoveNext()) yield return null; } var back = typeof(Online).GetField("left", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance); back.SetValue(o, DateTime.UtcNow.AddSeconds(-N(2, 5))); o.enabled = true; o.SendMessage("OnApplicationPause", false); Note("Away at " + was.ToString("0") + ", back at " + g.me.Sim.s.ToString("0")); break; }
                 case "board": g.menus.ShowBoard(N(2, Wire.ByPoints)); break;
                 case "pause": g.Pause(N(2, 1) == 1); break;
+                case "fine": g.menus.Open("Sensitivity"); break;
                 case "leave": o.Leave(); g.ToMenu(); break;
                 case "how": break;
                 default: Note("Online what? " + w[1]); break;
