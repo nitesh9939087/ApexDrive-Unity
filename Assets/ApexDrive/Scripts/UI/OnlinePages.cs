@@ -123,7 +123,7 @@ namespace ApexDrive
         // --- In the race -------------------------------------------------------------------------------------------
         void OnlinePausePage()
         {
-            var p = Page("OnlinePause"); Ui.Label(p, "THE RACE GOES ON", 72, Ui.Text, M, 0, 170, 700, 90, TextAnchor.MiddleCenter, Ui.Face.Title); Ui.Label(p, "Other people are driving, so it cannot stop", 23, Ui.Muted, M, 0, 116, 700, 30, TextAnchor.MiddleCenter, Ui.Face.Text); Ui.Button(p, "DRIVE ON", M, M, 0, 40, 360, 82, () => g.Pause(false), true, 40); Ui.Button(p, "SETTINGS", M, M, 0, -40, 360, 62, () => Open("Settings"), false, 27); Ui.Button(p, "LEAVE THE RACE", M, M, 0, -112, 360, 62, () => { g.Pause(false); g.ToMenu(); }, false, 27);
+            var p = Page("OnlinePause"); Ui.Label(p, "THE RACE GOES ON", 72, Ui.Text, M, 0, 170, 700, 90, TextAnchor.MiddleCenter, Ui.Face.Title); Ui.Label(p, "Other people are driving, so it cannot stop", 23, Ui.Muted, M, 0, 116, 700, 30, TextAnchor.MiddleCenter, Ui.Face.Text); Ui.Button(p, "DRIVE ON", M, M, 0, 40, 360, 82, () => g.Pause(false), true, 40); Ui.Button(p, "SETTINGS", M, M, -92, -40, 176, 62, () => Open("Settings"), false, 25); Ui.Button(p, "SENSITIVITY", M, M, 92, -40, 176, 62, FineOpen, false, 25); Ui.Button(p, "LEAVE THE RACE", M, M, 0, -112, 360, 62, () => { g.Pause(false); g.ToMenu(); }, false, 27);
         }
 
         void OnlineResultPage()

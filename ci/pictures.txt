@@ -26,6 +26,10 @@ online how
 online away 6
 wait 2
 shot
+online pause 1
+shot
+menu Sensitivity
+online pause 0
 finish
 shot
 online room
