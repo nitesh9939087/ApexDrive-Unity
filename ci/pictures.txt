@@ -13,6 +13,7 @@ around 90 6 6.2 46
 around 0 60 6.5 46
 around 320 20 2.6 40
 menu Garage
+menu Home
 car 18
 race .95 1 12 1
 wait 6
@@ -32,9 +33,9 @@ around 325 9 6.2 40
 around 190 9 6.2 40
 sky 4
 attack 0
-beside 18 7 3
-beside 17 7 -3
-beside 18 40 3
+beside 18 23 -.8
+beside 17 23 -4.2
+beside 18 62 3
 beside 18 110 0
 wait 1
 shot
