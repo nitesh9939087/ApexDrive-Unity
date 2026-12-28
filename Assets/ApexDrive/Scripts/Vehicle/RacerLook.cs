@@ -60,8 +60,8 @@ namespace ApexDrive
                 ref var w = ref sim.wheels[i]; bool f = i < 2, r = (i & 1) == 1; sag[i] = Mathf.Lerp(sag[i], sim.Up(i), 1 - Mathf.Exp(-dt * 40)); turned[i] = Mathf.Repeat(turned[i] + w.tyre.omega * Mathf.Rad2Deg * dt, 360);
                 hubs[i].localPosition = new Vector3(w.mount.X, w.radius - .006f + Mathf.Clamp(sag[i], -.08f, .1f), w.mount.Z); hubs[i].localRotation = Quaternion.Euler(0, f ? sim.steerAngle * Mathf.Rad2Deg : 0, (model.open && f ? 3 : 1) * (r ? 1 : -1)); wheels[i].localRotation = Quaternion.Euler(turned[i], 0, 0) * Side(i);
             }
-            // The body really leans on its springs, with everything on it: see ArcadeDrive. A flat car with open wheels is lifted a little so that it does not dip into the road.
-            hull.localPosition = new Vector3(0, model.open && sim.Arcade ? PlayerLook.Lift(sim, transform) : 0, 0);
+            // The body really leans on its springs, with everything on it: see ArcadeDrive. Nothing of it may dip into the road.
+            hull.localPosition = new Vector3(0, Low.Lift(car.model, sim.spec, sag), 0);
             if (helm) { helm.localRotation = Quaternion.Euler(0, 0, -sim.steerAngle * Mathf.Rad2Deg * 5.2f); if (inside && screen) screen.Show(car, Matrix4x4.TRS(Hub, helm.localRotation, Vector3.one)); }
             lamp = Mathf.Lerp(lamp, sim.brake > .05f || !car.go && Game.I && Game.I.stage != Stage.Menu ? 1 : 0, 1 - Mathf.Exp(-26 * dt)); coat.SetVector(Motion, new Vector4(0, 0, lamp * 2.4f, 0)); float blur = Mathf.Clamp01((v - 40) / 60); var rim = front.GetVector(Rim); rim.w = blur; front.SetVector(Rim, rim); rear.SetVector(Rim, rim); PlayerLook.Ground(sim, shade, transform);
         }
@@ -88,7 +88,7 @@ namespace ApexDrive
         void LateUpdate()
         {
             if (car.Sim == null) return; var sim = car.Sim; float dt = Time.deltaTime; var cam = Camera.main; float d = cam ? (cam.transform.position - transform.position).magnitude * (cam.fieldOfView / 60) : 50; Level(d < 24 + (level == 0 ? 4 : 0) ? 0 : d < 95 + (level == 1 ? 8 : 0) ? 1 : 2);
-            turned = Mathf.Repeat(turned + sim.forward / sim.spec.radiusRear * dt, Mathf.PI * 2); lamp = Mathf.Lerp(lamp, sim.brake > .1f || !car.go ? 1 : 0, 1 - Mathf.Exp(-26 * dt)); mine.SetVector(RacerLook.Motion, new Vector4(turned, sim.steerAngle, lamp * 2.4f, 0)); rim.w = Mathf.Clamp01((car.KmH - 40) / 60); mine.SetVector(RacerLook.Rim, rim); mine.SetVector(Sway.Id, sway.Step(sim, dt)); PlayerLook.Ground(sim, shade, transform);
+            turned = Mathf.Repeat(turned + sim.forward / sim.spec.radiusRear * dt, Mathf.PI * 2); lamp = Mathf.Lerp(lamp, sim.brake > .1f || !car.go ? 1 : 0, 1 - Mathf.Exp(-26 * dt)); mine.SetVector(RacerLook.Motion, new Vector4(turned, sim.steerAngle, lamp * 2.4f, 0)); rim.w = Mathf.Clamp01((car.KmH - 40) / 60); mine.SetVector(RacerLook.Rim, rim); mine.SetVector(Sway.Id, sway.Step(sim, dt, car.model)); PlayerLook.Ground(sim, shade, transform);
         }
     }
 }
