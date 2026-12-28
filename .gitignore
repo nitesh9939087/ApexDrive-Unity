@@ -9,6 +9,8 @@
 /ci-out/
 *.csproj
 !/Server/**/*.csproj
+!/Tools/endless/dump/dump.csproj
+/Tools/endless/dump/obj/
 /Server/**/bin/
 /Server/**/obj/
 /Server/data/
