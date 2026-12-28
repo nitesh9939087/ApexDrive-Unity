@@ -156,7 +156,7 @@ namespace ApexDrive
         void Feel(float dt)
         {
             var s = me.Sim; int g = s.drive.gear; if (g != feltGear) { if (g > feltGear && feltGear > 0 && s.forward > 10) { rig.Nod(.55f); Buzz(9); } feltGear = g; } rumble -= dt; if (rumble > 0 || s.forward < 8) return; bool kerb = false; float loose = 0; for (int i = 0; i < 4; i++) { ref var w = ref s.wheels[i]; kerb |= w.grounded && w.surface == Surface.Kerb; if (w.grounded) loose = Mathf.Max(loose, w.use); }
-            if (kerb || me.scrape > 3) { Buzz(14); rumble = .085f; } else if (loose > 1.7f) { Buzz(6); rumble = .11f; } else if (s.Arcade && s.brake > .65f && s.forward > 16) { Buzz(5); rumble = .14f; }
+            if (kerb || me.scrape > 3) { Buzz(14); rumble = .085f; } else if (loose > 1.25f) { Buzz(loose > 1.7f ? 7 : 4); rumble = loose > 1.7f ? .1f : .15f; } else if (s.Arcade && s.brake > .65f && s.forward > 16) { Buzz(5); rumble = .14f; }
         }
         int feltGear; float rumble; Ghost ghost;
         void LateUpdate() { showNew = true; }

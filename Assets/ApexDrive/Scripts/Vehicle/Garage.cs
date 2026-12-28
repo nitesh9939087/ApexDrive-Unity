@@ -26,7 +26,10 @@ namespace ApexDrive
     {
         public int version = Now, credits = 1000, livery, weather, laps = 3, level = 0, cars = 12, quality = -1, view;
         public int[] upgrades = new int[5]; public bool[] owned = { true, true, true, false, false }; public float[] best = new float[5]; public float bestRace; public int wins, races;
-        public bool autoGas = false, autoBrake = false, boosted = false, pro = false, leftHanded = false, vibration = true, racingLine = true, blur = true, km = true; public bool meter = false; public int frames = 60; public int steering = 0, steerHelp = 2, handling = 0, brakeHelp = 1; public float feel = 1, music = .7f, engine = 1, world = 1;
+        public bool autoGas = false, autoBrake = false, boosted = false, pro = false, leftHanded = false, vibration = true, racingLine = true, blur = true, km = true; public bool meter = false; public int frames = 60; public int steering = 0, steerHelp = 2, handling = 0, brakeHelp = 1; public float feel = Usual, music = .7f, engine = 1, world = 1;
+        // Sensitivity, 1 is 100 %: feel for how far a hand steers, quick for how fast the front wheels follow it, then gas, brake and turning the camera.
+        public const float Usual = 1.2f; public float quick = Usual, gasFeel = 1, brakeFeel = 1, lookFeel = 1;
+        public void Plain() { feel = quick = Usual; gasFeel = brakeFeel = lookFeel = 1; }
 
         // The closed cars (Cars.cs). The Formula car, number 0, keeps its upgrades, paint and laps in the fields above. coats: paint + 1, 0 is the one that it came with.
         const int Room = 32; public int car; public bool[] bought = new bool[Room]; public int[] tuned = new int[Room * 5], coats = new int[Room]; public float[] times = new float[Room * 5];
@@ -37,7 +40,7 @@ namespace ApexDrive
         bool Whole => bought != null && bought.Length == Room && tuned != null && tuned.Length == Room * 5 && coats != null && coats.Length == Room && times != null && times.Length == Room * 5;
         void Mend() { if (!Whole) { bought = new bool[Room]; tuned = new int[Room * 5]; coats = new int[Room]; times = new float[Room * 5]; } if (car < 0 || car >= Cars.All.Length || !Has(car)) car = 0; }
 
-        const string Key = "apex-drive-save"; const int Now = 7;
+        const string Key = "apex-drive-save"; const int Now = 8;
         // Since version 2 gas and brake belong to the driver.
         void Renew() { if (version < 2) { autoGas = autoBrake = false; steerHelp = 2; } if (version < 3) handling = pro ? 2 : 0; if (version < 4) handling = 0;
             // Since version 5 the car of ARCADE is heavy: the laps of the light one cannot be compared with it.
@@ -45,7 +48,9 @@ namespace ApexDrive
             // Since version 6 it holds the road better and has a real boost.
             if (version < 6) { if (handling == 0) best = new float[5]; brakeHelp = autoBrake ? 2 : 1; steerHelp = 2; }
             // Since version 7 there is music.
-            if (version < 7) music = .7f; version = Now; }
+            if (version < 7) music = .7f;
+            // Since version 8 the steering is a fifth more sensitive, and each thing has a sensitivity of its own.
+            if (version < 8) { float own = Mathf.Clamp(feel * Usual, Slide.Low, Slide.High); Plain(); feel = Mathf.Round(own * 20) / 20; } version = Now; }
         public static Save Load() { try { var j = PlayerPrefs.GetString(Key, ""); if (j != "") { var s = JsonUtility.FromJson<Save>(j); if (s != null && s.upgrades != null && s.upgrades.Length == 5 && s.owned != null && s.owned.Length == 5 && s.best != null && s.best.Length == 5) { s.Renew(); s.Mend(); return s; } } } catch (Exception e) { Debug.LogWarning("Save: " + e.Message); } return new Save(); }
         public void Keep() { PlayerPrefs.SetString(Key, JsonUtility.ToJson(this)); PlayerPrefs.Save(); }
     }
