@@ -110,7 +110,7 @@ namespace ApexDrive
         }
         public void Show(F1Car car, Matrix4x4 bone)
         {
-            transform.localPosition = bone.MultiplyPoint3x4(at); transform.localRotation = bone.rotation; var s = car.Sim; int g = s.drive.gear, v = Mathf.RoundToInt(car.KmH), lit = Mathf.Clamp(Mathf.RoundToInt(Mathf.InverseLerp(8400, 12700, s.drive.engineRpm) * 15), 0, 15); if (g != shownGear) { shownGear = g; gear.text = g.ToString(); } if (v != shownSpeed) { shownSpeed = v; speed.text = v.ToString(); }
+            transform.localPosition = bone.MultiplyPoint3x4(at); transform.localRotation = bone.rotation; var s = car.Sim; int g = s.drive.gear, v = Mathf.RoundToInt(car.Shown), lit = Mathf.Clamp(Mathf.RoundToInt(Mathf.InverseLerp(8400, 12700, s.drive.engineRpm) * 15), 0, 15); if (g != shownGear) { shownGear = g; gear.text = g.ToString(); } if (v != shownSpeed) { shownSpeed = v; speed.text = v.ToString(); }
             if (lit != shownLit) { shownLit = lit; for (int i = 0; i < 15; i++) lamps[i].Tone(i >= lit ? Ui.Line : i < 5 ? Ui.Green : i < 10 ? Ui.Red : new Color(.2f, .4f, 1)); } charge.rectTransform.sizeDelta = new Vector2(424 * s.charge, 20);
         }
     }

@@ -18,6 +18,8 @@ namespace ApexDrive
         public string driver = "You"; public int number, team, model;   // model: which car, see Cars.cs
         public float thud, hit, scrape, rub; public int hitSide; public Vector3 hitAt, rubAt;  // read and cleared by sound, camera and effects; rub: how fast it slides along another car, metres per second, and where
         public float KmH => Sim == null ? 0 : Mathf.Abs(Sim.forward) * 3.6f;
+        /// <summary>What the speedometer shows: how fast the car moves over the ground, also when it slides across the road.</summary>
+        public float Shown => Sim == null ? 0 : Mathf.Max(Mathf.Abs(Sim.forward), Sim.speed) * 3.6f;
         public CarLook Look { get; private set; }
 
         /// <summary>All cars that are on the circuit.</summary>

@@ -27,7 +27,7 @@ public sealed class Body
     public bool Broken => float.IsNaN(position.X + position.Y + position.Z + velocity.X) || Math.Abs(position.Y) > 500;
 }
 
-/// <summary>The computer at the wheel: fills the grid, and keeps the car of a driver going whose phone is away.</summary>
+/// <summary>The computer at the wheel: keeps the car of a driver going whose phone is away for a moment.</summary>
 public sealed class Driver
 {
     // The same numbers as in Game.cs, for the heavy car of ARCADE.
@@ -54,13 +54,15 @@ public sealed class Driver
 public sealed class Racer
 {
     public const int AwayAfter = 2500;                  // ms without news, then the computer takes the wheel
-    public readonly byte car; public readonly Starter info; public Player player; public Driver driver; public readonly CarSim shadow; readonly Circuit circuit; readonly int laps;
-    public CarState state; public double progress; public int done = -1, best, finish; public double lapFrom, heard = double.MinValue; public bool left, moved; bool clean = true; int bad;
+    /// <summary>person: who started with it; player: the same one, until they leave the race.</summary>
+    public readonly byte car; public readonly Starter info; public readonly Player person; public Player player; public Driver driver; public readonly CarSim shadow; readonly Circuit circuit; readonly int laps;
+    public CarState state; public double progress; public int done = -1, best, finish; public double lapFrom, heard = double.MinValue; /// <summary>left: given up before the end; gone: the car is no longer on the road.</summary>
+    public bool left, gone, moved; bool clean = true; int bad;
     CarState human; double humanProgress; bool hasHuman; readonly Follower seen;
 
     public Racer(byte car, Starter info, Player player, Track track, Circuit circuit, int laps)
     {
-        this.car = car; this.info = info; this.player = player; this.circuit = circuit; this.laps = laps; Wire.GridPlace(track, car, out float s, out float x); state = new CarState { time = -60000, s = s, x = x, gear = 1 }; progress = circuit.Ahead(track.line, s); shadow = new CarSim(Cars.Online(info.who.car), circuit) { s = s, x = x }; seen = new Follower(circuit); human = state; humanProgress = progress;
+        this.car = car; this.info = info; this.player = person = player; this.circuit = circuit; this.laps = laps; Wire.GridPlace(track, car, out float s, out float x); state = new CarState { time = -60000, s = s, x = x, gear = 1 }; progress = circuit.Ahead(track.line, s); shadow = new CarSim(Cars.Online(info.who.car), circuit) { s = s, x = x }; seen = new Follower(circuit); human = state; humanProgress = progress;
     }
 
     public int Laps => (int)Math.Floor(progress / circuit.Length);
@@ -94,6 +96,9 @@ public sealed class Racer
     /// <summary>The computer takes the wheel where the car is now.</summary>
     public void Take(Driver d, double now) { var at = seen.Has ? seen.At(now) : state; d.body.Place(at.s, Math.Clamp(at.x, -6, 6), now < 0 ? 0 : Math.Max(0, at.along)); driver = d; clean = false; }
 
+    /// <summary>Its driver has left: the car goes off the road, far behind the fence for games that do not know this mark yet.</summary>
+    public void TakeAway(double now) { if (gone) return; gone = true; left = finish == 0; driver = null; state = new CarState { time = Math.Max(state.time + 1, (int)now), s = state.s, x = 60, gear = 1 }; }
+
     public void Drive(IReadOnlyList<CarSim> all, float dt, bool go, double time) { if (driver == null) return; driver.Step(all, dt, go); float step = circuit.Ahead(state.s, driver.sim.s); Move(CarState.Of(driver.sim, driver.body.Position, driver.body.Velocity, (int)time), step); }
 
     /// <summary>Where the others' computers look for this car.</summary>
@@ -107,6 +112,6 @@ public sealed class Racer
     public CarNews News(double now)
     {
         if (!hasHuman && driver == null) state.time = (int)now;
-        var m = CarMarks.None; if (finish > 0) m |= CarMarks.Finished; if (info.bot || driver != null) m |= CarMarks.Bot; if (left || !info.bot && driver != null) m |= CarMarks.Away; return new CarNews { car = car, laps = (sbyte)Math.Clamp(Laps, -1, 100), marks = m, state = state };
+        var m = CarMarks.None; if (finish > 0) m |= CarMarks.Finished; if (gone || driver != null) m |= CarMarks.Away; if (gone) m |= CarMarks.Gone; return new CarNews { car = car, laps = (sbyte)Math.Clamp(Laps, -1, 100), marks = m, state = state };
     }
 }

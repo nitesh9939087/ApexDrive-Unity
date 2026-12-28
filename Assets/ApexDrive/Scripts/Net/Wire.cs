@@ -38,24 +38,24 @@ namespace ApexDrive.Net
     }
 
     public enum FromPhone : byte { Time = 1, State, Profile, Quick, Create, Join, Leave, Ready, Rules, Start, Back, Say, Board }
-    public enum FromServer : byte { Time = 1, Cars, Welcome, Room, NoRoom, Race, Resume, Finished, Result, Say, Board, Refused, Crowd }
+    public enum FromServer : byte { Time = 1, Cars, Welcome, Room, NoRoom, Race, Resume, Finished, Result, Say, Board, Refused, Crowd, Around, Score }      // phones that do not know the last ones pass over them
 
     /// <summary>Why something did not work.</summary>
-    public enum Refusal : byte { None, OldGame, OldServer, OtherCircuit, Full, NoSuchRoom, RoomFull, RaceRunning, TooFast, ReplacedByOtherPhone, Idle, Closing }
+    public enum Refusal : byte { None, OldGame, OldServer, OtherCircuit, Full, NoSuchRoom, RoomFull, RaceRunning, TooFast, ReplacedByOtherPhone, Idle, Closing, Away }
 
     public enum Phase : byte { Waiting, Racing, Over }
 
     /// <summary>What the host of a room chooses.</summary>
     public struct Rules
     {
-        public byte laps, sky, track, cars, level; public bool bots;     // track: see Tracks.cs. It travels in the upper half of the byte of the sky, where phones from before the second circuit find the 0 that they know
-        public static Rules Default => new Rules { laps = 2, sky = 0, cars = 8, level = 1, bots = true };
-        public void Write(NetDataWriter w) { w.Put(laps); w.Put((byte)(sky | track << 4)); w.Put(cars); w.Put(level); w.Put(bots); }
-        public static Rules Read(NetDataReader r) { var a = new Rules { laps = r.GetByte() }; byte both = r.GetByte(); a.sky = (byte)(both & 15); a.track = (byte)(both >> 4); a.cars = r.GetByte(); a.level = r.GetByte(); a.bots = r.GetBool(); return a.Checked(); }
+        public byte laps, sky, track;     // track: see Tracks.cs. It travels in the upper half of the byte of the sky, where phones from before the second circuit find the 0 that they know
+        public static Rules Default => new Rules { laps = 2 };
+        public void Write(NetDataWriter w) { w.Put(laps); w.Put((byte)(sky | track << 4)); w.Put((byte)Wire.MostCars); w.Put((byte)1); w.Put(false); }     // the last three: cars and computers of games from before there were only people
+        public static Rules Read(NetDataReader r) { var a = new Rules { laps = r.GetByte() }; byte both = r.GetByte(); a.sky = (byte)(both & 15); a.track = (byte)(both >> 4); r.GetByte(); r.GetByte(); r.GetBool(); return a.Checked(); }
         public Rules Checked()
         {
             var a = this; if (Array.IndexOf(Wire.Laps, a.laps) < 0) a.laps = 2;
-            a.sky = Math.Min(a.sky, (byte)(Wire.Skies - 1)); if (a.track >= Tracks.All.Length) a.track = 0; a.cars = Math.Clamp(a.cars, (byte)2, (byte)Wire.MostCars); a.level = Math.Min(a.level, (byte)3); return a;
+            a.sky = Math.Min(a.sky, (byte)(Wire.Skies - 1)); if (a.track >= Tracks.All.Length) a.track = 0; return a;
         }
     }
 
@@ -92,9 +92,9 @@ namespace ApexDrive.Net
     /// <summary>One car on the grid. Its place in the list is its number for the whole race.</summary>
     public struct Starter
     {
-        public ushort id; public Profile who; public ushort rating; public bool bot;
-        public void Write(NetDataWriter w) { w.Put(id); who.Write(w); w.Put(rating); w.Put(bot); }
-        public static Starter Read(NetDataReader r) => new Starter { id = r.GetUShort(), who = Profile.Read(r), rating = r.GetUShort(), bot = r.GetBool() };
+        public ushort id; public Profile who; public ushort rating;
+        public void Write(NetDataWriter w) { w.Put(id); who.Write(w); w.Put(rating); w.Put(false); }      // false: not a computer, for older games
+        public static Starter Read(NetDataReader r) { var o = new Starter { id = r.GetUShort(), who = Profile.Read(r), rating = r.GetUShort() }; r.GetBool(); return o; }
     }
 
     public sealed class RaceInfo
@@ -111,7 +111,7 @@ namespace ApexDrive.Net
         public int Lights(double t) => t >= 0 ? 0 : Math.Clamp((int)Math.Floor((t + hold + 5 * LightEvery) / LightEvery) + 1, 0, 5);
     }
 
-    [Flags] public enum CarMarks : byte { None = 0, Finished = 1, Bot = 2, Away = 4 }
+    [Flags] public enum CarMarks : byte { None = 0, Finished = 1, Away = 4, Gone = 8 }        // Away: the computer drives for a moment; Gone: the car is no longer on the road
 
     /// <summary>A car as the server tells it to everybody.</summary>
     public struct CarNews
@@ -123,9 +123,9 @@ namespace ApexDrive.Net
 
     public sealed class ResultRow
     {
-        public byte car; public int time, best; public short change; public ushort rating; public bool bot;   // time 0: did not finish. ms
-        public void Write(NetDataWriter w) { w.Put(car); w.Put(time); w.Put(best); w.Put(change); w.Put(rating); w.Put(bot); }
-        public static ResultRow Read(NetDataReader r) => new ResultRow { car = r.GetByte(), time = r.GetInt(), best = r.GetInt(), change = r.GetShort(), rating = r.GetUShort(), bot = r.GetBool() };
+        public byte car; public int time, best; public short change; public ushort rating;   // time 0: did not finish. ms
+        public void Write(NetDataWriter w) { w.Put(car); w.Put(time); w.Put(best); w.Put(change); w.Put(rating); w.Put(false); }
+        public static ResultRow Read(NetDataReader r) { var o = new ResultRow { car = r.GetByte(), time = r.GetInt(), best = r.GetInt(), change = r.GetShort(), rating = r.GetUShort() }; r.GetBool(); return o; }
     }
 
     /// <summary>One line of a board. By laps, ms is the lap; by points, the number of won races.</summary>
