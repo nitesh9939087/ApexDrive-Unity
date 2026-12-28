@@ -58,6 +58,7 @@ namespace ApexDrive
         public float boostPush = 2200f;             // most torque of the electric power, Nm
         public float reverse = 7f;                  // metres per second backwards
         public float voiceLow = 4200f, voiceHigh = 13200f; public float voicePitch = 1f; // the engine sounds like the recordings between these revs
+        public Motor motor;                         // kind of its sound
 
         // Driving for thumbs (EasyDrive.cs): pull of the tyres to the side in m/s², slow and fast; metres per second to the side of the road; tightest circle; more brake, m/s².
         public float easySlow = 42f, easyFast = 58f, easyMore = 1f, asideSlow = 9.4f, asideFast = 7.2f, easyRound = 6.5f, easyBrake = 15f;
@@ -75,6 +76,9 @@ namespace ApexDrive
 
         // The pedals in a bend: how much of the rear tyres the engine takes when the driver lifts, so that the nose tucks in; what is left at speed of arcPower.
         public float arcLift = .65f, arcPowerFast = .7f;
+
+        // Most torque that both rear wheels get in the other handlings and in the cars of the others, Nm: slow cars leave the line slowly.
+        public float launch = 1e6f;
 
         public float power = 1f, aero = 1f;         // upgrades of the garage
 

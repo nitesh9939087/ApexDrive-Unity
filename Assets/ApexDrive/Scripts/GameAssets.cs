@@ -36,7 +36,7 @@ namespace ApexDrive
         public Font text, bold, title;
 
         [Header("Sounds")]
-        public AudioClip[] engineOn; public AudioClip[] engineOff;
+        public AudioClip[] engineOn; public AudioClip[] engineOff; public AudioClip[] engines;   // engines: those of the closed cars, engine_KIND_on_TURNS (Tools/audio/engines.py)
         public AudioClip[] sounds;
 
         public AudioClip Sound(string name) { foreach (var s in sounds) if (s && s.name == name) return s; return null; }

@@ -34,7 +34,7 @@ The car is yours alone: it does not steer or follow the road by itself, and with
 
 TRACK on the page before the race chooses where to drive. HARBOUR is the street circuit with walls close to the road. VALLEY goes up and down through hills and woods, with eleven corners; beside its road lie kerbs, grass and gravel before any wall comes: grass holds less than three quarters of what the road holds, and gravel takes the speed out of the car. Each track has its own best laps and ghosts, and the championship visits both.
 
-CARS on the first page shows all nineteen cars, what each can do, and its paints. TEST DRIVE takes any of them round the track alone, also one that is not bought yet. Five cars are free, the others cost credits from races. Every car has its own upgrades in the GARAGE, its own best laps and its own ghost. Who races a car with open wheels (FORMULA APEX, MERCEDES W17) meets formula cars; who races a closed car meets eleven different ones of the other sixteen, as quick as the own car, so that every car can win.
+CARS on the first page shows all nineteen cars, their class (S to D), what each can do, and its paints. They really differ: from 0 to 100 km/h in 2.0 to 5.6 seconds, 231 to 373 km/h at the end of the straight, one to eight gears, and a sound for each kind of engine. TEST DRIVE takes any of them round the track alone, also one that is not bought yet. Five cars are free, the others cost credits from races. Every car has its own upgrades in the GARAGE, its own best laps and its own ghost. Who races a car with open wheels (FORMULA APEX, MERCEDES W17) meets formula cars; who races a closed car meets eleven different ones of the other sixteen, as quick as the own car, so that every car can win.
 
 CHAMPIONSHIP on the first page is five races, each under another sky, against the same eleven drivers. The first ten of each race get 25, 18, 15, 12, 10, 8, 6, 4, 2 and 1 points, the next race starts from the place where the last one ended (4th at best), and the table at the end decides about the title and the prize. It can be left after any race and goes on where it stopped (`Season.cs`).
 
@@ -57,7 +57,7 @@ Nothing is faked with animation: Unity's `Rigidbody` carries the car, and 100 ti
 - **REAL and PRO handling:** all forces from the tyre model. `WheelHelp` turns the wheel on the screen into a way across the road (REAL), or nothing helps (PRO). To choose in SETTINGS.
 - **Others:** the rivals sit in the same car with the full tyre model and only have steering, gas and brake.
 
-Weight, springs, grip and power stand in `Assets/ApexDrive/Scripts/Core/CarSpec.cs`. What makes the closed cars different (size, grip in slow and fast bends, power, brakes, top speed, how the tail comes round, sound) stands in `Assets/ApexDrive/Scripts/Core/Cars.cs`.
+Weight, springs, grip and power stand in `Assets/ApexDrive/Scripts/Core/CarSpec.cs`. What makes the closed cars different (size, grip in slow and fast bends, push off the line and at speed, gears and how long they take to change, kind of engine, brakes, top speed, how the tail comes round) stands in `Assets/ApexDrive/Scripts/Core/Cars.cs`.
 
 **Another track:** `Tools/valley` shows the way. `line.py` holds the line, the corners and the heights, `road.py` makes the road and what the cars need to know about it (`circuit.bytes`, `lane.bytes`), `world.py` makes the land, walls, stands, houses and plants. All files of a track lie in one folder below `Assets/ApexDrive/World`, and a line at the end of `Tracks.All` (`Scripts/Core/Tracks.cs`) puts it into the game. The number of a track is its place in that list and is kept in the saved game.
 
@@ -77,7 +77,7 @@ Weight, springs, grip and power stand in `Assets/ApexDrive/Scripts/Core/CarSpec.
 | `Assets/ApexDrive/World`, `Textures`, `Audio` | shapes, pictures, sounds |
 | `Assets/ApexDrive/Editor` | import rules, builder of the scene, what GitHub runs |
 | `Packages/com.parozudev.pacejkaphysics`, `Packages/com.atgsimulator.vehiclenoisesynthesizer` | the two libraries, with their licences |
-| `Tools` | Python scripts that made the circuit, the world and the music (`Tools/audio/music.py menu out.wav`) |
+| `Tools` | Python scripts that made the circuit, the world and the music (`Tools/audio/music.py menu out.wav`) and the engines of the closed cars (`Tools/audio/engines.py Assets/ApexDrive/Audio`) |
 
 The game that was here before is on the branch `backup-shatter-pulse`.
 
@@ -116,6 +116,7 @@ These have to be named wherever the game is published:
 - Leaves of trees, bushes and grass by [LOLIPOP](https://sketchfab.com/lolipop_1707), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: single twigs put together to new plants and rendered into one picture.
 - The rival that goes by, and the colour of the engine: "Formula 1 Whoosh Zip Flyby 6" by [Geoff-Bremner-Audio](https://freesound.org/s/745819/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: cut, filtered, played at three speeds.
 - The engine is sent through exhaust recordings from [engine-sim](https://github.com/ange-yaghi/engine-sim), copyright 2022 AngeTheGreat (Ange Yaghi), MIT licence.
+- The engines of the closed cars (V8, V10, V12, flat six, turbo, electric): made for this game, worked out from the firing order and the pipes by `Tools/audio/engines.py`. No samples of anybody.
 - Music: made for this game, worked out note by note by `Tools/audio/music.py`. No samples of anybody.
 - Letters: Barlow Condensed by Jeremy Tribby, SIL Open Font License 1.1 (`Assets/ApexDrive/Fonts/OFL.txt`).
 

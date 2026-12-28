@@ -171,7 +171,7 @@ namespace ApexDrive
             // Two gears down in one bend, but not at once.
             float down = shiftWait > 0 ? 0 : spec.downshift * (1 + .1325f * brake);
             var d2 = Drivetrain.Step(ref drive, e, spec.gearbox, gas, omega, helpers.automatic, spec.upshift, down, false, dt); if (drive.gear != before) shiftWait = drive.gear < before ? .13f : .3f;
-            float engine = d2.wheelTorque * (d2.wheelTorque > 0 ? spec.power : 1); engineLoad = d2.engineTorque > 0 ? gas : 0;
+            float engine = d2.wheelTorque * (d2.wheelTorque > 0 ? spec.power : 1); if (!Arcade) engine = Math.Min(engine, spec.launch * spec.power); engineLoad = d2.engineTorque > 0 ? gas : 0;
             boosting = c.boost && charge > .002f && forward > (Arcade ? 4 : 12) && gas > .5f; flapOpen = c.flap && brake < .05f;
             if (Arcade) ArcadeStore(dt);
             else if (boosting) { engine += Math.Min(spec.boostPower * spec.power / Math.Max(Math.Abs(omega), 60f), spec.boostPush); charge = Math.Max(0, charge - spec.boostPower / spec.boostStore * dt); }
