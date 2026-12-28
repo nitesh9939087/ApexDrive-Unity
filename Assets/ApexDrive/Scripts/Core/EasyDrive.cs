@@ -27,7 +27,7 @@ namespace ApexDrive
 
         void EasySide(Controls c, Vector3 com, Vector3 up, Vector3 ahead, Vector3 velocity, Vector3 spin, float dt)
         {
-            float v = Math.Max(speed, 6), steer = Math.Clamp(c.steer, -1, 1), high = Math.Clamp((v - 28) / 68, 0, 1), most = EasyGrip(v), grip = 0; int down = 0; for (int i = 0; i < 4; i++) if (wheels[i].grounded) { down++; grip += wheels[i].surface == Surface.Paint ? .95f : 1; }
+            float v = Math.Max(speed, 6), steer = Math.Clamp(c.steer, -1, 1), high = Math.Clamp((v - 28) / 68, 0, 1), most = EasyGrip(v), grip = 0; int down = 0; for (int i = 0; i < 4; i++) if (wheels[i].grounded) { down++; grip += wheels[i].surface == Surface.Paint ? .95f : wheels[i].surface == Surface.Grass ? .72f : wheels[i].surface == Surface.Gravel ? .64f : 1; }
             if (down == 0) return; most *= grip / 4; var flat = new Vector3(velocity.X, 0, velocity.Z); float going = flat.Length(); var way = going > 1 ? flat / going : new Vector3(MathF.Sin(heading), 0, MathF.Cos(heading)); var side = new Vector3(way.Z, 0, -way.X);
             if (drift < .1f && Math.Abs(steer) > .12f) driftSide = Math.Sign(steer); bool sliding = drift > .3f; float pull, wantYaw, wantRate;
             joltV += (-jolt * 100 - 8 * joltV) * dt; jolt = Math.Clamp(jolt + joltV * dt, -.35f, .35f);
@@ -37,9 +37,9 @@ namespace ApexDrive
             {
                 float bend = circuit.Bend(s); bend /= Math.Max(.4f, 1 - bend * x); var h = circuit.Heading(s); float vx = flat.X * h.Z - flat.Z * h.X, vs = Vector3.Dot(flat, h);
                 // 1. The nose. Near a wall it goes only as far as there is room.
-                float aside = steer * Mix(spec.asideSlow, spec.asideFast, high), room = (aside > 0 ? circuit.WallRight(s) - x : circuit.WallLeft(s) + x) - spec.halfWidth - .25f, may = Math.Max(0, room) * 4.2f; if (Math.Abs(aside) > may) aside = Math.Sign(aside) * may;
+                float aside = steer * Mix(spec.asideSlow, spec.asideFast, high), room = circuit.Edge(s, aside > 0) - x * Math.Sign(aside) - spec.halfWidth - .25f, may = Math.Max(0, room) * 4.2f; if (Math.Abs(aside) > may) aside = Math.Sign(aside) * may;
                 // Who runs along a wall comes away from it by himself.
-                float roomR = circuit.WallRight(s) - x - spec.halfWidth, roomL = circuit.WallLeft(s) + x - spec.halfWidth; if (roomR < .9f) aside = Math.Min(aside, (roomR - .9f) * 3.2f); if (roomL < .9f) aside = Math.Max(aside, (.9f - roomL) * 3.2f);
+                float roomR = circuit.Edge(s, true) - x - spec.halfWidth, roomL = circuit.Edge(s, false) + x - spec.halfWidth; if (roomR < .9f) aside = Math.Min(aside, (roomR - .9f) * 3.2f); if (roomL < .9f) aside = Math.Max(aside, (.9f - roomL) * 3.2f);
                 float aim = Math.Clamp(aside / v, -.24f, .24f), quick = Mix(15, 11.5f, high) * (Math.Abs(aim) < Math.Abs(nose) || aim * nose < 0 ? 1.35f : 1); noseV += ((aim - nose) * quick * quick - 2 * .78f * quick * noseV) * dt; nose += noseV * dt;
                 // 2. The tyres pull the car after it, as hard as they can. 3. A bend pushes to the outside, a fifth of it is given.
                 float ask = (v * nose + driftSide * drift * 1.6f - vx) * (sliding ? 6 : 15), hold = sliding ? most * .8f : most; load += (Math.Abs(ask) / hold - load) * Math.Min(1, dt * 20); pull = (sliding ? Math.Clamp(ask, -hold, hold) : hold * Pull(ask / hold)) + .2f * vs * vs * bend;

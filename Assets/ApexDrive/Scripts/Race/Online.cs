@@ -107,7 +107,8 @@ namespace ApexDrive
         public void BeginOnline(RaceInfo r) { StopAllCoroutines(); StartCoroutine(StartingOnline(r)); }
         IEnumerator StartingOnline(RaceInfo r)
         {
-            fadeTo = 1; while (fade < 1) yield return null; if (online.race != r) yield break; online.Begin(); SetOnline(r); fadeTo = 0; yield return null; yield return null;
+            fadeTo = 1; while (fade < 1) yield return null; if (online.race != r) yield break; var b = Bring(0); while (b.MoveNext()) yield return b.Current; if (online.race != r) yield break; online.Begin();   // the server knows only the first circuit
+            SetOnline(r); fadeTo = 0; yield return null; yield return null;
             bool late = online.Now > 400; if (late) { online.AskPlace(); hud.Say("YOU ARE BACK", "The race is running", 2); }
             else { var scene = OpeningOnline(r); while (scene.MoveNext()) yield return scene.Current; hud.Say(r.rules.laps == 1 ? "1 LAP" : r.rules.laps + " LAPS", "Place " + me.place + " of " + order.Count + " on the grid", 2.4f); while (online.Now < 0) { int l = r.Lights(online.Now); if (l != lights) { lights = light_.startLights = l; if (l > 0) sounds.Play("light_0", .8f); } yield return null; } }
             Go();

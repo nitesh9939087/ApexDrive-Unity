@@ -29,7 +29,7 @@ namespace ApexDrive
             for (int i = 0; i < Season.Races; i++)
             {
                 bool next = i == s.Race && !s.Over; int place = s.Placed(i); var r = Ui.Box(seasonRaces, "Race", TL, TL, 0, -i * 57, 560, 51); Ui.Panel(r, next ? Ui.Accent : Ui.Glass, 7, 6); var ink = next ? Ui.OnAccent : Ui.Text; var soft = next ? Ui.OnAccent : Ui.Muted;
-                Ui.Label(r, (i + 1).ToString(), 25, soft, L, 30, 0, 40, 30); Ui.Label(r, Skies[Season.Sky(i)], 25, ink, L, 66, 0, 200, 32, TextAnchor.MiddleLeft, Ui.Face.Bold, L); Ui.Label(r, Season.Laps(i) + " LAPS", 20, soft, L, 220, 0, 120, 30, TextAnchor.MiddleLeft, Ui.Face.Bold, L);
+                Ui.Label(r, (i + 1).ToString(), 25, soft, L, 30, 0, 40, 30); Ui.Label(r, Skies[Season.Sky(i)], 25, ink, L, 66, 0, 200, 32, TextAnchor.MiddleLeft, Ui.Face.Bold, L); Ui.Label(r, Season.Where(i).short_ + "  " + Season.Laps(i) + " LAPS", 20, soft, L, 200, 0, 190, 30, TextAnchor.MiddleLeft, Ui.Face.Bold, L);
                 if (place > 0) { Ui.Label(r, Ui.Place(place), 25, place <= 3 ? Ui.Accent : Ui.Text, R, -100, 0, 120, 32, TextAnchor.MiddleRight, Ui.Face.Bold, R); Ui.Label(r, "+" + Season.PointsFor(place), 22, Ui.Muted, R, -22, 0, 70, 30, TextAnchor.MiddleRight, Ui.Face.Bold, R); } else if (next) Ui.Label(r, "START FROM " + Ui.Place(s.Start), 20, ink, R, -22, 0, 260, 30, TextAnchor.MiddleRight, Ui.Face.Bold, R);
             }
             float h = Mathf.Min(48, 560f / table.Length); for (int i = 0; i < table.Length; i++)

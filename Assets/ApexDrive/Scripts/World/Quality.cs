@@ -33,7 +33,8 @@ namespace ApexDrive
             Size(Mathf.Clamp(PlayerPrefs.GetFloat(Key, top), low, top)); urp.msaaSampleCount = q == 0 ? 2 : 4; urp.shadowDistance = q == 0 ? 50 : q == 1 ? 75 : q == 2 ? 105 : 150; urp.shadowCascadeCount = q < 3 ? 2 : 3; if (q < 3) urp.cascade2Split = q < 2 ? .22f : .2f; urp.mainLightShadowmapResolution = q == 0 ? 1024 : q == 3 ? 4096 : 2048;
             FilmFeature.Glow = q > 0; Reach(); QualitySettings.globalTextureMipmapLimit = q == 0 && SystemInfo.systemMemorySize < 3500 ? 1 : 0; Again(1.5f);
         }
-        void Reach() { if (view) view.reach = (Now == 0 ? .6f : Now == 1 ? .8f : Now == 2 ? 1 : 1.3f) * cut; if (effects) effects.amount = (Now == 0 ? .5f : Now == 1 ? .7f : 1) * (cut < .9f ? .6f : 1); }
+        /// <summary>Tells world and effects how much is drawn.</summary>
+        public void Reach() { if (view) view.reach = (Now == 0 ? .6f : Now == 1 ? .8f : Now == 2 ? 1 : 1.3f) * cut; if (effects) effects.amount = (Now == 0 ? .5f : Now == 1 ? .7f : 1) * (cut < .9f ? .6f : 1); }
         void Size(float s) { Scale = Mathf.Round(s * 100) / 100; if (urp) urp.renderScale = Scale; Shader.SetGlobalFloat(Sharp, Mathf.Clamp01((.95f - Scale) * 2.2f) * .55f); }
         void Again(float wait) { sum = longest = chipSum = workSum = 0; n = chipN = late = 0; rest = wait; }
         /// <summary>For the result page with the meter on: which phone, and how the whole race ran.</summary>

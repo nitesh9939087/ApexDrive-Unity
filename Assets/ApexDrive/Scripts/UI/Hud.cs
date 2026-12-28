@@ -81,6 +81,9 @@ namespace ApexDrive
             Ui.Panel(Ui.Box(w, "Spoke", M, M, 0, 4, 206, 34), new Color(.12f, .13f, .14f, .95f), 8); Ui.Panel(Ui.Box(w, "Spoke low", M, M, 0, -58, 34, 92), new Color(.12f, .13f, .14f, .95f), 8); Ui.Panel(Ui.Box(w, "Hub", M, M, 0, 2, 104, 78), new Color(.17f, .185f, .2f, 1), 16); Ui.Panel(Ui.Box(w, "Hub edge", M, M, 0, 2, 104, 78), new Color(1, 1, 1, .16f), 16, 0, 2); Ui.Label(Ui.Box(w, "Name", M, M, 0, 3, 90, 40), "APEX", 26, Ui.Accent, TextAnchor.MiddleCenter, Ui.Face.Title); foreach (var (x, tone) in new[] { (-78f, Ui.Red), (78f, Ui.Green) }) Ui.Ring(Ui.Box(w, "Knob", M, M, x, 4, 17, 17), tone, 20);
         }
 
+        /// <summary>Draws the map anew, for another circuit.</summary>
+        public void NewMap() { int at = map.GetSiblingIndex(); map.gameObject.SetActive(false); Destroy(map.gameObject); dots.Clear(); dotCars.Clear(); Map(); map.SetSiblingIndex(at); }
+
         void Map()
         {
             map = Ui.Box(area, "Map", TR, TR, -18, -84, 200, 178); var c = g.circuit; const int n = 220; var at = new Vector2[n]; Vector2 lo = Vector2.one * 1e9f, hi = -lo; for (int i = 0; i < n; i++) { var p = c.Point(c.Length * i / n, 0); at[i] = new Vector2(p.X, p.Z); lo = Vector2.Min(lo, at[i]); hi = Vector2.Max(hi, at[i]); } mapMid = (lo + hi) * .5f; var size = hi - lo; mapScale = Mathf.Min(182 / size.x, 160 / size.y); for (int i = 0; i < n; i++) at[i] = (at[i] - mapMid) * mapScale;

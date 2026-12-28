@@ -14,7 +14,7 @@ namespace ApexDrive
         public int startLights = 0;                               // 0 none to 5 all red
         public bool yellow;
 
-        Cubemap[] cubes; Vector4[][] rounds; Texture2D lane; Vector4 laneAt; float seconds; int laneW, laneH;
+        Cubemap[] cubes; Vector4[][] rounds; Texture2D[] lanes; Vector4[] lanesAt; float seconds; int track;
 
         static int Id(string n) => Shader.PropertyToID(n);
         static readonly int Sun = Id("_ApexSun"), SunWay = Id("_ApexSunWay"), High = Id("_ApexHemiHigh"), Low = Id("_ApexHemiLow"), Round = Id("_ApexRound"), Airs = Id("_ApexAirs"), Water = Id("_ApexWater"), Mood = Id("_ApexMood"), Night = Id("_ApexNight"),
@@ -36,14 +36,19 @@ namespace ApexDrive
                 for (int m = 0; m < steps; m++) for (int f = 0; f < 6; f++) { int s = size >> m; var part = new uint[s * s]; Buffer.BlockCopy(b, at, part, 0, s * s * 4); at += s * s * 4; c.SetPixelData(part, m, (CubemapFace)f); }
                 c.Apply(false, true); cubes[i] = c;
             }
-            b = assets.lane.bytes; int w = laneW = BitConverter.ToInt32(b, 4), h = laneH = BitConverter.ToInt32(b, 8); laneAt = new Vector4(BitConverter.ToSingle(b, 12), BitConverter.ToSingle(b, 16), 1f / BitConverter.ToSingle(b, 20), 1f / BitConverter.ToSingle(b, 24));
-            lane = new Texture2D(w, h, TextureFormat.RGBAHalf, false, true) { name = "Lane", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave }; var raw = new byte[w * h * 8]; Buffer.BlockCopy(b, 28, raw, 0, raw.Length); lane.LoadRawTextureData(raw); lane.Apply(false, true);
-            Plants();
+            lanes = new Texture2D[assets.tracks.Length]; lanesAt = new Vector4[lanes.Length]; Show(track);
         }
 
-        void Plants()
+        /// <summary>The map of the road and the colours of the plants of this circuit, see Tracks.cs.</summary>
+        public void Show(int to)
         {
-            var p = PlantData.Read(assets.plants.text); Shader.SetGlobalVectorArray(Leaf, p.leaf); Shader.SetGlobalVectorArray(Bark, p.bark); Shader.SetGlobalVectorArray(Bloom, p.blooms);
+            track = to; if (lanes == null) return;
+            if (!lanes[track])
+            {
+                var b = assets.tracks[track].lane.bytes; int w = BitConverter.ToInt32(b, 4), h = BitConverter.ToInt32(b, 8); lanesAt[track] = new Vector4(BitConverter.ToSingle(b, 12), BitConverter.ToSingle(b, 16), 1f / BitConverter.ToSingle(b, 20), 1f / BitConverter.ToSingle(b, 24));
+                var lane = new Texture2D(w, h, TextureFormat.RGBAHalf, false, true) { name = "Lane " + track, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave }; var raw = new byte[w * h * 8]; Buffer.BlockCopy(b, 28, raw, 0, raw.Length); lane.LoadRawTextureData(raw); lane.Apply(false, true); lanes[track] = lane;
+            }
+            Shader.SetGlobalVector(Lane, lanesAt[track]); Shader.SetGlobalTexture(LaneMap, lanes[track]); var p = PlantData.Read(assets.tracks[track].plants.text); Shader.SetGlobalVectorArray(Leaf, p.leaf); Shader.SetGlobalVectorArray(Bark, p.bark); Shader.SetGlobalVectorArray(Bloom, p.blooms);
         }
 
         static Vector4 Light(Color c, float power) { c = c.linear; return new Vector4(c.r * power, c.g * power, c.b * power, 0); }
@@ -56,7 +61,7 @@ namespace ApexDrive
             Shader.SetGlobalVector(Sun, Light(l.sun, l.power)); Shader.SetGlobalVector(SunWay, way); Shader.SetGlobalVector(High, Light(l.high, l.soft)); Shader.SetGlobalVector(Low, Light(l.low, l.soft));
             Shader.SetGlobalVectorArray(Round, rounds[w]); for (int i = 0; i < 4; i++) air[i] = new Vector4(l.air[i * 3], l.air[i * 3 + 1], l.air[i * 3 + 2]); air[4] = new Vector4(l.air[12], l.air[13]); Shader.SetGlobalVectorArray(Airs, air);
             Shader.SetGlobalVector(Water, l.water); Shader.SetGlobalVector(Mood, new Vector4(l.haze, l.floods, l.wet, l.lamps)); float dark = Mathf.Clamp01((l.lamps - 1.3f) / 3.2f); Shader.SetGlobalVector(Night, new Vector4(l.lit, l.stand.x, l.stand.y, l.coast)); Shader.SetGlobalVector(Bounce, l.bounce);
-            Shader.SetGlobalVector(Lane, laneAt); Shader.SetGlobalTexture(LaneMap, lane); Shader.SetGlobalTexture(Sky, cubes[w]); Shader.SetGlobalVector(DenLamps, l.denLamps); Shader.SetGlobalVector(DenSky, l.denSky); Shader.SetGlobalVector(DenSun, l.denSun);
+            Shader.SetGlobalVector(Lane, lanesAt[track]); Shader.SetGlobalTexture(LaneMap, lanes[track]); Shader.SetGlobalTexture(Sky, cubes[w]); Shader.SetGlobalVector(DenLamps, l.denLamps); Shader.SetGlobalVector(DenSky, l.denSky); Shader.SetGlobalVector(DenSun, l.denSun);
             grade[0] = new Vector4(l.grade.x, l.grade.y, l.grade.z, 0); grade[1] = l.tintLow; grade[2] = l.tintHigh; grade[3] = new Vector4(l.exposure, .22f + .2f * dark, 0, 0); Shader.SetGlobalVectorArray(Grade, grade);
             if (sun) { sun.transform.rotation = Quaternion.LookRotation(-way); sun.color = l.sun; sun.intensity = 1; sun.shadowStrength = 1; }
             if (assets.sky) assets.sky.SetTexture(Main, assets.skyPictures[w]);
@@ -91,7 +96,7 @@ namespace ApexDrive
 
         void OnDestroy()
         {
-            if (cubes == null) return; foreach (var c in cubes) if (c) { if (Application.isPlaying) Destroy(c); else DestroyImmediate(c); } if (lane) { if (Application.isPlaying) Destroy(lane); else DestroyImmediate(lane); } cubes = null;
+            if (cubes == null) return; foreach (var c in cubes) if (c) { if (Application.isPlaying) Destroy(c); else DestroyImmediate(c); } foreach (var l in lanes) if (l) { if (Application.isPlaying) Destroy(l); else DestroyImmediate(l); } cubes = null; lanes = null;
         }
     }
 }

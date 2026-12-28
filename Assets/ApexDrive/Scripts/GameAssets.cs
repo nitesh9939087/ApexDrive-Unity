@@ -3,11 +3,15 @@ using UnityEngine;
 
 namespace ApexDrive
 {
+    /// <summary>What belongs to one circuit: its numbers, the map of the road for the shaders, colours of its plants and places of its palms.</summary>
+    [Serializable] public sealed class TrackAssets { public string id; public TextAsset circuit, lane, plants; }
+
     /// <summary>Everything the game needs at run time. The editor script Builder fills it.</summary>
     public sealed class GameAssets : ScriptableObject
     {
         [Header("Circuit and light")]
-        public TextAsset circuit, skies, lane, plants;
+        [Tooltip("The circuits, in the order of Tracks.cs")] public TrackAssets[] tracks;
+        public TextAsset circuit, skies;   // circuit: that of the first track, the one of the online races
         [Tooltip("Golden sunset, night race, rain, sunrise, clear day")] public Texture2D[] skyPictures;
         public Material sky, side, town, road, far;
 

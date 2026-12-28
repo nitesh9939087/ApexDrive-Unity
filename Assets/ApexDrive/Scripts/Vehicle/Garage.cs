@@ -37,8 +37,11 @@ namespace ApexDrive
         public ref int Level(int c, int part) => ref (c <= 0 ? ref upgrades[part] : ref tuned[c * 5 + part]);
         public ref float Best(int c, int sky) => ref (c <= 0 ? ref best[sky] : ref times[c * 5 + sky]);
         public int Coat(int c) => c <= 0 ? livery : coats[c] > 0 ? coats[c] - 1 : Coats.New[c % Coats.New.Length];
+        // The circuits (Tracks.cs). The laps of the first one lie in the fields above, those of the others here, one after the other.
+        public int track; public float[] elsewhere = new float[(Tracks.All.Length - 1) * Room * 5];
+        public ref float Best(int on, int c, int sky) => ref (on <= 0 ? ref Best(c, sky) : ref elsewhere[((on - 1) * Room + Mathf.Max(0, c)) * 5 + sky]);
         bool Whole => bought != null && bought.Length == Room && tuned != null && tuned.Length == Room * 5 && coats != null && coats.Length == Room && times != null && times.Length == Room * 5;
-        void Mend() { if (!Whole) { bought = new bool[Room]; tuned = new int[Room * 5]; coats = new int[Room]; times = new float[Room * 5]; } if (car < 0 || car >= Cars.All.Length || !Has(car)) car = 0; }
+        void Mend() { if (!Whole) { bought = new bool[Room]; tuned = new int[Room * 5]; coats = new int[Room]; times = new float[Room * 5]; } if (car < 0 || car >= Cars.All.Length || !Has(car)) car = 0; if (track < 0 || track >= Tracks.All.Length) track = 0; int laps = (Tracks.All.Length - 1) * Room * 5; if (elsewhere == null) elsewhere = new float[laps]; else if (elsewhere.Length != laps) Array.Resize(ref elsewhere, laps); }
 
         const string Key = "apex-drive-save"; const int Now = 8;
         // Since version 2 gas and brake belong to the driver.

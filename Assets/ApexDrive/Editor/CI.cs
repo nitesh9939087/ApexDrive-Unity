@@ -105,6 +105,8 @@ namespace ApexDrive.Build
                 switch (w[0])
                 {
                     case "menu": if (g.stage != Stage.Menu) g.ToMenu(); g.menus.Open(w[1]); { var p = Wait(1.6f); while (p.MoveNext()) yield return null; } Shoot(cam, name, true); break;
+                    // track N: the circuit, see Tracks.cs
+                    case "track": g.save.track = (int)F(1); if (g.stage != Stage.Menu) g.ToMenu(); g.Change(); { var p = Wait(2.5f); while (p.MoveNext()) yield return null; } break;
                     case "sky": g.Sky((int)F(1)); yield return null; break;
                     // car N: the person drives this car, see Cars.cs; coat N: its paint; pick N: only looks at it in the show room
                     case "pick": g.pick = (int)F(1); g.Renew(); yield return null; break;

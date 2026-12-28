@@ -82,7 +82,7 @@ namespace ApexDrive.Build
 
         static GameAssets Assets(Shader film)
         {
-            var a = Keep("Game.asset", () => ScriptableObject.CreateInstance<GameAssets>()); a.circuit = Get<TextAsset>("World/circuit.bytes"); a.skies = Get<TextAsset>("World/skies.bytes"); a.lane = Get<TextAsset>("World/lane.bytes"); a.plants = Get<TextAsset>("World/plants.json"); a.skyPictures = new[] { "golden", "night", "rain", "sunrise", "day" }.Select(n => (Texture2D)Pic("sky_" + n)).ToArray(); mats.Clear();
+            var a = Keep("Game.asset", () => ScriptableObject.CreateInstance<GameAssets>()); a.circuit = Get<TextAsset>("World/circuit.bytes"); a.skies = Get<TextAsset>("World/skies.bytes"); a.tracks = Tracks.All.Select(t => { string at = "World/" + Folder(t); return new TrackAssets { id = t.id, circuit = Get<TextAsset>(at + "circuit.bytes"), lane = Get<TextAsset>(at + "lane.bytes"), plants = Get<TextAsset>(at + "plants.json") }; }).ToArray(); a.skyPictures = new[] { "golden", "night", "rain", "sunrise", "day" }.Select(n => (Texture2D)Pic("sky_" + n)).ToArray(); mats.Clear();
             a.sky = Mat("Sky", "Sky", ("_Main", Pic("sky_day"))); a.side = mats["side"] = Mat("Side", "Side", ("_Main", Pic("trackside"))); a.town = mats["town"] = Mat("Town", "Town", ("_Day", Pic("town_day")), ("_Lit", Pic("town_night"))); a.road = mats["road"] = Mat("Road", "Road", ("_Grain", Pic("asphalt_grain")), ("_Streaks", Pic("asphalt_streaks")), ("_Wide", Pic("asphalt_wide")), ("_Marks", Pic("asphalt_marks")));
             var marks = mats["marks"] = Mat("Marks", "Road", ("_Grain", Pic("asphalt_grain")), ("_Streaks", Pic("asphalt_streaks")), ("_Wide", Pic("asphalt_wide")), ("_Marks", Pic("asphalt_marks")), ("_IsMarks", 1), ("_Src", (int)BlendMode.SrcAlpha), ("_Dst", (int)BlendMode.OneMinusSrcAlpha), ("_Write", 0), ("APEX_MARKS", true)); marks.renderQueue = 2025;
             mats["sea"] = Mat("Sea", "Sea", ("_Waves", Pic("waves"))); mats["ground"] = Mat("Ground", "Ground", ("_Tiles", Pic("ground"))); mats["coast"] = Mat("Coast", "Coast", ("_Main", Pic("things"))); mats["stands"] = Mat("Stands", "Stands", ("_Main", Pic("stands"))); mats["lawn"] = Mat("Lawn", "Stands", ("_Main", Pic("lawn")), ("_Cull", 0)); mats["people"] = Mat("People", "Stands", ("_Main", Pic("crowd")), ("_Cut", .4f), ("_People", 1), ("_Cull", 0));
@@ -122,16 +122,16 @@ namespace ApexDrive.Build
             var o = new GameObject(m.name, typeof(MeshFilter), typeof(MeshRenderer)); o.transform.SetParent(to, false); o.GetComponent<MeshFilter>().sharedMesh = m; var r = o.GetComponent<MeshRenderer>(); r.sharedMaterial = mat; r.shadowCastingMode = shadow ? ShadowCastingMode.On : ShadowCastingMode.Off; r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off; r.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion; r.allowOcclusionWhenDynamic = false; return r;
         }
 
-        static void Scene(GameAssets a)
+        static string Folder(Track t) => t.file.Substring(0, t.file.LastIndexOf('/') + 1);
+
+        /// <summary>The world of one circuit, out of the shapes in its folder.</summary>
+        static void Fill(WorldView view, string folder)
         {
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single); RenderSettings.skybox = null; RenderSettings.ambientMode = AmbientMode.Flat; RenderSettings.ambientLight = Color.black; RenderSettings.fog = false; RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom; RenderSettings.reflectionIntensity = 0; Lightmapping.lightingSettings = Keep("Light.lighting", () => new LightingSettings { bakedGI = false, realtimeGI = false });
-            var world = new GameObject("World"); world.SetActive(false); var view = world.AddComponent<WorldView>(); view.assets = a; var light = world.AddComponent<WorldLight>(); light.assets = a;
-            var sun = new GameObject("Sun", typeof(Light)).GetComponent<Light>(); sun.transform.SetParent(world.transform); sun.type = LightType.Directional; sun.shadows = LightShadows.Soft; sun.intensity = 1; sun.shadowBias = 1; light.sun = sun; RenderSettings.sun = sun; sun.gameObject.AddComponent<UniversalAdditionalLightData>().usePipelineSettings = true;
-            Transform Group(string n) { var g = new GameObject(n).transform; g.SetParent(world.transform, false); return g; }
+            Transform Group(string n) { var g = new GameObject(n).transform; g.SetParent(view.transform, false); return g; }
             var near = new List<Renderer>(); var mid = new List<Renderer>(); var net = new List<Renderer>(); var people = new List<Renderer>(); var plants = new List<Renderer>(); var big = new List<Renderer>(); var fine = new SortedDictionary<int, Renderer>(); var plain = new SortedDictionary<int, Renderer>();
             foreach (var file in new[] { "Road", "Ground", "Roadside", "Stands", "Town", "Coast", "Plants" })
             {
-                var g = Group(file); foreach (var kv in Shapes(file).OrderBy(k => k.Key, StringComparer.Ordinal))
+                if (!File.Exists(Home + "World/" + folder + file + ".apx")) continue; var g = Group(file); foreach (var kv in Shapes(folder + file).OrderBy(k => k.Key, StringComparer.Ordinal))
                 {
                     string n = kv.Key; var m = kv.Value; if (n.StartsWith("palm")) continue; var w = n.Split(' '); string kind = w[0];
                     if (kind.StartsWith("nearSide")) near.Add(Put(g, m, mats["side"], true)); else if (kind.StartsWith("midSide")) mid.Add(Put(g, m, mats["side"], true)); else if (kind.StartsWith("farSide")) big.Add(Put(g, m, mats["side"], true)); else if (kind == "net") net.Add(Put(g, m, mats["net"], false)); else if (kind == "lace") net.Add(Put(g, m, mats["lace"], false));
@@ -140,9 +140,17 @@ namespace ApexDrive.Build
                 }
             }
             view.near = near.ToArray(); view.mid = mid.ToArray(); view.net = net.ToArray(); view.people = people.ToArray(); view.plants = plants.ToArray(); view.large = big.ToArray(); view.coastFine = fine.Values.ToArray(); view.coastPlain = fine.Keys.Select(k => plain.TryGetValue(k, out var r) ? r : null).ToArray(); foreach (var k in plain.Keys.Where(k => !fine.ContainsKey(k))) Debug.Log("Coast only plain: " + k);
-            view.sky = light.skyRing = Put(world.transform, SkyRing(), a.sky, false).transform; view.sky.name = "Sky"; view.farLand = Put(world.transform, FarLand(), a.far, false).transform; view.farLand.name = "Far land"; view.sky.GetComponent<Renderer>().allowOcclusionWhenDynamic = false;
+        }
+
+        static void Scene(GameAssets a)
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single); RenderSettings.skybox = null; RenderSettings.ambientMode = AmbientMode.Flat; RenderSettings.ambientLight = Color.black; RenderSettings.fog = false; RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom; RenderSettings.reflectionIntensity = 0; Lightmapping.lightingSettings = Keep("Light.lighting", () => new LightingSettings { bakedGI = false, realtimeGI = false });
+            var world = new GameObject("World"); world.SetActive(false); var light = world.AddComponent<WorldLight>(); light.assets = a;
+            var sun = new GameObject("Sun", typeof(Light)).GetComponent<Light>(); sun.transform.SetParent(world.transform); sun.type = LightType.Directional; sun.shadows = LightShadows.Soft; sun.intensity = 1; sun.shadowBias = 1; light.sun = sun; RenderSettings.sun = sun; sun.gameObject.AddComponent<UniversalAdditionalLightData>().usePipelineSettings = true;
+            var sky = Put(world.transform, SkyRing(), a.sky, false).transform; sky.name = "Sky"; light.skyRing = sky; var farLand = Put(world.transform, FarLand(), a.far, false).transform; farLand.name = "Far land"; var views = new List<WorldView>();
+            for (int i = 0; i < Tracks.All.Length; i++) { var o = new GameObject(Tracks.All[i].name); o.transform.SetParent(world.transform, false); var v = o.AddComponent<WorldView>(); v.assets = a; v.track = i; v.sky = sky; v.farLand = farLand; Fill(v, Folder(Tracks.All[i])); o.SetActive(i == 0); views.Add(v); }
             var cam = new GameObject("Camera", typeof(Camera), typeof(AudioListener)).GetComponent<Camera>(); cam.tag = "MainCamera"; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.black; cam.nearClipPlane = .12f; cam.farClipPlane = 4200; cam.fieldOfView = 54; cam.allowMSAA = true; cam.allowHDR = true; cam.useOcclusionCulling = false; var extra = cam.gameObject.AddComponent<UniversalAdditionalCameraData>(); extra.renderPostProcessing = false; extra.antialiasing = AntialiasingMode.None; extra.requiresColorOption = CameraOverrideOption.Off; extra.requiresDepthOption = CameraOverrideOption.Off; extra.allowHDROutput = false; cam.transform.position = new Vector3(0, 2.4f, 180);
-            world.SetActive(true); var game = new GameObject("Game"); game.SetActive(false); var g2 = game.AddComponent<Game>(); g2.assets = a; g2.light_ = light; g2.view = view; g2.cam = cam; game.SetActive(true);
+            world.SetActive(true); var game = new GameObject("Game"); game.SetActive(false); var g2 = game.AddComponent<Game>(); g2.assets = a; g2.light_ = light; g2.views = views.ToArray(); g2.cam = cam; game.SetActive(true);
             EditorSceneManager.SaveScene(scene, ScenePath); EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
         }
     }
