@@ -14,7 +14,7 @@ boost 0
 steer 0 0 1
 wait .35
 around 180 9 5.5 46
-finish 0
+menuend
 car 0
 track 0
 race 0 1 12 2 0
@@ -33,4 +33,4 @@ around 180 9 5.5 46
 person .97 .2 0 0
 smooth 12
 garbage
-finish 0
+menuend
