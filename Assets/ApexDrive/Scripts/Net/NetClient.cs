@@ -24,6 +24,8 @@ namespace ApexDrive.Net
 
         public Link link { get; private set; } public Refusal refused { get; private set; } public string trouble { get; private set; } = "";
         public ushort id { get; private set; } public ushort rating { get; private set; } public int races { get; private set; } public int wins { get; private set; } public int crowd { get; private set; }
+        /// <summary>While one waits for a quick race: so many people are driving one just now.</summary>
+        public int racing { get; private set; }
         public RoomInfo room { get; private set; } public RaceInfo race { get; private set; } public int ping { get; private set; }
         public readonly Dictionary<byte, CarNews> cars = new Dictionary<byte, CarNews>();
         public readonly List<ResultRow> result = new List<ResultRow>(); public bool resultFinal { get; private set; }
@@ -115,7 +117,7 @@ namespace ApexDrive.Net
                 }
                 case FromServer.Welcome:
                 {
-                    id = r.GetUShort(); rating = r.GetUShort(); races = r.GetInt(); wins = r.GetInt(); crowd = r.GetInt(); double there = r.GetDouble(); if (samples == 0) offset = there - Now; samples = 0; bestTrip = 1e9; nextTime = 0; bool still = r.GetBool(); link = Link.On; trouble = ""; if (!still) { room = null; if (race != null) { race = null; cars.Clear(); } } Changed?.Invoke(); break;
+                    id = r.GetUShort(); rating = r.GetUShort(); races = r.GetInt(); wins = r.GetInt(); crowd = r.GetInt(); racing = 0; double there = r.GetDouble(); if (samples == 0) offset = there - Now; samples = 0; bestTrip = 1e9; nextTime = 0; bool still = r.GetBool(); link = Link.On; trouble = ""; if (!still) { room = null; if (race != null) { race = null; cars.Clear(); } } Changed?.Invoke(); break;
                 }
                 case FromServer.Room: { room = RoomInfo.Read(r); RoomChanged?.Invoke(room); break; }
                 case FromServer.NoRoom: { room = null; race = null; cars.Clear(); var why = (Refusal)r.GetByte(); RoomChanged?.Invoke(null); if (why != Refusal.None) Refused?.Invoke(why); break; }
@@ -127,6 +129,8 @@ namespace ApexDrive.Net
                 case FromServer.Board: { byte sky = r.GetByte(); int n = r.GetByte(); var rows = new List<BoardRow>(); for (int i = 0; i < n; i++) rows.Add(BoardRow.Read(r)); BoardCame?.Invoke(sky, rows); break; }
                 case FromServer.Refused: { Refused?.Invoke((Refusal)r.GetByte()); break; }
                 case FromServer.Crowd: { crowd = r.GetInt(); Changed?.Invoke(); break; }
+                case FromServer.Around: { racing = r.GetUShort(); Changed?.Invoke(); break; }
+                case FromServer.Score: { rating = r.GetUShort(); races = r.GetInt(); wins = r.GetInt(); Changed?.Invoke(); break; }
             }
         }
 

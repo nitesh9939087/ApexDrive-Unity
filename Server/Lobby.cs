@@ -14,7 +14,7 @@ public static class Clock { static readonly Stopwatch watch = Stopwatch.StartNew
 
 public sealed class Player
 {
-    public ushort id; public string key; public NetPeer peer; public Profile who; public Account account; public Room room; public bool ready, idle; public double goneAt, quietUntil, windowFrom; public int inWindow, tries; public double triesFrom;
+    public ushort id; public string key; public NetPeer peer; public Profile who; public Account account; public Room room; public bool ready, idle; public double goneAt, quietUntil, windowFrom; public int inWindow, tries, toldRacing; public double triesFrom;
     /// <summary>So many circuits this phone knows: a game that was not updated has only the first ones.</summary>
     public int tracks = 1;
     /// <summary>The circuits that it has raced on since it came, one bit for each.</summary>
@@ -53,8 +53,20 @@ public sealed class Lobby
             // A hole in the network is forgiven: in a race until its end, else for some seconds.
             if (p.Online) continue; bool holds = p.room != null && p.room.Holds(p); if (!holds && now - p.goneAt > 15000) { p.room?.Leave(p); players.Remove(p.key); }
         }
-        foreach (var r in rooms.Values.Where(r => r.Empty).ToArray()) rooms.Remove(r.code); store.Keep(); if (People != told) { told = People; w.Reset(); w.Put((byte)FromServer.Crowd); w.Put(People); net.SendToAll(w, DeliveryMethod.ReliableOrdered); }
+        Gather(); foreach (var r in rooms.Values.Where(r => r.Empty).ToArray()) rooms.Remove(r.code); Around(); store.Keep(); if (People != told) { told = People; w.Reset(); w.Put((byte)FromServer.Crowd); w.Put(People); net.SendToAll(w, DeliveryMethod.ReliableOrdered); }
         if (now > nextWords) { nextWords = now + 600000; Log.Say($"{People} people, {rooms.Count} rooms, {store.Count} drivers known, sent {Traffic.BytesSent / 1048576} MB, heard {Traffic.BytesReceived / 1048576} MB"); }
+    }
+
+    // People who wait in two open rooms race sooner in one: after a race, or when somebody came while all others were driving.
+    void Gather()
+    {
+        var wait = rooms.Values.Where(r => r.open && !r.Empty && r.Takes).OrderByDescending(r => r.players.Count).ToList();
+        for (int i = 0; i < wait.Count; i++) for (int j = wait.Count - 1; j > i; j--) if (wait[i].players.Count + wait[j].players.Count <= Wire.MostPlayers) { wait[j].MoveTo(wait[i]); wait.RemoveAt(j); }
+    }
+    // Who waits hears how many are driving a quick race just now: they meet them after it.
+    void Around()
+    {
+        int racing = rooms.Values.Where(r => r.open).Sum(r => r.Racing); foreach (var p in players.Values) { int say = p.room is { open: true, phase: Phase.Waiting } ? racing : 0; if (p.toldRacing == say || !p.Online) continue; p.toldRacing = say; w.Reset(); w.Put((byte)FromServer.Around); w.Put((ushort)say); p.Send(w); }
     }
 
     // --- Doors ------------------------------------------------------------------------------------------------
@@ -74,11 +86,11 @@ public sealed class Lobby
     {
         if (players.TryGetValue(key, out var p)) { var old = p.peer; p.peer = null; if (old != null && old != peer) { old.Tag = null; old.Disconnect(new[] { (byte)Refusal.ReplacedByOtherPhone }); } }
         else { do lastId++; while (lastId == 0 || players.Values.Any(o => o.id == lastId)); players[key] = p = new Player { id = lastId, key = key }; }
-        p.peer = peer; peer.Tag = p; p.who = who; p.tracks = tracks; p.account = store.Get(key, who.name); bool still = p.room != null;
+        p.peer = peer; peer.Tag = p; p.toldRacing = 0; p.who = who; p.tracks = tracks; p.account = store.Get(key, who.name); bool still = p.room != null;
         w.Reset(); w.Put((byte)FromServer.Welcome); w.Put(p.id); w.Put((ushort)p.account.Rating); w.Put(p.account.Races); w.Put(p.account.Wins); w.Put(People); w.Put(Clock.Now); w.Put(still); p.Send(w); if (still) p.room.Return(p);
     }
 
-    void Gone(NetPeer peer) { if (peer.Tag is not Player p || p.peer != peer) return; p.peer = null; p.goneAt = Clock.Now; p.room?.Tell(); }
+    void Gone(NetPeer peer) { if (peer.Tag is not Player p || p.peer != peer) return; p.peer = null; p.goneAt = Clock.Now; p.room?.Lost(); }
     static void Strange(NetPeer peer) { if (peer.Tag is Player p) p.inWindow += 20; else peer.Disconnect(); }
 
     // --- What the phones say ----------------------------------------------------------------------------------

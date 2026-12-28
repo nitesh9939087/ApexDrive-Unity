@@ -107,9 +107,11 @@ namespace ApexDrive
 
         public void Fresh()
         {
-            Hands(); shownSpeed = shownPlace = shownLap = shownLit = -1; shownGear = -9; shownErs = -1; shownTenth = -1; shownDelta = -1; rowTurn = -1; for (int i = 0; i < 5; i++) rowCar[i] = null; messageEnd = 0; unit.text = g.save.km ? "KM/H" : "MPH"; message.gameObject.SetActive(false); toastBox.gameObject.SetActive(false); bool race = g.mode == Mode.Race; placeBar.gameObject.SetActive(race); rows.SetActive(race); foreach (var d in dots) Destroy(d.gameObject); dots.Clear(); dotCars.Clear(); dotCars.AddRange(g.order);
+            Hands(); shownSpeed = shownPlace = shownLap = shownLit = -1; shownGear = -9; shownErs = -1; shownTenth = -1; shownDelta = -1; rowTurn = -1; for (int i = 0; i < 5; i++) rowCar[i] = null; messageEnd = 0; unit.text = g.save.km ? "KM/H" : "MPH"; message.gameObject.SetActive(false); toastBox.gameObject.SetActive(false); bool race = g.mode == Mode.Race; placeBar.gameObject.SetActive(race); rows.SetActive(race && g.order.Count > 1); foreach (var d in dots) Destroy(d.gameObject); dots.Clear(); dotCars.Clear(); dotCars.AddRange(g.order);
             foreach (var c in g.order) { bool mine = c == g.me; var r = Ui.Box(dotBox, "Car", M, M, 0, 0, mine ? 24 : 13, mine ? 24 : 13); if (mine) { Maps.Draw(r, "Edge", Nose, 9, new Color(0, 0, 0, .9f)); Maps.Draw(r, "Tone", Nose, 5.5f, Ui.Accent); own = r; } else { Ui.Ring(r, new Color(0, 0, 0, .8f), 20); Ui.Ring(Ui.Fill(r, "Tone", 2, 2, 2, 2), TeamColor(c.team), 20); } dots.Add(r); } if (own) own.SetAsLastSibling(); placeOf.text = "/" + g.order.Count;
         }
+        /// <summary>A car has left the race: one place less, and no dot on the map.</summary>
+        public void Fewer() { placeOf.text = "/" + g.order.Count; for (int i = 0; i < dots.Count && i < dotCars.Count; i++) if (dots[i] && !g.order.Contains(dotCars[i])) dots[i].gameObject.SetActive(false); if (g.order.Count < 2) rows.SetActive(false); }
         static readonly Color[] Teams = { new Color(1, .32f, .05f), new Color(.2f, .75f, .95f), new Color(.98f, .80f, .10f), new Color(.35f, .42f, .5f), new Color(.85f, .1f, .12f), new Color(.95f, .45f, .08f), new Color(.92f, .92f, .92f), new Color(.2f, .35f, .85f), new Color(.2f, .75f, .4f), new Color(.85f, .62f, .20f) };
         public static Color TeamColor(int t) => t >= 10 ? Coats.Seen(Coats.First[(t - 10) % Coats.First.Length]) : Teams[t];   // from 10 on: the paint of a closed car
 

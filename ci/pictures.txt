@@ -1,86 +1,25 @@
 # What GitHub looks at, see Editor/CI.cs
 car 1
 track 0
-attack
-roll 1399 150
-keys 0 0 0 .6 0
-keys .4 1 0 0 0
-keys .2 1 0 0 0 0 1
-keys .6 1 0 1 0
-keys .3 0 0 1 0
-film 3.4
-roll 4600 90
-keys 0 0 0 1 0
-wait 1
-shot
-thumb LEVER .5 down
-shot
-thumb LEVER .5 up
-thumb GAS .8 down
-thumb LEVER .5 drag
-shot
-thumb GAS .8 drag
-thumb GAS .8 up
-thumb DRIFT .5 down
-thumb DRIFT .5 up
-shot
-roll 1840 110
-thumb DRIFT .5 down
-thumb DRIFT .5 up
-roll 4660 120
-keys 0 0 0 1 0
-keys 5.2 0 1 1 0 1
-keys 1.4 1 0 1 0 1
-keys 1.4 0 0 1 0 1
-wait 4.6
-film 5
-roll 100 60
-keys 0 0 0 .4 0
-look 90 0
-shot
-look 180 0
-shot
-look -120 -28
-shot
-look 40 74
-shot
-look 180 40
-shot
-view 2
-look 50 5
-shot
-look 140 5
-shot
-look 0 50
-shot
-view 3
-look 110 0
-shot
-view 4
-look 180 10
-shot
-view 0
-roll 300 50
-thumb Look .5 down .5
-thumb Look .5 drag .75
-thumb Look .5 drag .95
-shot
-thumb Look .2 drag .95
-shot
-thumb Look .95 drag .95
-shot
-thumb Look .5 up .95
+race 0 0 12 2
+person .9 .25 0 1
 wait 3
 shot
-track 1
+wait 9
+shot
+film 5
+finish
+shot
+race 0 2 12 1
+person .9 .25 0 1
+wait 6
+film 5
+finish
+shot
 car 0
-attack
-roll 1902 150
-keys 0 0 0 .6 0
-keys .1 0 1 0 0
-keys .2 0 1 0 0 0 1
-keys .6 0 1 1 0
-keys .3 0 0 1 0
-film 3.4
-look 90 0
+track 1
+race 0 0 12 2
+person .9 .25 0 1
+film 6
+finish
 shot
