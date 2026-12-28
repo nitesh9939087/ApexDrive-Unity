@@ -89,6 +89,11 @@ namespace ApexDrive
             // Dashes between the lanes, 4.5 metres every 12.5. In the middle a double line where cars come towards you.
             for (int k = (int)MathF.Ceiling(from / 12.5f); k * 12.5f < from + Metres; k++) { float u = k * 12.5f - from; Line(u, u + 4.5f, -3.55f, .15f, white, true); Line(u, u + 4.5f, 3.55f, .15f, white, true); if (oneWay) Line(u, u + 4.5f, 0, .15f, white, true); }
             if (!oneWay) { Line(0, Metres, -.14f, .12f, yellow, false); Line(0, Metres, .14f, .12f, yellow, false); }
+            // Arrows: the right half goes your way, the left half comes towards you. Painted in short strips, for the head is a triangle.
+            for (int j = 0; j < Long; j++)
+            {
+                if ((first + j) % 180 != 90 || Math.Abs(Den(j * 2)) < 170) continue; for (int lane = 0; lane < 4; lane++) { float x = (lane - 1.5f) * 3.55f, way = oneWay || lane > 1 ? 1 : -1, u = j * 2 + 2; void Bar(float a, float b, float wide) => Line(Math.Min(u + way * a, u + way * b), Math.Max(u + way * a, u + way * b), x, wide, white, true); Bar(-3.2f, 1.1f, .2f); for (int k = 0; k < 7; k++) Bar(1.1f + k * .3f, 1.1f + (k + 1) * .3f, .92f * (1 - k / 7f) + .05f); }
+            }
         }
 
         // --- The land --------------------------------------------------------------------------------------

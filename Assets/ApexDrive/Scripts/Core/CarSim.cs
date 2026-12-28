@@ -126,7 +126,7 @@ namespace ApexDrive
             circuit.Locate(position, ref s, out x);
             speed = velocity.Length(); forward = Vector3.Dot(velocity, ahead); sideways = Vector3.Dot(velocity, right); yawRate = Vector3.Dot(spin, up);
             heading = MathF.Atan2(ahead.X, ahead.Z);
-            slide = across > 0 && speed > 3 ? MathF.Atan2(sideways, forward) : Math.Abs(forward) > 3 ? MathF.Atan2(sideways, Math.Abs(forward)) : 0; Slides(ref c, dt);
+            slide = Math.Abs(forward) > 3 ? MathF.Atan2(sideways, Math.Abs(forward)) : 0; Slides(ref c, dt);
             var a = (velocity - lastVelocity) / dt; lastVelocity = velocity; accelForward += (Vector3.Dot(a, ahead) / 9.81f - accelForward) * .2f; accelSide += (Vector3.Dot(a, right) / 9.81f - accelSide) * .2f;
 
             easy = helpers.easy <= 0 ? 0 : Math.Clamp((forward - 1.5f) / 3.5f, 0, 1); if (Arcade) { ArcadeSteer(c, dt); Pedals(c, dt); } else { Steer(c, dt); Pedals(c, dt); } reversing = c.back && forward < 1.5f; if (reversing) { brake = throttle = 0; }
@@ -169,13 +169,17 @@ namespace ApexDrive
             float omega = Math.Max(0, (wheels[2].tyre.omega + wheels[3].tyre.omega) * .5f); if (stunned > 0) stunned -= dt; else wounded = 0; float gas = stunned > 0 ? 0 : throttle * (1 - loose); var e = spec.engine; int before = drive.gear;
             if (c.shift != 0 && !helpers.automatic && drive.shiftTimer <= 0) { drive.gear = Math.Clamp(drive.gear + c.shift, 1, spec.gearbox.gears.Length); drive.shiftTimer = spec.gearbox.shiftTime; }
             if (shiftWait > 0) shiftWait -= dt;
-            // A knock can take most of the speed at once. The clutch then keeps the engine turning, and the gearbox alone would stay in a high gear without pull.
-            float pace = across > 0 ? Math.Max(forward, speed * .8f) : forward; if (helpers.automatic) while (drive.gear > 1 && Rpm(Math.Max(pace, omega * spec.radiusRear), drive.gear) < spec.downshift * .62f) drive.gear--;
-            // Two gears down in one bend, but not at once.
-            float down = shiftWait > 0 ? 0 : spec.downshift * (1 + .1325f * brake);
-            // With DRIFT and the hand brake the rear wheels spin faster than the car goes, or stand still. The gearbox stays in its gear and the engine sings near its top, it does not hunt up and down.
-            float shaft = omega; if (Arcade && (c.hand || across > 0) && helpers.automatic && pace > 4) { float road = pace / spec.radiusRear; shaft = Math.Clamp(omega, road, Math.Max(spec.upshift * .94f / (Rpm(1, drive.gear) * spec.radiusRear), road)); }
-            var d2 = Drivetrain.Step(ref drive, e, spec.gearbox, gas, shaft, helpers.automatic, spec.upshift, down, false, dt); if (drive.gear != before) shiftWait = drive.gear < before ? .13f : .3f;
+            float shaft = omega, down;
+            // The heavy car shifts by the road speed and not by its rear wheels, which spin or stand still in a slide.
+            if (Arcade && helpers.automatic) { shaft = Gears(omega, dt); down = 0; }
+            else
+            {
+                // A knock can take most of the speed at once. The clutch then keeps the engine turning, and the gearbox alone would stay in a high gear without pull.
+                if (helpers.automatic) while (drive.gear > 1 && Rpm(Math.Max(forward, omega * spec.radiusRear), drive.gear) < spec.downshift * .62f) drive.gear--;
+                // Two gears down in one bend, but not at once.
+                down = shiftWait > 0 ? 0 : spec.downshift * (1 + .1325f * brake);
+            }
+            var d2 = Drivetrain.Step(ref drive, e, spec.gearbox, gas, shaft, helpers.automatic && !Arcade, spec.upshift, down, false, dt); if (!Arcade && drive.gear != before) shiftWait = drive.gear < before ? .13f : .3f;
             float engine = d2.wheelTorque * (d2.wheelTorque > 0 ? spec.power : 1); if (!Arcade) engine = Math.Min(engine, spec.launch * spec.power); engineLoad = d2.engineTorque > 0 ? gas : 0;
             boosting = c.boost && charge > .002f && forward > (Arcade ? 4 : 12) && gas > .5f; flapOpen = c.flap && brake < .05f;
             if (Arcade) ArcadeStore(dt);

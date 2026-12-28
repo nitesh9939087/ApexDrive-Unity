@@ -40,6 +40,9 @@ namespace ApexDrive
             toast.text = fills ? word + "  <color=#ffd21e><size=20>+BOOST</size></color>" : word; toast.color = tone; toastBox.sizeDelta = new Vector2(toast.preferredWidth + 56, 46); toastBox.gameObject.SetActive(true); toastShown = Time.unscaledTime; toastEnd = toastShown + (fills ? 1.5f : 2.6f);
         }
         static readonly Color Dark = new Color(.13f, .14f, .15f);
+        /// <summary>A few small words beside the boost button, out of the way: they fade in and are gone after a second and a half.</summary>
+        public void Hint(string word) { if (!hint) return; hint.text = word; hintAt = Time.unscaledTime; hintBox.gameObject.SetActive(true); hintVeil.alpha = 0; }
+        Text hint; RectTransform hintBox; CanvasGroup hintVeil; float hintAt; const float HintLasts = 1.5f;
 
         Tap Round(Transform to, string word, Vector2 anchor, float x, float y, float size, System.Action click, int letters, float alpha = .74f)
         {
@@ -60,6 +63,7 @@ namespace ApexDrive
             var b = swap ? BL : BR; bool auto = g.save.autoGas; var reach = Ui.Box(pedalSide, "Pedals reach", b, b, 0, 0, auto ? 250 : 400, 330); Ui.Panel(reach, Color.clear, 0, 0, 0, true); pedals = reach.gameObject.AddComponent<PedalPad>(); pedals.input = input;
             if (!auto) pedals.gas = Foot(b, px * 98, 142, 138, 236, "GAS", Ui.Green, out pedals.gasFill); pedals.brake = Foot(b, px * (auto ? 112 : 262), auto ? 126 : 112, auto ? 160 : 140, auto ? 204 : 176, "BRAKE", Ui.Red, out pedals.brakeFill); brakeEdge = pedals.brake.Find("Edge").GetComponent<Shape>();
             boost = Pedal(b, px * 262, auto ? 84 : 276, auto ? 116 : 130, "BOOST", Ui.Accent, () => { input.boost = true; input.BoostTap(); }, () => input.boost = false); boost.word.fontSize = 26; boost.transform.Find("Tone").GetComponent<Shape>().Tone(new Color(1, 1, 1, .16f)); boostRing = Ui.Ring(Ui.Fill(boost.transform, "Charge", 5, 5, 5, 5), Ui.Accent, 11);
+            hintBox = Ui.Box(pedalSide, "Hint", b, M, px * (auto ? 262 : 404), auto ? 160 : 276, 134, 34); Ui.Alone(hintBox); hintVeil = hintBox.gameObject.AddComponent<CanvasGroup>(); hintVeil.blocksRaycasts = false; Ui.Panel(hintBox, new Color(.05f, .06f, .07f, .6f), 9); hint = Ui.Label(Ui.Fill(hintBox, "Word"), "", 20, Ui.Accent, TextAnchor.MiddleCenter, Ui.Face.Title); hintBox.gameObject.SetActive(false);
             // The hand brake stands above the gas. It belongs to the pedals, so the thumb may slide up to it from the gas and back.
             pedals.lever = Lever(reach, b, px * (auto ? 112 : 98), auto ? 300 : 330, auto ? 126 : 124);
             // DRIFT is a switch: one tap on, one tap off. It shines while it is on.
@@ -134,6 +138,7 @@ namespace ApexDrive
             if (brakeEdge) { float hint = g.brakeHint * (.65f + .35f * Mathf.Sin(Time.unscaledTime * 26)); brakeEdge.Tone(Color.Lerp(new Color(Ui.Red.r, Ui.Red.g, Ui.Red.b, .85f), new Color(1, .95f, .9f, 1), hint)); pedals.brake.localScale = Vector3.one * (1 + .05f * hint); }
             if (!g.OnRoad) Dots(); bool lights = g.stage == Stage.Lights; if (lampBox.gameObject.activeSelf != lights) lampBox.gameObject.SetActive(lights); if (lights) for (int i = 0; i < 5; i++) lamps[i].Tone(i < g.lights ? new Color(1, .1f, .06f) : Dark);
             if (message.gameObject.activeSelf) { float left = messageEnd - Time.unscaledTime, age = Time.unscaledTime - messageShown; if (left <= 0) message.gameObject.SetActive(false); else { float a = Mathf.Clamp01(left * 6), z = 1 + .22f * Mathf.Exp(-age * 16); message.transform.localScale = Vector3.one * (z * Mathf.Lerp(.94f, 1, a)); } }
+            if (hintBox && hintBox.gameObject.activeSelf) { float age = Time.unscaledTime - hintAt; if (age > HintLasts) hintBox.gameObject.SetActive(false); else hintVeil.alpha = Mathf.Clamp01(age * 6) * Mathf.Clamp01((HintLasts - age) * 2.5f); }
             bool hold = g.stage != Stage.Over; if (wheelSide.gameObject.activeSelf != hold) { wheelSide.gameObject.SetActive(hold); pedalSide.gameObject.SetActive(hold); reset.gameObject.SetActive(hold); } if (boost)
             {
                 // Full: the button glows until it is used.

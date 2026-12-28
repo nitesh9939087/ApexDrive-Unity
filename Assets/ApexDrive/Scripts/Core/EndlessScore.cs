@@ -38,6 +38,8 @@ namespace ApexDrive
                 default: chain = 0; if (safe > 0) return 0; lives--; crashes++; safe = 3.4f; return 0;
             }
         }
+        /// <summary>A clean slide has ended: its points count here too.</summary>
+        public void Drift(int got) => Win(got);
         int Win(int n) { points += n; won = n; wins++; return n; }
     }
 }

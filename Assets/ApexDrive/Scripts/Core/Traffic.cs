@@ -50,7 +50,7 @@ namespace ApexDrive
     public struct Happened { public Feat what; public Mover who; public float gap, power; public bool oncoming; public Vector3 at; public int side; }
 
     /// <summary>
-    /// The other vehicles on the endless road. They keep to their lanes (left-hand traffic, as in India), follow the one before them, change
+    /// The other vehicles on the endless road. They keep to their lanes (right-hand traffic: the own way on the right half, those who come towards you on the left), follow the one before them, change
     /// the lane when it is free, and are pushed aside when somebody hits them. Plain C#, so the tests can drive through it without Unity.
     /// </summary>
     public sealed class Traffic
@@ -69,11 +69,11 @@ namespace ApexDrive
         public Traffic(EndlessRoad road, int seed, bool oneWay, int dense) { this.road = road; this.oneWay = oneWay; this.dense = dense; dice = new EndlessRoad.Dice(seed * 7 + 3); for (int i = 0; i < Most; i++) all[i] = new Mover { number = i }; foreach (var r in Rides.All) shares += r.share; }
 
         // Lanes from left to right, 0 to 3. Which way do they go?
-        int WayOf(int lane) => oneWay || lane < 2 ? 1 : -1;
+        int WayOf(int lane) => oneWay || lane > 1 ? 1 : -1;
         static float XOf(int lane) => (lane - 1.5f) * Lane;
         static int LaneOf(float x) => Math.Clamp((int)MathF.Floor(x / Lane + 2), 0, 3);
         /// <summary>Is this lane one for slow ones: the outer one on each side.</summary>
-        bool Outer(int lane) => lane == 0 || !oneWay && lane == 3;
+        bool Outer(int lane) => lane == 3 || !oneWay && lane == 0;
 
         // They come one after the other over all lanes of a side, not lane by lane: so there are neither heaps nor long empty stretches. side: 0 the own way, 1 towards the player.
         int Lanes(int side) => side > 0 ? oneWay ? 0 : 2 : oneWay ? 4 : 2;
@@ -85,7 +85,7 @@ namespace ApexDrive
         // The next one takes another lane than the last, and with four lanes rather one in the other half of the road.
         bool Spawn(int side, float ahead, bool any)
         {
-            int n = Lanes(side), first = side * 2; if (n == 0) return false; int lane; do lane = first + Math.Min(n - 1, (int)(dice.Next() * n)); while (lane == latest[side] || n > 2 && latest[side] >= 0 && lane / 2 == latest[side] / 2 && dice.Next() < .65f);
+            int n = Lanes(side), first = oneWay || side > 0 ? 0 : 2; if (n == 0) return false; int lane; do lane = first + Math.Min(n - 1, (int)(dice.Next() * n)); while (lane == latest[side] || n > 2 && latest[side] >= 0 && lane / 2 == latest[side] / 2 && dice.Next() < .65f);
             for (int i = 0; i < n; i++) { int l = first + (lane - first + i) % n; if (Spawn(l, ahead)) { latest[side] = l; return true; } if (!any) return false; } return false;
         }
         static float Mix(float a, float b, float t) => a + (b - a) * t;
@@ -168,7 +168,7 @@ namespace ApexDrive
             if (room < 160) { float slow = MathF.Sqrt(Math.Max(0, lead * Math.Abs(lead) + 2 * 3.2f * (room - keep))); if (room < keep) slow = Math.Max(0, lead - (keep - room) * .5f); wish = Math.Min(wish, slow); }
             float a = Math.Clamp((wish - m.speed) * 1.2f, -7.5f, m.ride.heavy ? .8f : 1.8f); if (a < -1.2f) m.brake = Math.Min(1, m.brake + dt * 9); m.speed = Math.Max(0, m.speed + a * dt); m.at += m.speed * m.way * dt;
             // Somebody comes towards it in its own lane: it keeps to the edge.
-            float aside = 0; if (m.way < 0) { float d = (float)(m.at - here); if (d > 0 && d < 150 && Math.Abs(px - m.x) < m.ride.wide + 1.4f) { aside = (LaneOf(m.laneX) == 3 ? .75f : .45f); m.brake = 1; m.speed = Math.Max(Math.Min(m.speed, m.want * .72f), m.speed - 4 * dt); m.warned = true; } }
+            float aside = 0; if (m.way < 0) { float d = (float)(m.at - here); if (d > 0 && d < 150 && Math.Abs(px - m.x) < m.ride.wide + 1.4f) { aside = LaneOf(m.laneX) == 0 ? -.75f : -.45f; m.brake = 1; m.speed = Math.Max(Math.Min(m.speed, m.want * .72f), m.speed - 4 * dt); m.warned = true; } }
             m.wait -= dt; m.asked = Math.Max(0, m.asked - dt); if (m.wait < 0) { m.wait = dice.In(3, 11); Change(m, room, px, pv); } if (m.give > 0 && (m.give -= dt) <= 0) Give(m, px, pv);
             float goal = m.laneX + aside, off = goal - m.x, side = Math.Clamp(off * 1.1f, -1.5f, 1.5f); side *= Math.Clamp(m.speed / 10, 0, 1); m.sideways += (side - m.sideways) * Math.Min(1, dt * 3); m.x += m.sideways * dt; m.yaw += Math.Clamp(m.sideways * m.way / Math.Max(m.speed, 8) - m.yaw, -1.4f * dt, 1.4f * dt);
         }
@@ -181,7 +181,7 @@ namespace ApexDrive
         }
         void Give(Mover m, float px, float pv)
         {
-            int lane = LaneOf(m.laneX); for (int i = 0; i < 2; i++) { int to = lane + (i == 0 ? -1 : 1); if (to < 0 || to > 3 || WayOf(to) != m.way) continue; float x = XOf(to); if (!Free(m, x, px, pv)) continue; m.laneX = x + dice.In(-.18f, .18f); m.wait = dice.In(6, 12); return; }
+            int lane = LaneOf(m.laneX); for (int i = 0; i < 2; i++) { int to = lane + (i == 0 ? 1 : -1); if (to < 0 || to > 3 || WayOf(to) != m.way) continue; float x = XOf(to); if (!Free(m, x, px, pv)) continue; m.laneX = x + dice.In(-.18f, .18f); m.wait = dice.In(6, 12); return; }
             m.want = Math.Min(m.want + 3.5f, m.ride.fast * 1.25f);
         }
 
@@ -207,7 +207,7 @@ namespace ApexDrive
         {
             m.looseFor += dt; float hold = (m.ride.heavy ? 5.5f : 6.5f) * dt, v = MathF.Sqrt(m.speed * m.speed + m.sideways * m.sideways); if (v > 1e-3f) { float k = Math.Max(0, v - hold) / v; m.speed *= k; m.sideways *= k; } m.spin *= MathF.Exp(-dt * (1.1f + 3 * MathF.Exp(-v * .3f))); m.yaw += m.spin * dt; m.at += m.speed * m.way * dt; m.x += m.sideways * dt; m.brake = 1;
             // Who stands and still points along the road takes a breath and drives on. Whoever lies across it is gone as soon as nobody looks.
-            m.still = v < .4f ? m.still + dt : 0; if (m.still > 1.3f && Math.Abs(m.yaw) < 1.1f) { m.loose = false; m.spin = m.sideways = 0; m.laneX = XOf(LaneOf(m.x)); if (WayOf(LaneOf(m.x)) != m.way) m.laneX = XOf(m.way > 0 ? 1 : 2); m.wait = 6; return; } if (m.still > 1.5f && (m.at < here - 25 || m.at > here + 160)) { m.on = false; return; }
+            m.still = v < .4f ? m.still + dt : 0; if (m.still > 1.3f && Math.Abs(m.yaw) < 1.1f) { m.loose = false; m.spin = m.sideways = 0; m.laneX = XOf(LaneOf(m.x)); if (WayOf(LaneOf(m.x)) != m.way) m.laneX = XOf(m.way > 0 ? 2 : 1); m.wait = 6; return; } if (m.still > 1.5f && (m.at < here - 25 || m.at > here + 160)) { m.on = false; return; }
             float s = road.ring.Wrap((float)(m.at % EndlessRoad.Lap)), edge = m.ride.wide + (m.ride.half - m.ride.wide) * Math.Abs(MathF.Sin(m.yaw)), left = -road.ring.WallLeft(s) + edge, right = road.ring.WallRight(s) - edge; if (m.x < left) { m.x = left; m.sideways = Math.Abs(m.sideways) * .3f; m.speed *= .9f; m.spin *= -.4f; } else if (m.x > right) { m.x = right; m.sideways = -Math.Abs(m.sideways) * .3f; m.speed *= .9f; m.spin *= -.4f; }
         }
 

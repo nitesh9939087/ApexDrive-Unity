@@ -12,9 +12,9 @@ namespace ApexDrive.Build
 
         static void Cruise(Game g)
         {
-            if (!cruise || !g || !g.OnRoad || g.stage != Stage.Racing || g.paused || g.traffic == null) return; var m = g.me.Sim; var c = m.circuit; float dt = Time.deltaTime, v = Mathf.Max(3, m.forward), near = 400, lead = 99; var all = g.traffic.all; double here = g.traffic.here; int lanes = g.save.oneWay ? 4 : 2; rideSteps++; Shut(g);
+            if (!cruise || !g || !g.OnRoad || g.stage != Stage.Racing || g.paused || g.traffic == null) return; var m = g.me.Sim; var c = m.circuit; float dt = Time.deltaTime, v = Mathf.Max(3, m.forward), near = 400, lead = 99; var all = g.traffic.all; double here = g.traffic.here; rideSteps++; Shut(g);
             // Which lane has the most room?
-            if (!blind && Time.time > laneAsked) { laneAsked = Time.time + .15f; float best = -1e9f; for (int l = 0; l < lanes; l++) { float x_ = (l - 1.5f) * Traffic.Lane, room = 260; foreach (var o in all) { if (!o.on || Mathf.Abs(o.x - x_) > 2.4f) continue; float d = (float)(o.at - here); if (d > -9 && d < 300) room = Mathf.Min(room, d - 6 - Mathf.Max(0, v - o.speed * o.way) * .6f); } float worth = room - Mathf.Abs(x_ - m.x) * 7; if (worth > best) { best = worth; lane = x_; } } }
+            if (!blind && Time.time > laneAsked) { laneAsked = Time.time + .15f; float best = -1e9f; for (int l = g.save.oneWay ? 0 : 2; l < 4; l++) { float x_ = (l - 1.5f) * Traffic.Lane, room = 260; foreach (var o in all) { if (!o.on || Mathf.Abs(o.x - x_) > 2.4f) continue; float d = (float)(o.at - here); if (d > -9 && d < 300) room = Mathf.Min(room, d - 6 - Mathf.Max(0, v - o.speed * o.way) * .6f); } float worth = room - Mathf.Abs(x_ - m.x) * 7; if (worth > best) { best = worth; lane = x_; } } }
             // Somebody who wants points leaves half a metre to the one in the next lane.
             float line = lane; if (tight) { float first = 70; foreach (var o in all) { float side = lane - o.x, d = (float)(o.at - here); if (!o.on || Mathf.Abs(side) < 2.4f || Mathf.Abs(side) > 4.8f || d < -5 || d > first) continue; first = d; line = Mathf.Clamp(o.x + Mathf.Sign(side) * (o.ride.wide + 1.5f), lane - 1.3f, lane + 1.3f); } }
             foreach (var o in all) { if (!o.on || Mathf.Abs(o.x - m.x) > o.ride.wide + (tight ? 1.05f : 1.35f)) continue; float d = (float)(o.at - here) - o.ride.half - 2.4f; if (d > -2 && d < near) { near = d; lead = o.speed * o.way; } }
@@ -30,7 +30,7 @@ namespace ApexDrive.Build
             foreach (var m in all)
             {
                 if (!m.on || m.way < 0 || m.loose) continue; double d = m.at - here; if (d > 0 && d < 200) n++; if (d < 8 || d > 220) continue; int taken = 0;
-                for (int l = 0; l < own; l++) { float x = (l - 1.5f) * Traffic.Lane; foreach (var q in all) if (q.on && q.way > 0 && !q.loose && Mathf.Abs(q.x - x) < 1 + q.ride.wide && System.Math.Abs(q.at - m.at) < q.ride.half + m.ride.half + 7) { taken++; break; } }
+                for (int l = 4 - own; l < 4; l++) { float x = (l - 1.5f) * Traffic.Lane; foreach (var q in all) if (q.on && q.way > 0 && !q.loose && Mathf.Abs(q.x - x) < 1 + q.ride.wide && System.Math.Abs(q.at - m.at) < q.ride.half + m.ride.half + 7) { taken++; break; } }
                 if (taken >= own) shut = true;
             }
             if (shut) shutLooks++; ownSum += n; ownMost = Mathf.Max(ownMost, n);
@@ -55,7 +55,7 @@ namespace ApexDrive.Build
                 case "go": person = false; cruise = false; g.me.pilot = null; Game.rideSeed = (int)F(2, 7); g.save.rideFrom = (int)F(3); g.save.oneWay = F(4) > 0; g.save.dense = (int)F(5, 1); g.save.rideSky = (int)F(6); g.Begin(Mode.Endless); { float t0 = Time.realtimeSinceStartup; int frames = 0; while (!(g.OnRoad && g.stage == Stage.Racing && g.traffic != null) && frames < 900) { frames++; yield return null; } Note("The road is there after " + frames + " pictures, " + ((Time.realtimeSinceStartup - t0) * 1000).ToString("0") + " ms"); } break;
                 // ride drive KMH: somebody careful drives; ride close KMH: the same, but close past the others; ride blind KMH X: somebody who does not look, X metres right of the middle
                 case "drive": case "close": cruise = true; blind = false; tight = w[1] == "close"; cruisePace = F(2, 160) / 3.6f; laneNow = lane = g.me.Sim.x; break;
-                case "blind": cruise = true; blind = true; tight = false; cruisePace = F(2, 160) / 3.6f; laneNow = g.me.Sim.x; lane = F(3, -1.8f); break;
+                case "blind": cruise = true; blind = true; tight = false; cruisePace = F(2, 160) / 3.6f; laneNow = g.me.Sim.x; lane = F(3, 1.8f); break;
                 case "off": cruise = false; g.input.Free(); break;
                 // ride far N: the traffic is as if N metres were driven already; ride who: a list of everybody before the car
                 case "far": typeof(Traffic).GetField("from", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance).SetValue(g.traffic, g.traffic.here - F(2)); break;

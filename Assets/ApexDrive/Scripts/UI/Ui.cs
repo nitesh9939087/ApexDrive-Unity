@@ -77,40 +77,42 @@ namespace ApexDrive
         }
     }
 
-    /// <summary>The free part of the screen: a finger on it turns the camera around the car, all the way round and from the road up to above the roof.</summary>
+    /// <summary>The free part of the screen: a finger on it turns the camera around the car, all the way round, and a little up and down. A thumb that only rests or slips there turns nothing.</summary>
     public sealed class LookPad : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IDragHandler
     {
-        public DriverInput input; int finger = int.MinValue; float rest;
-        public void OnPointerDown(PointerEventData e) { if (finger != int.MinValue) return; finger = e.pointerId; }
-        public void OnDrag(PointerEventData e) { if (e.pointerId != finger) return; float k = 1f / Mathf.Max(1, Screen.height); input.looking = true; rest = 1.4f; k *= input.lookFeel; input.look = new Vector2(Mathf.DeltaAngle(0, input.look.x + e.delta.x * k * 300), Mathf.Clamp(input.look.y - e.delta.y * k * 150, -30, 74)); }
-        public void OnPointerUp(PointerEventData e) { if (e.pointerId == finger) finger = int.MinValue; }
-        void OnDisable() { finger = int.MinValue; if (input != null) { input.look = Vector2.zero; input.looking = false; } }
-        // Let go, and it comes back behind the car, the short way. In a car that stands it stays where it is.
-        void Update() { if (finger != int.MinValue || !input.looking || input.standing) return; rest -= Time.unscaledDeltaTime; if (rest > 0) return; input.look *= Mathf.Exp(-4 * Time.unscaledDeltaTime); if (input.look.sqrMagnitude < .05f) { input.look = Vector2.zero; input.looking = false; } }
+        public DriverInput input; int finger = int.MinValue; float rest; Vector2 begun; bool turns, tilts;
+        public void OnPointerDown(PointerEventData e) { if (finger != int.MinValue) return; finger = e.pointerId; begun = e.position; turns = tilts = false; }
+        public void OnDrag(PointerEventData e) { if (e.pointerId != finger) return; float k = 1f / Mathf.Max(1, Screen.height); var way = (e.position - begun) * k; if (!turns && way.magnitude < .025f) return; turns = true; tilts |= Mathf.Abs(way.y) > .09f; input.looking = input.lookHeld = true; rest = 1.1f; k *= input.lookFeel; input.look = new Vector2(Mathf.DeltaAngle(0, input.look.x + e.delta.x * k * 300), Mathf.Clamp(input.look.y - (tilts ? e.delta.y * k * 80 : 0), OrbitLook.Low, OrbitLook.High)); }
+        public void OnPointerUp(PointerEventData e) { if (e.pointerId == finger) { finger = int.MinValue; if (input != null) input.lookHeld = false; } }
+        void OnDisable() { finger = int.MinValue; if (input != null) { input.look = Vector2.zero; input.looking = input.lookHeld = false; } }
+        void OnApplicationFocus(bool on) { if (!on) OnDisable(); }
+        // Let go, and it comes back behind the car, the short way: soon while it drives, a little later while it stands, and also when the finger only rests on the glass. The camera moves there on its damper, see OrbitLook.
+        void Update() { if (!input.looking) return; bool on = finger != int.MinValue; rest -= Time.unscaledDeltaTime * (input.standing ? .4f : on ? .5f : 1); if (rest > 0 || on && input.standing) return; input.look = Vector2.zero; input.looking = input.lookHeld = false; if (on) finger = int.MinValue; }
     }
 
     /// <summary>Gas, brake and hand brake for a thumb: near the lower edge of a pedal a little, from the middle on all of it. A thumb may slide from one to the other.</summary>
     public sealed class PedalPad : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IDragHandler, IInitializePotentialDragHandler
     {
-        public DriverInput input; public RectTransform gas, brake, lever; public Shape gasFill, brakeFill; public Action<bool> pull; readonly System.Collections.Generic.Dictionary<int, Vector2> thumbs = new System.Collections.Generic.Dictionary<int, Vector2>(); float shownGas, shownBrake; bool pulled; Camera eye;
+        public DriverInput input; public RectTransform gas, brake, lever; public Shape gasFill, brakeFill; public Action<bool> pull; readonly System.Collections.Generic.Dictionary<int, Vector2> thumbs = new System.Collections.Generic.Dictionary<int, Vector2>(); readonly System.Collections.Generic.HashSet<int> pulls = new System.Collections.Generic.HashSet<int>(); float shownGas, shownBrake; bool pulled; Camera eye;
         public void OnInitializePotentialDrag(PointerEventData e) => e.useDragThreshold = false;
-        public void OnPointerDown(PointerEventData e) { eye = e.pressEventCamera; thumbs[e.pointerId] = e.position; Press(); }
+        public void OnPointerDown(PointerEventData e) { eye = e.pressEventCamera; thumbs[e.pointerId] = e.position; if (lever && RectTransformUtility.RectangleContainsScreenPoint(lever, e.position, eye)) pulls.Add(e.pointerId); Press(); }
         public void OnDrag(PointerEventData e) { if (thumbs.ContainsKey(e.pointerId)) { thumbs[e.pointerId] = e.position; Press(); } }
-        public void OnPointerUp(PointerEventData e) { thumbs.Remove(e.pointerId); Press(); }
+        public void OnPointerUp(PointerEventData e) { thumbs.Remove(e.pointerId); pulls.Remove(e.pointerId); Press(); }
         void Press()
         {
-            float g = 0, b = 0; bool hand = false; foreach (var p in thumbs.Values)
+            float g = 0, b = 0; bool hand = false; foreach (var thumb in thumbs)
             {
+                var p = thumb.Value;
                 float far = 1e9f; var on = brake; float much = 0; foreach (var pedal in new[] { brake, gas, lever })
                 {
-                    if (!pedal || !RectTransformUtility.ScreenPointToLocalPointInRectangle(pedal, p, eye, out var at)) continue; var r = pedal.rect; float off = Mathf.Abs(at.x - r.center.x) / r.width; if (lever) off = Mathf.Max(off, Mathf.Abs(at.y - r.center.y) / r.height); if (off >= far) continue; far = off; on = pedal; float k = on == brake ? input.brakeFeel : input.gasFeel; much = Mathf.Lerp(Mathf.Min(.8f, .3f * k), 1, ((at.y - r.yMin) / r.height - .06f) / (.40f / k));
+                    if (!pedal || !RectTransformUtility.ScreenPointToLocalPointInRectangle(pedal, p, eye, out var at)) continue; var r = pedal.rect; float off = Mathf.Abs(at.x - r.center.x) / r.width; if (lever) off = Mathf.Max(off, Mathf.Abs(at.y - r.center.y) / r.height); if (off >= far) continue; if (pedal == lever && !pulls.Contains(thumb.Key) && (at - r.center).magnitude > r.width * .36f) continue;   // a thumb that slips up from the gas pulls it only well inside its ring far = off; on = pedal; float k = on == brake ? input.brakeFeel : input.gasFeel; much = Mathf.Lerp(Mathf.Min(.8f, .3f * k), 1, ((at.y - r.yMin) / r.height - .06f) / (.40f / k));
                 }
                 if (on == lever) hand = true; else if (on == brake) b = Mathf.Max(b, much); else g = Mathf.Max(g, much);
             }
             input.gas = g; input.brake = b; Pull(hand);
         }
         void Pull(bool on) { input.lever = on; if (on != pulled) { pulled = on; pull?.Invoke(on); } }
-        void Free() { thumbs.Clear(); if (input != null) { input.gas = input.brake = 0; Pull(false); } }
+        void Free() { thumbs.Clear(); pulls.Clear(); if (input != null) { input.gas = input.brake = 0; Pull(false); } }
         void OnDisable() { Free(); shownGas = shownBrake = 0; Fill(gasFill, 0); Fill(brakeFill, 0); }
         void OnApplicationFocus(bool on) { if (!on) Free(); }
         void Update() { float k = 1 - Mathf.Exp(-22 * Time.unscaledDeltaTime); if (Mathf.Abs(input.gas - shownGas) > .004f) Fill(gasFill, shownGas = Mathf.Lerp(shownGas, input.gas, k)); if (Mathf.Abs(input.brake - shownBrake) > .004f) Fill(brakeFill, shownBrake = Mathf.Lerp(shownBrake, input.brake, k)); }

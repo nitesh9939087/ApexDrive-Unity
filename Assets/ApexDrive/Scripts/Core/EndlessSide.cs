@@ -83,17 +83,17 @@ namespace ApexDrive
             for (int e = -1; e < 2; e += 2) if (posts > 0 && (wide > .9f || e > 0)) Box(to, mid + o * (wide > .9f ? e * wide * .36f : 0) + back * 1.6f + new Vector3(0, -2, 0), o * posts, ahead * posts, new Vector3(0, over + high * .9f + 2, 0), main ? Metal : SignMetal, Grey * .7f, false);
         }
         void Arrow(float u, int hand) { var a = Way(u); var m = At(u, hand * (Wall(u, hand) + .75f), 0); Panel(signs, m, Vector3.Normalize(a + Right(a) * hand * .25f), .95f, .95f, .95f, Chevron, .05f, Print, hand > 0); }
-        void Kilometre(float u, int row) { var a = Way(u); Box(signs, At(u, -(Wall(u, -1) + .9f), -.4f), Right(a) * .34f, a * .1f, new Vector3(0, 1.5f, 0), Stone, One); }
+        void Kilometre(float u, int row) { var a = Way(u); Box(signs, At(u, Wall(u, 1) + .9f, -.4f), Right(a) * .34f, a * .1f, new Vector3(0, 1.5f, 0), Stone, One); }
         void Board(float u, Country c, int row)
         {
-            int hand = dice.Next() < .62f ? -1 : 1; if (c == Country.Coast && hand == r.shore[I(first + (int)(u / 2))]) hand = -hand; float off = c == Country.City ? 4.2f : 6.5f; var p = On(hand, u, Col(off)); var a = Vector3.Normalize(Way(u) + Right(Way(u)) * hand * .3f); float road_ = At(u, 0, 0).Y, over = Math.Max(2.2f, road_ + 1.6f - p.Y); int k = dice.Of(13);
+            int hand = dice.Next() < .62f ? 1 : -1; if (c == Country.Coast && hand == r.shore[I(first + (int)(u / 2))]) hand = -hand; float off = c == Country.City ? 4.2f : 6.5f; var p = On(hand, u, Col(off)); var a = Vector3.Normalize(Way(u) + Right(Way(u)) * hand * .3f); float road_ = At(u, 0, 0).Y, over = Math.Max(2.2f, road_ + 1.6f - p.Y); int k = dice.Of(13);
             if (k < 8) Panel(signs, p, a, 8, 4, over, H(k % 4 * 512, 512 + k / 4 * 256, 512, 256), .16f, Print); else Panel(side, p, a, 11, 1.55f, over + .6f, T(dice.Of(2) * 1024, 762 + dice.Of(9) * 109, 1020, 106), .13f, Print);
         }
         void Gantry(float u, int number, Country c)
         {
             Vector3 a = Way(u), o = Right(a), up = new Vector3(0, 1, 0); float l = Wall(u, -1) + .8f, rr = Wall(u, 1) + .8f; Vector3 A_ = At(u, -l, 0), B_ = At(u, rr, 0); A_.Y = B_.Y = At(u, 0, 0).Y;
             foreach (var q in new[] { A_, B_ }) Box(side, q - up * 1.5f, o * .16f, a * .16f, up * 9.1f, Metal, Grey * .75f, false);
-            Beam(A_ + up * 6.4f, B_ + up * 6.4f, a, 1.1f); int n = 6 + (number * 5 + seed) % 8; if (n < 0) n += 8; Panel(signs, Vector3.Lerp(A_, B_, .27f) - a * .5f, a, 6.6f, 3.3f, 5.7f, H(n % 4 * 512, n / 4 % 2 * 256, 512, 256), 0, Print); if (!oneWay) return; n++; Panel(signs, Vector3.Lerp(A_, B_, .73f) - a * .5f, a, 6.6f, 3.3f, 5.7f, H(n % 4 * 512, n / 4 % 2 * 256, 512, 256), 0, Print);
+            Beam(A_ + up * 6.4f, B_ + up * 6.4f, a, 1.1f); int n = 6 + (number * 5 + seed) % 8; if (n < 0) n += 8; Panel(signs, Vector3.Lerp(A_, B_, .73f) - a * .5f, a, 6.6f, 3.3f, 5.7f, H(n % 4 * 512, n / 4 % 2 * 256, 512, 256), 0, Print); if (!oneWay) return; n++; Panel(signs, Vector3.Lerp(A_, B_, .27f) - a * .5f, a, 6.6f, 3.3f, 5.7f, H(n % 4 * 512, n / 4 % 2 * 256, 512, 256), 0, Print);
         }
         /// <summary>A lattice from a to b, high metres high, seen from both sides.</summary>
         void Beam(Vector3 a, Vector3 b, Vector3 ahead, float high) { Vector3 up = new Vector3(0, high, 0), t = ahead * .35f; Face(side, a - t, a - t + up, b - t + up, b - t, Truss, Grey); Face(side, b + t, b + t + up, a + t + up, a + t, Truss, Grey); Face(side, a - t + up, a + t + up, b + t + up, b - t + up, Metal, Grey * .8f); Face(side, a + t, a - t, b - t, b + t, Metal, Grey * .5f); }

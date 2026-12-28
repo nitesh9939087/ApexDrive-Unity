@@ -105,7 +105,7 @@ namespace ApexDrive
 
         void Tyres(F1Car c, float dt, bool mine)
         {
-            var s = c.Sim; var t = c.transform; float v = s.speed; bool wet = s.wet > .5f, heavy = car.Sim.Arcade; var up = Vector3.up;
+            var s = c.Sim; var t = c.transform; float v = s.speed, smokes = s.Drifts ? Mathf.Clamp01((Mathf.Abs(s.slide) * Mathf.Rad2Deg - 12) / 16) * Mathf.Clamp01((v * 3.6f - 60) / 15) : 0; bool wet = s.wet > .5f; var up = Vector3.up;
             for (int i = 0; i < 4; i++)
             {
                 ref var w = ref s.wheels[i]; float slip = Mathf.Max((Mathf.Abs(w.slipAngle) - .13f) * 5, (Mathf.Abs(w.slipRatio) - .17f) * 3.2f); slip = w.grounded && v > 4 ? Mathf.Clamp01(slip) : 0; var at = t.TransformPoint(new Vector3(w.mount.X, 0, w.mount.Z)); s.circuit.Ground(w.s, w.x, out float y, out _); at.y = y + .014f; var right = t.right * (i < 2 ? .17f : .2f);
@@ -115,8 +115,9 @@ namespace ApexDrive
                 }
                 // Wheels beside the road throw up dust, bits of grass or, in the rain, mud.
                 bool sand = w.surface == Surface.Gravel; if (w.grounded && (sand || w.surface == Surface.Grass)) { if (v > 5 && Random.value < dt * Mathf.Min(sand ? 34 : 15, v * (sand ? 1.3f : .5f)) * amount) { var e = none; e.position = at + up * .15f + Random.insideUnitSphere * .2f; e.velocity = c.Velocity * Random.Range(.25f, .5f) + up * Random.Range(.6f, sand ? 3.2f : 1.8f) + Random.insideUnitSphere * .9f; e.startLifetime = Random.Range(.5f, sand ? 1.3f : .8f); e.startSize = Random.Range(.8f, sand ? 2.4f : 1.4f) * (.6f + v / 80); e.rotation = Random.value * 360; float lit = wet ? .55f : 1; e.startColor = sand ? new Color(.76f * lit, .66f * lit, .48f * lit, .34f) : new Color(.42f * lit, .44f * lit, .26f * lit, .24f); smoke.Emit(e, 1); } continue; }
-                if (slip > (heavy ? .45f : .3f) && !wet) { float much = heavy ? 44 * (slip - .3f) : 34 * slip; for (float n = dt * much * amount + Random.value; n >= 1; n--) { var e = none; float big = Random.Range(1f, 2.2f); e.position = at + up * (.1f + .16f * big) + Random.insideUnitSphere * .12f - c.Velocity * (Random.value * dt); e.velocity = c.Velocity * Random.Range(.2f, .42f) + up * (big * Random.Range(.5f, .95f)) + Vector3.ProjectOnPlane(Random.insideUnitSphere, up) * .8f; e.startLifetime = Random.Range(.6f, 1.3f); e.startSize = big; // A cloud rises as it grows, or the road cuts it off in a straight line.
-                    e.rotation = Random.value * 360; e.startColor = new Color(.84f, .84f, .86f, (heavy ? .44f : .32f) * slip); smoke.Emit(e, 1); } }
+                // Smoke only in a real slide: faster than 60 km/h and more than 12 degrees across the way. Thin veils from the rear tyres that stay low behind the car, never a white wall.
+                if (i > 1 && smokes > 0 && !wet && w.grounded) { float much = 20 + 16 * smokes; for (float n = dt * much * amount + Random.value; n >= 1; n--) { var e = none; float big = Random.Range(.65f, 1.25f); e.position = at + up * (.06f + .2f * big) + Random.insideUnitSphere * .08f - c.Velocity * (Random.value * dt); e.velocity = c.Velocity * Random.Range(.3f, .5f) + up * (big * Random.Range(.35f, .7f)) + Vector3.ProjectOnPlane(Random.insideUnitSphere, up) * .5f; e.startLifetime = Random.Range(.45f, .95f); e.startSize = big; // A cloud rises as it grows, or the road cuts it off in a straight line.
+                    e.rotation = Random.value * 360; e.startColor = new Color(.80f, .82f, .86f, Mathf.Lerp(.07f, .17f, smokes)); smoke.Emit(e, 1); } }
                 if (wet && w.grounded && v > 14 && i > 1 && Random.value < dt * Mathf.Min(44, v * .8f) * amount * (mine ? 1 : .6f)) { var e = none; e.position = at + up * .2f - t.forward * .4f + Random.insideUnitSphere * .2f; e.velocity = c.Velocity * Random.Range(.35f, .6f) + up * Random.Range(1.2f, 3.4f) + t.right * Random.Range(-1f, 1f); e.startLifetime = Random.Range(.5f, 1.15f); e.startSize = Random.Range(1.2f, 3f) * (.6f + v / 90); e.rotation = Random.value * 360; e.startColor = new Color(.82f, .87f, .92f, .13f); spray.Emit(e, 1); }
             }
         }

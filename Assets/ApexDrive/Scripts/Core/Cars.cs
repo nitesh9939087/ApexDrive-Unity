@@ -63,7 +63,9 @@ namespace ApexDrive
         public static CarModel Of(int i) => All[Math.Clamp(i, 0, All.Length - 1)];
 
         /// <summary>What car number i is made of, without the upgrades of the garage.</summary>
-        public static CarSpec Spec(int i) { var c = new CarSpec(); if (i <= 0 || i >= All.Length) return c; var m = All[i]; Shape(c, m); Pace(c, m); Tyres(c, m); Body(c, m); return c; }
+        public static CarSpec Spec(int i) { var c = new CarSpec(); if (i <= 0 || i >= All.Length) return Front(c); var m = All[i]; Shape(c, m); Pace(c, m); Tyres(c, m); Body(c, m); return Front(c); }
+        // The weight of the car that a person drives lies further in front than in the cars of the computers, which drive with the real tyre model.
+        static CarSpec Front(CarSpec c) { c.massZ = c.rearAxle + CarSpec.FrontShare * c.Wheelbase; return c; }
 
         /// <summary>
         /// A car of the others in the race of somebody who drives car number mine. All together they are as quick as that car, so a race stays a race with every car,
@@ -76,7 +78,7 @@ namespace ApexDrive
             Pace(c, new CarModel { slow = Mix(k => k.slow), fast = Mix(k => k.fast), stop = Mix(k => k.stop), pull = Mix(k => k.pull), start = Mix(k => k.start), top = Mix(k => k.top), radiusRear = m.radiusRear, gears = m.gears, shift = m.shift, motor = m.motor, revs = m.revs, voice = m.voice }); Body(c, m); return c;
         }
         /// <summary>Races against other people: every car keeps its shape and its sound and goes like the Formula car, so that only the driver counts. A number that this game does not know yet is a Formula car.</summary>
-        public static CarSpec Online(int i) { var c = new CarSpec(); if (i <= 0 || i >= All.Length) return c; var m = All[i]; Shape(c, m); Pace(c, new CarModel { radiusRear = m.radiusRear, revs = m.revs }); Sound(c, m); return c; }
+        public static CarSpec Online(int i) { var c = new CarSpec(); if (i <= 0 || i >= All.Length) return Front(c); var m = All[i]; Shape(c, m); Pace(c, new CarModel { radiusRear = m.radiusRear, revs = m.revs }); Sound(c, m); return Front(c); }
         /// <summary>Who drives against car number mine: Formula cars against a car with open wheels, against a closed one the eleven that come nearest to it, so slow cars meet slow ones and quick ones quick ones.</summary>
         public static int Against(int mine, int r) { if (Of(mine).open || mine <= 0) return 0; var f = Field(mine); return f[r * Apart(f.Length) % f.Length]; }
         const int Others = 11;

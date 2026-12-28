@@ -36,7 +36,7 @@ namespace ApexDrive
             int seed = rideSeed != 0 ? rideSeed : System.Environment.TickCount & 0xfffff; traffic = null; others.Close(); highway.Begin(seed, save.rideFrom > 0 ? (Country?)(save.rideFrom - 1) : null, save.oneWay, EndlessRoad.First); while (!highway.Fill()) yield return null;
             ClearRivals(); ghost.Stop(); view.gameObject.SetActive(false); OnRoad = true; circuit = highway.road.ring; light_.Show(Borrowed, highway.Own); quality.road = highway; quality.Reach();
             traffic = new Traffic(highway.road, seed, save.oneWay, save.dense); along = From; traffic.Begin(along); ride = new EndlessScore(); ride.Mended += () => { hud.Toast("LIFE BACK", Ui.Green, false); sounds.Play("combo_0", .7f); }; banked = false; Farther = false; Earned = 0; FarBefore = save.far[save.oneWay ? 1 : 0]; others.Show(traffic, circuit);
-            mode = Mode.Endless; laps = 0; told = save.hand; fit = 1; lights = light_.startLights = 0; light_.yellow = false; hasBest = false; delta = 0; drs = false; lost = wrong = crashAt = hornFor = 0; hornWas = false; MakeMine(); seenParts = me.GetComponentsInChildren<Renderer>(true); faint = false; order.Clear(); order.Add(me); me.place = 1; me.go = true; PlaceAt(-Traffic.Lane * .5f, 24); me.StartRace(); leg = highway.road.LegAt(Row).number; turnSky = 0; SkyOver(save.rideSky < 5 ? save.rideSky : Turns[0]);
+            mode = Mode.Endless; laps = 0; told = save.hand; fit = 1; lights = light_.startLights = 0; light_.yellow = false; hasBest = false; delta = 0; drs = false; lost = wrong = crashAt = hornFor = 0; hornWas = false; MakeMine(); seenParts = me.GetComponentsInChildren<Renderer>(true); faint = false; order.Clear(); order.Add(me); me.place = 1; me.go = true; PlaceAt(Traffic.Lane * .5f, 24); me.StartRace(); leg = highway.road.LegAt(Row).number; turnSky = 0; SkyOver(save.rideSky < 5 ? save.rideSky : Turns[0]);
             input.drift = false; rig.show = false; rig.view = (View)Mathf.Clamp(save.view, 0, 4); rig.turning = false; rig.sway = 0; rig.Fresh(); effects.Clear(); effects.line = false; effects.racing = true; sounds.racing = true; input.Free(); input.Level(); brakeHint = 0; menuCanvas.gameObject.SetActive(false); hudCanvas.gameObject.SetActive(true); hud.Fresh(); rewards.Fresh(); EndOpening(); ViewSet();
             if (!triedRoad)
             {
@@ -44,8 +44,8 @@ namespace ApexDrive
                 highway.Try(false, null); others.Try(false, null); rig.enabled = true; rig.Fresh();
             }
             // While the picture was dark the car has already rolled: back to the place where the ride begins.
-            PlaceAt(-Traffic.Lane * .5f, 24); along = From; traffic.Begin(along); others.Show(traffic, circuit); rig.Fresh(); yield return null; Brought(); quality.measure = true; quality.Fresh(); AudioDuck(1); driven = 0; stage = Stage.Racing; fadeTo = 0;
-            hud.Say(save.rides == 0 ? "PASS THEM CLOSELY" : Lands[(int)highway.road.LegAt(Row).country], save.rides == 0 ? "Close passes give the most points. Three crashes end the ride" : FarBefore > 0 ? "RECORD  " + Km(FarBefore) : "Three crashes end the ride", save.rides == 0 ? 4.5f : 2.6f);
+            PlaceAt(Traffic.Lane * .5f, 24); along = From; traffic.Begin(along); others.Show(traffic, circuit); rig.Fresh(); yield return null; Brought(); quality.measure = true; quality.Fresh(); AudioDuck(1); driven = 0; stage = Stage.Racing; fadeTo = 0;
+            hud.Say(save.rides == 0 ? "PASS THEM CLOSELY" : Lands[(int)highway.road.LegAt(Row).country], save.rides == 0 ? "Close passes give the most points. Three crashes end the ride" : FarBefore > 0 ? "RECORD  " + Km(FarBefore) : "Three crashes end the ride", save.rides == 0 ? 2.6f : 1.5f);
         }
 
         /// <summary>Metres as the person reads them: "12.4 KM" or miles.</summary>
@@ -72,7 +72,7 @@ namespace ApexDrive
             var mine = new Bumper { place = N3(place), speed = N3(v), ahead = N3(ahead), spin = spin.y, mass = b.mass, inertia = spec.inertiaYaw, wide = spec.halfWidth, half = spec.halfLength }; var was = mine;
             traffic.ghost = ride.safe > 0 || stage == Stage.Over; others.Before(); traffic.Step(ref mine, along, x, speed, dt); others.After();
             if (mine.speed != was.speed) me.Velocity = F1Car.V(mine.speed); if (mine.spin != was.spin) { spin.y = mine.spin; b.angularVelocity = spin; } if (mine.place != was.place) b.position = F1Car.V(mine.place);
-            if (stage != Stage.Racing) return; foreach (var h in traffic.news) Happen(h); ride.Drive(along - From, speed, !save.oneWay && x > .3f, dt);
+            if (stage != Stage.Racing) return; foreach (var h in traffic.news) Happen(h); ride.Drive(along - From, speed, !save.oneWay && x < -.3f, dt);
         }
 
         void Happen(in Happened h)
@@ -112,7 +112,7 @@ namespace ApexDrive
         // Back on the road after a crash: into the lane with the most room, rolling, and safe for a moment.
         void BackOnRoad()
         {
-            lost = wrong = crashAt = 0; fade = 1; fadeTo = 0; traffic.Clear(); float best = -1, x = 0; for (int i = 0; i < (save.oneWay ? 4 : 2); i++) { float at = (i - 1.5f) * Traffic.Lane, room = 400; foreach (var m in traffic.all) { if (!m.on || Mathf.Abs(m.x - at) > 2.4f) continue; float d = (float)(m.at - along); if (d > -35 && d < 0) room = Mathf.Min(room, -d); else if (d >= 0) room = Mathf.Min(room, d); } if (room > best) { best = room; x = at; } }
+            lost = wrong = crashAt = 0; fade = 1; fadeTo = 0; traffic.Clear(); float best = -1, x = 0; for (int i = save.oneWay ? 0 : 2; i < 4; i++) { float at = (i - 1.5f) * Traffic.Lane, room = 400; foreach (var m in traffic.all) { if (!m.on || Mathf.Abs(m.x - at) > 2.4f) continue; float d = (float)(m.at - along); if (d > -35 && d < 0) room = Mathf.Min(room, -d); else if (d >= 0) room = Mathf.Min(room, d); } if (room > best) { best = room; x = at; } }
             PlaceAt(x, 21); ride.safe = Mathf.Max(ride.safe, 3.2f); rig.Fresh();
         }
 
