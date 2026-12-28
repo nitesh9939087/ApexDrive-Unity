@@ -1,11 +1,44 @@
 # What GitHub looks at, see Editor/CI.cs
-menu Home
-menu Sensitivity
+pick 2
+menu Cars
+pick 6
+menu Cars
+pick 11
+menu Cars
+pick 16
+menu Cars
+pick 0
+menu Cars
+car 6
+attack
+view 2
+wait 1
+shot
+car 17
+attack
+view 2
+wait 1
+shot
+car 4
+attack
+view 2
+wait 1
+shot
+car 5
+attack
+view 2
+wait 1
+shot
+car 2
 race 0 1 12 2 0
 person .97 .2 0 0
-film 30
+view 0
 finish
-race 0 0 12 2 0
-person 99 .27 0 1
-film 30
+car 16
+race 0 1 12 1 0
+person .97 .2 0 0
 finish
+car 11
+race 0 1 12 1 0
+wait 6
+shot
