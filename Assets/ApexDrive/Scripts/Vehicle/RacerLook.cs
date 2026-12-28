@@ -68,7 +68,7 @@ namespace ApexDrive
 
         /// <summary>The driver sees his own hands and the display on his wheel, not his own helmet.</summary>
         public override void Inside(bool on) { inside = on; if (driver) driver.SetActive(!on); if (helm && on && !screen) screen = WheelScreen.Make(hull, Display); if (screen) screen.gameObject.SetActive(on); }
-        bool inside; static readonly Vector3 Hub = new Vector3(0, .5967f, .4331f), Display = new Vector3(0, .027f, -.034f);   // of the W17: its steering wheel, and the display seen from there
+        bool inside; static readonly Vector3 Hub = new Vector3(0, .5967f, .4331f), Display = new Vector3(0, .027f, -.0385f);   // of the W17: its steering wheel, and the display seen from there
     }
 
     /// <summary>A car of the others with a shape of Cars.apx: three steps of detail, one material and one piece for each car.</summary>

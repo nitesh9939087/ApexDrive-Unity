@@ -43,7 +43,7 @@ namespace ApexDrive
         }
 
         static readonly int Skin = Shader.PropertyToID("_Skin"), Band = Shader.PropertyToID("_Band");
-        public override void Paint(int s) { s = Mathf.Clamp(s, 0, a.skins.Length - 1); skin = a.skins[s]; band = Bands[s % Bands.Length]; foreach (var m in new[] { a.carBody, a.carWheel, a.carBodyClose, a.carWheelClose }) { m.SetTexture(Skin, skin); m.SetColor(Band, band); } }
+        public override void Paint(int s) { s = Mathf.Clamp(s, 0, a.skins.Length - 1); skin = a.skins[s]; band = Bands[s % Bands.Length]; foreach (var m in new[] { a.carBody, a.carWheel, a.carBodyClose, a.carWheelClose }) { m.SetPass(0); m.SetTexture(Skin, skin); m.SetColor(Band, band); } }
 
         /// <summary>The finest shape and fibres of the carbon, for the garage and for cameras on the car.</summary>
         public override void Close(bool on) { wantClose = on; }

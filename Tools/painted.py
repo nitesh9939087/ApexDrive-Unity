@@ -165,6 +165,9 @@ def make(f, src, home):
     helmet = of(fine, 0, 4, np.array([0, .038, .060]), picture, 'helmet'); hands = of(fine, 0, 5, HUB - OLD, None, 'glove', (.10, .11, .12))
     suit = smooth([((-.13, .60, .02), (.13, .60, .02), .062, .062), ((0, .58, .03), (0, .36, .10), .13, .13), ((-.17, .585, .03), (-.225, .50, .25), .052, .046), ((.17, .585, .03), (.225, .50, .25), .052, .046), ((-.225, .50, .25), (-.16, .535, .47), .044, .036), ((.225, .50, .25), (.16, .535, .47), .044, .036), ((0, .63, .02), (0, .70, .03), .055, .055)]); suit['plain'] = (.13, .14, .15)
     wheels = lambda q: q['mat'].startswith(('mercedes_wheel_hub', 'tread', 'sidewall', 'discs')); helm = [q for q in parts if q['mat'].startswith(HELM)]; round_ = [q for q in parts if wheels(q)]; body = [q for q in parts if not wheels(q) and not q['mat'].startswith(HELM)] + [suit]
+    for q in body:       # the steering column comes through the display in the file
+        v = q['v']; k = (np.abs(v[:, 0]) < .013) & (np.abs(v[:, 1] - .59) < .014) & (v[:, 2] > .53) & (v[:, 2] < .60)
+        if q['mat'].startswith('generics.'): v[k, 2] = .60
     named = lambda q: 'dull' if q['mat'] in ('helmet', 'glove') and q['mat'] == 'glove' else 'skin' if q['mat'] == 'helmet' else look(q['mat']); drawn_ = lambda qs: cars.gather(qs, lambda q: None if named(q) == 'decal' else named(q))
     # Wheels: the right one of each axle, around its hub.
     hubs, turning, own = [], [], []
