@@ -1,9 +1,9 @@
-"""Surfaces with real relief, for physically based light (Shaders/Apex.hlsl, ApexGlint and ApexShine). Everything here is worked out, no photographs.
+"""Surfaces with real relief, for physically based light (Shaders/Apex.hlsl, ApexGlint and ApexShine). Worked out, but for the asphalt: photos/ holds a photographed one of Poly Haven (CC0).
 
     pip install numpy pillow scipy opencv-python-headless
     python3 pbr.py [asphalt] [wide] [ground] [side]        writes to Assets/ApexDrive/Textures
 
-asphalt_grain.png    1024 x 1024 for 3.2 m, dark matt asphalt: lean of the stones to the right and ahead, how bright they are (hollows are dark), and in alpha how rough (0.85 to 1, never a shine)
+asphalt_grain.png    1024 x 1024 for 3.2 m, Poly Haven's asphalt_02: lean of the stones to the right and ahead, how bright they are (hollows are dark), and in alpha how rough (0.85 to 1, never a shine)
 asphalt_streaks.png  the same seen at speed
 asphalt_wide.png     16 m x 160 m: paving with seams, repairs, cracks and tar; rubber of the tyres; low and high places
 ground.jpg           its grass is painted here, blade by blade, the other seven tiles stay as they are; lawn.jpg is the same grass
@@ -32,16 +32,18 @@ def cells(rng, n, seeds):
     p = rng.random((seeds, 2)); t = cKDTree(p, boxsize=1); q = (np.stack(np.meshgrid(np.arange(n), np.arange(n), indexing='ij'), -1).reshape(-1, 2) + .5) / n; d, i = t.query(q, k=2); return d[:, 0].reshape(n, n), d[:, 1].reshape(n, n), i[:, 0].reshape(n, n)
 
 def asphalt():
-    rng = np.random.default_rng(7); n, big = 1024, 2048; metres = 3.2
-    # Stones of 8 to 20 mm in bitumen, some of them light. The tops are worn flat by the tyres.
-    d1, d2, i = cells(rng, big, 34000); gap = (d2 - d1) * metres; size = rng.random(34000); high = rng.random(34000); kind = rng.random(34000)
-    dome = smooth(0, .0052, gap) * (.55 + .45 * high[i]); dome *= smooth(.12, .3, size[i]); dome = np.minimum(dome, .8) / .8; fine = noise(rng, big, big, 256, steps=3)
-    tone = .32 + dome * (.26 + .22 * (rng.random(34000)[i] - .5)) + .36 * (kind[i] > .93) * dome + .16 * (kind[i] < .08) * dome + fine * .045
-    # Bitumen in the hollows is the roughest, worn tops of the stones a little less, and spots of old binder in between.
-    dull = .955 - .075 * dome - .03 * (kind[i] > .93) * dome + fine * .012
-    # Bald and rough spots, a hand wide: what is left to see from a few metres away.
-    spots = noise(rng, big, big, 19, steps=5, fall=.62); tone += spots * .040; dull = np.clip(dull - .012 * spots, .85, 1); relief = dome * .0024 * (1 + .25 * spots) + fine * .00012
-    small = lambda a: a.reshape(n, 2, n, 2).mean((1, 3)); x, y = slopes(relief, metres); x, y, tone, dull = small(x), small(y), small(tone), np.clip((small(dull) - .85) / .15, 0, 1); tone = .5 + (tone - tone.mean()) * .92
+    """The stones are those of "Asphalt 02" of Poly Haven (CC0, polyhaven.com/a/asphalt_02), its 1K pictures: colour, roughness, height. Its cracks would come back
+    every three metres, so they are covered with pieces from its clean middle; cracks are in asphalt_wide.png, where they do not repeat."""
+    n, metres = 1024, 3.2; read = lambda f: np.asarray(Image.open(f'{os.path.dirname(os.path.abspath(__file__))}/photos/asphalt_02_{f}').convert('RGB'), float).mean(2) / 255
+    def even(a): return a - gaussian_filter(a, 60, mode='wrap')                                                 # no clouds: they are in asphalt_wide.png too
+    def clean(a):
+        """A seamless square out of the columns 200 to 530, that have no cracks: four strips next to each other, each moved up by another way, with soft seams."""
+        out, much = np.zeros((n, n)), np.zeros((n, n)); wide_, soft = 330, 50; edge = np.clip(np.minimum(np.arange(wide_), np.arange(wide_)[::-1]) / soft, 0, 1); edge = edge * edge * (3 - 2 * edge) + 1e-4
+        for k, up in enumerate((0, 377, 691, 190)): piece = np.roll(a[:, 200:530], up, 0); piece = piece[:, ::-1] if k % 2 else piece; x = (np.arange(wide_) + k * 256 + 11) % n; out[:, x] += piece * edge ** 2; much[:, x] += edge ** 2
+        return out / much
+    colour, rough, high = clean(even(read('diff_1k.jpg'))), clean(even(read('rough_1k.jpg'))), clean(even(read('disp_1k.png'))); tone = .5 + colour * 1.55
+    # How rough: its map, pressed into what fresh matt asphalt has. Stones a little smoother, bitumen between them like chalk.
+    dull = np.clip(.62 + rough * 1.5, 0, 1); x, y = slopes(gaussian_filter(high, .7, mode='wrap') * .004 + gaussian_filter(colour, .7, mode='wrap') * .003, metres)
     k = .34 / np.sqrt((x * x + y * y).mean() / 2) * .5; x, y = np.clip(.5 + x * k * .5, 0, 1), np.clip(.5 + y * k * .5, 0, 1); save('asphalt_grain', x, 1 - y, tone[::1], dull)
     # At speed the stones run together to lines. The lean is what is left across them.
     f = np.fft.rfft(tone, axis=0); m = int(n * .55 / metres); box = np.zeros(n); box[:m] = 1. / m; box = np.roll(box, -m // 2); s = np.fft.irfft(f * np.fft.rfft(box)[:, None], n, axis=0); s = (s - s.mean()) * 2.6; lx = np.roll(s, -1, 1) - np.roll(s, 1, 1)

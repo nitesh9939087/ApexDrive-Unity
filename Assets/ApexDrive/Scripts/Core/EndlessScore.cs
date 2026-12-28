@@ -40,6 +40,8 @@ namespace ApexDrive
         }
         /// <summary>A clean slide has ended: its points count here too.</summary>
         public void Drift(int got) => Win(got);
+        /// <summary>A mission is done.</summary>
+        public void Bonus(int prize) => Win(prize);
         int Win(int n) { points += n; won = n; wins++; return n; }
     }
 }

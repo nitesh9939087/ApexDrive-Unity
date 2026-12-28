@@ -92,8 +92,8 @@ Shader "Apex/Road"
                 if (ax + foot.x > 6.9)
                 {
                     float kerb = at.x >= 0.0 ? i.b.y : i.b.x; dust += smoothstep(wall - 1.2, wall + 0.1, ax) * 0.4; open = 1.0 - 0.3 * smoothstep(wall - 1.1, wall + 0.4, ax);
-                    // Painted run-off with lighter stripes, where the wall steps back.
-                    float room = wall - 8.1; if (room > 0.3) { cover = span(ax, 8.14, wall - 0.25, foot.x) * smoothstep(0.3, 1.2, room); paint = lerp(paint, lerp(i.paint.rgb, 0.66h, (half)dashed(at.y + ax * 1.6, 16.0, 2.2, foot.y + foot.x)), cover); }
+                    // Painted run-off with lighter stripes, where the wall steps back. A highway has no such paint (black): its hard shoulder is plain asphalt.
+                    float room = wall - 8.1; if (room > 0.3 && i.paint.r > 0.02h) { cover = span(ax, 8.14, wall - 0.25, foot.x) * smoothstep(0.3, 1.2, room); paint = lerp(paint, lerp(i.paint.rgb, 0.66h, (half)dashed(at.y + ax * 1.6, 16.0, 2.2, foot.y + foot.x)), cover); }
                     half near = span(ax, 7.02, 7.17, foot.x); paint = lerp(paint, half3(0.68, 0.675, 0.65), near); cover = max(cover, near);
                     half k = span(ax, 7.24, 7.24 + 0.86 * min(1.0, kerb * 1.02), foot.x);
                     if (k > 0.0h)

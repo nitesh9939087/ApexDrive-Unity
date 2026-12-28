@@ -10,7 +10,7 @@ namespace ApexDrive
         /// <summary>Points of the slide that runs now, and by how much they count: more after each swing to the other side.</summary>
         public float score { get; private set; } public int times { get; private set; } = 1; float calm; int way;
         /// <summary>Metres of the slide that runs now, without touching anything. 0 as soon as it ends or something was touched.</summary>
-        public float cleanDrift { get; private set; }
+        public float cleanDrift { get; private set; } public bool spoiled { get; private set; }
 
         public void Fresh() { passes = bends = close = boosts = hits = 0; struck = -9; pushed = early = off = false; won.Clear(); infront.Clear(); corner = -1; touched = -9; air = airSaid = 0; cleanDrift = 0; asked = 9; score = calm = 0; times = 1; way = 0; }
 
@@ -39,8 +39,8 @@ namespace ApexDrive
             // A slide gives points while it is a clean one: faster than 60 km/h, the rear really out, nothing touched. More when it is wide and fast, and more after each swing to the other side.
             // Touching a rail or another car, or losing the car, ends it without points.
             bool lostIt = now - touched < .1f || Mathf.Abs(s.slide) > .84f && s.speed > 5 || s.forward < -1, wide = s.Drifts && now - touched > .6f;
-            if (lostIt) { score = calm = cleanDrift = 0; times = 1; way = 0; }
-            else if (wide) { calm = 0; cleanDrift += s.speed * dt; int to = s.slide > 0 ? 1 : -1; if (way != 0 && way != to && score > 60) times = Mathf.Min(5, times + 1); way = to; score += s.speed * 3.6f * Mathf.Clamp(Mathf.Abs(s.slide) * 1.6f, .3f, 1.1f) * times * 2 * dt; }
+            if (lostIt) { spoiled = true; score = calm = cleanDrift = 0; times = 1; way = 0; }
+            else if (wide) { spoiled = false; calm = 0; cleanDrift += s.speed * dt; int to = s.slide > 0 ? 1 : -1; if (way != 0 && way != to && score > 60) times = Mathf.Min(5, times + 1); way = to; score += s.speed * 3.6f * Mathf.Clamp(Mathf.Abs(s.slide) * 1.6f, .3f, 1.1f) * times * 2 * dt; }
             else if ((calm += dt) > .7f) { int got = Mathf.RoundToInt(score / 10) * 10; if (got >= 150) { s.Fill(Mathf.Min(.2f, got / 8000f)); if (g.OnRoad) g.ride.Drift(got); g.sounds.Play("combo_0", .4f); g.hud.Toast("DRIFT " + got, new Color(1, .6f, .25f)); } score = cleanDrift = 0; times = 1; way = 0; }
             // Whoever has never used the boost is told where it is.
             asked -= dt; if (!g.save.boosted && asked <= 0 && s.charge > .5f && s.forward > 30 && Mathf.Abs(s.steerAngle) < .05f) { asked = 20; g.hud.Hint("TAP BOOST"); }

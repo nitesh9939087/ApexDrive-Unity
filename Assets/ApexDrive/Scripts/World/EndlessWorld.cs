@@ -18,13 +18,13 @@ namespace ApexDrive
         const int Front = 12, Back = 4, Long = Stretch.Long;
         public const float Metres = Stretch.Metres;
 
-        enum Kind { Road, Marks, Ground, Side, Signs, Town, Plants, Sea, Den }
-        const int Kinds = 9; static readonly bool[] Casts = { false, false, false, true, true, true, true, false, true };
+        enum Kind { Road, Marks, Ground, Side, Signs, Town, Plants, Sea, Den, Neon }
+        const int Kinds = 10; static readonly bool[] Casts = { false, false, false, true, true, true, true, false, true, false };
         static readonly VertexAttributeDescriptor At = new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3), Way = new VertexAttributeDescriptor(VertexAttribute.Normal, VertexAttributeFormat.SNorm8, 4), Tone = new VertexAttributeDescriptor(VertexAttribute.Color, VertexAttributeFormat.UNorm8, 4);
         static VertexAttributeDescriptor U(int i, int n, VertexAttributeFormat f = VertexAttributeFormat.Float32) => new VertexAttributeDescriptor(VertexAttribute.TexCoord0 + i, f, n);
         static readonly VertexAttributeDescriptor[] LandAs = { At, Way, Tone, U(0, 2), U(1, 4, VertexAttributeFormat.UNorm8) };
         // The layouts of EndlessShapes.cs.
-        static readonly VertexAttributeDescriptor[][] As = { new[] { At, Way, Tone, U(0, 2), U(1, 4), U(2, 4, VertexAttributeFormat.UNorm8) }, new[] { At, Way, Tone, U(0, 2), U(1, 4), U(2, 4) }, LandAs, LandAs, LandAs, LandAs, new[] { At, Tone, U(0, 2), U(1, 4) }, new[] { At, U(0, 4) }, new[] { At, Way, U(0, 2), U(1, 4, VertexAttributeFormat.UNorm8), U(2, 2) } };
+        static readonly VertexAttributeDescriptor[][] As = { new[] { At, Way, Tone, U(0, 2), U(1, 4), U(2, 4, VertexAttributeFormat.UNorm8) }, new[] { At, Way, Tone, U(0, 2), U(1, 4), U(2, 4) }, LandAs, LandAs, LandAs, LandAs, new[] { At, Tone, U(0, 2), U(1, 4) }, new[] { At, U(0, 4) }, new[] { At, Way, U(0, 2), U(1, 4, VertexAttributeFormat.UNorm8), U(2, 2) }, LandAs };
 
         /// <summary>128 metres as they stand in the world.</summary>
         sealed class Piece { public GameObject on; public int first = -1; public readonly Mesh[] mesh = new Mesh[Kinds]; public readonly MeshRenderer[] part = new MeshRenderer[Kinds]; public readonly bool[] there = new bool[Kinds]; public readonly List<Stretch.Palm> palms = new List<Stretch.Palm>(); public Vector3 mid; }
@@ -35,7 +35,7 @@ namespace ApexDrive
 
         public static EndlessWorld Make(GameAssets a, Transform to, Transform sky, Transform farLand, WorldLight light)
         {
-            var o = new GameObject("Endless road"); o.SetActive(false); o.transform.SetParent(to, false); var w = o.AddComponent<EndlessWorld>(); w.assets = a; w.sky = sky; w.farLand = farLand; w.light_ = light; w.mats = new[] { a.road, a.marks, a.ground, a.side, a.highway, a.town, a.plants, a.sea, a.tunnel };
+            var o = new GameObject("Endless road"); o.SetActive(false); o.transform.SetParent(to, false); var w = o.AddComponent<EndlessWorld>(); w.assets = a; w.sky = sky; w.farLand = farLand; w.light_ = light; w.mats = new[] { a.road, a.marks, a.ground, a.side, a.highway, a.town, a.plants, a.sea, a.tunnel, a.neon };
             w.lane = new Texture2D(LaneMap.Size, LaneMap.Size, TextureFormat.RGBAHalf, false, true) { name = "Lane of the endless road", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Repeat, hideFlags = HideFlags.DontSave }; w.own = new WorldLight.Own { lane = w.lane, at = new Vector4(0, 0, 1 / LaneMap.Wide, 1 / LaneMap.Wide), haze = 1.35f, denSky = .55f }; return w;
         }
 
@@ -84,7 +84,7 @@ namespace ApexDrive
         {
             var p = filled; if (part < Kinds)
             {
-                int k = part++; switch ((Kind)k) { case Kind.Road: Put(p, k, made.road); break; case Kind.Marks: Put(p, k, made.marks); break; case Kind.Ground: Put(p, k, made.ground); break; case Kind.Side: Put(p, k, made.side); break; case Kind.Signs: Put(p, k, made.signs); break; case Kind.Town: Put(p, k, made.town); break; case Kind.Plants: Put(p, k, made.plants); break; case Kind.Sea: Put(p, k, made.sea); break; default: Put(p, k, made.den); break; } return;
+                int k = part++; switch ((Kind)k) { case Kind.Road: Put(p, k, made.road); break; case Kind.Marks: Put(p, k, made.marks); break; case Kind.Ground: Put(p, k, made.ground); break; case Kind.Side: Put(p, k, made.side); break; case Kind.Signs: Put(p, k, made.signs); break; case Kind.Town: Put(p, k, made.town); break; case Kind.Plants: Put(p, k, made.plants); break; case Kind.Sea: Put(p, k, made.sea); break; case Kind.Neon: Put(p, k, made.neon); break; default: Put(p, k, made.den); break; } return;
             }
             if (putMap) { putMap = false; lane.SetPixelData(map.half, 0); lane.Apply(false, false); return; } p.on.SetActive(true); filled = null; int i = (p.first + Long / 2) % EndlessRoad.Rows; p.mid = new Vector3(road.x[i], road.y[i], road.z[i]);
         }
@@ -122,7 +122,7 @@ namespace ApexDrive
             // Weak phones: small things only as far as one can make them out.
             foreach (var q in pieces)
             {
-                if (!q.on.activeSelf) continue; float d = Mathf.Max(0, new Vector2(q.mid.x - p.x, q.mid.z - p.z).magnitude - Metres * .5f); Show(q, Kind.Side, d < 900 * reach * zoom); Show(q, Kind.Signs, d < 800 * reach * zoom); Show(q, Kind.Plants, d < 1500 * reach * zoom); Show(q, Kind.Marks, d < 700 * reach * zoom);
+                if (!q.on.activeSelf) continue; float d = Mathf.Max(0, new Vector2(q.mid.x - p.x, q.mid.z - p.z).magnitude - Metres * .5f); Show(q, Kind.Side, d < 900 * reach * zoom); Show(q, Kind.Signs, d < 800 * reach * zoom); Show(q, Kind.Plants, d < 1500 * reach * zoom); Show(q, Kind.Marks, d < 700 * reach * zoom); Show(q, Kind.Neon, d < 1300 * zoom);
             }
             Palms(p);
         }

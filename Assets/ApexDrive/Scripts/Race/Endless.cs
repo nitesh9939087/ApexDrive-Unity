@@ -35,7 +35,7 @@ namespace ApexDrive
             if (!highway) { var world = views[0].transform.parent; highway = EndlessWorld.Make(assets, world, views[0].sky, views[0].farLand, light_); others = TrafficView.Make(assets, world); }
             int seed = rideSeed != 0 ? rideSeed : System.Environment.TickCount & 0xfffff; traffic = null; others.Close(); highway.Begin(seed, save.rideFrom > 0 ? (Country?)(save.rideFrom - 1) : null, save.oneWay, EndlessRoad.First); while (!highway.Fill()) yield return null;
             ClearRivals(); ghost.Stop(); view.gameObject.SetActive(false); OnRoad = true; circuit = highway.road.ring; light_.Show(Borrowed, highway.Own); quality.road = highway; quality.Reach();
-            traffic = new Traffic(highway.road, seed, save.oneWay, save.dense); along = From; traffic.Begin(along); ride = new EndlessScore(); ride.Mended += () => { hud.Toast("LIFE BACK", Ui.Green, false); sounds.Play("combo_0", .7f); }; banked = false; Farther = false; Earned = 0; FarBefore = save.far[save.oneWay ? 1 : 0]; others.Show(traffic, circuit);
+            traffic = new Traffic(highway.road, seed, save.oneWay, save.dense); along = From; traffic.Begin(along); ride = new EndlessScore(); missions = new EndlessMissions(seed, save.oneWay); missionAt = 0; missions.Done += m => { ride.Bonus(m.prize); me.Sim.Fill(.25f); hud.ride.Won(m.prize); sounds.Play("combo_0", .8f, 1.12f); }; ride.Mended += () => { hud.Toast("LIFE BACK", Ui.Green, false); sounds.Play("combo_0", .7f); }; banked = false; Farther = false; Earned = 0; FarBefore = save.far[save.oneWay ? 1 : 0]; others.Show(traffic, circuit);
             mode = Mode.Endless; laps = 0; told = save.hand; fit = 1; lights = light_.startLights = 0; light_.yellow = false; hasBest = false; delta = 0; drs = false; lost = wrong = crashAt = hornFor = 0; hornWas = false; MakeMine(); seenParts = me.GetComponentsInChildren<Renderer>(true); faint = false; order.Clear(); order.Add(me); me.place = 1; me.go = true; PlaceAt(Traffic.Lane * .5f, 24); me.StartRace(); leg = highway.road.LegAt(Row).number; turnSky = 0; SkyOver(save.rideSky < 5 ? save.rideSky : Turns[0]);
             input.drift = false; rig.show = false; rig.view = (View)Mathf.Clamp(save.view, 0, 4); rig.turning = false; rig.sway = 0; rig.Fresh(); effects.Clear(); effects.line = false; effects.racing = true; sounds.racing = true; input.Free(); input.Level(); brakeHint = 0; menuCanvas.gameObject.SetActive(false); hudCanvas.gameObject.SetActive(true); hud.Fresh(); rewards.Fresh(); EndOpening(); ViewSet();
             if (!triedRoad)
@@ -77,7 +77,7 @@ namespace ApexDrive
 
         void Happen(in Happened h)
         {
-            int had = ride.lives, won = ride.Count(h); float side = h.side * .75f; bool big = h.who.ride.heavy;
+            int had = ride.lives, won = ride.Count(h); missions.Count(h); float side = h.side * .75f; bool big = h.who.ride.heavy;
             switch (h.what)
             {
                 case Feat.Near:
@@ -92,9 +92,13 @@ namespace ApexDrive
         }
         void Hurt(in Happened h, float power) { if (power > me.hit) { me.hit = power; me.hitAt = F1Car.V(h.at); me.hitSide = h.side >= 0 ? 1 : -1; } }
 
+        /// <summary>The small tasks of this ride.</summary>
+        public EndlessMissions missions { get; private set; } double missionAt;
+
         // In every picture.
         void Riding(float dt)
         {
+            missions.Step(dt, (float)(ride.metres - missionAt), me.Sim.forward, rewards.cleanDrift, rewards.spoiled, ride.chain); missionAt = ride.metres;
             highway.Follow(Row); if (crashAt > 0 && (crashAt -= dt) <= 0) { float along_ = Vector3.Dot(me.transform.forward, F1Car.V(circuit.Heading(me.Sim.s))); if (me.KmH < 55 || along_ < .75f) PutBack(); } Lost(dt);
             // The horn: whoever is right before the car makes room if he can.
             if (input.horn) { if (!hornWas || hornFor > .5f) { hornFor = 0; var m = traffic.Honk(); if (m != null && m.ride.id == "auto") sounds.Play("horn_auto_0", .16f, Random.Range(.95f, 1.08f), .3f); } hornFor += dt; } hornWas = input.horn;

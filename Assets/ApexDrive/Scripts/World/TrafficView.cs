@@ -37,7 +37,7 @@ namespace ApexDrive
             }
             else
             {
-                s.near = s.mid = shapes[r.id + " " + m.coat + " near"]; s.far = shapes[r.id + " " + m.coat + " far"]; s.mine = s.skin; s.mine.SetVector(RacerLook.Front, new Vector4(r.frontX, r.radius, r.frontZ, r.radius)); s.mine.SetVector(RacerLook.Rear, new Vector4(r.rearX, r.radius, r.rearZ, r.radius)); s.mine.SetFloat(RacerLook.Alone, 0); s.mine.SetVector(PaintId, new Vector4(1, 1, 1, 0)); s.mine.SetVector(SecondId, new Vector4(1, 1, 1, 0)); s.rim = new Vector4(.3f, .3f, .31f, 0);
+                string name = r.id + " " + (r.painted ? 0 : m.coat); s.near = shapes[name + " near"]; s.mid = r.painted ? shapes[name + " mid"] : s.near; s.far = shapes[name + " far"]; s.mine = r.painted ? s.coat : s.skin; if (r.painted) Coats.Put(s.mine, Rides.Paints[m.coat % Rides.Paints.Length]); s.mine.SetVector(RacerLook.Front, new Vector4(r.frontX, r.radius, r.frontZ, r.radius)); s.mine.SetVector(RacerLook.Rear, new Vector4(r.rearX, r.radius, r.rearZ, r.radius)); s.mine.SetFloat(RacerLook.Alone, 0); if (!r.painted) { s.mine.SetVector(PaintId, new Vector4(1, 1, 1, 0)); s.mine.SetVector(SecondId, new Vector4(1, 1, 1, 0)); } s.rim = new Vector4(.3f, .3f, .31f, 0);
             }
             s.body.sharedMaterial = s.cast.sharedMaterial = s.mine; s.dark.sharedMesh = r.model > 0 ? s.mid : s.far; s.shade.localScale = new Vector3(r.wide * 2 + .3f, 1, r.half * 2 + .45f); s.lamp = s.lean = 0;
         }
@@ -83,7 +83,7 @@ namespace ApexDrive
         public void Try(bool on, Transform cam)
         {
             if (trial) Destroy(trial); trial = null; if (!on) return; trial = new GameObject("Trial"); trial.transform.SetParent(transform, false); int i = 0; void Hang(Mesh m, Material mat) { var t = CarLook.Part(trial.transform, m.name, m, mat, ShadowCastingMode.On); t.SetPositionAndRotation(cam.position + cam.forward * 30 + cam.right * (i % 9 - 4) * 3 + cam.up * (i / 9 - 2) * 2, Quaternion.identity); t.localScale = Vector3.one * .4f; i++; }
-            foreach (var m in assets.rides) Hang(m, assets.traffic); foreach (var r in Rides.All) if (r.model > 0) { var k = assets.racers[r.model - 1]; Hang(k.near, assets.racer); Hang(k.mid, assets.racer); Hang(k.far, assets.racer); }
+            var painted = new HashSet<string>(); foreach (var r in Rides.All) if (r.painted) painted.Add(r.id); foreach (var m in assets.rides) Hang(m, painted.Contains(m.name.Split(' ')[0]) ? assets.racer : assets.traffic); foreach (var r in Rides.All) if (r.model > 0) { var k = assets.racers[r.model - 1]; Hang(k.near, assets.racer); Hang(k.mid, assets.racer); Hang(k.far, assets.racer); }
         }
 
         void OnDestroy() { foreach (var s in all) { Destroy(s.coat); Destroy(s.skin); } if (lights) Destroy(lights); }

@@ -127,8 +127,7 @@ namespace ApexDrive
         static void Walls(Leg l, float mid, out float a, out float b, out float softA, out float softB)
         {
             float far = Math.Abs(mid), open = Smooth(150, 230, far), wide = l.country == Country.City ? 9.2f : l.country == Country.Forest ? 9.8f : l.country == Country.Coast ? 9.9f : 11.4f;
-            a = b = 8.9f + (wide - 8.9f) * open; float soft = far < 151 || l.country == Country.City ? 0 : l.country == Country.Desert ? 2 : 1; softA = softB = soft;
-            if (l.country == Country.Coast) { if (l.shore < 0) softA = 0; else softB = 0; }                       // along the sea a pavement
+            a = b = 8.9f + (wide - 8.9f) * open; softA = softB = 0;                       // a hard shoulder up to the rail, everywhere
         }
 
         // --- The next bend: some are thought of, and the one that leads best along the circle is laid.

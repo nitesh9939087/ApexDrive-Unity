@@ -1,6 +1,7 @@
 """Makes the trucks, buses, tankers, vans and rickshaws of the endless road: shapes (World/Traffic.apx) and their paint (Textures/traffic.jpg).
-python3 vehicles.py ASSETS      ASSETS: Assets/ApexDrive. The places of the wheels and the sizes are those of Rides in Scripts/Core/Traffic.cs.
+python3 vehicles.py [everyday] [ASSETS]      ASSETS: Assets/ApexDrive. everyday: only the cars of Car Studio. The places of the wheels and the sizes are those of Rides in Scripts/Core/Traffic.cs.
 All companies are made up. The Hindi words are drawn with Noto Sans Devanagari (OFL): apt install fonts-noto-core.
+The sedans, SUVs, sports cars, vans and trucks without a picture come from Car Studio by unitycoder.com (carstudio/, cars.bin.gz): they wear any paint.
 Shapes are called "truck 0 near": kind, coat, near or far. Their layout is that of the closed cars with a picture (Racer.shader, APEX_SKIN)."""
 import math, os, sys
 import numpy as np
@@ -67,7 +68,7 @@ def tone(c): return np.sqrt(np.where(np.array(c) / 255 <= .04045, np.array(c) / 
 WHITE = (255, 255, 255)
 class Shape:
     def __init__(self): self.v, self.n, self.c, self.l, self.uv, self.t = [], [], [], [], [], []; self.many = 0
-    def faces(self, P, F, crease=38, panes=None, colour=(120, 120, 120), rough=.45, metal=0., coat=.5, kind=0, mirror=True, dark=1.):
+    def faces(self, P, F, crease=38, panes=None, colour=(120, 120, 120), rough=.45, metal=0., coat=.5, kind=0, mirror=True, dark=1., paint=False):
         """P: points, F: corners of flat faces, clockwise seen from outside. panes: pictures for front, rear, side, top."""
         P = np.asarray(P, float); N = []
         for f in F:
@@ -79,7 +80,7 @@ class Shape:
             for i in f:
                 p = P[i]; near = [j for j in at[tuple(np.round(p, 4))] if U[j] @ u > limit]; n = sum(N[j] for j in near); n = n / np.linalg.norm(n); open_ = (.42 + .58 * np.clip(p[1] / 1.5, 0, 1)) * (.62 + .38 * np.clip(n[1] * 1.4 + 1, 0, 1)) * dark
                 h, v = (-p[0] if name == 'front' else p[0] if name == 'rear' else p[2] if u[0] > 0 or mirror else -p[2]), p[1]
-                self.v.append(p); self.n.append([*n, open_]); self.c.append([*(tone(WHITE) if pane else tone(colour)), rough]); self.l.append([metal, coat, 1. if pane else 0., kind / 16]); self.uv.append((pane, h, v))
+                self.v.append(p); self.n.append([*n, open_]); self.c.append([*(tone(WHITE) if pane or paint else tone(colour)), rough]); self.l.append([metal, coat, 1. if pane or paint else 0., kind / 16]); self.uv.append((pane, h, v))
             self.t += [(base, base + i, base + i + 1) for i in range(1, len(f) - 1)]
     def loft(self, rings, round_=2, caps=(True, True), **k):
         """rings: (z, half width below, half width above, low, high, radius). From the rear to the front."""
@@ -273,8 +274,51 @@ def auto(coat):
         return s
     return make
 
+# --- Everyday cars of Car Studio ------------------------------------------------------------------------------------------
+def studio():
+    """cars.bin.gz, written by carstudio/Export.cs: for each car near and far its size, its wheels, and its parts by material."""
+    import gzip, struct
+    b = gzip.open(HERE + '/carstudio/cars.bin.gz').read(); at = [0]
+    def g(f): r = struct.unpack_from('<' + f, b, at[0]); at[0] += struct.calcsize('<' + f); return r if len(r) > 1 else r[0]
+    out = {}
+    for _ in range(g('i')):
+        l = b[at[0]]; name = b[at[0] + 1:at[0] + 1 + l].decode(); at[0] += 1 + l; size = g('3f'); wheels_ = [g('4f') for _ in range(g('i'))]; body = None
+        for _ in range(g('i')):
+            w, n = g('i'), g('i'); v = np.frombuffer(b, '<f4', n * 6, at[0]).reshape(n, 6)[:, :3]; at[0] += n * 24; parts = {}
+            for _ in range(g('i')): s, m = g('i'), g('i'); parts[s] = np.frombuffer(b, '<i4', m, at[0]).reshape(-1, 3); at[0] += m * 4
+            if w < 0: body = (v, parts)
+        out[name] = (size, wheels_, body)
+    return out
+PAINT, ACCENT, GLASS, TRIM, CHROME, TIRE, RIM, HEAD, TAIL, SEAT = range(10)
+LOOKS = {PAINT: dict(paint=True, rough=.30, coat=.9), ACCENT: dict(colour=(26, 27, 29), rough=.5, coat=.3), GLASS: dict(colour=(16, 20, 24), rough=.08, coat=1.), TRIM: dict(colour=(24, 24, 26), rough=.7, coat=.05), CHROME: dict(colour=(186, 188, 192), rough=.22, metal=.9, coat=.4), HEAD: dict(colour=(236, 240, 246), rough=.15, coat=1., kind=1), TAIL: dict(colour=(96, 4, 6), rough=.2, coat=1., kind=2), SEAT: dict(colour=(30, 28, 26), rough=.9, coat=0.)}
+def everyday(name, cars, crate=None):
+    """near: 2 next to the eye, 1 the low shape of Car Studio, 0 far away. Fewer edges come from fast-simplification (MIT)."""
+    import fast_simplification
+    def make(near):
+        size, w, (v, parts) = cars[name + (' near' if near == 2 else ' far')]; s = Shape(); keep = {PAINT: 2700, ACCENT: 300, GLASS: 9999, TRIM: 520, CHROME: 112, HEAD: 140, TAIL: 140, SEAT: 60} if near == 2 else {k: 9999 for k in range(10)} if near else {PAINT: 420, ACCENT: 40, GLASS: 9999, TRIM: 70, HEAD: 24, TAIL: 24}
+        for k, t in parts.items():
+            if not keep.get(k): continue
+            q, inv = np.unique(np.round(v[t].reshape(-1, 3), 4), axis=0, return_inverse=True); f = inv.reshape(-1, 3); f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]
+            if len(f) > keep[k]: q, f = fast_simplification.simplify(q.astype(np.float32), f.astype(np.int32), target_count=keep[k], agg=4)
+            look = dict(LOOKS[k]); look.update(dict(colour=crate, rough=.5) if k == ACCENT and crate else {}); s.faces(q, [tuple(int(i) for i in x) for x in f], crease=42 if near == 2 else 32 if near else 50, **look)
+        r = w[0][3]; x, zf, zr = abs(w[0][0]), max(q[2] for q in w), min(q[2] for q in w); wheels(s, near == 2, (x, zf, x, zr, r), (178, 180, 184), (r * .64, r * .64)); return s
+    return make
+
+def again(home):
+    """Only the cars of Car Studio anew: the painted trucks and buses and their picture stay as they are."""
+    import json, struct
+    b = open(home + '/World/Traffic.apx', 'rb').read(); n = struct.unpack('<i', b[4:8])[0]; d = b[8 + n:]; file = apx.File()
+    for m in json.loads(b[8:8 + n])['meshes']:
+        if m['name'].split(' ')[0] in STUDIO: continue
+        m['at'], m['indexAt'] = file._put(d[m['at']:m['at'] + m['vertices'] * m['stride']]), file._put(d[m['indexAt']:m['indexAt'] + m['indices'] * (4 if m['wide'] else 2)]); file.meshes.append(m)
+    cars = studio()
+    for n in STUDIO: m = everyday(n, cars, (226, 226, 220) if n == 'box' else None); print(f'{n:10}', *[m(k).put(file, f'{n} 0 {what}') for k, what in ((2, 'near'), (1, 'mid'), (0, 'far'))])
+    print('bytes', file.save(home + '/World/Traffic.apx'))
+STUDIO = ('sedan', 'hatch', 'suv', 'sport', 'pickup', 'mover', 'box')
+
 def main(home):
-    kinds = [('auto', auto, 2), ('van', van, 3), ('truck', truck, 3), ('tanker', tanker, 2), ('bus', bus, 3)]; made = [(f'{n} {i}', m(i)) for n, m, k in kinds for i in range(k)]; pic = sheet(); pic.save(home + '/Textures/traffic.jpg', quality=92, subsampling=0); file = apx.File()
-    for n, m in made: a, b = m(True).put(file, n + ' near'), m(False).put(file, n + ' far'); print(f'{n:10} {a:5} {b:5}')
+    kinds = [('auto', auto, 2), ('van', van, 3), ('truck', truck, 3), ('tanker', tanker, 2), ('bus', bus, 3)]; made = [(f'{n} {i}', m(i)) for n, m, k in kinds for i in range(k)]; cars = studio(); made += [(f'{n} 0', everyday(n, cars, (226, 226, 220) if n == 'box' else None)) for n in STUDIO]; pic = sheet(); pic.save(home + '/Textures/traffic.jpg', quality=92, subsampling=0); file = apx.File()
+    for n, m in [q for q in made if q[0].split(' ')[0] in STUDIO]: [m(k).put(file, f'{n} {what}') for k, what in ((2, 'near'), (1, 'mid'), (0, 'far'))]
+    for n, m in [q for q in made if q[0].split(' ')[0] not in STUDIO]: a, b = m(True).put(file, n + ' near'), m(False).put(file, n + ' far'); print(f'{n:10} {a:5} {b:5}')
     print('bytes', file.save(home + '/World/Traffic.apx'), 'picture', os.path.getsize(home + '/Textures/traffic.jpg'))
-if __name__ == '__main__': main(sys.argv[1] if len(sys.argv) > 1 else HERE + '/../../Assets/ApexDrive')
+if __name__ == '__main__': a = [x for x in sys.argv[1:] if x != 'everyday']; (again if 'everyday' in sys.argv else main)(a[0] if a else HERE + '/../../Assets/ApexDrive')

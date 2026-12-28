@@ -7,7 +7,7 @@ namespace ApexDrive
     /// <summary>A kind of vehicle of the everyday traffic. model: number in Cars.All, or -1 for the ones of World/Traffic.apx, whose shapes begin with its id.</summary>
     public sealed class Ride
     {
-        public string id; public int model = -1, coats = 1; public float wide, half, high, mass, slow, fast, share; public bool heavy;
+        public string id; public int model = -1, coats = 1; public float wide, half, high, mass, slow, fast, share; public bool heavy, painted;            // painted: one shape in many paints; else each coat has a picture of its own
         /// <summary>Hubs of the wheels, as in CarModel.</summary>
         public float frontX, frontZ, rearX, rearZ, radius;
         /// <summary>Head lamps and rear lamps: metres to the side, and high.</summary>
@@ -21,13 +21,17 @@ namespace ApexDrive
         // slow, fast: what they like to drive, metres each second. share: how many of all.
         public static readonly Ride[] All =
         {
-            Car(8, 24, 33, 13), Car(11, 24, 34, 14), Car(2, 19, 27, 7), Car(9, 25, 35, 6), Car(12, 28, 37, 6), Car(10, 27, 36, 5),
-            new Ride { id = "auto", coats = 2, wide = .70f, half = 1.40f, high = 1.78f, mass = 520, slow = 13, fast = 16.5f, share = 8, frontX = 0, frontZ = 1.02f, rearX = .56f, rearZ = -.82f, radius = .24f, lampX = 0, lampY = .78f, tailX = .575f, tailY = .72f },
-            new Ride { id = "van", coats = 3, wide = .86f, half = 2.15f, high = 1.95f, mass = 1500, slow = 18, fast = 26, share = 12, frontX = .70f, frontZ = 1.42f, rearX = .70f, rearZ = -1.28f, radius = .32f, lampX = .62f, lampY = .74f, tailX = .745f, tailY = 1.0f },
-            new Ride { id = "truck", coats = 3, wide = 1.24f, half = 4.30f, high = 3.25f, mass = 11000, slow = 14, fast = 20, share = 15, heavy = true, frontX = 1.02f, frontZ = 2.90f, rearX = 1.02f, rearZ = -2.35f, radius = .50f, lampX = .95f, lampY = .97f, tailX = 1.0f, tailY = .81f },
-            new Ride { id = "tanker", coats = 2, wide = 1.24f, half = 4.90f, high = 3.25f, mass = 14000, slow = 13, fast = 19, share = 5, heavy = true, frontX = 1.02f, frontZ = 3.45f, rearX = 1.02f, rearZ = -2.95f, radius = .50f, lampX = .95f, lampY = .97f, tailX = 1.0f, tailY = .81f },
-            new Ride { id = "bus", coats = 3, wide = 1.27f, half = 5.40f, high = 3.20f, mass = 12000, slow = 18, fast = 25, share = 9, heavy = true, frontX = 1.05f, frontZ = 3.35f, rearX = 1.05f, rearZ = -2.75f, radius = .50f, lampX = .93f, lampY = .97f, tailX = 1.12f, tailY = 1.6f },
+            Car(8, 24, 33, 7), Car(11, 24, 34, 7), Car(2, 19, 27, 4), Car(9, 25, 35, 4), Car(12, 28, 37, 4), Car(10, 27, 36, 4),
+            new Ride { id = "auto", coats = 2, wide = .70f, half = 1.40f, high = 1.78f, mass = 520, slow = 13, fast = 16.5f, share = 5, frontX = 0, frontZ = 1.02f, rearX = .56f, rearZ = -.82f, radius = .24f, lampX = 0, lampY = .78f, tailX = .575f, tailY = .72f },
+            new Ride { id = "van", coats = 3, wide = .86f, half = 2.15f, high = 1.95f, mass = 1500, slow = 18, fast = 26, share = 8, frontX = .70f, frontZ = 1.42f, rearX = .70f, rearZ = -1.28f, radius = .32f, lampX = .62f, lampY = .74f, tailX = .745f, tailY = 1.0f },
+            new Ride { id = "truck", coats = 3, wide = 1.24f, half = 4.30f, high = 3.25f, mass = 11000, slow = 14, fast = 20, share = 11, heavy = true, frontX = 1.02f, frontZ = 2.90f, rearX = 1.02f, rearZ = -2.35f, radius = .50f, lampX = .95f, lampY = .97f, tailX = 1.0f, tailY = .81f },
+            new Ride { id = "tanker", coats = 2, wide = 1.24f, half = 4.90f, high = 3.25f, mass = 14000, slow = 13, fast = 19, share = 4, heavy = true, frontX = 1.02f, frontZ = 3.45f, rearX = 1.02f, rearZ = -2.95f, radius = .50f, lampX = .95f, lampY = .97f, tailX = 1.0f, tailY = .81f },
+            new Ride { id = "bus", coats = 3, wide = 1.27f, half = 5.40f, high = 3.20f, mass = 12000, slow = 18, fast = 25, share = 7, heavy = true, frontX = 1.05f, frontZ = 3.35f, rearX = 1.05f, rearZ = -2.75f, radius = .50f, lampX = .93f, lampY = .97f, tailX = 1.12f, tailY = 1.6f },
+            // Everyday cars made with Car Studio of unitycoder.com (Tools/endless/carstudio): they wear the same paints as the cars of the garage.
+            Plain("sedan", 23, 32, 11, .90f, 2.31f, 1.45f, 1350, .78f, 1.39f, .33f, .70f, .66f, .72f, .84f), Plain("hatch", 22, 30, 10, .875f, 1.95f, 1.50f, 1120, .76f, 1.23f, .31f, .68f, .66f, .70f, .86f), Plain("suv", 22, 31, 11, .975f, 2.35f, 1.80f, 1900, .83f, 1.41f, .40f, .76f, .84f, .80f, 1.0f),
+            Plain("sport", 28, 38, 6, .975f, 2.20f, 1.20f, 1400, .83f, 1.32f, .33f, .76f, .56f, .76f, .72f), Plain("pickup", 20, 28, 8, .975f, 2.75f, 1.85f, 2100, .83f, 1.71f, .40f, .78f, .88f, .82f, .95f), Plain("mover", 19, 28, 8, 1.0f, 2.50f, 2.10f, 2000, .87f, 1.58f, .36f, .78f, .78f, .86f, 1.0f), Plain("box", 16, 23, 8, 1.15f, 3.25f, 3.10f, 5000, 1.0f, 1.95f, .46f, .92f, .86f, .98f, .9f, true),
         };
+        static Ride Plain(string id, float slow, float fast, float share, float wide, float half, float high, float mass, float hubX, float hubZ, float radius, float lampX, float lampY, float tailX, float tailY, bool heavy = false) => new Ride { id = id, painted = true, coats = Paints.Length, wide = wide, half = half, high = high, mass = mass, slow = slow, fast = fast, share = share, heavy = heavy, frontX = hubX, frontZ = hubZ, rearX = hubX, rearZ = -hubZ, radius = radius, lampX = lampX, lampY = lampY, tailX = tailX, tailY = tailY };
         static Ride Car(int model, float slow, float fast, float share) { var c = Cars.All[model]; return new Ride { id = c.id, model = model, coats = Paints.Length, wide = c.wide - .04f, half = c.half, high = c.high, mass = 1250, slow = slow, fast = fast, share = share, frontX = c.frontX, frontZ = c.frontZ, rearX = c.rearX, rearZ = c.rearZ, radius = c.radiusFront, lampX = c.wide - .28f, lampY = .66f, tailX = c.wide - .32f, tailY = .78f }; }
     }
 

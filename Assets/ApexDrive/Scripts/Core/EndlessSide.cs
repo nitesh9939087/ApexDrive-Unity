@@ -42,7 +42,7 @@ namespace ApexDrive
                 else if (tight) Strip(hand, u, x0, x1, 0, .82f, .35f, new Bit(0, 255, 1024, 92, 2048, 2048), s0, 8, One);
                 else { Rail(signs, hand, u, x0, x1, WBeam, Beam_, 0, 4, One); Vector3 a = Way(u); Box(signs, At(u + .3f, hand * (x0 + .20f), -.4f), Right(a) * .07f, a * .05f, new Vector3(0, 1.22f, 0), Zinc, Grey, false); }
                 // A kerb where the hard shoulder ends and the grass begins.
-                if (!city && !near && !sea_ && c != Country.Desert) Rail(signs, hand, u, x0 - .5f, x1 - .5f, Stones, Kerb, s0, 4, One);
+                if (!city && !near && !sea_ && c != Country.Desert) Rail(signs, hand, u, x0 - .16f, x1 - .16f, Stones, Kerb, s0, 4, One);
             }
         }
         // Cross sections: metres behind the face, height, place in the picture from below. The steel rail and the concrete barrier are those of Road Architect (MIT).
@@ -95,10 +95,10 @@ namespace ApexDrive
                 float k = Bend(u); int out_ = k > 0 ? -1 : 1;
                 if (Math.Abs(k) > 1 / 430f && row % 10 == 0 && c != Country.City) Arrow(u, out_);
                 else if (row % 25 == 7 && c != Country.City) for (int hand = -1; hand < 2; hand += 2) Box(signs, At(u, hand * (Wall(u, hand) + .5f), -.3f), Right(Way(u)) * .07f, Way(u) * .05f, new Vector3(0, 1.35f, 0), Post, One);
-                if (row % 75 == 37 && far > 190 && row % 118 != 61) RoadSign(u, row, c);
+                if (row % 75 == 37 && far > 190 && !Shown(u, 1, 80)) RoadSign(u, row, c);
                 if (row % 500 == 220 && far > 260) Kilometre(u, row);
                 if (row % 430 == 140 && far > 330) Gantry(u, row / 430, c);
-                if (row % 118 == 61 && far > 300) Board(u, c, row);
+                if (far > 300 && (row % 120 == 70 || row % 120 == 100) && BoardRow(row / 120, out int hand_) == row) Board(u, c, hand_);
                 if (row % 700 == 350 && far > 330 && c != Country.Coast) Bridge(u, c);
                 if (far > 260) Arches(u, row, c);
                 if (row == EndlessRoad.First + 24) Start(u);
@@ -118,12 +118,25 @@ namespace ApexDrive
         }
         void Arrow(float u, int hand) { var a = Way(u); var m = At(u, hand * (Wall(u, hand) + .75f), 0); Panel(signs, m, Vector3.Normalize(a + Right(a) * hand * .25f), .95f, .95f, .95f, Chevron, .05f, Print, hand > 0); { var o = Right(Vector3.Normalize(a + Right(a) * hand * .25f)) * -hand; var f = m - a * .09f + new Vector3(0, 1.42f, 0); var y = new Vector3(0, .3f, 0); Tube(f - o * .16f + y, f + o * .2f, Amber, .16f); Tube(f - o * .16f - y, f + o * .2f, Amber, .16f); } }
         void Kilometre(float u, int row) { var a = Way(u); Box(signs, At(u, Wall(u, 1) + .9f, -.4f), Right(a) * .34f, a * .1f, new Vector3(0, 1.5f, 0), Stone, One); }
-        void Board(float u, Country c, int row)
+        /// <summary>One board for every 240 metres of road, in the same place for every stretch that asks. It stands where no lamp, gate, sign bridge or road above comes between it and those who drive towards it: just before the next lamp of its side. 0: none.</summary>
+        int BoardRow(int block, out int hand)
         {
-            int hand = dice.Next() < .62f ? 1 : -1; if (c == Country.Coast && hand == r.shore[I(first + (int)(u / 2))]) hand = -hand; float off = c == Country.City ? 4.2f : 6.5f; var p = On(hand, u, Col(off)); var a = Vector3.Normalize(Way(u) + Right(Way(u)) * hand * .3f); float road_ = At(u, 0, 0).Y, over = Math.Max(2.2f, road_ + 1.6f - p.Y); int k = dice.Of(13);
-            if (k < 8) Panel(signs, p, a, 8, 4, over, H(k % 4 * 512, 512 + k / 4 * 256, 512, 256), .16f, Print); else Panel(side, p, a, 11, 1.55f, over + .6f, T(dice.Of(2) * 1024, 762 + dice.Of(9) * 109, 1020, 106), .13f, Print);
+            hand = ((r.seed * 7 + block * 5 + block / 3) % 8 + 8) % 8 < 5 ? 1 : -1; int mid = I(block * 120 + 85); var c = (Country)r.country[mid]; if (c == Country.Coast && hand == r.shore[mid]) hand = -hand;
+            for (int k = 0; k < 2; k++, hand = -hand)
+            {
+                int row = block * 120 + (hand > 0 ? 100 : 70); bool After(int step, int at, int from, int to) { int d = ((row - at) % step + step) % step; return d <= to || d >= step + from; }
+                if (!After(c == Country.City ? 180 : 360, 19, -4, 45) && !After(430, 140, -4, 40) && (c == Country.Coast || !After(700, 350, -12, 45))) return row; if (c == Country.Coast) break;
+            }
+            return 0;
+        }
+        /// <summary>Is there a board on this side in the next metres, that a tree or a sign here would hide?</summary>
+        bool Shown(float u, int hand, float metres) { int row = first + (int)(u / 2); for (int b = row / 120; b < row / 120 + 2; b++) { int at = BoardRow(b, out int h); if (at > 0 && h == hand && at > row - 3 && (at - row) * 2 < metres) return true; } return false; }
+        void Board(float u, Country c, int hand)
+        {
+            bool town_ = c == Country.City; float off = town_ ? 3.35f : 6.5f, z = town_ ? .69f : 1; var p = On(hand, u, Col(off)); var a = Vector3.Normalize(Way(u) + Right(Way(u)) * hand * .3f); float road_ = At(u, 0, 0).Y, over = Math.Max(2.2f, road_ + 1.6f - p.Y); int k = dice.Of(13);
+            if (k < 8) Panel(signs, p, a, 8 * z, 4 * z, over, H(k % 4 * 512, 512 + k / 4 * 256, 512, 256), .16f, Print); else Panel(side, p, a, 11 * z * z, 1.55f * z * z, over + .6f, T(dice.Of(2) * 1024, 762 + dice.Of(9) * 109, 1020, 106), .13f, Print);
             // Neon round it.
-            { float w = k < 8 ? 4.12f : 5.62f, y0 = over - .12f + (k < 8 ? 0 : .6f), y1 = y0 + (k < 8 ? 4.24f : 1.79f); var o = Right(a) * w; var f = p - a * .1f; Vector3 h0 = new Vector3(0, y0, 0), h1 = new Vector3(0, y1, 0); var hue = Frames[k % 8]; Tube(f - o + h0, f - o + h1, hue, .24f); Tube(f + o + h0, f + o + h1, hue, .24f); Tube(f - o + h1, f + o + h1, hue, .24f); Tube(f - o + h0, f + o + h0, hue, .24f); }
+            { float w = k < 8 ? 4 * z + .12f : 5.5f * z * z + .12f, y0 = over - .12f + (k < 8 ? 0 : .6f), y1 = y0 + (k < 8 ? 4 * z : 1.55f * z * z) + .24f; var o = Right(a) * w; var f = p - a * .1f; Vector3 h0 = new Vector3(0, y0, 0), h1 = new Vector3(0, y1, 0); var hue = Frames[k % 8]; Tube(f - o + h0, f - o + h1, hue, .24f); Tube(f + o + h0, f + o + h1, hue, .24f); Tube(f - o + h1, f + o + h1, hue, .24f); Tube(f - o + h0, f + o + h0, hue, .24f); }
         }
         static readonly Vector3[] Frames = { Amber, Mint, Amber, Red, Cyan, Amber, Violet, Rose };
         void Gantry(float u, int number, Country c)
@@ -213,10 +226,10 @@ namespace ApexDrive
             for (int k = 0; k < many; k++)
             {
                 int hand = dice.Next() < .5f ? -1 : 1; float u = dice.In(0, Metres), off = from + (to - from) * MathF.Pow(dice.Next(), 1.35f); int i = I(first + (int)(u / 2)); bool sea_ = country == Country.Coast && r.shore[i] == hand; if (sea_ != seaSide && country == Country.Coast) { if (seaSide) continue; hand = -hand; }
-                float far = Math.Abs(Den(u)); if (far < 158 && off < 12) continue; var p = On(hand, u, Col(off)); int kind = kinds[dice.Of(kinds.Length)]; if (Free(p, 1.5f, hand, off)) Plant(p, kind, dice.In(a, b), off < 30 && kind < 10);
+                float far = Math.Abs(Den(u)); if (far < 158 && off < 12) continue; var p = On(hand, u, Col(off)); int kind = kinds[dice.Of(kinds.Length)]; if (Free(p, 1.5f, hand, off) && (kind == Tall || kind == Tuft || kind == Agave || off > 15 || !Shown(u, hand, 90))) Plant(p, kind, dice.In(a, b), off < 30 && kind < 10);
             }
         }
-        void Rows_(float off, int every, int hand, float a, float b, params int[] kinds) { for (int j = 0; j < Long; j++) if ((first + j) % every == 0 && Math.Abs(Den(j * 2)) > 175) { var p = On(hand, j * 2, Col(off)); if (Free(p, 1, hand, off)) { int kind = kinds[dice.Of(kinds.Length)]; Plant(p, kind, dice.In(a, b), off < 30 && kind < 10); } } }
+        void Rows_(float off, int every, int hand, float a, float b, params int[] kinds) { for (int j = 0; j < Long; j++) if ((first + j) % every == 0 && Math.Abs(Den(j * 2)) > (kinds[0] < 10 ? 255 : 175) && !(every > 2 && Shown(j * 2, hand, 90))) { var p = On(hand, j * 2, Col(off)); if (Free(p, 1, hand, off)) { int kind = kinds[dice.Of(kinds.Length)]; Plant(p, kind, dice.In(a, b), off < 30 && kind < 10); } } }
 
         /// <summary>What grows next to the rail: high grass, then bushes. from, to: metres behind it.</summary>
         void Hem(int grass, int bushes, params int[] kinds) { Some(grass, .5f, 3.4f, .45f, .95f, false, Tall, Tuft, Tall, Tuft, Tuft); Some(bushes, 2.6f, 9, .5f, 1.05f, false, kinds); }

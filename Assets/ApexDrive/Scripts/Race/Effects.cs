@@ -89,12 +89,19 @@ namespace ApexDrive
                 if (r.boost > .02f) { float f = r.boost * (.86f + .28f * Mathf.PerlinNoise(Time.time * 34, i * 7.3f + c.number)); Light(at, back, .95f * f, .30f, Tone(.05f, .22f, 1, 1.5f * f)); Light(at, back, .62f * f, .19f, Tone(.16f, .55f, 1, 2.2f * f)); Light(at, back, .30f * f, .12f, Tone(.85f, .95f, 1, 2.8f * f)); if (d < 900) Light(at + back * .15f, back, .1f, 1.15f, Tone(.05f, .2f, 1, .20f * f)); }
                 if (r.pop > .02f) { float f = r.pop * r.pop * (i == 0 ? 1 - r.popped * .5f : .5f + r.popped * .5f), out_ = 1 - r.pop; Light(at + back * (.05f + out_ * .22f), back, .42f + .3f * out_, .20f + .16f * out_, Tone(1, .34f, .05f, 2.6f * f)); Light(at, back, .24f, .13f, Tone(1, .8f, .45f, 2.6f * f)); if (d < 900) Light(at + back * .2f, back, .1f, 1.0f, Tone(1, .32f, .05f, .22f * f)); }
             }
-            if (r.lamp > .03f)
+            // At night: neon under the player's own car, and rear lamps that always glow a little.
+            float night = Mathf.Clamp01((WorldLight.Gloom - .3f) / .5f); if (c == car && night > .01f) Under(s, t, Neons[(c.model + 4) % Neons.Length], night * .26f);
+            float shine = Mathf.Max(r.lamp, night * .34f); if (shine > .03f)
             {
-                int n = Tail.Lamps(c.model); float far = Mathf.Clamp01(1 - d / (85 * 85)), much = r.lamp * far; for (int i = 0; i < n; i++) { var at = t.TransformPoint(Tail.Lamp(c.model, i) + Vector3.up * hull) + back * .05f; Light(at, back, .02f, .66f, Tone(1, .035f, .02f, .34f * much)); Light(at, back, .02f, .24f, Tone(1, .16f, .10f, .62f * much)); }
+                int n = Tail.Lamps(c.model); float far = Mathf.Clamp01(1 - d / (85 * 85)), much = shine * far; for (int i = 0; i < n; i++) { var at = t.TransformPoint(Tail.Lamp(c.model, i) + Vector3.up * hull) + back * .05f; Light(at, back, .02f, .66f, Tone(1, .035f, .02f, .34f * much)); Light(at, back, .02f, .24f, Tone(1, .16f, .10f, .62f * much)); }
                 // Red light on the road behind the car, stronger where it is wet or dark.
                 if (d < 45 * 45) { s.circuit.Ground(s.s, s.x, out float y, out var u); var g = F1Car.V(u); var p = t.position; p.y = y + .03f; var ahead = Vector3.ProjectOnPlane(t.forward, g).normalized; var right = Vector3.Cross(g, ahead) * 1.75f; var a = p + ahead * (s.spec.tailZ + .5f); var z = p + ahead * (s.spec.tailZ - 3.0f); Piece(z - right, z + right, a - right, a + right, Tone(1, .03f, .015f, (s.wet > .5f ? .34f : .17f) * much)); }
             }
+        }
+        static readonly Vector3[] Neons = { new Vector3(.05f, .65f, 1), new Vector3(1, .08f, .5f), new Vector3(.35f, .12f, 1), new Vector3(.08f, 1, .42f), new Vector3(1, .42f, .06f) };
+        void Under(CarSim s, Transform t, Vector3 hue, float much)
+        {
+            s.circuit.Ground(s.s, s.x, out float y, out var u); var g = F1Car.V(u); var p = t.position; if (p.y - y > .6f) return; p.y = y + .025f; var ahead = Vector3.ProjectOnPlane(t.forward, g).normalized; var right = Vector3.Cross(g, ahead) * (s.spec.halfWidth + .85f); var a = ahead * (s.spec.noseZ + .55f); var z = ahead * (s.spec.tailZ - .75f); Piece(p + z - right, p + z + right, p + a - right, p + a + right, Tone(hue.x, hue.y, hue.z, much));
         }
         void Ember(F1Car c, int pipe) { var e = none; e.position = c.transform.TransformPoint(Tail.Pipe(c.model, pipe)); e.velocity = c.Velocity * .93f - c.transform.forward * Random.Range(2f, 6f) + Random.insideUnitSphere * 1.4f + Vector3.up * .6f; e.startLifetime = Random.Range(.12f, .3f); e.startSize = Random.Range(.02f, .04f); e.startColor = new Color(1, .6f, .2f); sparks.Emit(e, 1); }
 

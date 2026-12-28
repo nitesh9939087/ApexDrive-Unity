@@ -1,8 +1,71 @@
-# What GitHub looks at, see Editor/CI.cs. Here: slides that end at 37 degrees, the gearbox, the rail, the camera, right-hand traffic
+# What GitHub looks at, see Editor/CI.cs. The endless road by day and by night, a mission, slides, gears, the camera; then the circuits
 menu Settings
 sky 0
+car 5
+# Night: the city with its neon, a gate, a board from close; fields and coast
+ride go 7 5 0 1 3
+ride drive 150
+ride metres 225 40
+shot
+ride metres 418 40
+shot
+film 7 30
+ride metres 900 60
+around 200 14 14 50
+ride go 7 1 0 1 3
+ride drive 160
+ride metres 235 60
+shot
+ride metres 1100 60
+shot
+ride go 7 2 0 1 3
+ride drive 160
+ride metres 899 60
+shot
+# Day: the same places, right-hand traffic
+ride go 7 2 0 1 0
+ride drive 160
+ride metres 899 60
+shot
+ride metres 918 20
+shot
+ride who
+around 0 24 34 60
+ride go 7 5 0 1 0
+ride drive 150
+ride metres 700 60
+shot
+ride go 7 1 0 0 0
+ride drive 160
+ride metres 700 60
+shot
+ride go 7 4 0 0 0
+ride drive 160
+ride metres 900 60
+shot
+# A mission done: five close passes, its neon words; then the page at the end
+ride go 7 2 1 2 0
+ride close 175
+ride near 5 150
+shot
+ride metres 4000 90
+shot
+ride end
+shot
+# Slides on the highway at 150 and more: the brake held, DRIFT with gas, left and right
 car 18
-# His own drive: both ways, DRIFT on with gas, the arrows left and right, along the rail, the hand brake at speed
+ride go 7 2 0 0 0
+keys 0 0 0 1 0 1 0
+keys 9 0 0 1 0 0 0
+keys 1.6 0 1 1 .5 1 0
+keys 1.2 1 0 1 0 1 0
+keys 1.5 0 0 1 0 0 0
+keys 1.5 1 0 1 .5 1 0
+keys 1 0 1 1 0 1 0
+keys 3 0 0 1 0 0 0
+film 19 30
+keyend
+# His own drive: DRIFT on with gas, the arrows left and right, along the rail, the hand brake at speed
 ride go 7 1 0 0 0
 keys 0 0 0 1 0 1 0
 keys 3 1 0 1 0 1 0
@@ -17,10 +80,9 @@ keys 1 1 0 0 0 1 1
 keys 2.5 0 0 0 0 1 0
 keys 1 0 0 0 1 1 0
 keys 3 0 0 1 0 0 0
-film 16 30
+film 16
 keyend
-shot
-# The camera after a finger has pulled it up, standing and reversing, and how it comes back
+# The camera after a finger has pulled it up, and how it comes back
 thumb Look .85 down .5
 thumb Look .5 drag .5
 thumb Look .1 drag .5
@@ -29,16 +91,10 @@ shot
 thumb Look .1 up .5
 wait 4
 shot
-# Slides on VALLEY at 150 and more: the brake held, DRIFT with gas, DRIFT with the brake
+# Gears from standing to the top and back; a circuit by night and by day
 track 1
 attack
 slide 1412 2 190 -1 0.3 2.0 0.7 1
-slide 1412 2 175 -1 0.3 1.6 0.5 1 0 1
-slide 1412 2 190 -1 0.3 2.0 0.7 0 1 1
-car 5
-attack
-slide 1412 2 190 -1 0.3 2.0 0.7 0
-# Gears from standing to the top and back
 track 0
 attack
 roll 0 0
@@ -46,15 +102,14 @@ keys 0 0 0 1 0 0 0
 keys 9 0 0 0 .7 0 0
 keys 2.5 0 0 .6 0 0 0
 film 14
-# Right-hand traffic
-ride go 7 2 0 1 0
-wait 1
+sky 3
+attack
+at 400 0 200
 shot
-ride drive 170
-ride metres 1200 90
-ride who
-shot
-around 0 24 34 60
-ride metres 2500 120
-ride end
-shot
+sky 0
+# What a picture costs on the endless road by night
+ride go 7 5 0 2 3
+ride drive 150
+smooth 10
+cost
+garbage

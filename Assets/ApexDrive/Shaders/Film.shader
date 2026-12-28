@@ -21,7 +21,7 @@ Shader "Hidden/Apex/Film"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment frag
-            half4 frag(Varyings i) : SV_Target { float3 c = min(Four(i.texcoord, _BlitTexture_TexelSize.xy), 24.0); float m = max(c.r, max(c.g, c.b)); return half4(c * (max(0.0, m - 1.35) / max(m, 1e-3)), 1); }
+            half4 frag(Varyings i) : SV_Target { float3 c = min(Four(i.texcoord, _BlitTexture_TexelSize.xy), 24.0); float m = max(c.r, max(c.g, c.b)), from = 1.35 + 1.75 * max(0.0, _ApexGrade[3].y - 0.22); return half4(c * (max(0.0, m - from) / max(m, 1e-3)), 1); }   // in the dark only lamps and neon are bright enough to glow, never the road
             ENDHLSL
         }
         Pass

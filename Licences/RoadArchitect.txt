@@ -1,3 +1,6 @@
+The street lights, road signs, the cross section of the steel rail and of the concrete barrier and their pictures (Scripts/Core/RoadArchitect.cs,
+Textures/highway.jpg, Tools/endless/roadarchitect/) come from Road Architect 4.0.0: https://github.com/FritzsHero/RoadArchitect
+
 MIT License
 
 Copyright (c) 2018 MicroGSD LLC

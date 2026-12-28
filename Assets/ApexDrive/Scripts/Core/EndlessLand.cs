@@ -61,7 +61,7 @@ namespace ApexDrive
             for (int j = 0; j <= Long; j++)
             {
                 int i = I(first + j); float s = (first % Rows + j) * EndlessRoad.Step, wl = r.left[i], wr = r.right[i], bank = r.bank[i]; var h = new Vector3(r.hx[i], 0, r.hz[i]); var right = new Vector3(h.Z, 0, -h.X); float rise = (r.y[I(first + j + 1)] - r.y[I(first + j - 1)]) / 4; uint n = Pack.Way(Vector3.Normalize(new Vector3(0, 1, 0) - h * rise + right * bank));
-                float age = .5f + .035f * MathF.Sin(s * 6.283f / 400 + 1) + .025f * MathF.Sin(s * 6.283f / 128); bool city = r.country[i] == (byte)Country.City; uint tone = city ? Pack.Tone(.48f, .47f, .45f, age) : Pack.Tone(.40f, .39f, .37f, age); var edge = new Vector3(0, wl, wr);
+                float age = .5f + .035f * MathF.Sin(s * 6.283f / 400 + 1) + .025f * MathF.Sin(s * 6.283f / 128); uint tone = Pack.Tone(0, 0, 0, age); var edge = new Vector3(0, wl, wr);
                 for (int c = -2; c < Lanes.Length + 2; c++)
                 {
                     float x = c == -2 ? -wl - .28f : c == -1 ? -wl : c < Lanes.Length ? Lanes[c] : c == Lanes.Length ? wr : wr + .28f, aside = c < 0 || c >= Lanes.Length ? 3.4f : Aside[c]; float down = c == -2 || c > Lanes.Length ? -.25f : 0;
