@@ -11,7 +11,7 @@ namespace ApexDrive
         const float Beat = .05f; const int Size = 7;
         public GameAssets assets; List<float> now = new List<float>(16384); float[] best; Material mine; GameObject body; float show; static readonly int Show = Shader.PropertyToID("_Show");
 
-        static string File_(int track, int sky, int car) => Path.Combine(Application.persistentDataPath, "ghost5-" + (track > 0 ? Tracks.Of(track).id + "-" : "") + sky + (car > 0 ? "-" + Cars.Of(car).id : "") + ".bin");
+        static string File_(int track, int sky, int car) => Path.Combine(Application.persistentDataPath, (car > 0 ? "ghost6-" : "ghost5-") + (track > 0 ? Tracks.Of(track).id + "-" : "") + sky + (car > 0 ? "-" + Cars.Of(car).id : "") + ".bin");
         public bool There => best != null;
 
         void Awake() { enabled = false; }
