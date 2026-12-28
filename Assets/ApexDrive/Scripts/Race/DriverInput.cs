@@ -17,15 +17,15 @@ namespace ApexDrive
 
         public Controls Read(Save s, CarSim sim, float dt)
         {
-            var c = new Controls(); var k = Keyboard.current; var g = Gamepad.current; float side = 0; bool hand = false; float gas01 = 0, brake01 = 0; boolean(ref c); Feels(s); sim.quick = s.quick;
+            var c = new Controls(); var k = Keyboard.current; var g = Gamepad.current; float side = 0; bool stick = false; float gas01 = 0, brake01 = 0; boolean(ref c); Feels(s); sim.quick = s.quick;
             if (k != null)
             {
                 side += (k.rightArrowKey.isPressed || k.dKey.isPressed ? 1 : 0) - (k.leftArrowKey.isPressed || k.aKey.isPressed ? 1 : 0); if (k.upArrowKey.isPressed || k.wKey.isPressed) gas01 = 1; if (k.downArrowKey.isPressed || k.sKey.isPressed) brake01 = 1; c.boost |= k.leftShiftKey.isPressed; c.hand |= k.spaceKey.isPressed; c.flap |= k.fKey.isPressed;
                 cameraTap |= k.cKey.wasPressedThisFrame; pauseTap |= k.escapeKey.wasPressedThisFrame || k.pKey.wasPressedThisFrame; resetTap |= k.rKey.wasPressedThisFrame; if (k.eKey.wasPressedThisFrame) shift = 1; if (k.qKey.wasPressedThisFrame) shift = -1;
             }
-            if (g != null) { float x = g.leftStick.x.ReadValue(); if (Mathf.Abs(x) > .06f) { raw = Curve(x); hand = true; } gas01 = Mathf.Max(gas01, Mathf.Pow(g.rightTrigger.ReadValue(), 1 / gasFeel)); brake01 = Mathf.Max(brake01, Mathf.Pow(g.leftTrigger.ReadValue(), 1 / brakeFeel)); c.boost |= g.buttonSouth.isPressed; c.flap |= g.buttonNorth.isPressed; c.hand |= g.buttonEast.isPressed; cameraTap |= g.selectButton.wasPressedThisFrame; pauseTap |= g.startButton.wasPressedThisFrame; if (g.rightShoulder.wasPressedThisFrame) shift = 1; if (g.leftShoulder.wasPressedThisFrame) shift = -1; }
+            if (g != null) { float x = g.leftStick.x.ReadValue(); if (Mathf.Abs(x) > .06f) { raw = Curve(x); stick = true; } gas01 = Mathf.Max(gas01, Mathf.Pow(g.rightTrigger.ReadValue(), 1 / gasFeel)); brake01 = Mathf.Max(brake01, Mathf.Pow(g.leftTrigger.ReadValue(), 1 / brakeFeel)); c.boost |= g.buttonSouth.isPressed; c.flap |= g.buttonNorth.isPressed; c.hand |= g.buttonEast.isPressed; cameraTap |= g.selectButton.wasPressedThisFrame; pauseTap |= g.startButton.wasPressedThisFrame; if (g.rightShoulder.wasPressedThisFrame) shift = 1; if (g.leftShoulder.wasPressedThisFrame) shift = -1; }
             side += (right ? 1 : 0) - (left ? 1 : 0); side = Mathf.Clamp(side, -1, 1);
-            c.steer = Turn(s, side, hand, sim.forward, dt); Touched = wheelHeld || side != 0;
+            c.steer = Turn(s, side, stick, sim.forward, dt); Touched = wheelHeld || side != 0;
             gas01 = Mathf.Max(gas01, gas); brake01 = Mathf.Max(brake01, brake); c.brake = brake01; c.throttle = s.autoGas && brake01 < .05f ? 1 : gas01; c.shift = shift; shift = 0; Boost(ref c, sim, dt); Drift(ref c, s, sim, dt);
             // The brake held in a standing car rolls it backwards.
             still = brake01 > .2f && gas01 < .05f && sim.forward < .8f ? still + dt : sim.reversing && brake01 > .2f ? still : 0; c.back = still > .3f; return c;

@@ -20,13 +20,21 @@ keys .9 0 0 1 0 0
 keys .9 0 0 0 1 0
 film 5
 menuend
+car 1
+attack
+keys 0 0 0 1 0 0
+keys .8 0 1 0 0 0
+wait .9
+thumb DRIFT .5 down
+wait .9
+shot
+thumb DRIFT .5 up
+menuend
 car 2
 track 0
 race 0 1 12 1
 person .97 .2 1 1
 wait 9
-cost 120
 garbage
-smooth 12
-film 12
+film 22
 menuend
