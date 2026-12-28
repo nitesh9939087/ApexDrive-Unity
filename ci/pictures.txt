@@ -3,79 +3,73 @@ menu Home
 sky 0
 car 5
 menu Cars
-race .9 1 10 1
-wait 4
+menu Season
+meter
+online on
 shot
-wait 8
+online create 1 12 1 1
+wait 7
 shot
-around 205 8 6 42
-around 330 10 5.5 40
+online start
 film 5
-place 300 0 2 0 3 54
-place 1500 0 2 20 3 54
-place 3300 -2 2 -25 2 54
-place 3300 -5 1.5 -70 0 50
-place 1205 0 2 0 3 60
-cost 240
-to 2440
+online racing
+online how
+person .95 .2
+wait 5
 shot
-sky 1
-wait 1
-shot
-around 205 8 6 42
-sky 2
-wait 1
-shot
-sky 3
-wait 1
-shot
-around 205 8 6 42
-sky 4
-wait 2
-shot
-around 205 8 6 42
-sky 0
-car 0
-race .9 1 10 1
 wait 9
 shot
-around 205 8 6 42
-around 30 8 6 42
-view 3
-wait 1
+around 200 9 6.5 44
+wait 6
 shot
-view 0
-track 1
-menu Home
-menu Setup
-car 17
-race .9 1 10 1
-wait 5
-shot
-wait 12
-shot
-around 205 8 6 42
-film 5
-place 1500 0 2 20 3 54
-place 2300 -2 2 -25 2 54
-place 1050 0 2 -60 0 40
-place 2830 0 2 0 3 60
-cost 240
-sky 1
-wait 1
-shot
-sky 2
-wait 1
-shot
-sky 3
-wait 1
-shot
-sky 4
+online how
+online away 6
 wait 2
 shot
-sky 0
-car 18
-attack .9
-wait 5
+online pause 1
 shot
-around 205 8 6 42
+online fine
+wait 1
+shot
+online pause 0
+finish
+shot
+online room
+online how
+wait 2
+shot
+menu Board
+wait 1
+shot
+online board
+wait 1
+shot
+online leave
+car 18
+online quick
+wait 6
+shot
+online ready
+online racing
+online how
+person .95 .2
+wait 12
+shot
+online leave
+track 1
+attack
+person .95 .2
+wait 4
+shot
+track 0
+sky 4
+race 0 1 12 1
+person .95 .2
+wait 9
+shot
+sky 3
+wait 3
+shot
+sky 0
+wait 3
+shot
