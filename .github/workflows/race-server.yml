@@ -8,7 +8,7 @@ on:
       - Server/**
       - Assets/ApexDrive/Scripts/Core/**
       - Assets/ApexDrive/Scripts/Net/**
-      - Assets/ApexDrive/World/circuit.bytes
+      - Assets/ApexDrive/World/**/circuit.bytes
       - .github/workflows/race-server.yml
   workflow_dispatch:
 

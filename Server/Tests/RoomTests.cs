@@ -25,7 +25,7 @@ public class RoomTests
     [Fact] public void Quick_race_brings_people_together_and_fills_the_grid()
     {
         using var w = new World(); var a = w.Phone("ANNA"); var b = w.Phone("BEN"); a.net.Quick(); w.Until(() => a.net.room != null, 3, "room"); b.net.Quick(); w.Until(() => b.net.room?.members.Count == 2, 3, "together"); Assert.Equal(a.net.room.code, b.net.room.code); Assert.True(a.net.room.startsAt > a.net.ServerNow);
-        w.Until(() => a.net.race != null && b.net.race != null, 6, "race starts by itself"); Assert.Equal(8, a.net.race.grid.Count); Assert.Equal(6, a.net.race.grid.Count(g => g.bot)); Assert.Equal(a.net.race.goAt, b.net.race.goAt); Assert.NotEqual(a.net.race.mine, b.net.race.mine); Assert.InRange(a.net.RaceNow, -10300, -4000);
+        w.Until(() => a.net.race != null && b.net.race != null, 6, "race starts by itself"); Assert.Equal(8, a.net.race.grid.Count); Assert.Equal(6, a.net.race.grid.Count(g => g.bot)); Assert.Equal(a.net.race.goAt, b.net.race.goAt); Assert.NotEqual(a.net.race.mine, b.net.race.mine); double more = a.net.race.rules.track > 0 ? 3000 : 0; Assert.InRange(a.net.RaceNow, -10300 - more, -4000 - more);   // a phone gets more time to bring a circuit that it has not shown yet
         // Somebody who comes now gets another room.
         var c = w.Phone("CARA"); c.net.Quick(); w.Until(() => c.net.room != null, 3, "other room"); Assert.NotEqual(a.net.room.code, c.net.room.code);
     }
@@ -75,7 +75,7 @@ public class SafetyTests(ITestOutputHelper say)
         w.Until(() => { s = World.Circuit.Wrap(s + 300); b.net.Send(new CarState { time = (int)b.net.RaceNow, s = s, along = 80 }); return back > 0; }, 6, "the server puts it back"); Assert.True(a.net.cars[car].laps <= 0); Assert.Equal(0, w.lobby.Rooms.Single().Racers[car].finish);
     }
 
-    [Fact] public void Other_versions_are_told_so() { using var w = new World(); var r = new Robot(World.Circuit, "OLD", 1); w.robots.Add(r); r.Connect(w.Address(), World.Mark + 1); w.Until(() => r.net.refused == Refusal.OtherCircuit && r.net.link == Link.Off, 5, "refused"); }
+    [Fact] public void Other_versions_are_told_so() { using var w = new World(); var r = new Robot(World.Circuits, "OLD", 1); w.robots.Add(r); r.Connect(w.Address(), World.Mark + 1); w.Until(() => r.net.refused == Refusal.OtherCircuit && r.net.link == Link.Off, 5, "refused"); }
 
     [Fact] public void The_same_phone_twice() { using var w = new World(); var t = Guid.NewGuid().ToByteArray(); var a = w.Phone("A", 1, null, t); var b = w.Phone("A", 1, null, t); w.Until(() => a.net.refused == Refusal.ReplacedByOtherPhone, 5, "the first one goes"); Assert.Equal(Link.On, b.net.link); }
 
@@ -84,7 +84,7 @@ public class SafetyTests(ITestOutputHelper say)
         var folder = Path.Combine(Path.GetTempPath(), "apex-" + Guid.NewGuid()); var t = Guid.NewGuid().ToByteArray();
         try
         {
-            int rating; using (var w = new World(folder)) { var a = w.Phone("ANNA", 1.1f, null, t); a.net.Quick(); w.Until(() => a.net.resultFinal, 60, "a quick race"); var mine = a.net.result.Single(r => !r.bot); say.WriteLine($"place {a.net.result.IndexOf(mine) + 1} change {mine.change} best {mine.best}"); Assert.NotEqual(0, mine.change); rating = a.net.rating; Assert.Equal(1000 + mine.change, rating); Assert.Equal(1, a.net.races); System.Collections.Generic.List<BoardRow> rows = null; a.net.BoardCame += (_, r) => rows = r; a.net.AskBoard(a.net.race.rules.sky); w.Until(() => rows != null, 3, "board"); Assert.Equal(mine.best, Assert.Single(rows).ms); Assert.True(rows[0].mine); rows = null; a.net.AskBoard(Wire.ByPoints); w.Until(() => rows != null, 3, "the board of points"); Assert.Equal(rating, Assert.Single(rows).rating); }
+            int rating; using (var w = new World(folder)) { var a = w.Phone("ANNA", 1.1f, null, t); a.net.Quick(); w.Until(() => a.net.resultFinal, 60, "a quick race"); var mine = a.net.result.Single(r => !r.bot); say.WriteLine($"place {a.net.result.IndexOf(mine) + 1} change {mine.change} best {mine.best}"); Assert.NotEqual(0, mine.change); rating = a.net.rating; Assert.Equal(1000 + mine.change, rating); Assert.Equal(1, a.net.races); System.Collections.Generic.List<BoardRow> rows = null; a.net.BoardCame += (_, r) => rows = r; a.net.AskBoard((byte)Wire.Board(a.net.race.rules.track, a.net.race.rules.sky)); w.Until(() => rows != null, 3, "board"); Assert.Equal(mine.best, Assert.Single(rows).ms); Assert.True(rows[0].mine); rows = null; a.net.AskBoard(Wire.ByPoints); w.Until(() => rows != null, 3, "the board of points"); Assert.Equal(rating, Assert.Single(rows).rating); }
             using (var w = new World(folder)) { var a = w.Phone("ANNA", 1, null, t); Assert.Equal(rating, a.net.rating); Assert.Equal(1, a.net.races); } Assert.DoesNotContain(Convert.ToHexString(t), File.ReadAllText(Path.Combine(folder, "drivers.json")), StringComparison.OrdinalIgnoreCase);
         }
         finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
@@ -101,8 +101,16 @@ public class StoreTests
     [Fact]
     public void Drivers_with_a_race_are_kept_and_visitors_are_not()
     {
-        var folder = Path.Combine(Path.GetTempPath(), "apex-" + Guid.NewGuid().ToString("N")); var s = new Store(folder); s.Get("AA", "VISITOR"); var d = s.Get("BB", "DRIVER"); d.Races = 1; s.Lap(d, 2, 81000); s.Changed(); s.Keep(true);
+        var folder = Path.Combine(Path.GetTempPath(), "apex-" + Guid.NewGuid().ToString("N")); var s = new Store(folder); s.Get("AA", "VISITOR"); var d = s.Get("BB", "DRIVER"); d.Races = 1; s.Lap(d, 0, 2, 81000); s.Changed(); s.Keep(true);
         var again = new Store(folder); Assert.Equal(1, again.Count); Assert.Equal(81000, again.Get("BB", "DRIVER").Best[2]); Directory.Delete(folder, true);
+    }
+
+    [Fact]
+    public void Laps_from_before_the_second_circuit_stay()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "apex-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(folder); File.WriteAllText(Path.Combine(folder, "drivers.json"), "[{\"Key\":\"AA\",\"Name\":\"ANNA\",\"Rating\":1100,\"Races\":3,\"Wins\":1,\"Best\":[0,82000,0,0,95000],\"Seen\":\"2026-12-28T00:00:00Z\"}]");
+        var s = new Store(folder); var a = s.Get("AA", "ANNA"); Assert.Equal(82000, Assert.Single(s.Board(Wire.Board(0, 1), a)).ms); Assert.Empty(s.Board(Wire.Board(1, 1), a)); s.Lap(a, 1, 1, 62000); Assert.Equal(62000, Assert.Single(s.Board(Wire.Board(1, 1), a)).ms); Assert.Equal(82000, Assert.Single(s.Board(Wire.Board(0, 1), a)).ms);
+        Assert.Empty(s.Board(Wire.Board(2, 0), a)); Assert.Empty(s.Board(255 - 15, a)); Assert.Equal(1, Assert.Single(s.Board(Wire.ByPoints, a)).ms); Directory.Delete(folder, true);
     }
 
     [Fact]

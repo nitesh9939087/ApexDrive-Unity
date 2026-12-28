@@ -145,6 +145,20 @@ def zero(q):
     if q['mat'] == 'red_deco': return np.where(q['v'][q['t']].mean(1)[:, 2] < -1.9, 'rear', 'second')
     return 'gloss' if q['mat'] == 'glass' and '/wheel' in q['name'] else by([('paint', 'paint'), ('plastic_smooth', 'black'), ('glass', 'glass'), ('grill', 'matt'), ('blocker', 'matt'), ('lights', 'front'), ('taillights', 'rear'), ('tire_protector', 'tyre'), ('rubber', 'tyre'), ('rims', 'rim')])(q)
 
+def number(q): return int((q['mat'].rsplit('_', 1)[-1]).replace('leather', '0') or 0) if q['mat'] != 'steer_circle_leather' else -1
+def skins(parts):
+    """The Aventador has whole black shells right below its panels. What lies that near below them would come through when both lose triangles."""
+    outer = cKDTree(np.concatenate([sampled(q['v'], q['t'], .012)[0] for q in parts if number(q) in (7, 69, 72, 15)]))
+    for q in parts:
+        if number(q) in (9, 11, 41): q['t'] = q['t'][outer.query(q['v'][q['t']].mean(1))[0] > (.045 if number(q) == 9 else .012)]
+    return [q for q in parts if len(q['t'])]
+def aventador(q):
+    k = number(q); front = q['v'][:, 2].mean() > 0
+    if k == -1: return 'chrome' if front else None
+    for look, those in dict(paint=(7, 69), gloss=(11, 67, 41, 10 ** 6), matt=(9, 24, 1, 2, 17, 33), carbon=(72,), glass=(15,), alu=(10,), rear=(37, 16, 32, 86), front=(13, 18, 12, 89), turn=(8,), chrome=(70,), rim=(82, 31), tyre=(83, 84), disc=(79, 85), brake=(73,), steel=(77, 78, 81)).items():
+        if k in those: return look
+    return None
+
 one = lambda *names: (lambda q: any(n in q['name'] for n in names))
 BIG = (18000, 14700, 2600, 700)
 CARS = {
@@ -163,6 +177,7 @@ CARS = {
     'azura': dict(body=['gn_azura'], look=azura, edges=36, round=[(.74, .3505, 1.2555, .3505), (.74, .3505, -1.3195, .3505)]),
     'kiri': dict(body=['gn_kiri'], look=kiri, edges=36, wheel=one('/wheel.front.R', '/wheel.rear.R'), other=one('/wheel.')),
     'comet': dict(body=['gn_sport-lp'], look=comet, edges=50, wheel=one('/wheel.front.R', '/wheel.rear.R'), other=one('/wheel.')),
+    'aventador': dict(body=['aventador'], look=aventador, first=skins, budget=(24000, 17000, 2800, 800), rare=1, edges=36, wheel=lambda q: number(q) in (82, 83, 84, 79, 85, 73, 77, 78, 81) and q['v'][:, 0].mean() > 0, other=lambda q: number(q) in (82, 83, 84, 79, 85, 73, 77, 78, 81) or 'wheel_logo' in q['name'], brake=lambda q: number(q) == 73),
     'zero': dict(body=['velo_050'], look=zero, scale=.95, budget=(24000, 17000, 2800, 800), edges=36, wheel=one('/wheel.front.R', '/wheel.rear.R'), other=one('/wheel.')),
 }
 
@@ -356,7 +371,7 @@ def make(f, name, src):
     # Height of the car along its middle, from the nose backwards every 20 cm: for the cameras on it.
     c3 = P2[T]; mid_ = c3[(np.abs(c3[:, :, 0]).min(1) < .06) | (c3[:, :, 0].min(1) * c3[:, :, 0].max(1) < 0)]; info['top'] = [(lambda g: round(float(g[:, :, 1].max()), 2) if len(g) else 0)(mid_[(mid_[:, :, 2].min(1) < z + .1) & (mid_[:, :, 2].max(1) > z - .1) & (np.ptp(mid_[:, :, 2], axis=1) < .5)]) for z in np.arange(hi[2], lo[2], -.2)]
     # Cars of the others: what is seldom seen goes, and looks that are nearly the same become one.
-    seldom = many > 6; plain = np.arange(len(NAMES)); plain[[ID[k_] for k_ in ('carbon', 'matt', 'gloss', 'steel', 'engine', 'seat')]] = ID['black']; plain[[ID[k_] for k_ in ('alu', 'chrome', 'white')]] = ID['silver']; TN, KN = T[seldom], plain[K[seldom]]
+    seldom = many > c.get('rare', 6); plain = np.arange(len(NAMES)); plain[[ID[k_] for k_ in ('carbon', 'matt', 'gloss', 'steel', 'engine', 'seat')]] = ID['black']; plain[[ID[k_] for k_ in ('alu', 'chrome', 'white')]] = ID['silver']; TN, KN = T[seldom], plain[K[seldom]]
     budget = c.get('budget', (13000, 8600, 2600, 700)); wheel_budget = c.get('wheel_budget', (2200, 640))
     p, n, q = lighter(P2, N2, T, K, budget[0], .01); write(f, f'{name}/body', p, n, q, shade(WP, WT, p, n), grow=.2)
     dish = lambda P_, K_: np.clip(.32 + .68 * np.clip(np.hypot(P_[:, 1], P_[:, 2]) / (r * .72), 0, 1), 0, 1) * np.where(P_[:, 0] < P_[:, 0].max() - .16, .55, 1)

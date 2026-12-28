@@ -60,11 +60,12 @@ lets five make-believe phones drive in QUICK RACE.
 | Server | hands on all cars, drives the computers with the physics of the game, takes laps and places from the times that the phones send, and throws out what a car cannot do |
 | Hole in the network | after 2.5 s a computer takes the wheel; when the phone is back, it gets its car where the computer has brought it |
 | QUICK RACE | an open room: starts by itself after 20 s at most, filled up to 8 cars, counts for points |
-| ROOM | five digits for friends; the host chooses laps, sky, cars and computers and starts |
+| ROOM | five digits for friends; the host chooses track, laps, sky, cars and computers and starts |
 | Who is who | each phone makes up a secret once; the server keeps only its fingerprint, the name, points and best laps |
 
 `Net/` and `Core/` are the same files in the game and in the server. When `Wire.cs` changes what is sent, raise `Wire.Version`:
-old games are then told to update. A new circuit does that by itself.
+old games are then told to update. When a `circuit.bytes` changes, the server refuses old games by itself. A new circuit
+at the end of `Core/Tracks.cs` does not: games that do not know it yet race on the ones they know.
 
 ## Working on it
 

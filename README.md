@@ -1,6 +1,6 @@
 # Apex Drive
 
-A Grand Prix racing game for Android, made with Unity 6.3 LTS and the Universal Render Pipeline: a formula car and sixteen closed cars, eleven rivals, two tracks (a 4.8 km street circuit between the sea and the town, and a 3.4 km road circuit in a green valley), five skies, race, time attack, and races against other people online.
+A Grand Prix racing game for Android, made with Unity 6.3 LTS and the Universal Render Pipeline: two cars with open wheels and seventeen closed ones, eleven rivals, two tracks (a 4.8 km street circuit between the sea and the town, and a 3.4 km road circuit in a green valley), five skies, race, time attack, and races against other people online.
 
 ## Get the APK
 
@@ -34,13 +34,13 @@ The car is yours alone: it does not steer or follow the road by itself, and with
 
 TRACK on the page before the race chooses where to drive. HARBOUR is the street circuit with walls close to the road. VALLEY goes up and down through hills and woods, with eleven corners; beside its road lie kerbs, grass and gravel before any wall comes: grass holds less than three quarters of what the road holds, and gravel takes the speed out of the car. Each track has its own best laps and ghosts, and the championship visits both.
 
-CARS on the first page shows all seventeen cars, what each can do, and its paints. TEST DRIVE takes any of them round the track alone, also one that is not bought yet. Two closed cars are free, the others cost credits from races. Every car has its own upgrades in the GARAGE, its own best laps and its own ghost. Who races the formula car meets formula cars; who races a closed car meets eleven different ones of the other fifteen, as quick as the own car, so that every car can win.
+CARS on the first page shows all nineteen cars, what each can do, and its paints. TEST DRIVE takes any of them round the track alone, also one that is not bought yet. Five cars are free, the others cost credits from races. Every car has its own upgrades in the GARAGE, its own best laps and its own ghost. Who races a car with open wheels (FORMULA APEX, MERCEDES W17) meets formula cars; who races a closed car meets eleven different ones of the other sixteen, as quick as the own car, so that every car can win.
 
 CHAMPIONSHIP on the first page is five races, each under another sky, against the same eleven drivers. The first ten of each race get 25, 18, 15, 12, 10, 8, 6, 4, 2 and 1 points, the next race starts from the place where the last one ended (4th at best), and the table at the end decides about the title and the prize. It can be left after any race and goes on where it stopped (`Season.cs`).
 
 ## Online
 
-ONLINE on the first page races against other people. **QUICK RACE** joins whoever is there; the race starts by itself after 20 seconds at most, and computers take the empty places. **MAKE A ROOM** gives five digits for friends, who type them at **JOIN A ROOM**; the host chooses laps, sky, number of cars and computers. Everybody comes in the own car and paint; online all cars go equally well, without the upgrades of the garage and with ARCADE handling, so that only the driver counts. Quick races count for points and a rank, and the LEADERBOARD shows who has the most of them and the best laps under each sky. When the network breaks off, a computer drives the car until its driver is back.
+ONLINE on the first page races against other people. **QUICK RACE** joins whoever is there; the race starts by itself after 20 seconds at most, and computers take the empty places; track and sky change from race to race. **MAKE A ROOM** gives five digits for friends, who type them at **JOIN A ROOM**; the host chooses track, laps, sky, number of cars and computers. Everybody comes in the own car and paint; online all cars go equally well, without the upgrades of the garage and with ARCADE handling, so that only the driver counts. Quick races count for points and a rank, and the LEADERBOARD shows who has the most of them and the best laps on every track under each sky. When the network breaks off, a computer drives the car until its driver is back.
 
 It needs one server that everybody meets on. A free machine of Oracle is enough, and one command puts it there: see [Server/README.md](Server/README.md). Its address stands in `Assets/ApexDrive/Resources/server.txt`; the page ONLINE takes another one.
 
@@ -62,6 +62,8 @@ Weight, springs, grip and power stand in `Assets/ApexDrive/Scripts/Core/CarSpec.
 **Another track:** `Tools/valley` shows the way. `line.py` holds the line, the corners and the heights, `road.py` makes the road and what the cars need to know about it (`circuit.bytes`, `lane.bytes`), `world.py` makes the land, walls, stands, houses and plants. All files of a track lie in one folder below `Assets/ApexDrive/World`, and a line at the end of `Tracks.All` (`Scripts/Core/Tracks.cs`) puts it into the game. The number of a track is its place in that list and is kept in the saved game.
 
 **Another car:** write how its materials look into `Tools/cars.py`, run `python3 Tools/cars.py <folder with the models> Assets/ApexDrive/World/Cars.apx`, and add a line at the end of `Cars.All` and its first paint to `Coats.New`. The number of a car is its place in that list and is kept in the saved game, so the order must stay.
+
+**A car in the colours of its team**, like the MERCEDES W17, wears a picture: `Tools/painted.py` makes a light shape and bakes paint and logos of the full model onto it (`python3 Tools/painted.py <folder with the models> Assets/ApexDrive`). It cannot be painted in the game.
 
 ## What is where
 
@@ -106,7 +108,10 @@ These have to be named wherever the game is published:
   - VOLTA HYBRID, REGENT V12: "Electric Luxury Fastback" and "V12 Grand Tourer" from ["Premium Vehicles"](https://vinish.dev/free-3d-models/premium-vehicles) by vinish.dev, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
   - COMET LM: ["Generic Sport Car Low Poly"](https://sketchfab.com/3d-models/generic-sport-car-low-poly-7ad3bfb2bd7449c19698fc7d0592a601) by Han66st, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
   - ZERO 50: ["FREE AI based ConceptCar 050"](https://sketchfab.com/3d-models/free-ai-based-conceptcar-050-public-domain-cc0-3f7a98a53efe48068adddf0c0f3ddbae) by Unity Fan, [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+  - LAMBORGHINI AVENTADOR: ["Lamborghini Aventador Roadster (www.vecarz.com)"](https://sketchfab.com/3d-models/lamborghini-aventador-roadster-wwwvecarzcom-f2d7da886a6840b6a1e9ccc6e09675f4) by [vecarz](https://sketchfab.com/heynic), [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). **NC: this car has to go before the game earns any money**, also with advertisements.
+- MERCEDES W17: ["2026 Mercedes W17"](https://sketchfab.com/3d-models/2026-mercedes-w17-b806f1e70aa343219e7158169549b97b) by Dave Love SketchFab, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), changed: fewer triangles, paint and logos baked into one picture, driver and hands of the formula car, light models for the others
 - The line of the track VALLEY, for games that earn no money only: ["Race Track - C .001 - 3.3km"](https://sketchfab.com/3d-models/race-track-c-001-33km-ae5378bd1cde4f13830eec4bf71eb3bd) by Kristo.V, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Changed: its middle line and widths taken over, heights, kerbs, run-off and everything beside the road made new. Before this game is ever sold, shows advertisements or asks for money, this track has to go or its author has to agree.
+- Names, logos and colours of Mercedes, Lamborghini and the sponsors belong to their owners. This is a hobby project; none of them has anything to do with it.
 - Stacks of tyres: "Race Track Assets Pack" by [Cherk](https://sketchfab.com/alex20010804), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: rendered into the trackside picture.
 - Leaves of trees, bushes and grass by [LOLIPOP](https://sketchfab.com/lolipop_1707), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: single twigs put together to new plants and rendered into one picture.
 - The rival that goes by, and the colour of the engine: "Formula 1 Whoosh Zip Flyby 6" by [Geoff-Bremner-Audio](https://freesound.org/s/745819/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: cut, filtered, played at three speeds.

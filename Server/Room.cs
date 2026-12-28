@@ -11,20 +11,22 @@ namespace ApexDrive.Server;
 public sealed class Room
 {
     // Open rooms (QUICK RACE) start by themselves. Nobody waits long: free places are taken by computers.
-    const int AloneWait = 20000, TogetherWait = 15000, HurryWait = 4000, ResultStay = 8000, Prepare = 5500;
+    const int AloneWait = 20000, TogetherWait = 15000, HurryWait = 4000, ResultStay = 8000, Prepare = 5500, NewTrack = 3000;   // NewTrack: a phone needs longer for a circuit that it has not shown yet
     /// <summary>So long the others may still drive when the first person is through.</summary>
     const int LastCall = 60000;
 
     public readonly string code; public readonly bool open; public Phase phase { get; private set; } = Phase.Waiting; public Rules rules; public readonly List<Player> players = new(); public Player host;
-    readonly Lobby lobby; readonly Circuit circuit; readonly NetDataWriter w = new(); readonly Random dice = new();
+    readonly Lobby lobby; Circuit circuit; readonly NetDataWriter w = new(); readonly Random dice = new();
     double startsAt, overAt, nextNews, simulated, nextRoom, lastCall; byte number; RaceInfo race; Racer[] racers = Array.Empty<Racer>(); readonly List<CarSim> looks = new(); bool changed; List<ushort> lastOrder = new();
     static readonly float[] Wet = { 0, 0, 0, 0, 1 };   // the skies of the game: day, sunset, sunrise, night, rain
     static readonly string[] Names = { "VARMA", "MOREAU", "OKADA", "BRANDT", "SILVA", "NOVAK", "LINDQVIST", "COSTA", "PETROV", "TANAKA", "KELLER", "ADEYEMI", "OZTURK", "MCKAY", "REYES" };
     static readonly int[] BotRating = { 850, 1000, 1200, 1400 };
 
-    public Room(Lobby lobby, string code, bool open, Rules rules) { this.lobby = lobby; circuit = lobby.circuit; this.code = code; this.open = open; this.rules = rules.Checked(); }
+    public Room(Lobby lobby, string code, bool open, Rules rules) { this.lobby = lobby; this.code = code; this.open = open; this.rules = rules.Checked(); circuit = lobby.circuits[this.rules.track]; }
 
     public bool Empty => players.Count == 0;
+    /// <summary>So many circuits are known to everybody here.</summary>
+    int Known => players.Count == 0 ? lobby.circuits.Length : players.Min(p => p.tracks);
     public bool Takes => phase == Phase.Waiting && players.Count < Wire.MostPlayers && (startsAt == 0 || startsAt - Clock.Now > 1500);
     public double RaceNow => race == null ? 0 : Clock.Now - race.goAt;
     public IReadOnlyList<Racer> Racers => racers;
@@ -57,27 +59,29 @@ public sealed class Room
     void All(DeliveryMethod how = DeliveryMethod.ReliableOrdered) { foreach (var p in players) p.Send(w, how); }
 
     public void Ready(Player p, bool on) { if (phase != Phase.Waiting) return; p.ready = on; if (open) Hurry(); Tell(); }
-    public void Change(Player p, Rules r) { if (p != host || open || phase != Phase.Waiting) return; rules = r.Checked(); if (rules.cars < players.Count) rules.cars = (byte)players.Count; Tell(); }
+    public void Change(Player p, Rules r) { if (p != host || open || phase != Phase.Waiting) return; rules = r.Checked(); if (rules.track >= Known) rules.track = 0; if (rules.cars < players.Count) rules.cars = (byte)players.Count; Tell(); }
     public Refusal Start(Player p) { if (p != host || open || phase == Phase.Racing) return Refusal.None; Begin(); return Refusal.None; }
     public void Say(Player p, byte phrase) { if (phrase >= Wire.Phrases.Length || Clock.Now < p.quietUntil) return; p.quietUntil = Clock.Now + 900; w.Reset(); w.Put((byte)FromServer.Say); w.Put(p.id); w.Put(phrase); All(); }
 
     // --- Race -------------------------------------------------------------------------------------------------
     void Begin()
     {
-        var here = players.Where(p => p.Online).ToList(); if (here.Count == 0) return; if (open) rules = new Rules { laps = 2, sky = (byte)dice.Next(Wire.Skies), cars = (byte)Math.Max(8, here.Count), level = Level(here), bots = true };
-        number++; if (number == 0) number = 1; int cars = rules.bots ? Math.Max(rules.cars, here.Count) : here.Count; cars = Math.Min(cars, Wire.MostCars); int bots = cars - here.Count;
-        race = new RaceInfo { race = number, rules = rules, hold = (ushort)dice.Next(350, 1250) }; race.goAt = (long)Clock.Now + Prepare + 5 * RaceInfo.LightEvery + race.hold; var names = Names.OrderBy(_ => dice.Next()).ToArray();
+        var here = players.Where(p => p.Online).ToList(); if (here.Count == 0) return; int known = Known; if (open) rules = new Rules { laps = 2, sky = (byte)dice.Next(Wire.Skies), track = Next(known), cars = (byte)Math.Max(8, here.Count), level = Level(here), bots = true };
+        if (rules.track >= known) rules.track = 0; var track = Tracks.Of(rules.track); circuit = lobby.circuits[rules.track]; number++; if (number == 0) number = 1; int cars = rules.bots ? Math.Max(rules.cars, here.Count) : here.Count; cars = Math.Min(cars, Wire.MostCars); int bots = cars - here.Count;
+        race = new RaceInfo { race = number, rules = rules, hold = (ushort)dice.Next(350, 1250) }; race.goAt = (long)Clock.Now + Prepare + (here.All(p => (p.driven >> rules.track & 1) == 1) ? 0 : NewTrack) + 5 * RaceInfo.LightEvery + race.hold; foreach (var p in here) p.driven |= 1 << rules.track; var names = Names.OrderBy(_ => dice.Next()).ToArray();
         // Computers in front, people behind them. Who won last time starts last.
         // They drive what the people drive: Formula cars, or a mixed field of closed ones.
         for (int i = 0; i < bots; i++) race.grid.Add(new Starter { bot = true, who = new Profile { name = names[i % names.Length], car = (byte)Cars.Against(here[i % here.Count].who.car, i), paint = (byte)(i * 5 + 3) }, rating = (ushort)BotRating[rules.level] });
         var order = here.OrderByDescending(p => { int at = lastOrder.IndexOf(p.id); return at < 0 ? dice.NextDouble() * 6 : at == 0 ? -1 : (double)at; }).ToList(); foreach (var p in order) race.grid.Add(new Starter { id = p.id, who = p.who, rating = (ushort)p.account.Rating });
         racers = new Racer[cars]; for (int i = 0; i < cars; i++)
         {
-            var g = race.grid[i]; var r = racers[i] = new Racer((byte)i, g, g.bot ? null : order[i - bots], circuit, rules.laps) { LapDone = LapDone }; if (!g.bot) continue;
-            r.driver = new Driver(circuit, g.who.car, i, rules.level, 1.03f - .06f * i / cars + (dice.NextSingle() - .5f) * .008f, Wet[rules.sky], dice.NextSingle()); Wire.GridPlace(i, out float s, out float x); r.driver.body.Place(s, x, 0);
+            var g = race.grid[i]; var r = racers[i] = new Racer((byte)i, g, g.bot ? null : order[i - bots], track, circuit, rules.laps) { LapDone = LapDone }; if (!g.bot) continue;
+            r.driver = new Driver(circuit, g.who.car, i, rules.level, 1.03f - .06f * i / cars + (dice.NextSingle() - .5f) * .008f, Wet[rules.sky], dice.NextSingle()); Wire.GridPlace(track, i, out float s, out float x); r.driver.body.Place(s, x, 0);
         }
-        phase = Phase.Racing; startsAt = 0; simulated = RaceNow; nextNews = 0; lastCall = 0; foreach (var p in players) p.ready = false; TellNow(); foreach (var r in racers) if (r.player != null) SendRace(r); Log.Say($"{code} race {number}: {here.Count} people, {bots} computers, {rules.laps} laps, sky {rules.sky}");
+        phase = Phase.Racing; startsAt = 0; simulated = RaceNow; nextNews = 0; lastCall = 0; foreach (var p in players) p.ready = false; TellNow(); foreach (var r in racers) if (r.player != null) SendRace(r); Log.Say($"{code} race {number}: {here.Count} people, {bots} computers, {rules.laps} laps, {track.id}, sky {rules.sky}");
     }
+    // The circuit of a quick race: any at first, then never the same twice in a row.
+    bool drivenYet; byte Next(int known) { int t = known < 2 ? 0 : drivenYet ? (rules.track + 1 + dice.Next(known - 1)) % known : dice.Next(known); drivenYet = true; return (byte)t; }
     static byte Level(List<Player> here) { double r = here.Average(p => p.account.Rating); return (byte)(r < 1060 ? 0 : r < 1300 ? 1 : r < 1600 ? 2 : 3); }
     void SendRace(Racer r) { race.mine = r.car; w.Reset(); w.Put((byte)FromServer.Race); race.Write(w); r.player.Send(w); }
     void SendResume(Racer r) { var s = r.HandBack(RaceNow); w.Reset(); w.Put((byte)FromServer.Resume); w.Put(number); s.Write(w); w.Put((sbyte)Math.Clamp(r.Laps, -1, 100)); r.player.Send(w); }
@@ -95,7 +99,7 @@ public sealed class Room
 
     void LapDone(Racer r)
     {
-        if (r.player != null && r.LastClean && r.LastLap > 55000) lobby.store.Lap(r.player.account, rules.sky, r.LastLap); if (r.finish == 0) return;
+        if (r.player != null && r.LastClean && r.LastLap > circuit.Length * 11.4f) lobby.store.Lap(r.player.account, rules.track, rules.sky, r.LastLap); if (r.finish == 0) return;
         w.Reset(); w.Put((byte)FromServer.Finished); w.Put(number); w.Put(r.car); w.Put(r.finish); w.Put(r.best); All(); if (!r.info.bot && lastCall == 0) lastCall = RaceNow + LastCall * Math.Max(1, rules.laps * .5);
     }
 

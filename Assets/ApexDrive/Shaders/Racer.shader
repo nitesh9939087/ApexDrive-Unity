@@ -1,4 +1,5 @@
 // The closed cars (Cars.apx), the player's own and those of the others. No pictures: every corner knows its own colour.
+// APEX_SKIN: cars that wear the paint of a real team (W17.apx, made by Tools/painted.py). There the share is that of the picture, not of the paint.
 // n.w: sky that a corner sees; colour: root of the light, roughness; look: metal, lacquer, share of the paint, kind / 16
 // (1 front lamp, 2 rear lamp, 3 turn lamp, 4 glass, 5 second paint, 8 9 10 11 the wheels: front left, front right, rear left, rear right, 12 to 15 the same in the second paint).
 Shader "Apex/Racer"
@@ -12,6 +13,7 @@ Shader "Apex/Racer"
         _Rim ("Rims that turn fast: colour, blur 0 to 1", Vector) = (0.2, 0.2, 0.2, 0)
         _Motion ("Turn of the wheels, steering, rear lamps, front lamps", Vector) = (0, 0, 0, 0)
         _Alone ("The shape is one wheel around its hub", Float) = 0
+        [NoScaleOffset] _Skin ("Picture of the paint", 2D) = "white" {}
     }
     SubShader
     {
@@ -22,7 +24,13 @@ Shader "Apex/Racer"
             float4 _Paint, _Second, _Front, _Rear, _Rim, _Motion; float _Alone;
         CBUFFER_END
         float4 _ApexRoadLight;    // light that comes up from the road
-        struct In { float4 at : POSITION; float4 n : NORMAL; float4 colour : COLOR; float4 look : TEXCOORD0; };
+        struct In
+        {
+            float4 at : POSITION; float4 n : NORMAL; float4 colour : COLOR; float4 look : TEXCOORD0;
+            #if defined(APEX_SKIN)
+                float2 uv : TEXCOORD1;
+            #endif
+        };
         // Wheels turn round their hubs, the front ones also steer. own: place on the wheel, and its radius (0: not a wheel).
         void Placed(In v, out float3 p, out float3 n, out float4 own, out float kind)
         {
@@ -41,11 +49,22 @@ Shader "Apex/Racer"
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
-            struct Mid { float4 clip : SV_POSITION; float4 dye : TEXCOORD0; float4 n : TEXCOORD1; float3 world : TEXCOORD2; float3 look : TEXCOORD3; float4 own : TEXCOORD4; float3 glow : TEXCOORD5; float4 spot : TEXCOORD6; float4 air : TEXCOORD7; };
+            #pragma shader_feature_local APEX_SKIN
+            TEXTURE2D(_Skin); SAMPLER(sampler_Skin);
+            struct Mid
+            {
+                float4 clip : SV_POSITION; float4 dye : TEXCOORD0; float4 n : TEXCOORD1; float3 world : TEXCOORD2; float3 look : TEXCOORD3; float4 own : TEXCOORD4; float3 glow : TEXCOORD5; float4 spot : TEXCOORD6; float4 air : TEXCOORD7;
+                #if defined(APEX_SKIN)
+                    float2 uv : TEXCOORD8;
+                #endif
+            };
             Mid vert(In v)
             {
                 Mid o; float3 p, n; float kind; Placed(v, p, n, o.own, kind); o.world = TransformObjectToWorld(p); o.clip = TransformWorldToHClip(o.world); o.n = float4(TransformObjectToWorldNormal(n), v.n.w); o.spot = ApexSpot(o.world); o.air = ApexFogAt(o.world);
                 float share = v.look.z; float4 coat = kind > 4.5 ? _Second : _Paint; o.dye = float4(v.colour.rgb * v.colour.rgb * lerp(1.0, coat.rgb, share), v.colour.a); o.look = float3(lerp(v.look.x, coat.w, share), v.look.y, share); o.glow = 0.0;
+                #if defined(APEX_SKIN)
+                    o.uv = v.uv * 3.99994; o.dye.rgb = v.colour.rgb * v.colour.rgb; o.look.x = v.look.x;
+                #endif
                 // In the dark and in the rain the lamps are on, at the rear faintly until the driver brakes.
                 float dark = saturate((_ApexMood.w - 1.3) / 3.2 + _ApexMood.z); if (kind > 0.5 && kind < 1.5) o.glow = float3(1.0, 0.95, 0.86) * max(_Motion.w, dark * 1.5); else if (kind > 1.5 && kind < 2.5) o.glow = float3(1.0, 0.018, 0.02) * max(_Motion.z, dark * 0.6);
                 return o;
@@ -53,6 +72,9 @@ Shader "Apex/Racer"
             half4 frag(Mid i, bool front : SV_IsFrontFace) : SV_Target
             {
                 float3 base = i.dye.rgb, V = normalize(_WorldSpaceCameraPos - i.world), N = normalize(i.n.xyz) * (front ? 1.0 : -1.0); float metal = i.look.x, coat = i.look.y, open = saturate(i.n.w), rough = i.dye.a;
+                #if defined(APEX_SKIN)
+                    base *= lerp(1.0, SAMPLE_TEXTURE2D_BIAS(_Skin, sampler_Skin, i.uv, -0.4).rgb, i.look.z);
+                #endif
                 // The spokes of a wheel that turns fast run together to one shallow dish.
                 if (i.own.w > 0.0 && _Rim.w > 0.0)
                 {

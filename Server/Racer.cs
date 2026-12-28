@@ -43,7 +43,7 @@ public sealed class Driver
     {
         var c = pilot.Drive(sim, all, dt, go); if (!go) { c.throttle = 0; c.brake = 1; }
         body.Step(c, dt); if (!go && body.Velocity.LengthSquared() < .3f) body.Velocity = new Vector3(0, body.Velocity.Y, 0);
-        if (body.Broken) { float s = float.IsNaN(sim.s) ? Wire.Line : sim.s; body.Place(s, sim.circuit.Line(s), 12); return; }
+        if (body.Broken) { float s = float.IsNaN(sim.s) ? 0 : sim.s; body.Place(s, sim.circuit.Line(s), 12); return; }
         // Stuck or turned round: put back on the line, when there is room.
         var h = sim.circuit.Heading(sim.s); float along = MathF.Cos(sim.heading - MathF.Atan2(h.X, h.Z)); wait = go && (pilot.Stuck || along < .2f && sim.forward < 11 || body.Position.Y < sim.circuit.Height(sim.s, 0) - 3) ? wait + dt : 0; if (wait < 1.6f) return;
         foreach (var o in all) if (o != sim && Math.Abs(sim.circuit.Ahead(sim.s, o.s)) < 16) return; body.Place(sim.s, sim.circuit.Line(sim.s), 12); pilot.Free(); wait = 0;
@@ -58,9 +58,9 @@ public sealed class Racer
     public CarState state; public double progress; public int done = -1, best, finish; public double lapFrom, heard = double.MinValue; public bool left, moved; bool clean = true; int bad;
     CarState human; double humanProgress; bool hasHuman; readonly Follower seen;
 
-    public Racer(byte car, Starter info, Player player, Circuit circuit, int laps)
+    public Racer(byte car, Starter info, Player player, Track track, Circuit circuit, int laps)
     {
-        this.car = car; this.info = info; this.player = player; this.circuit = circuit; this.laps = laps; Wire.GridPlace(car, out float s, out float x); state = new CarState { time = -60000, s = s, x = x, gear = 1 }; progress = circuit.Ahead(Wire.Line, s); shadow = new CarSim(Cars.Online(info.who.car), circuit) { s = s, x = x }; seen = new Follower(circuit); human = state; humanProgress = progress;
+        this.car = car; this.info = info; this.player = player; this.circuit = circuit; this.laps = laps; Wire.GridPlace(track, car, out float s, out float x); state = new CarState { time = -60000, s = s, x = x, gear = 1 }; progress = circuit.Ahead(track.line, s); shadow = new CarSim(Cars.Online(info.who.car), circuit) { s = s, x = x }; seen = new Follower(circuit); human = state; humanProgress = progress;
     }
 
     public int Laps => (int)Math.Floor(progress / circuit.Length);
