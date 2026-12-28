@@ -45,6 +45,8 @@ float3 ApexAirAt(float3 way)
 float ApexThick(float away) { away *= _ApexMood.x; return 1.0 - exp(-away * away); }
 
 // Place on the circuit: metres to the right of the road, height of the road, turn of the masts, metres from the middle of the tunnel.
+// The body of a car on its springs, its wheels stay where they are. body: lean and nod in radians, metres that it is lifted.
+float3 ApexLean(float3 p, float3 body) { float high = p.y - 0.3; return p + float3(-high * body.x, p.x * body.x - p.z * body.y + body.z, high * body.y); }
 float4 ApexSpot(float3 world) { return SAMPLE_TEXTURE2D_LOD(_ApexLaneMap, sampler_ApexLaneMap, (world.xz - _ApexLane.xy) * _ApexLane.zw, 0); }
 
 // The masts of a night race stand on both sides in turn, one every 60 metres.
