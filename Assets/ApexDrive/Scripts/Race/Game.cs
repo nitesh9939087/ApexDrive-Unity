@@ -57,7 +57,7 @@ namespace ApexDrive
         {
             track = track >= 0 && track < assets.tracks.Length ? track : 0; if (track == Track) return; Track = track;
             circuit = Way(track); for (int i = 0; i < views.Length; i++) if (i != track) views[i].gameObject.SetActive(false); view = views[track]; view.gameObject.SetActive(true); quality.view = view; quality.Reach(); light_.Show(track);
-            if (!me) return; ClearRivals(); ghost.Stop(); effects.Clear(); MakeMine(); order.Clear(); order.Add(me); me.go = false; me.Place(F1Car.Line - 11.2f, 2); me.StartRace(); rig.Fresh(); if (hud) hud.NewMap();
+            if (!me) return; ClearRivals(); ghost.Stop(); effects.Clear(); MakeMine(); order.Clear(); order.Add(me); me.go = false; me.Place(Tracks.Of(Track).stage, 2); me.StartRace(); rig.Fresh(); if (hud) hud.NewMap();
         }
 
         /// <summary>From the menu: brings the circuit that has just been chosen, behind a dark picture.</summary>
@@ -109,7 +109,7 @@ namespace ApexDrive
         public void ToMenu(string page = null)
         {
             season.Leave(this); rig.sway = 0;
-            StopAllCoroutines(); Brought(); online.Off(); Show(save.track); Pause(false); EndOpening(); stage = Stage.Menu; quality.Keep(); ClearRivals(); ghost.Stop(); me.pilot = null; me.go = false; me.controls = default; me.Place(F1Car.Line - 11.2f, 2); me.StartRace(); light_.startLights = 0; light_.yellow = false; rig.show = true; rig.side = 0; rig.Fresh(); effects.Clear(); effects.racing = false; sounds.racing = false; Look(me)?.Close(true); Look(me)?.Inside(false); input.Free(); hudCanvas.gameObject.SetActive(false); menuCanvas.gameObject.SetActive(true); menus.Open(page ?? (pick >= 0 ? "Cars" : online.Page)); fade = 1; fadeTo = 0; quality.measure = false; AudioDuck(.35f);
+            StopAllCoroutines(); Brought(); online.Off(); Show(save.track); Pause(false); EndOpening(); stage = Stage.Menu; quality.Keep(); ClearRivals(); ghost.Stop(); me.pilot = null; me.go = false; me.controls = default; me.Place(Tracks.Of(Track).stage, 2); me.StartRace(); light_.startLights = 0; light_.yellow = false; rig.show = true; rig.side = 0; rig.Fresh(); effects.Clear(); effects.racing = false; sounds.racing = false; Look(me)?.Close(true); Look(me)?.Inside(false); input.Free(); hudCanvas.gameObject.SetActive(false); menuCanvas.gameObject.SetActive(true); menus.Open(page ?? (pick >= 0 ? "Cars" : online.Page)); fade = 1; fadeTo = 0; quality.measure = false; AudioDuck(.35f);
         }
         void ClearRivals() { foreach (var c in F1Car.All.ToArray()) if (c != me) { c.gameObject.SetActive(false); Destroy(c.gameObject); } order.Clear(); order.Add(me); }
         void AudioDuck(float v) { engine.duck = v; voices.duck = v; sounds.duck = Mathf.Max(.5f, v); }

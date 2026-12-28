@@ -71,7 +71,7 @@ namespace ApexDrive
         /// <summary>One card with a picture for each circuit, at the lower right: a tap brings its world behind the menu.</summary>
         void MapCards(Transform p)
         {
-            const float w = 262, h = 148, gap = 14; int n = Tracks.All.Length; Ui.Label(p, "CHOOSE YOUR MAP", 20, Ui.Text, BR, -28 - (n * (w + gap) - gap) + 3, 30 + h + 6, 300, 26, TextAnchor.LowerLeft, Ui.Face.Title, BL);
+            const float w = 262, h = 148, gap = 14; int n = Tracks.All.Length; Maps.Word(p, "CHOOSE YOUR MAP", -28 - (n * (w + gap) - gap), 30 + h + 9, 172);
             for (int i = 0; i < n; i++) { int k = i; var say = Maps.Card(p, BR, -28 - (n - 1 - i) * (w + gap), 30, w, h, g.Way, () => Take(k)); refresh.Add(() => say(k, g.save.track == k, k > 0 && g.save.Untouched(k))); }
         }
         void Take(int track) { g.save.track = track; g.save.Keep(); g.Change(); Fresh(); }
@@ -126,7 +126,7 @@ namespace ApexDrive
             var steps = Ui.Box(p, "Steps", new Vector2(.695f, 0), B, 0, 34, 290, 74); Ui.Button(steps, "<", L, L, 0, 0, 84, 74, () => Show(-1), false, 44); Ui.Button(steps, ">", R, R, 0, 0, 84, 74, () => Show(1), false, 44); var count = Ui.Label(steps, "", 28, Ui.Text, M, 0, 0, 110, 40); refresh.Add(() => count.text = Place() + 1 + " / " + Cars.Shelf.Length);
             Ui.Button(p, "BACK", BL, BL, 48, 34, 120, 66, Back, false, 26); var take = Ui.Button(p, "", BL, BL, 180, 34, 210, 66, null, true, 30); Ui.Button(p, "TEST DRIVE", BL, BL, 402, 34, 150, 66, () => { g.save.Keep(); g.Begin(Mode.TimeAttack); }, false, 25);
             // Where the test drive goes: a tap takes the next circuit.
-            var where = Maps.Card(p, BR, -26, 34, 190, 108, g.Way, () => Take((g.save.track + 1) % Tracks.All.Length)); Ui.Label(p, "MAP: TAP TO CHANGE", 17, Ui.Text, BR, -26 - 187, 34 + 108 + 5, 200, 22, TextAnchor.LowerLeft, Ui.Face.Bold, BL); refresh.Add(() => where(g.save.track, true, false));
+            var where = Maps.Card(p, BR, -26, 34, 190, 108, g.Way, () => Take((g.save.track + 1) % Tracks.All.Length)); Maps.Word(p, "MAP: TAP TO CHANGE", -26 - 190, 34 + 108 + 9, 190); refresh.Add(() => where(g.save.track, true, false));
             take.click = () =>
             {
                 int k = g.Car, price = Cars.Of(k).price; if (!g.save.Has(k)) { if (g.save.credits < price) { g.sounds.Play("back_0", .6f); return; } g.save.credits -= price; g.save.bought[k] = true; g.sounds.Play("cash_0", .8f); } g.save.car = k; g.save.Keep(); Fresh();

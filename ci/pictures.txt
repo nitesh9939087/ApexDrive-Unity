@@ -5,15 +5,14 @@ menu Home
 menu Setup
 car 5
 menu Cars
+sky 3
+menu Home
 sky 1
+menu Setup
+sky 0
 race .95 1 12 1
 wait 9
 shot
-to 1160
-shot
-track 0
-sky 0
-attack
-person .95 .2
-to 2000
+menuend
+wait 2
 shot
