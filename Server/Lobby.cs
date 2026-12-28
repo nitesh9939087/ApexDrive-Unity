@@ -1,0 +1,112 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Security.Cryptography;
+using ApexDrive.Net;
+using LiteNetLib;
+using LiteNetLib.Utils;
+
+namespace ApexDrive.Server;
+
+/// <summary>ms since the start. Tests let it run faster.</summary>
+public static class Clock { static readonly Stopwatch watch = Stopwatch.StartNew(); public static double Now => NetClient.Source != null ? NetClient.Source() : watch.Elapsed.TotalMilliseconds * NetClient.Pace; }
+
+public sealed class Player
+{
+    public ushort id; public string key; public NetPeer peer; public Profile who; public Account account; public Room room; public bool ready, idle; public double goneAt, quietUntil, windowFrom; public int inWindow, tries; public double triesFrom;
+    /// <summary>So many circuits this phone knows: a game that was not updated has only the first ones.</summary>
+    public int tracks = 1;
+    /// <summary>The circuits that it has raced on since it came, one bit for each.</summary>
+    public int driven = 1;
+    public bool Online => peer != null;
+    public Member Member => new() { id = id, who = who, rating = (ushort)Math.Clamp(account.Rating, 0, 65535), ping = (ushort)Math.Clamp(peer?.Ping ?? 999, 0, 999), ready = ready };
+    public void Send(NetDataWriter w, DeliveryMethod how = DeliveryMethod.ReliableOrdered) => peer?.Send(w, how);
+}
+
+/// <summary>Strangers send rubbish to every open port. It is thrown away without a word, so that the log stays readable.</summary>
+sealed class Silent : INetLogger { public void WriteNet(NetLogLevel level, string text, params object[] more) { if (level == NetLogLevel.Error && !text.Contains("bad")) Log.Say("Network: " + text); } }
+
+/// <summary>Everybody who is on the server, and all rooms.</summary>
+public sealed class Lobby
+{
+    const int MostPeople = 600, MostFromOne = 60, MostNews = 160;    // a phone company often puts many people behind one number
+    public readonly Circuit[] circuits; public readonly Store store; readonly uint[] marks; readonly NetManager net; readonly EventBasedNetListener ears = new(); readonly NetDataWriter w = new(); readonly Dictionary<string, Player> players = new(); readonly Dictionary<string, Room> rooms = new(); ushort lastId; double nextCare, nextWords; int told = -1;
+    public int Port => net.LocalPort; public int People => net.ConnectedPeersCount; public IEnumerable<Room> Rooms => rooms.Values; public NetStatistics Traffic => net.Statistics;
+
+    public Lobby(byte[][] files, Store store)
+    {
+        circuits = Array.ConvertAll(files, f => new Circuit(f)); marks = files.Select((_, i) => Wire.Mark(files.Take(i + 1).ToArray())).ToArray(); this.store = store;
+        NetDebug.Logger = new Silent(); net = new NetManager(ears) { UpdateTime = 5, DisconnectTimeout = 8000, AllowPeerAddressChange = true, EnableStatistics = true, IPv6Enabled = true };
+        ears.ConnectionRequestEvent += Knock; ears.PeerDisconnectedEvent += (p, i) => Gone(p); ears.NetworkReceiveEvent += (p, r, ch, m) => { try { Hear(p, r); } catch (Exception) { Strange(p); } finally { r.Recycle(); } };
+    }
+
+    public bool Open(int port) => net.Start(port);
+    public void Close() { foreach (var p in players.Values) p.peer?.Disconnect(new[] { (byte)Refusal.Closing }); net.PollEvents(); System.Threading.Thread.Sleep(60); net.Stop(); store.Keep(true); }
+
+    /// <summary>Called some hundred times a second.</summary>
+    public void Tick()
+    {
+        net.PollEvents(); double now = Clock.Now; foreach (var r in rooms.Values) r.Tick(); if (now < nextCare) return; nextCare = now + 1000;
+        foreach (var p in players.Values.ToArray())
+        {
+            // A hole in the network is forgiven: in a race until its end, else for some seconds.
+            if (p.Online) continue; bool holds = p.room != null && p.room.Holds(p); if (!holds && now - p.goneAt > 15000) { p.room?.Leave(p); players.Remove(p.key); }
+        }
+        foreach (var r in rooms.Values.Where(r => r.Empty).ToArray()) rooms.Remove(r.code); store.Keep(); if (People != told) { told = People; w.Reset(); w.Put((byte)FromServer.Crowd); w.Put(People); net.SendToAll(w, DeliveryMethod.ReliableOrdered); }
+        if (now > nextWords) { nextWords = now + 600000; Log.Say($"{People} people, {rooms.Count} rooms, {store.Count} drivers known, sent {Traffic.BytesSent / 1048576} MB, heard {Traffic.BytesReceived / 1048576} MB"); }
+    }
+
+    // --- Doors ------------------------------------------------------------------------------------------------
+    void Knock(ConnectionRequest q)
+    {
+        void No(Refusal why) { w.Reset(); w.Put((byte)why); q.Reject(w); }
+        try
+        {
+            var r = q.Data; if (r.GetString(32) != Wire.Hello) { q.RejectForce(); return; } ushort version = r.GetUShort(); if (version != Wire.Version) { No(version < Wire.Version ? Refusal.OldGame : Refusal.OldServer); return; } int tracks = Array.IndexOf(marks, r.GetUInt()) + 1; if (tracks == 0) { No(Refusal.OtherCircuit); return; }
+            int n = r.GetByte(); if (n < 16 || n > 32) { q.RejectForce(); return; } var token = new byte[n]; r.GetBytes(token, n); var who = Profile.Read(r); if (People >= MostPeople) { No(Refusal.Full); return; } int same = 0; foreach (var o in players.Values) if (o.peer != null && o.peer.Address.Equals(q.RemoteEndPoint.Address)) same++; if (same >= MostFromOne && !System.Net.IPAddress.IsLoopback(q.RemoteEndPoint.Address)) { No(Refusal.Full); return; }
+            Welcome(q.Accept(), Store.KeyOf(token), who, tracks);
+        }
+        catch (Exception) { q.RejectForce(); }
+    }
+
+    void Welcome(NetPeer peer, string key, Profile who, int tracks)
+    {
+        if (players.TryGetValue(key, out var p)) { var old = p.peer; p.peer = null; if (old != null && old != peer) { old.Tag = null; old.Disconnect(new[] { (byte)Refusal.ReplacedByOtherPhone }); } }
+        else { do lastId++; while (lastId == 0 || players.Values.Any(o => o.id == lastId)); players[key] = p = new Player { id = lastId, key = key }; }
+        p.peer = peer; peer.Tag = p; p.who = who; p.tracks = tracks; p.account = store.Get(key, who.name); bool still = p.room != null;
+        w.Reset(); w.Put((byte)FromServer.Welcome); w.Put(p.id); w.Put((ushort)p.account.Rating); w.Put(p.account.Races); w.Put(p.account.Wins); w.Put(People); w.Put(Clock.Now); w.Put(still); p.Send(w); if (still) p.room.Return(p);
+    }
+
+    void Gone(NetPeer peer) { if (peer.Tag is not Player p || p.peer != peer) return; p.peer = null; p.goneAt = Clock.Now; p.room?.Tell(); }
+    static void Strange(NetPeer peer) { if (peer.Tag is Player p) p.inWindow += 20; else peer.Disconnect(); }
+
+    // --- What the phones say ----------------------------------------------------------------------------------
+    void Hear(NetPeer peer, NetPacketReader r)
+    {
+        if (peer.Tag is not Player p) return; double now = Clock.Now; if (now - p.windowFrom > 1000 * NetClient.Pace) { p.windowFrom = now; p.inWindow = 0; } if (++p.inWindow > MostNews * NetClient.Pace) { peer.Disconnect(); return; }
+        switch ((FromPhone)r.GetByte())
+        {
+            case FromPhone.Time: { double sent = r.GetDouble(); w.Reset(); w.Put((byte)FromServer.Time); w.Put(sent); w.Put(Clock.Now); p.Send(w, DeliveryMethod.Unreliable); break; }
+            case FromPhone.State: { byte which = r.GetByte(); var s = CarState.Read(r); p.room?.State(p, which, s); break; }
+            case FromPhone.Profile: { p.who = Profile.Read(r); p.account = store.Get(p.key, p.who.name); p.room?.Tell(); break; }
+            case FromPhone.Quick: { p.room?.Leave(p); var best = rooms.Values.Where(o => o.open && o.Takes).OrderByDescending(o => o.players.Count).ThenBy(o => Math.Abs(o.players.Count == 0 ? 0 : o.players.Average(q => q.account.Rating) - p.account.Rating)).FirstOrDefault(); (best ?? Make(true, Rules.Default)).Enter(p); break; }
+            case FromPhone.Create: { var rules = Rules.Read(r); p.room?.Leave(p); if (rooms.Count >= 300) { No(p, Refusal.Full); break; } Make(false, rules).Enter(p); break; }
+            case FromPhone.Join:
+            {
+                // Five tries in ten seconds: nobody finds a room by counting.
+                if (now - p.triesFrom > 10000) { p.triesFrom = now; p.tries = 0; } if (++p.tries > 5) { No(p, Refusal.TooFast); break; } var code = r.GetString(8); if (p.room != null && p.room.code == code) { p.room.Tell(); break; } if (!rooms.TryGetValue(code, out var room)) { No(p, Refusal.NoSuchRoom); break; } if (room.players.Count >= Wire.MostPlayers) { No(p, Refusal.RoomFull); break; } if (!room.open && room.rules.track >= p.tracks) { No(p, Refusal.OldGame); break; } p.room?.Leave(p); room.Enter(p); break;
+            }
+            case FromPhone.Leave: p.room?.Leave(p); break;
+            case FromPhone.Ready: { bool on = r.GetBool(); p.room?.Ready(p, on); break; }
+            case FromPhone.Rules: { var rules = Rules.Read(r); p.room?.Change(p, rules); break; }
+            case FromPhone.Start: p.room?.Start(p); break;
+            case FromPhone.Back: { byte which = r.GetByte(); p.room?.Back(p, which); break; }
+            case FromPhone.Say: { byte phrase = r.GetByte(); p.room?.Say(p, phrase); break; }
+            case FromPhone.Board: { byte which = r.GetByte(); var rows = store.Board(which, p.account); w.Reset(); w.Put((byte)FromServer.Board); w.Put(which); w.Put((byte)rows.Count); foreach (var o in rows) o.Write(w); p.Send(w); break; }
+        }
+    }
+    void No(Player p, Refusal why) { w.Reset(); w.Put((byte)FromServer.Refused); w.Put((byte)why); p.Send(w); }
+
+    Room Make(bool open, Rules rules) { string code; do code = RandomNumberGenerator.GetInt32(10000, 100000).ToString(); while (rooms.ContainsKey(code)); return rooms[code] = new Room(this, code, open, rules); }
+}

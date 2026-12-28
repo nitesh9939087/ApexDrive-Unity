@@ -71,7 +71,7 @@ namespace ApexDrive
         float Guard(float hand)
         {
             if (helpers.guard <= 0 || !walls || forward < 12 || slipHand > 0 || Math.Abs(hand) < .05f) return 1; float side = Math.Sign(hand), at = circuit.Wrap(s + forward * spec.arcSee); var h = circuit.Heading(at);
-            float go = forward * MathF.Sin(Turned(heading + slide - MathF.Atan2(h.X, h.Z))) * side, room = (side > 0 ? circuit.WallRight(s) - x : circuit.WallLeft(s) + x) - 1.3f, most = MathF.Sqrt(2 * spec.arcRoom * Math.Max(room, .05f));
+            float go = forward * MathF.Sin(Turned(heading + slide - MathF.Atan2(h.X, h.Z))) * side, room = circuit.Edge(s, side > 0) - x * side - 1.3f, most = MathF.Sqrt(2 * spec.arcRoom * Math.Max(room, .05f));
             return 1 - helpers.guard * Math.Clamp((go - most) / 3 + .5f, 0, 1);
         }
 
@@ -126,7 +126,7 @@ namespace ApexDrive
                 ref var w = ref wheels[i]; bool f = i < 2; w.steer = f ? Ackermann(steerAngle, i == 1) : 0; if (!w.grounded) { w.side = w.along = 0; w.use = 0; continue; }
                 float cs = MathF.Cos(w.steer), sn = MathF.Sin(w.steer); var n = normal[i]; var fw = ahead * cs + right * sn; fw = Vector3.Normalize(fw - n * Vector3.Dot(fw, n)); var rt = Vector3.Cross(n, fw); var at = hub[i] - n * w.radius; var pv = velocity + Vector3.Cross(spin, at - com); float vf = Vector3.Dot(pv, fw), vr = Vector3.Dot(pv, rt);
                 // How much it can hold: its share of the weight, now. Less after a jump, on paint and in the gutter, and at the rear with the handbrake.
-                float share = Math.Min((f ? front : 1 - front) * w.press / Math.Max(1, f ? onFront : press - onFront), .6f) * light, hold = w.surface == Surface.Kerb ? .96f : w.surface == Surface.Paint ? .94f : w.surface == Surface.Gutter ? .8f : 1; if (slipFlight > 0) hold *= Mix(1, .3f, slipFlight); if (left > 0) hold *= Mix(1, f ? 1 : spec.arcHandHold, left); if (!f) hold *= 1 - .12f * kicked;
+                float share = Math.Min((f ? front : 1 - front) * w.press / Math.Max(1, f ? onFront : press - onFront), .6f) * light, hold = w.surface == Surface.Kerb ? .96f : w.surface == Surface.Paint ? .94f : w.surface == Surface.Gutter ? .8f : w.surface == Surface.Grass ? .72f : w.surface == Surface.Gravel ? .64f : 1; if (slipFlight > 0) hold *= Mix(1, .3f, slipFlight); if (left > 0) hold *= Mix(1, f ? 1 : spec.arcHandHold, left); if (!f) hold *= 1 - .12f * kicked;
                 float most = spec.mass * grip * share * hold * (f ? spec.arcFront : 2 - spec.arcFront) + 1;
                 // Along: gas never spins the wheels away, but it takes from what is left for the side. So do the brakes.
                 float along = f ? 0 : push > 0 ? Math.Min(push * (1 - spec.arcHandGas * left), spec.mass * grip * share * 1.25f) : push, part = Math.Clamp(Math.Max(Math.Max(brakes, f ? 0 : lift), along / Math.Max(1, spec.mass * grip * share * 1.25f) * power * (1 - .6f * left)), 0, .95f), side = MathF.Sqrt(1 - part * part);

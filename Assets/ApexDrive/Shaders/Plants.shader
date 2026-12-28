@@ -83,7 +83,7 @@ Shader "Apex/Plants"
             half4 frag(Mid i) : SV_Target
             {
                 float4 t = SAMPLE_TEXTURE2D(_Main, sampler_Main, i.uv); float cut = Edge(t.a, i.uv, float2(2048, 1024)); float edge = clamp((cut - 0.5) / max(fwidth(cut), 0.08) + 0.5, 0.0, 1.0); clip(edge - 0.05);
-                float3 k = t.rgb; float sky = k.r * k.r * 0.93 + 0.085, sun = k.g * k.g; float3 c = lerp(i.bark, i.leaf, smoothstep(0.2, 0.4, k.b)); c *= 1.0 + clamp((k.b - 0.5) * 4.0, 0.0, 0.6) * float3(1.0, 0.72, -0.3) * step(k.b, 0.68); c = lerp(c, i.bloom, smoothstep(0.68, 0.86, k.b));
+                float3 k = t.rgb; float sky = k.r * k.r * 0.95 + 0.13, sun = k.g * (0.35 + 0.72 * k.g); float3 c = lerp(i.bark, i.leaf * float3(1.04, 0.93, 0.95), smoothstep(0.2, 0.4, k.b)); c *= 1.0 + clamp((k.b - 0.5) * 4.0, 0.0, 0.6) * float3(1.0, 0.72, -0.3) * step(k.b, 0.68); c = lerp(c, i.bloom, smoothstep(0.68, 0.86, k.b));
                 #if defined(APEX_PALM)
                 float shadow = 1.0;
                 #else

@@ -174,7 +174,7 @@ namespace ApexDrive
             // Two gears down in one bend, but not at once.
             float down = shiftWait > 0 ? 0 : spec.downshift * (1 + .1325f * brake);
             var d2 = Drivetrain.Step(ref drive, e, spec.gearbox, gas, omega, helpers.automatic, spec.upshift, down, false, dt); if (drive.gear != before) shiftWait = drive.gear < before ? .13f : .3f;
-            float engine = d2.wheelTorque * (d2.wheelTorque > 0 ? spec.power : 1); engineLoad = d2.engineTorque > 0 ? gas : 0;
+            float engine = d2.wheelTorque * (d2.wheelTorque > 0 ? spec.power : 1); if (!Arcade) engine = Math.Min(engine, spec.launch * spec.power); engineLoad = d2.engineTorque > 0 ? gas : 0;
             boosting = c.boost && charge > .002f && forward > (Arcade ? 4 : 12) && gas > .5f; flapOpen = c.flap && brake < .05f;
             if (Arcade) ArcadeStore(dt);
             else if (boosting) { engine += Math.Min(spec.boostPower * spec.power / Math.Max(Math.Abs(omega), 60f), spec.boostPush); charge = Math.Max(0, charge - spec.boostPower / spec.boostStore * dt); }
@@ -191,7 +191,7 @@ namespace ApexDrive
                 ref var w = ref wheels[i]; bool f = i < 2; w.steer = f ? Ackermann(steerAngle, i == 1) : 0; float cs = MathF.Cos(w.steer), sn = MathF.Sin(w.steer);
                 var n = normal[i]; var fw = ahead * cs + right * sn; fw = Vector3.Normalize(fw - n * Vector3.Dot(fw, n)); var rt = Vector3.Cross(n, fw);
                 var at = hub[i] - n * w.radius; var v = velocity + Vector3.Cross(spin, at - com); float vf = Vector3.Dot(v, fw), vr = Vector3.Dot(v, rt);
-                float grip = GripNow * Fade(w.press) * (w.surface == Surface.Kerb ? .93f : w.surface == Surface.Paint ? .9f : w.surface == Surface.Gutter ? .72f : 1f);
+                float grip = GripNow * Fade(w.press) * (w.surface == Surface.Kerb ? .93f : w.surface == Surface.Paint ? .9f : w.surface == Surface.Gutter ? .72f : w.surface == Surface.Grass ? .6f : w.surface == Surface.Gravel ? .54f : 1f);
                 if (!f) grip *= 1 - .24f * drift;
                 float stop = (f || !handbrake ? 0 : 260f) + brake * spec.brakeTorque * (f ? spec.brakeFront / .575f : (1 - spec.brakeFront) / .575f) * 1f, pull = f ? 0 : engine * .5f + (i == 2 ? -hold : hold);
                 if (helpers.antiLock && brake > .02f && vf > 4)
@@ -217,6 +217,8 @@ namespace ApexDrive
 
             // --- Air.
             air:
+            // Grass and gravel hold the wheels back: who leaves the road loses speed before he meets the wall.
+            float mud = 0; for (int i = 0; i < 4; i++) if (wheels[i].grounded) mud += wheels[i].surface == Surface.Gravel ? .25f * (4.5f + .07f * speed) : wheels[i].surface == Surface.Grass ? .25f * (1.2f + .035f * speed) : 0; if (mud > 0 && speed > .5f) force -= velocity / speed * (spec.mass * mud * Math.Min(1, speed / 4));
             float v2 = forward * Math.Abs(forward), air = 1 - .28f * slipstream; float dn = spec.down * spec.aero * v2 * (flapOpen ? spec.downFlap : 1) * (1 - .12f * slipstream) * Mix(1, spec.arcSink, soft), dr = spec.drag * v2 * (flapOpen ? spec.dragFlap : 1) * air;
             float bal = Arcade ? .5f : flapOpen ? spec.balance + .05f : spec.balance; bal += Math.Clamp(-slide * slide * .3f, -.05f, 0);
             AddAt(up * -(dn * bal), position + ahead * spec.frontAxle, com); AddAt(up * -(dn * (1 - bal)), position + ahead * spec.rearAxle, com);

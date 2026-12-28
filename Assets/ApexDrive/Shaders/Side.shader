@@ -4,6 +4,7 @@ Shader "Apex/Side"
     Properties
     {
         [NoScaleOffset] _Main ("Picture", 2D) = "white" {}
+        [NoScaleOffset] _Relief ("Lean, roughness, metal", 2D) = "grey" {}
         _Lit ("Prints, lamps, screens, start lights", Vector) = (0.1, 0.12, 1.5, 0)
         _Flag ("Colour of the flag", Color) = (0.05, 0.95, 0.22, 1)
     }
@@ -12,7 +13,7 @@ Shader "Apex/Side"
         Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry" }
         HLSLINCLUDE
         #include "Apex.hlsl"
-        TEXTURE2D(_Main); SAMPLER(sampler_Main);
+        TEXTURE2D(_Main); SAMPLER(sampler_Main); TEXTURE2D(_Relief); SAMPLER(sampler_Relief);
         CBUFFER_START(UnityPerMaterial)
             float4 _Lit; float4 _Flag;
         CBUFFER_END
@@ -38,8 +39,10 @@ Shader "Apex/Side"
             }
             half4 frag(Mid i) : SV_Target
             {
-                float3 c = SAMPLE_TEXTURE2D_BIAS(_Main, sampler_Main, i.uv, -0.4).rgb * i.colour.rgb, n = normalize(i.n);
-                float3 light = ApexMatt(c, n, ApexShadow(i.world), i.night.x);
+                half3 c = SAMPLE_TEXTURE2D_BIAS(_Main, sampler_Main, i.uv, -0.4).rgb * i.colour.rgb; float3 n = normalize(i.n);
+                half3 light; half shadow = ApexShadow(i.world);
+                if (_ApexFine > 0.5) { half4 r = SAMPLE_TEXTURE2D(_Relief, sampler_Relief, i.uv); n = ApexLean(n, i.world, i.uv, (r.rg - 0.5) * 2.4); c *= 1.0 + 0.6 * r.a; light = ApexLit(c, n, normalize(_WorldSpaceCameraPos - i.world), lerp(r.b, 0.12, 0.6 * _ApexMood.z), r.a, 1.0, shadow, i.night.x); }
+                else light = ApexMatt(c, n, shadow, i.night.x);
                 if (i.night.y > 0.003) light = lerp(light, c * ApexDen(float3(i.spot.x, i.world.y - i.spot.y, i.spot.w), n), i.night.y);
                 return half4(ApexThrough(light + c * i.colour.a, i.air), 1);
             }

@@ -17,7 +17,7 @@ namespace ApexDrive
             // The way of the car against the way of the road, a moment ahead because wheels and tyres need a moment too.
             float at = c.Wrap(me.s + v * .10f); var h = c.Heading(at); float off = Turn(me.heading + me.slide + me.yawRate * .06f - MathF.Atan2(h.X, h.Z)), bend = c.Bend(at);
             // Near a wall the wheel moves the car only as far as there is room.
-            float side = hand * aside, soon = me.x + v * MathF.Sin(off) * .22f, room = (side > 0 ? c.WallRight(at) - soon : c.WallLeft(at) + soon) - 1.15f, most = Math.Max(.25f, room * 2.4f); if (Math.Abs(side) > most) side = Math.Sign(side) * most;
+            float side = hand * aside, soon = me.x + v * MathF.Sin(off) * .22f, room = c.Edge(at, side > 0) - soon * (side > 0 ? 1 : -1) - 1.15f, most = Math.Max(.25f, room * 2.4f); if (Math.Abs(side) > most) side = Math.Sign(side) * most;
             float want = bend * share + (Math.Clamp(side / v, -.5f, .5f) - off) * quick / v, steer = want / me.TightestBend(v);
             return Math.Clamp(hand + (steer - hand) * help, -1, 1);
         }

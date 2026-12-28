@@ -7,6 +7,9 @@ namespace ApexDrive
     {
         protected F1Car car; public Transform hull { get; protected set; }
         public abstract void Build(GameAssets a, F1Car car, int skin);
+        // What only the player's car can do. Eye, Roof, Nose: places of the cameras on the car.
+        public virtual void Paint(int s) { } public virtual void Close(bool on) { } public virtual void Inside(bool on) { } [System.NonSerialized] public float hall;
+        public virtual Vector3 Eye => new Vector3(0, .765f, .06f); public virtual Vector3 Roof => new Vector3(0, 1.17f, -.34f); public virtual Vector3 Nose => new Vector3(0, .56f, 1.95f);
 
         protected static Transform Part(Transform to, string name, Mesh m, Material mat, UnityEngine.Rendering.ShadowCastingMode shadow)
         {
@@ -46,7 +49,6 @@ namespace ApexDrive
     public sealed class PlayerLook : CarLook
     {
         static readonly Vector3[] Pivots = { Vector3.zero, new Vector3(0, 1.048f, -2.366f), new Vector3(-.7769f, .3123f, 1.4162f), new Vector3(.7769f, .3123f, 1.4162f), new Vector3(0, .625f, -.075f), new Vector3(0, .595f, .43f) };
-        public static readonly Vector3 Eye = new Vector3(0, .765f, .06f);
         readonly Matrix4x4[] bones = new Matrix4x4[6]; readonly Transform[] hubs = new Transform[4], wheels = new Transform[4]; readonly float[] turned = new float[4], sag = new float[4];
         MeshFilter[] shapes; MeshRenderer[] coats; GameAssets a; Transform shade; bool close, wantClose; float flap, heat, clock, look, tilt; public float hall; MaterialPropertyBlock block; Texture2D skin; Color band = Color.white; GameObject bodyPart, glassPart;
         static readonly Color[] Bands = { new Color(1, .8f, .05f), new Color(.9f, .03f, .03f), new Color(.9f, .03f, .03f), new Color(1, .8f, .05f), new Color(.95f, .95f, .95f) };
@@ -61,10 +63,10 @@ namespace ApexDrive
         }
 
         static readonly int Skin = Shader.PropertyToID("_Skin"), Band = Shader.PropertyToID("_Band");
-        public void Paint(int s) { s = Mathf.Clamp(s, 0, a.skins.Length - 1); skin = a.skins[s]; band = Bands[s % Bands.Length]; foreach (var m in new[] { a.carBody, a.carWheel, a.carBodyClose, a.carWheelClose }) { m.SetTexture(Skin, skin); m.SetColor(Band, band); } }
+        public override void Paint(int s) { s = Mathf.Clamp(s, 0, a.skins.Length - 1); skin = a.skins[s]; band = Bands[s % Bands.Length]; foreach (var m in new[] { a.carBody, a.carWheel, a.carBodyClose, a.carWheelClose }) { m.SetPass(0); m.SetTexture(Skin, skin); m.SetColor(Band, band); } }
 
         /// <summary>The finest shape and fibres of the carbon, for the garage and for cameras on the car.</summary>
-        public void Close(bool on) { wantClose = on; }
+        public override void Close(bool on) { wantClose = on; }
 
         void LateUpdate()
         {
@@ -91,22 +93,23 @@ namespace ApexDrive
         }
 
         /// <summary>The driver sees his own hands, not his own helmet.</summary>
-        public void Inside(bool on) { inside = on; if (glassPart) glassPart.SetActive(!on); if (on && !screen) screen = WheelScreen.Make(hull); if (screen) screen.gameObject.SetActive(on); }
+        public override void Inside(bool on) { inside = on; if (glassPart) glassPart.SetActive(!on); if (on && !screen) screen = WheelScreen.Make(hull, new Vector3(0, .629f, .4085f)); if (screen) screen.gameObject.SetActive(on); }
         bool inside; WheelScreen screen; public Matrix4x4 WheelBone => bones[5];
     }
 
     /// <summary>The display on the steering wheel: gear, speed, shift lights, battery.</summary>
     public sealed class WheelScreen : MonoBehaviour
     {
-        static readonly Vector3 At = new Vector3(0, .629f, .4085f); UnityEngine.UI.Text gear, speed; readonly Shape[] lamps = new Shape[15]; Shape charge; int shownGear = -1, shownSpeed = -1, shownLit = -1;
-        public static WheelScreen Make(Transform car)
+        Vector3 at; UnityEngine.UI.Text gear, speed; readonly Shape[] lamps = new Shape[15]; Shape charge; int shownGear = -1, shownSpeed = -1, shownLit = -1;
+        /// <summary>at: its place, in the space of the matrix that Show gets.</summary>
+        public static WheelScreen Make(Transform car, Vector3 at)
         {
-            var o = new GameObject("Wheel screen", typeof(Canvas)); var s = o.AddComponent<WheelScreen>(); o.transform.SetParent(car, false); var c = o.GetComponent<Canvas>(); c.renderMode = RenderMode.WorldSpace; var r = (RectTransform)o.transform; r.sizeDelta = new Vector2(460, 280); r.localScale = Vector3.one * .0002f; var m = new Vector2(.5f, .5f);
+            var o = new GameObject("Wheel screen", typeof(Canvas)); var s = o.AddComponent<WheelScreen>(); s.at = at; o.transform.SetParent(car, false); var c = o.GetComponent<Canvas>(); c.renderMode = RenderMode.WorldSpace; var r = (RectTransform)o.transform; r.sizeDelta = new Vector2(460, 280); r.localScale = Vector3.one * .0002f; var m = new Vector2(.5f, .5f);
             Ui.Panel(Ui.Fill(r, "Back"), new Color(.012f, .015f, .02f), 12); for (int i = 0; i < 15; i++) s.lamps[i] = Ui.Panel(Ui.Box(r, "Lamp", m, m, (i - 7) * 28.5f, 112, 21, 26), Ui.Line, 5); s.gear = Ui.Label(r, "N", 190, Ui.Text, m, 70, -4, 140, 200, TextAnchor.MiddleCenter, Ui.Face.Bold); s.speed = Ui.Label(r, "0", 92, Ui.Text, m, -40, 20, 200, 100, TextAnchor.MiddleRight, Ui.Face.Bold, new Vector2(1, .5f)); Ui.Panel(Ui.Box(r, "Energy back", m, m, 0, -118, 424, 20), Ui.Line, 5); s.charge = Ui.Panel(Ui.Box(r, "Energy", m, new Vector2(0, .5f), -212, -118, 424, 20), Ui.Accent, 5); return s;
         }
         public void Show(F1Car car, Matrix4x4 bone)
         {
-            transform.localPosition = bone.MultiplyPoint3x4(At); transform.localRotation = bone.rotation; var s = car.Sim; int g = s.drive.gear, v = Mathf.RoundToInt(car.KmH), lit = Mathf.Clamp(Mathf.RoundToInt(Mathf.InverseLerp(8400, 12700, s.drive.engineRpm) * 15), 0, 15); if (g != shownGear) { shownGear = g; gear.text = g.ToString(); } if (v != shownSpeed) { shownSpeed = v; speed.text = v.ToString(); }
+            transform.localPosition = bone.MultiplyPoint3x4(at); transform.localRotation = bone.rotation; var s = car.Sim; int g = s.drive.gear, v = Mathf.RoundToInt(car.KmH), lit = Mathf.Clamp(Mathf.RoundToInt(Mathf.InverseLerp(8400, 12700, s.drive.engineRpm) * 15), 0, 15); if (g != shownGear) { shownGear = g; gear.text = g.ToString(); } if (v != shownSpeed) { shownSpeed = v; speed.text = v.ToString(); }
             if (lit != shownLit) { shownLit = lit; for (int i = 0; i < 15; i++) lamps[i].Tone(i >= lit ? Ui.Line : i < 5 ? Ui.Green : i < 10 ? Ui.Red : new Color(.2f, .4f, 1)); } charge.rectTransform.sizeDelta = new Vector2(424 * s.charge, 20);
         }
     }

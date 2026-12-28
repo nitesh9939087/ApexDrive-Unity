@@ -1,25 +1,75 @@
 # What GitHub looks at, see Editor/CI.cs
-attack 0
-steer 0 1 0
+menu Home
+sky 0
+car 5
+menu Cars
+menu Season
+meter
+online on
+shot
+online create 1 12 1 1
+wait 7
+shot
+online start
+film 5
+online racing
+online how
+person .95 .2
 wait 5
-around 115 2 4.5 45
-steer 0 0 1
-wait .35
-around 115 2 4.5 45
-wait .5
-around 180 1 5 35
-steer .8 0 .3
-wait .7
-around 180 1 5 35
-steer 0 1 0
-wait 3
-hop .5
-wait .55
-around 115 2 4.5 45
-race 0 1 12 1 0
-person .97 .2 0 0
-wait 8
-view 1
-film 12
-view 0
+shot
+wait 9
+shot
+around 200 9 6.5 44
+wait 6
+shot
+online how
+online away 6
+wait 2
+shot
+online pause 1
+shot
+online fine
+wait 1
+shot
+online pause 0
 finish
+shot
+online room
+online how
+wait 2
+shot
+menu Board
+wait 1
+shot
+online board
+wait 1
+shot
+online leave
+car 18
+online quick
+wait 6
+shot
+online ready
+online racing
+online how
+person .95 .2
+wait 12
+shot
+online leave
+track 1
+attack
+person .95 .2
+wait 4
+shot
+track 0
+sky 4
+race 0 1 12 1
+person .95 .2
+wait 9
+shot
+sky 3
+wait 3
+shot
+sky 0
+wait 3
+shot

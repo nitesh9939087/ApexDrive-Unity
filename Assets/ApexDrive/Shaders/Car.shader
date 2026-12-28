@@ -114,13 +114,13 @@ Shader "Apex/Car"
                     float2 a = roughs * roughs, a2 = a * a, rest = 1.0 - a2, q = 1.0 - nh * nh * rest, power = a2 * (0.5 * INV_PI) / (q * q * max(nl * sqrt(a2 + rest * NV * NV) + NV * sqrt(a2 + rest * nl * nl), 1e-5)); power = min(power, 400.0);
                     float3 beam = _ApexSun.rgb * (nl * open); lit = beam * own * INV_PI; shine = beam * power.x * (mirror * (1.0 - away) + edge * away); coatShine = beam * power.y * (0.04 + 0.46 * away);
                 }
-                // The sky, a row of walls and stands at the horizon that runs past, and the road below. In the tunnel: its ceiling.
+                // The sky, what stands beside the road, and the road below. In the tunnel: its ceiling.
                 float3 R = 2.0 * nv * N - V, R1 = normalize(lerp(R, N, rough * rough)), R2 = lerp(R, N, coatRough * coatRough), sky0 = ApexRound(N), sky1 = ApexSkyAt(R1, rough), sky2 = ApexSkyAt(R2, coatRough);
                 if (_ApexRoadLight.w > 0.0)
                 {
-                    float3 up = float3(N.y, R1.y, R2.y), soft = float3(0.6, roughs * 0.6), wall = 0.6 - 0.6 * smoothstep(0.02, 0.34 + soft, abs(up - 0.04)), below = 1.0 - smoothstep(-0.12 - soft, 0.06 + soft, up); float3 r = OnRoad(R2); float past = r.z / max(abs(r.x), 0.12) * 8.0 + _ApexRoadWay.z;
-                    float stands = 0.496 + 0.16 * sin(past * 0.31) * sin(past * 0.117 + 1.0) * (1.0 - coatRough), dim = 1.0 - 0.9 * _ApexRoadWay.w; float3 near = _ApexRoadLight.rgb * 0.3;
-                    sky0 = lerp(sky0 * (dim * (1.0 - 0.504 * wall.x)) + near * wall.x, _ApexRoadLight.rgb, below.x); sky1 = lerp(sky1 * (dim * (1.0 - 0.504 * wall.y)) + near * wall.y, _ApexRoadLight.rgb, below.y); sky2 = lerp(sky2 * (dim * (1.0 - (1.0 - stands) * wall.z)) + near * wall.z, _ApexRoadLight.rgb, below.z);
+                    float3 up = float3(N.y, R1.y, R2.y), soft = float3(0.6, roughs * 0.6), below = 1.0 - smoothstep(-0.12 - soft, 0.06 + soft, up); float wall = 0.55 - 0.55 * smoothstep(0.02, 0.9, abs(N.y - 0.04)), dim = 1.0 - 0.9 * _ApexRoadWay.w, along = ApexAlong(i.world);
+                    float4 near1 = ApexAround(R1, along, i.spot.x, rough * rough * 0.5, uneven), near2 = ApexAround(R2, along, i.spot.x, coatRough * coatRough, uneven); float3 road = _ApexRoadLight.rgb / 1.35;
+                    sky0 = lerp(sky0 * (dim * (1.0 - 0.504 * wall)) + road * (0.4 * wall), road * 1.35, below.x); sky1 = lerp(lerp(sky1, near1.rgb / 1.35, near1.a) * dim, road * 1.35, below.y); sky2 = lerp(lerp(sky2, near2.rgb / 1.35, near2.a) * dim, road, below.z);
                 }
                 sky0 *= 1.35 * PI; sky1 *= 1.35; sky2 *= 1.35; sky0 = lerp(sky0, dot(sky0, float3(0.3, 0.5, 0.2)), matt * 0.6) * (1.0 + 1.5 * matt);
                 float3 around = lerp(_ApexHemiLow.rgb, _ApexHemiHigh.rgb, 0.5 * N.y + 0.5);

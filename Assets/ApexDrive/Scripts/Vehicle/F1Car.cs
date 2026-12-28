@@ -12,9 +12,10 @@ namespace ApexDrive
         public CarSim Sim { get; private set; }
         public Rigidbody Body { get; private set; }
         public Pilot pilot;                         // null: a person drives
+        public NetCar net;                          // the car of somebody else in an online race
         public Controls controls;
         public bool go = true;                      // false: the brakes hold the car
-        public string driver = "You"; public int number, team;
+        public string driver = "You"; public int number, team, model;   // model: which car, see Cars.cs
         public float thud, hit, scrape; public int hitSide; public Vector3 hitAt;  // read and cleared by sound, camera and effects
         public float KmH => Sim == null ? 0 : Mathf.Abs(Sim.forward) * 3.6f;
         public CarLook Look { get; private set; }
@@ -26,16 +27,18 @@ namespace ApexDrive
         public int lap; public float lapTime, lastLap, bestLap, raceTime, progress; public bool finished, rolling; public int place;   // rolling: time attack, the clock starts at the line
         float lastS; int beat; static int count; float wait;
 
-        public static F1Car Make(GameAssets assets, Circuit circuit, CarSpec spec, int team, string driver, bool mine, int skin = 0)
+        public static F1Car Make(GameAssets assets, Circuit circuit, CarSpec spec, int team, string driver, bool mine, int skin = 0, int model = 0)
         {
-            var o = new GameObject(mine ? "Player" : "Rival " + driver); o.SetActive(false); var c = o.AddComponent<F1Car>(); c.Setup(circuit, spec); c.driver = driver; c.team = team; c.number = count++;
-            c.Look = mine ? (CarLook)o.AddComponent<PlayerLook>() : o.AddComponent<RivalLook>(); c.Look.Build(assets, c, mine ? skin : team); o.SetActive(true); return c;
+            var o = new GameObject(mine ? "Player" : "Rival " + driver); o.SetActive(false); var c = o.AddComponent<F1Car>(); c.model = assets.racers != null && model <= assets.racers.Length ? model : 0; c.Setup(circuit, spec); c.driver = driver; c.team = team; c.number = count++;
+            c.Look = c.model > 0 ? mine ? (CarLook)o.AddComponent<RacerLook>() : o.AddComponent<RacerRival>() : mine ? (CarLook)o.AddComponent<PlayerLook>() : o.AddComponent<RivalLook>(); c.Look.Build(assets, c, mine || c.model > 0 ? skin : team); o.SetActive(true); return c;
         }
 
         void Setup(Circuit circuit, CarSpec spec)
         {
             Sim = new CarSim(spec, circuit); var b = Body = GetComponent<Rigidbody>(); b.mass = spec.mass; b.centerOfMass = new Vector3(0, spec.massY, spec.massZ); b.inertiaTensor = new Vector3(spec.inertiaPitch, spec.inertiaYaw, spec.inertiaRoll); b.inertiaTensorRotation = Quaternion.identity;
             b.useGravity = true; b.interpolation = RigidbodyInterpolation.Interpolate; b.collisionDetectionMode = CollisionDetectionMode.Discrete; b.maxAngularVelocity = 12; b.sleepThreshold = 0; Drag(b);
+            // A closed car: the body over the wheels and the cabin on it.
+            if (model > 0 && !Cars.Of(model).open) { var m = Cars.Of(model); Box(new Vector3(0, .47f, 0), new Vector3(m.wide * 1.94f, .62f, m.half * 1.96f)); Box(new Vector3(0, m.high * .5f + .28f, -.1f), new Vector3(1.25f, m.high - .56f, 1.9f)); return; }
             // Three boxes: the slim body, the front with its wing and wheels, the rear.
             Box(new Vector3(0, .5f, .1f), new Vector3(1.5f, .6f, 3.4f)); Box(new Vector3(0, .32f, 1.95f), new Vector3(1.9f, .42f, 1.3f)); Box(new Vector3(0, .5f, -2.05f), new Vector3(1.86f, .7f, 1.1f));
         }
@@ -86,14 +89,14 @@ namespace ApexDrive
         Vector3 before;
         void FixedUpdate()
         {
-            float dt = Time.fixedDeltaTime; if (Sim == null) return; beat++; before = Velocity;
+            float dt = Time.fixedDeltaTime; if (Sim == null) return; if (net != null) { net.Step(Game.I.online.FixedNow, dt); return; } beat++; before = Velocity;
             // Who is far away from the player gets new forces only every second step.
             bool far = pilot != null && Player && Mathf.Abs(Sim.circuit.Ahead(Player.Sim.s, Sim.s)) > 220 && (beat + number & 1) == 0;
             if (!far)
             {
                 if (pilot != null) controls = pilot.Drive(Sim, Sims, dt, go); var c = controls; if (!go) { c.throttle = pilot == null ? c.throttle : 0; c.brake = 1; c.back = false; }
                 Sim.Step(c, V(Body.position), Q(Body.rotation), V(Velocity), V(Body.angularVelocity), dt);
-                if (Sim.wallHit > hit) { hit = Sim.wallHit; hitSide = Sim.wallSide; hitAt = transform.position + transform.right * (Sim.wallSide * .95f) + Vector3.up * .3f; } scrape = Mathf.Max(scrape * .9f, Sim.wallScrape);
+                if (Sim.wallHit > hit) { hit = Sim.wallHit; hitSide = Sim.wallSide; hitAt = transform.position + transform.right * (Sim.wallSide * (Sim.spec.halfWidth - .02f)) + Vector3.up * .3f; } scrape = Mathf.Max(scrape * .9f, Sim.wallScrape);
             }
             if (Sim.thud > 0) { thud = Mathf.Max(thud, Sim.thud); Sim.thud = 0; }
             if (!go && Velocity.sqrMagnitude < .3f) { var v = Velocity; Velocity = new Vector3(0, v.y, 0); Body.angularVelocity = Vector3.zero; }
@@ -120,9 +123,9 @@ namespace ApexDrive
 
         void OnCollisionEnter(Collision c)
         {
-            if (c.contactCount == 0) return; float power = Vector3.Dot(c.relativeVelocity, c.GetContact(0).normal); power = Mathf.Abs(power); if (power > hit) { hit = power * .8f; hitAt = c.GetContact(0).point; hitSide = Vector3.Dot(c.GetContact(0).normal, transform.right) > 0 ? -1 : 1; } Forgive(c, true);
+            if (c.contactCount == 0) return; if (net != null) { net.Bumped(); return; } float power = Vector3.Dot(c.relativeVelocity, c.GetContact(0).normal); power = Mathf.Abs(power); if (power > hit) { hit = power * .8f; hitAt = c.GetContact(0).point; hitSide = Vector3.Dot(c.GetContact(0).normal, transform.right) > 0 ? -1 : 1; } Forgive(c, true);
         }
-        void OnCollisionStay(Collision c) { if (c.contactCount > 0) Forgive(c, false); }
+        void OnCollisionStay(Collision c) { if (net != null) net.Bumped(); else if (c.contactCount > 0) Forgive(c, false); }
 
         // Cars touch in every race. With the heavy car a touch from the side costs hardly any speed, and nobody is turned round by it; who drives into the back of another still loses.
         void Forgive(Collision c, bool first)

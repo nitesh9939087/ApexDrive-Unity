@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The race server. It is built from the same circuit, car physics and network code as the game. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><AssemblyName>apex-server</AssemblyName><RootNamespace>ApexDrive.Server</RootNamespace>
+    <LangVersion>latest</LangVersion><Nullable>disable</Nullable><InvariantGlobalization>true</InvariantGlobalization><ServerGarbageCollection>false</ServerGarbageCollection><ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>true</TieredPGO><EnableDefaultCompileItems>false</EnableDefaultCompileItems><NoWarn>CS0649;CS8632;CS0162</NoWarn><SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <Game>$(MSBuildThisFileDirectory)../Assets/ApexDrive</Game>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="$(Game)/Scripts/Core/*.cs" LinkBase="Core" />
+    <Compile Include="$(Game)/Scripts/Net/*.cs" LinkBase="Net" />
+    <Compile Include="$(MSBuildThisFileDirectory)../Packages/com.parozudev.pacejkaphysics/Runtime/**/*.cs" LinkBase="Pacejka" />
+    <PackageReference Include="LiteNetLib" Version="2.1.6" />
+    <EmbeddedResource Include="$(Game)/World/**/circuit.bytes" LogicalName="$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

@@ -11,7 +11,7 @@ namespace ApexDrive
         public WorldView view; public Effects effects; public bool measure; public int Now { get; private set; } = -1; public float Scale { get; private set; } = 1; public int Frames { get; private set; } = 60;
         /// <summary>For the meter on the screen: pictures a second, milliseconds of the processor and of the graphics chip.</summary>
         public float Fps { get; private set; } public float Chip { get; private set; } public float Work { get; private set; }
-        float top = 1, low = .6f, most = 1, sum, longest, calm, rest, raisedAt = -99, cut = 1, chipSum, workSum; int n, chipN, raises, late, weak; UniversalRenderPipelineAsset urp; readonly FrameTiming[] timing = new FrameTiming[1]; static readonly int Sharp = Shader.PropertyToID("_ApexSharp");
+        float top = 1, low = .6f, most = 1, sum, longest, calm, rest, raisedAt = -99, cut = 1, chipSum, workSum; int n, chipN, raises, late, weak; UniversalRenderPipelineAsset urp; readonly FrameTiming[] timing = new FrameTiming[1]; static readonly int Sharp = Shader.PropertyToID("_ApexSharp"), Fine = Shader.PropertyToID("_ApexFine");
 
         public static int Guess()
         {
@@ -31,9 +31,10 @@ namespace ApexDrive
             float want = q == 0 ? 600 : q == 1 ? 780 : q == 2 ? 960 : 1260; top = Mathf.Clamp(want / Mathf.Max(1, lines), .4f, 1); low = Mathf.Max(top * .6f, Mathf.Min(top, 430 / Mathf.Max(1, lines))); most = top; raises = 0; cut = 1;
             // What was found out in the last race holds in this one: nothing has to change while driving.
             Size(Mathf.Clamp(PlayerPrefs.GetFloat(Key, top), low, top)); urp.msaaSampleCount = q == 0 ? 2 : 4; urp.shadowDistance = q == 0 ? 50 : q == 1 ? 75 : q == 2 ? 105 : 150; urp.shadowCascadeCount = q < 3 ? 2 : 3; if (q < 3) urp.cascade2Split = q < 2 ? .22f : .2f; urp.mainLightShadowmapResolution = q == 0 ? 1024 : q == 3 ? 4096 : 2048;
-            FilmFeature.Glow = q > 0; Reach(); QualitySettings.globalTextureMipmapLimit = q == 0 && SystemInfo.systemMemorySize < 3500 ? 1 : 0; Again(1.5f);
+            FilmFeature.Glow = q > 0; Shader.SetGlobalFloat(Fine, q > 0 ? 1 : 0); Reach(); QualitySettings.globalTextureMipmapLimit = q == 0 && SystemInfo.systemMemorySize < 3500 ? 1 : 0; Again(1.5f);
         }
-        void Reach() { if (view) view.reach = (Now == 0 ? .6f : Now == 1 ? .8f : Now == 2 ? 1 : 1.3f) * cut; if (effects) effects.amount = (Now == 0 ? .5f : Now == 1 ? .7f : 1) * (cut < .9f ? .6f : 1); }
+        /// <summary>Tells world and effects how much is drawn.</summary>
+        public void Reach() { if (view) view.reach = (Now == 0 ? .6f : Now == 1 ? .8f : Now == 2 ? 1 : 1.3f) * cut; if (effects) effects.amount = (Now == 0 ? .5f : Now == 1 ? .7f : 1) * (cut < .9f ? .6f : 1); }
         void Size(float s) { Scale = Mathf.Round(s * 100) / 100; if (urp) urp.renderScale = Scale; Shader.SetGlobalFloat(Sharp, Mathf.Clamp01((.95f - Scale) * 2.2f) * .55f); }
         void Again(float wait) { sum = longest = chipSum = workSum = 0; n = chipN = late = 0; rest = wait; }
         /// <summary>For the result page with the meter on: which phone, and how the whole race ran.</summary>

@@ -58,7 +58,7 @@ namespace ApexDrive
         void LateUpdate()
         {
             if (!car || !cam) return; float dt = Mathf.Min(Time.deltaTime, .05f); if (show) { finish = false; scene = 0; Around(Time.unscaledDeltaTime); return; } if (scene > 0) { Scene(dt); return; } if (finish) { Flag(dt); return; } if (dt <= 0 && !fresh) return; clock += dt; hitTime += dt;
-            var sim = car.Sim; var t = car.transform; float v = sim.forward, fast = Mathf.Clamp01((v * 3.6f - 90) / 230); float push = hitTime < .7f ? Mathf.Exp(-7 * hitTime) * Mathf.Sin(hitTime * 31) * hitPower : 0; bool onKerb = false; for (int i = 0; i < 4; i++) onKerb |= sim.wheels[i].surface == Surface.Kerb; kerb = Ease(kerb, onKerb && v > 8 ? 1 : 0, 14, dt);
+            var sim = car.Sim; var t = car.transform; float v = sim.forward, fast = Mathf.Clamp01((v * 3.6f - 90) / 230); float push = hitTime < .7f ? Mathf.Exp(-7 * hitTime) * Mathf.Sin(hitTime * 31) * hitPower : 0; float onKerb = 0; for (int i = 0; i < 4; i++) { var on = sim.wheels[i].surface; onKerb = Mathf.Max(onKerb, on == Surface.Kerb ? 1 : on == Surface.Gravel ? .9f : on == Surface.Grass ? .45f : 0); } kerb = Ease(kerb, v > 8 ? onKerb : 0, 14, dt);
             float want; if (view <= View.Far) Behind(sim, t, v, fast, push, dt, out want); else On(sim, t, v, fast, push, dt, out want); thrust = fresh ? 0 : Ease(thrust, sim.boosting ? 1 : 0, sim.boosting ? 5 : 3, dt); want += thrust * (view <= View.Far ? sim.Arcade ? 11 : 5 : sim.Arcade ? 6 : 3); fov = fresh ? want : Ease(fov, want, 5, dt); cam.fieldOfView = Mathf.Clamp(fov, 20, 100); fresh = false;
         }
 
@@ -93,8 +93,8 @@ namespace ApexDrive
         void On(CarSim sim, Transform t, float v, float fast, float push, float dt, out float want)
         {
             Vector3 at; float down, steady; cam.nearClipPlane = .06f; peeked = fresh ? Vector2.zero : Vector2.Lerp(peeked, peek, 1 - Mathf.Exp(-14 * dt));
-            if (view == View.Cockpit) { at = PlayerLook.Eye + new Vector3(-Mathf.Clamp(sim.accelSide * .006f, -.03f, .03f), (Mathf.Sin(clock * 83) * .0012f + Mathf.Sin(clock * 57 + 1) * .0011f) * fast + kerb * Mathf.Sin(clock * 96) * .004f, Mathf.Clamp(-sim.accelForward * .012f, -.03f, .06f)); down = 5; want = 60 + fast * fast * 4; steady = .65f; }
-            else if (view == View.Onboard) { at = new Vector3(0, 1.17f + push * .03f, -.34f); down = 9; want = 58 + fast * fast * 11; steady = .4f; } else { at = new Vector3(0, .56f + push * .03f, 1.95f); down = 1; want = 60 + fast * fast * 11; steady = .5f; }
+            if (view == View.Cockpit) { at = car.Look.Eye + new Vector3(-Mathf.Clamp(sim.accelSide * .006f, -.03f, .03f), (Mathf.Sin(clock * 83) * .0012f + Mathf.Sin(clock * 57 + 1) * .0011f) * fast + kerb * Mathf.Sin(clock * 96) * .004f, Mathf.Clamp(-sim.accelForward * .012f, -.03f, .06f)); down = 5; want = 60 + fast * fast * 4; steady = .65f; }
+            else if (view == View.Onboard) { at = car.Look.Roof + Vector3.up * (push * .03f); down = 9; want = 58 + fast * fast * 11; steady = .4f; } else { at = car.Look.Nose + Vector3.up * (push * .03f); down = 1; want = 60 + fast * fast * 11; steady = .5f; }
             // The heavy car moves the eye that sits on it: the nose goes down on the brakes and up on the gas, the road leans in the bends.
             if (sim.Arcade) steady *= .4f; if (car.Look) at.y += car.Look.hull.localPosition.y;
             var flat = Quaternion.Euler(-slope, Mathf.Atan2(t.forward.x, t.forward.z) * Mathf.Rad2Deg, 0); float up = Rise(sim, 6); slope = fresh ? up : Ease(slope, up, 7, dt); yaw = t.eulerAngles.y; back = backV = 0; seenY = t.position.y;

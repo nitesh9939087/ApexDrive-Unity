@@ -8,7 +8,7 @@ namespace ApexDrive
     [ExecuteAlways]
     public sealed class WorldView : MonoBehaviour
     {
-        public GameAssets assets;
+        public GameAssets assets; [Tooltip("Which circuit this world belongs to, see Tracks.cs")] public int track;
         public Renderer[] near, mid, net, coastFine, coastPlain, people, plants, large; public Transform sky, farLand;
         /// <summary>1 as made, less for weak phones.</summary>
         public float reach = 1; public int palmsNear = 26;
@@ -42,7 +42,7 @@ namespace ApexDrive
 
         void Load()
         {
-            var d = PlantData.Read(assets.plants.text); palms = new Matrix4x4[2][]; looks = new Vector4[2][]; spots = new Vector3[2][]; block = new MaterialPropertyBlock();
+            var d = PlantData.Read(assets.tracks[track].plants.text); palms = new Matrix4x4[2][]; looks = new Vector4[2][]; spots = new Vector3[2][]; block = new MaterialPropertyBlock();
             for (int k = 0; k < 2; k++)
             {
                 int n = d.palms[k].Count; palms[k] = new Matrix4x4[n]; looks[k] = new Vector4[n]; spots[k] = new Vector3[n];

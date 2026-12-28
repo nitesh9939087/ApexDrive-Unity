@@ -1,0 +1,53 @@
+using System;
+using System.Collections;
+using System.Linq;
+using System.Net.Sockets;
+using System.Text;
+using ApexDrive.Net;
+using UnityEngine;
+
+namespace ApexDrive.Build
+{
+    /// <summary>
+    /// The test drive of the races against other people. A server runs beside Unity ("apex-server stage 7801 7802 7"). Unity
+    /// is slower than life here, so it tells the server its own time for each picture.
+    /// </summary>
+    public static partial class CI
+    {
+        static UdpClient beat;
+        static void Beat() { if (beat == null) return; try { beat.Send(BitConverter.GetBytes(Time.timeAsDouble * 1000), 8, "127.0.0.1", 7802); } catch (SocketException) { } }
+
+        static IEnumerator Until(Func<bool> yes, float seconds, string what) { float end = Time.time + seconds, real = Time.realtimeSinceStartup + 240; while (!yes() && Time.time < end && Time.realtimeSinceStartup < real) yield return null; if (!yes()) { failed = true; Note("Waited in vain for " + what + ": " + How()); } }
+        static string How()
+        {
+            var o = Game.I.online; var n = o.net; var t = new StringBuilder(); t.Append("line ").Append(n.link).Append(' ').Append(n.trouble).Append(' ').Append(n.refused).Append(" ping ").Append(n.ping).Append(" clock ").Append(n.ClockGood).Append(" crowd ").Append(n.crowd); if (n.room != null) { t.Append(" | room ").Append(n.room.code).Append(' ').Append(n.room.phase).Append(':'); foreach (var m in n.room.members) t.Append(' ').Append(m.who.name).Append(m.ready ? "+" : ""); }
+            if (n.race != null) { t.Append(" | race ").Append((n.RaceNow / 1000).ToString("0.0")).Append(" own ").Append((o.Now / 1000).ToString("0.0")).Append(" age"); foreach (var c in o.others.Values) t.Append(' ').Append((c.Age((float)o.Now) * 1000).ToString("0")); } return t.Append(" | stage ").Append(Game.I.stage).ToString();
+        }
+
+        /// <summary>online on | quick | create LAPS CARS SKY TRACK | start | ready | say N | racing | room | away SECONDS | how | leave</summary>
+        static IEnumerator OnlineStep(Game g, string[] w)
+        {
+            var o = g.online; var n = o.net; int N(int i, int other) => i < w.Length ? int.Parse(w[i]) : other;
+            switch (w[1])
+            {
+                case "on": beat = new UdpClient(); Beat(); NetClient.Source = () => Time.timeAsDouble * 1000; o.Name = "Nitesh"; o.wanted = true; o.Address = "127.0.0.1:7801"; g.menus.Open("Online"); { var p = Until(() => n.link == Link.On && n.ClockGood, 60, "the server"); while (p.MoveNext()) yield return null; } break;
+                case "quick": n.Quick(); { var p = Until(() => n.room != null, 20, "a room"); while (p.MoveNext()) yield return null; } break;
+                case "create": n.Create(new Rules { laps = (byte)N(2, 2), sky = (byte)N(4, 0), cars = (byte)N(3, 12), track = (byte)N(5, 0), level = 1, bots = true }); { var p = Until(() => n.room != null, 20, "a room"); while (p.MoveNext()) yield return null; } break;
+                case "start": n.Start(); break;
+                case "ready": n.Ready(true); break;
+                case "say": n.Say((byte)N(2, 0)); break;
+                case "racing": { var p = Until(() => g.stage == Stage.Racing && o.racing, 60, "the race"); while (p.MoveNext()) yield return null; } break;
+                case "room": { var p = Until(() => n.room != null && n.room.phase == Phase.Waiting, 120, "the room after the race"); while (p.MoveNext()) yield return null; } break;
+                // The phone does something else for some seconds: nothing is sent, nothing is heard.
+                case "away": { o.enabled = false; o.SendMessage("OnApplicationPause", true); var was = g.me.Sim.s; { var p = Wait(N(2, 5)); while (p.MoveNext()) yield return null; } var back = typeof(Online).GetField("left", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance); back.SetValue(o, DateTime.UtcNow.AddSeconds(-N(2, 5))); o.enabled = true; o.SendMessage("OnApplicationPause", false); Note("Away at " + was.ToString("0") + ", back at " + g.me.Sim.s.ToString("0")); break; }
+                case "board": g.menus.ShowBoard(N(2, Wire.ByPoints)); break;
+                case "pause": g.Pause(N(2, 1) == 1); break;
+                case "fine": g.menus.Open("Sensitivity"); break;
+                case "leave": o.Leave(); g.ToMenu(); break;
+                case "how": break;
+                default: Note("Online what? " + w[1]); break;
+            }
+            for (int i = 0; i < 3; i++) yield return null; Note("Online " + w[1] + ": " + How());
+        }
+    }
+}

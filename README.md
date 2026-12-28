@@ -1,6 +1,6 @@
 # Apex Drive
 
-A Grand Prix racing game for Android, made with Unity 6.3 LTS and the Universal Render Pipeline: one formula car, eleven rivals, a 4.8 km street circuit between the sea and the town, five skies, race and time attack.
+A Grand Prix racing game for Android, made with Unity 6.3 LTS and the Universal Render Pipeline: two cars with open wheels and seventeen closed ones, eleven rivals, two tracks (a 4.8 km street circuit between the sea and the town, and a 3.4 km road circuit in a green valley), five skies, race, time attack, and races against other people online.
 
 ## Get the APK
 
@@ -32,7 +32,17 @@ Unity **6000.3.31f1** with Android Build Support. Open the folder, wait for the 
 
 The car is yours alone: it does not steer or follow the road by itself, and with gas alone it ends in the first wall. It has weight: who brakes or gives gas has less grip left for the bend, so brake before the bend, turn, then give gas. Lifting in a bend pulls the nose in, full gas in a slow one swings the rear out. HELP WITH BRAKING stands on LITTLE: it only brakes when the car is much too fast for the bend, and who brakes himself is quicker; OFF takes it away. HELP WITH STEERING keeps a thumb that holds the wheel at its end for too long from throwing the car into the wall on that side; it never turns the wheel. A touch of a wall costs little, a hard hit most of the speed. BOOST gives a few seconds of full power for one tap. Overtaking, fast corners, the slipstream and slides fill it. DRIFT throws the rear out much further and saves a hairpin that was taken too fast. The line on the road is green where full power is fine and red where it is time to brake; the brake pedal lights up as well. A car that stands against a wall comes off it when the wheel is turned; one that points the wrong way is put back on the road after two seconds. Gas in the moment when the red lights go out is a perfect start: a push and a piece of boost. Every race has three goals of its own (a place, something to do on the way, something to avoid). Each one won gives a star and credits, and the stars make the rank on the home screen. Before the lights the camera shows the grid and the goals; a tap skips it. In time attack your best lap drives along as a car of light. DRS opens by itself behind the green lines on the ground when another car is close ahead. SENSITIVITY, in Settings and on the pause page, has a bar from 50 to 200 % each for the steering, how fast the front wheels follow the hand, gas, brake and looking around, with a wheel beside them to try it out; the steering stands on 120 %. Buttons or tilt instead of the wheel, how much the steering helps, gas and brake by themselves, easy or pro handling, graphics, 30, 60 or (where the screen can) 90 and 120 pictures a second, a meter for them (with it on, the result page also says how the race ran on this phone), music and sounds are in Settings. The game finds out how fine a picture the phone can draw at that speed and keeps to it.
 
+The cards under CHOOSE YOUR MAP, on the first page and on the page before the race, choose where to drive; TEST DRIVE has the same card on the CARS page. HARBOUR is the street circuit with walls close to the road. VALLEY goes up and down through hills and woods, with eleven corners; beside its road lie kerbs, grass and gravel before any wall comes: grass holds less than three quarters of what the road holds, and gravel takes the speed out of the car. Each track has its own best laps and ghosts, and the championship visits both.
+
+CARS on the first page shows all nineteen cars, their class (S to D), what each can do, and its paints. They really differ: from 0 to 100 km/h in 2.0 to 5.6 seconds, 231 to 373 km/h at the end of the straight, one to eight gears, and a sound for each kind of engine. TEST DRIVE takes any of them round the track alone, also one that is not bought yet. Five cars are free, the others cost credits from races. Every car has its own upgrades in the GARAGE, its own best laps and its own ghost. Who races a car with open wheels (FORMULA APEX, MERCEDES W17) meets formula cars; who races a closed car meets eleven different ones of the other sixteen, as quick as the own car, so that every car can win.
+
 CHAMPIONSHIP on the first page is five races, each under another sky, against the same eleven drivers. The first ten of each race get 25, 18, 15, 12, 10, 8, 6, 4, 2 and 1 points, the next race starts from the place where the last one ended (4th at best), and the table at the end decides about the title and the prize. It can be left after any race and goes on where it stopped (`Season.cs`).
+
+## Online
+
+ONLINE on the first page races against other people. **QUICK RACE** joins whoever is there; the race starts by itself after 20 seconds at most, and computers take the empty places; track and sky change from race to race. **MAKE A ROOM** gives five digits for friends, who type them at **JOIN A ROOM**; the host chooses track, laps, sky, number of cars and computers. Everybody comes in the own car and paint; online all cars go equally well, without the upgrades of the garage and with ARCADE handling, so that only the driver counts. Quick races count for points and a rank, and the LEADERBOARD shows who has the most of them and the best laps on every track under each sky. When the network breaks off, a computer drives the car until its driver is back.
+
+It needs one server that everybody meets on. A free machine of Oracle is enough, and one command puts it there: see [Server/README.md](Server/README.md). Its address stands in `Assets/ApexDrive/Resources/server.txt`; the page ONLINE takes another one.
 
 ## How the car works
 
@@ -47,7 +57,23 @@ Unity's `Rigidbody` carries the car, and 100 times a second `CarSim` works out w
 - **REAL and PRO handling:** all forces from the tyre model. `WheelHelp` turns the wheel on the screen into a way across the road (REAL), or nothing helps (PRO). To choose in SETTINGS.
 - **Others:** the rivals sit in the same car with the full tyre model and only have steering, gas and brake.
 
-Weight, springs, grip and power stand in `Assets/ApexDrive/Scripts/Core/CarSpec.cs`.
+Weight, springs, grip and power stand in `Assets/ApexDrive/Scripts/Core/CarSpec.cs`. What makes the closed cars different (size, grip in slow and fast bends, push off the line and at speed, gears and how long they take to change, kind of engine, brakes, top speed, how the tail comes round) stands in `Assets/ApexDrive/Scripts/Core/Cars.cs`.
+
+**Another track:** `Tools/valley` shows the way. `line.py` holds the line, the corners and the heights, `road.py` makes the road and what the cars need to know about it (`circuit.bytes`, `lane.bytes`), `world.py` makes the land, walls, stands, houses and plants. All files of a track lie in one folder below `Assets/ApexDrive/World`, and a line at the end of `Tracks.All` (`Scripts/Core/Tracks.cs`) puts it into the game. The number of a track is its place in that list and is kept in the saved game.
+
+**Another car:** write how its materials look into `Tools/cars.py`, run `python3 Tools/cars.py <folder with the models> Assets/ApexDrive/World/Cars.apx`, and add a line at the end of `Cars.All` and its first paint to `Coats.New`. The number of a car is its place in that list and is kept in the saved game, so the order must stay.
+
+**A car in the colours of its team**, like the MERCEDES W17, wears a picture: `Tools/painted.py` makes a light shape and bakes paint and logos of the full model onto it (`python3 Tools/painted.py <folder with the models> Assets/ApexDrive`). It cannot be painted in the game.
+
+## How it looks
+
+Light works on every surface as in nature (PBR): how rough it is, whether it is metal, and how its small bumps lean decide how sun, sky and floodlights come back from it.
+
+- **Road:** `Tools/pbr.py` works out the stones, cracks, seams of tar and the rubber on the racing line, all from numbers. The sun glints on the stones, and rain makes a mirror of the low places first.
+- **Reflections:** paint, glass, chrome and the wet road mirror what really stands beside the road at that place. `Tools/view/around.py` draws it once for the whole lap (`Textures/around_0.png`, `around_1.png`). Run it again when much of a track's scenery changes.
+- **Walls, rails, boards, grass, gravel and rock** have maps for bumps, roughness and metal (`trackside_n.png`, `ground_n.jpg`). The picture quality LOW leaves these out for weak phones.
+
+**See it without Unity:** `python3 Tools/view/view.py` draws the game's own shaders on this computer in seconds; `view.py check` compiles all of them and prints what each costs per pixel.
 
 ## What is where
 
@@ -55,11 +81,13 @@ Weight, springs, grip and power stand in `Assets/ApexDrive/Scripts/Core/CarSpec.
 |---|---|
 | `Assets/ApexDrive/Scripts/Core` | circuit, car physics, computer drivers; plain C# without Unity |
 | `Assets/ApexDrive/Scripts` | the game: world, cars, race, sounds, screens |
+| `Assets/ApexDrive/Scripts/Net` | what phones and server say to each other; plain C#, the same files in both |
+| `Server` | the race server, its tests, and how to put it on a machine |
 | `Assets/ApexDrive/Shaders` | light, paint, road, sea, sky, film look |
 | `Assets/ApexDrive/World`, `Textures`, `Audio` | shapes, pictures, sounds |
 | `Assets/ApexDrive/Editor` | import rules, builder of the scene, what GitHub runs |
 | `Packages/com.parozudev.pacejkaphysics`, `Packages/com.atgsimulator.vehiclenoisesynthesizer` | the two libraries, with their licences |
-| `Tools` | Python scripts that made the circuit, the world and the music (`Tools/audio/music.py menu out.wav`) |
+| `Tools` | Python scripts that made the circuit, the world, the materials and the music (`Tools/audio/music.py menu out.wav`) and the engines of the closed cars (`Tools/audio/engines.py Assets/ApexDrive/Audio`) |
 
 The game that was here before is on the branch `backup-shatter-pulse`.
 
@@ -70,15 +98,35 @@ Libraries:
 - [Pacejka Physics](https://github.com/parozu/Pacejka-Physics) by Pablo Rodríguez Zuriaga (parozu), MIT licence
 - [Arcade Car Physics](https://github.com/SergeyMakeev/ArcadeCarPhysics) by Sergey Makeev, MIT licence (`Licences/ArcadeCarPhysics.txt`): the handbrake, the car in the air and the wheels that turn less at speed, ported in `ArcadeDrive.cs`
 - [Vehicle Noise Synthesizer](https://github.com/ATG-Simulator/VehicleNoiseSynthesizer) by ATG Simulator, MIT licence
+- [LiteNetLib](https://github.com/RevenantX/LiteNetLib) by Ruslan Pyrch, MIT licence (`Licences/LiteNetLib.txt`): carries the news of the online races
 
 These have to be named wherever the game is published:
 
 - "2021 Redbull RB16B" by [Dave Love SketchFab](https://sketchfab.com/Tyler_Dave), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: fewer triangles, own liveries without the original names and logos, parts that nobody sees left out, a driver added.
 - The rivals: "F1 2022 concept car" by [The 3D Dude](https://sketchfab.com/The_3D_Dude), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: three light models, wheels, driver and lamps added, own paint with invented team names.
+- The closed cars, all changed: fewer triangles, inside and unseen parts left out, own paint, lamps and wheels that turn, three light models for the rivals:
+  - HALCYON GT: ["Generic Sport Coupé Car"](https://sketchfab.com/3d-models/generic-sport-coupe-car-820a13c4831c41959ce75e6c2014e882) by MMC Works (Márcio Meireles), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+  - VANGUARD 67: ["Vanguard - Fictional Muscle Car"](https://sketchfab.com/3d-models/vanguard-fictional-muscle-car-194ab4697e7a46be8ffb5103f877cd59) by SimonStrikesBack, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+  - CHEETAH V12: ["Generic Supercar "Cheetah""](https://sketchfab.com/3d-models/generic-supercar-cheetah-f5420af7b30c4e8c874be33cc58724f2) by mk2design, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+  - NOVA CONCEPT: ["Car Concept"](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), made from "Free Concept Car 004" by Unity Fan (CC0); logos taken off
+  - GOBLIN V12: ["Fictional supercar - V12 Goblin"](https://sketchfab.com/3d-models/fictional-supercar-v12-goblin-0a20e49ad5774d778567cb5c3f345786) by ollitei (Olli Teittinen), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+  - ABYSS GT: ["Tokii Abyss GT.7 V12"](https://sketchfab.com/3d-models/tokii-abyss-gt7-v12-c399568541104e0e903cf138b1e24908) by Glas'kavin, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+  - KA01 PROTOTYPE: "KatAttak KA01 LMP2 Prototype Full" by mosigana, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [pocket-endurance](https://github.com/guillemgonzalo/pocket-endurance)
+  - AZURA TUNER: ["Generic Coupe "Azura""](https://sketchfab.com/3d-models/generic-coupe-azura-2e1a3699de7e4f688d328dc005ef1aac) by mk2design, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+  - KIRI DRIFT 94: ["Kiri '94 Racemod - Low Poly model"](https://sketchfab.com/3d-models/kiri-94-racemod-low-poly-model-64d5d6f074a84717ac6d764f35c95285) by Daniel Zhabotinsky, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); plates and stickers taken off
+  - HAMMER V8, KESTREL RS, TALON V10: "Muscle Coupe", "Rear-Engine Sports Coupe" and "Mid-Engine Supercar" from ["Realistic Cars"](https://vinish.dev/free-3d-models/realistic-cars/) by vinish.dev, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+  - VOLTA HYBRID, REGENT V12: "Electric Luxury Fastback" and "V12 Grand Tourer" from ["Premium Vehicles"](https://vinish.dev/free-3d-models/premium-vehicles) by vinish.dev, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+  - COMET LM: ["Generic Sport Car Low Poly"](https://sketchfab.com/3d-models/generic-sport-car-low-poly-7ad3bfb2bd7449c19698fc7d0592a601) by Han66st, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+  - ZERO 50: ["FREE AI based ConceptCar 050"](https://sketchfab.com/3d-models/free-ai-based-conceptcar-050-public-domain-cc0-3f7a98a53efe48068adddf0c0f3ddbae) by Unity Fan, [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+  - LAMBORGHINI AVENTADOR: ["Lamborghini Aventador Roadster (www.vecarz.com)"](https://sketchfab.com/3d-models/lamborghini-aventador-roadster-wwwvecarzcom-f2d7da886a6840b6a1e9ccc6e09675f4) by [vecarz](https://sketchfab.com/heynic), [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). **NC: this car has to go before the game earns any money**, also with advertisements.
+- MERCEDES W17: ["2026 Mercedes W17"](https://sketchfab.com/3d-models/2026-mercedes-w17-b806f1e70aa343219e7158169549b97b) by Dave Love SketchFab, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), changed: fewer triangles, paint and logos baked into one picture, driver and hands of the formula car, light models for the others
+- The line of the track VALLEY, for games that earn no money only: ["Race Track - C .001 - 3.3km"](https://sketchfab.com/3d-models/race-track-c-001-33km-ae5378bd1cde4f13830eec4bf71eb3bd) by Kristo.V, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Changed: its middle line and widths taken over, heights, kerbs, run-off and everything beside the road made new. Before this game is ever sold, shows advertisements or asks for money, this track has to go or its author has to agree.
+- Names, logos and colours of Mercedes, Lamborghini and the sponsors belong to their owners. This is a hobby project; none of them has anything to do with it.
 - Stacks of tyres: "Race Track Assets Pack" by [Cherk](https://sketchfab.com/alex20010804), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: rendered into the trackside picture.
 - Leaves of trees, bushes and grass by [LOLIPOP](https://sketchfab.com/lolipop_1707), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: single twigs put together to new plants and rendered into one picture.
 - The rival that goes by, and the colour of the engine: "Formula 1 Whoosh Zip Flyby 6" by [Geoff-Bremner-Audio](https://freesound.org/s/745819/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: cut, filtered, played at three speeds.
 - The engine is sent through exhaust recordings from [engine-sim](https://github.com/ange-yaghi/engine-sim), copyright 2022 AngeTheGreat (Ange Yaghi), MIT licence.
+- The engines of the closed cars (V8, V10, V12, flat six, turbo, electric): made for this game, worked out from the firing order and the pipes by `Tools/audio/engines.py`. No samples of anybody.
 - Music: made for this game, worked out note by note by `Tools/audio/music.py`. No samples of anybody.
 - Letters: Barlow Condensed by Jeremy Tribby, SIL Open Font License 1.1 (`Assets/ApexDrive/Fonts/OFL.txt`).
 

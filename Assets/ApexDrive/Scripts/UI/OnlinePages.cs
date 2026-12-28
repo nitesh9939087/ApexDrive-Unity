@@ -1,0 +1,159 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using ApexDrive.Net;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ApexDrive
+{
+    /// <summary>The pages for races with other people: ONLINE, the room, the leaderboard, pause and result.</summary>
+    public sealed partial class Menus
+    {
+        sealed class Row { public GameObject box; public Shape back; public Text a, b, c, d; }
+        static readonly byte[] CarChoice = { 4, 8, 12 }; Online on => g.online; NetClient line => g.online.net;
+        Text status, rankLine, roomTitle, roomState, resultHead, resultLines, resultPhone, boardNote; InputField nameField, codeField, placeField; Tap start, toRoom; readonly List<Row> people = new List<Row>(), results = new List<Row>(), laps = new List<Row>(); GameObject ruleBox, openBox; readonly List<Tap> phrases = new List<Tap>(); int boardShown = -1, boardTrack, boardSky; List<BoardRow> board;
+
+        void OnlinePages()
+        {
+            var home = pages["Home"].transform; Ui.Button(home, "ONLINE", BL, BL, 390, 262, 214, 88, () => { on.wanted = true; on.Connect(); Open("Online"); }, false, 40).word.font = Ui.assets.title;
+            OnlineHome(); LobbyPage(); BoardPage(); OnlinePausePage(); OnlineResultPage(); on.Fresh += OnlineFresh; line.BoardCame += (which, rows) => { if (which == boardShown) { board = rows; OnlineFresh(); } }; area.gameObject.AddComponent<Every>().call = OnlineTick;
+        }
+
+        /// <summary>The back key on the pages of this file. False: it is another page.</summary>
+        bool OnlineBack()
+        {
+            switch (now) { case "OnlinePause": g.Pause(false); return true; case "OnlineResult": g.ToMenu(); return true; case "Lobby": on.Leave(); Open("Online"); return true; case "Board": Open("Online"); return true; case "Cars": if (!on.wanted) return false; g.save.Keep(); Open("Online"); return true; case "Online": on.wanted = false; line.Close(); on.note = ""; Open("Home"); return true; default: return false; }
+        }
+        // Settings may have moved the wheel and the pedals.
+        void OnlineOpens(string name)
+        {
+            if (name == "OnlinePause" && now == "Settings") g.hud.Fresh(); if (name == "Online") on.Tell(); if (name == "OnlineResult") resultPhone.text = g.save.meter ? g.quality.Race : ""; if (name == "Board") { ShowBoard(on.LastBoard >= 0 ? on.LastBoard : Net.Wire.Board(g.save.track, g.save.weather)); }
+        }
+
+        void OnlineFresh()
+        {
+            if (!menuCanvasOn || g.stage == Stage.Racing && !g.paused) return; if (now == "Online" && line.room != null && !g.OnlineRace) { Open("Lobby"); return; } if (now == "Lobby" && line.room == null) { Open("Online"); return; } if (now == "Online" || now == "Lobby" || now == "Board" || now == "OnlineResult" || now == "OnlinePause") Fresh();
+        }
+        bool menuCanvasOn => gameObject.activeInHierarchy;
+        void OnlineTick() { if (now == "Online") Status(); else if (now == "Lobby") Room(); else if (now == "OnlineResult") ResultState(); }
+
+        /// <summary>A line to type into.</summary>
+        InputField Field(Transform to, string name, string hint, float x, float y, float w, float h, int most, InputField.ContentType kind, Func<string> get, Action<string> set, int size = 28)
+        {
+            var r = Ui.Box(to, name, TL, TL, x, y, w, h); var back = Ui.Panel(r, new Color(.1f, .115f, .13f, .95f), 9, h * .12f, 0, true); Ui.Panel(Ui.Fill(r, "Edge"), new Color(1, 1, 1, .22f), 9, h * .12f, 2); var t = Ui.Label(Ui.Fill(r, "Typed", 20, 2, 14, 2), "", size, Ui.Text, TextAnchor.MiddleLeft); t.supportRichText = false; var p = Ui.Label(Ui.Fill(r, "Hint", 20, 2, 14, 2), hint, size - 4, Ui.Muted, TextAnchor.MiddleLeft, Ui.Face.Text);
+            var f = r.gameObject.AddComponent<InputField>(); f.targetGraphic = back; f.transition = Selectable.Transition.None; f.textComponent = t; f.placeholder = p; f.contentType = kind; f.characterLimit = most; f.lineType = InputField.LineType.SingleLine; f.customCaretColor = true; f.caretColor = Ui.Accent; f.selectionColor = new Color(1, .82f, .12f, .35f); f.text = get(); f.onEndEdit.AddListener(v => set(v)); refresh.Add(() => { if (!f.isFocused) f.text = get(); }); return f;
+        }
+
+        // --- ONLINE ------------------------------------------------------------------------------------------------
+        void OnlineHome()
+        {
+            var p = Page("Online"); Side(p, 820); Ui.Panel(Ui.Box(p, "Plate", TL, TL, 26, -20, 606, 550), new Color(.03f, .035f, .045f, .78f), 14, 0); Title(p, "ONLINE", null); status = Ui.Label(p, "", 23, Ui.Text, TL, 48, -110, 700, 30, TextAnchor.UpperLeft, Ui.Face.Bold, TL);
+            Ui.Label(p, "YOUR NAME", 18, Ui.Muted, TL, 51, -152, 300, 24, TextAnchor.UpperLeft, Ui.Face.Bold, TL); nameField = Field(p, "Name", "YOUR NAME", 48, -178, 276, 56, Wire.NameMost, InputField.ContentType.Standard, () => on.Name, v => on.Name = v); rankLine = Ui.Label(p, "", 22, Ui.Text, TL, 344, -178, 270, 56, TextAnchor.MiddleLeft, Ui.Face.Bold, TL);
+            Ui.Button(p, "QUICK RACE", TL, TL, 48, -254, 560, 92, () => { if (Ready()) line.Quick(); }, true, 46); Ui.Label(p, "Finds other people. Computers take the free places.", 19, Ui.Muted, TL, 51, -352, 560, 26, TextAnchor.UpperLeft, Ui.Face.Text, TL);
+            Ui.Button(p, "MAKE A ROOM", TL, TL, 48, -392, 276, 68, () => { if (Ready()) line.Create(MyRules()); }, false, 28); codeField = Field(p, "Code", "ROOM CODE", 332, -392, 168, 68, 5, InputField.ContentType.IntegerNumber, () => codeField ? codeField.text : "", v => { }, 28); Ui.Button(p, "JOIN", TL, TL, 508, -392, 100, 68, () => { if (!Ready()) return; if (codeField.text.Length < 5) { on.note = "THE CODE OF A ROOM HAS 5 NUMBERS"; Status(); return; } on.note = ""; line.Join(codeField.text); }, false, 26);
+            Ui.Button(p, "LEADERBOARD", TL, TL, 48, -478, 276, 56, () => { if (Ready()) Open("Board"); }, false, 25); placeField = Field(p, "Server", "SERVER ADDRESS", 332, -478, 276, 56, 80, InputField.ContentType.Standard, () => on.Address, v => { if (v.Trim() != on.Address || line.link == Link.Off) on.Address = v; Fresh(); }, 22); Ui.Label(p, "Address of the server", 16, Ui.Muted, TL, 336, -537, 276, 22, TextAnchor.UpperLeft, Ui.Face.Text, TL);
+            Ui.Button(p, "BACK", BL, BL, 48, 34, 150, 62, () => OnlineBack(), false, 26); var mine = Ui.Button(p, "", BL, BL, 210, 34, 398, 62, () => Open("Cars"), false, 26); refresh.Add(() => mine.Say("CAR:  " + Cars.Of(g.save.car).name)); refresh.Add(Status);
+        }
+        bool Ready() { if (line.link == Link.On) { on.note = ""; return true; } on.Connect(); Status(); return false; }
+        void Status()
+        {
+            string t; Color c = Ui.Text; if (on.Address == "") { t = "TYPE THE ADDRESS OF THE SERVER BELOW"; c = Ui.Accent; } else if (on.note != "" && line.link != Link.Connecting) { t = on.note; c = Ui.Accent; } else if (line.link == Link.On) t = "<color=#40e673>ONLINE</color>   " + line.ping + " MS   " + (line.crowd == 1 ? "ONLY YOU ARE HERE" : line.crowd + " PEOPLE HERE"); else if (line.link == Link.Off) { t = line.trouble == "" ? "NOT CONNECTED" : line.trouble.ToUpperInvariant() + ".  PRESS A BUTTON TO TRY AGAIN"; c = Ui.Red; } else { t = "LOOKING FOR THE SERVER" + new string('.', 1 + (int)(Time.unscaledTime * 3) % 3); c = Ui.Muted; }
+            if (status.text != t) status.text = t; status.color = c; var r = line.link == Link.On ? "<color=#ffd21e>" + Rank.Name(line.rating) + "</color>  " + line.rating + " POINTS\n<size=18><color=#adb8bf>" + line.races + " races   " + line.wins + " wins</color></size>" : ""; if (rankLine.text != r) rankLine.text = r;
+        }
+        Rules MyRules() => new Rules { laps = (byte)g.save.laps, sky = (byte)g.save.weather, track = (byte)g.save.track, cars = (byte)Mathf.Clamp(g.save.cars, 4, 12), level = (byte)g.save.level, bots = true }.Checked();
+
+        // --- The room -----------------------------------------------------------------------------------------------
+        Row Line(Transform to, int i, float y, float w, float h, List<Row> list)
+        {
+            var r = Ui.Box(to, "Row " + i, TR, TR, 0, y, w, h - 5); var o = new Row { box = r.gameObject, back = Ui.Panel(r, Ui.Glass, 7, 6) }; o.a = Ui.Label(r, "", 21, Ui.Muted, L, 30, 0, 40, 30); o.b = Ui.Label(r, "", 23, Ui.Text, L, 58, 0, 200, 30, TextAnchor.MiddleLeft, Ui.Face.Bold, L); o.c = Ui.Label(r, "", 18, Ui.Muted, L, 232, 0, 150, 30, TextAnchor.MiddleLeft, Ui.Face.Bold, L); o.d = Ui.Label(r, "", 20, Ui.Text, R, -20, 0, 170, 30, TextAnchor.MiddleRight, Ui.Face.Bold, R); list.Add(o); return o;
+        }
+        void Rule(Func<Rules, Rules> change) { var room = line.room; if (room == null || room.host != line.id || room.open) return; var r = change(room.rules).Checked(); room.rules = r; line.SetRules(r); }
+
+        void LobbyPage()
+        {
+            var p = Page("Lobby"); roomTitle = Ui.Label(p, "", 74, Ui.Text, TL, 44, -26, 700, 80, TextAnchor.UpperLeft, Ui.Face.Title, TL); roomState = Ui.Label(p, "", 23, Ui.Text, TL, 48, -108, 640, 30, TextAnchor.UpperLeft, Ui.Face.Bold, TL);
+            var box = Ui.Fill(p, "Rules"); ruleBox = box.gameObject; Ui.Button(box, "SEND CODE", TL, TL, 448, -44, 160, 50, SendCode, false, 22); Rules R0() => line.room?.rules ?? Rules.Default;
+            Choice(box, "TRACK", TrackNames, 48, -142, 560, () => R0().track, i => Rule(r => { r.track = (byte)i; return r; })); Choice(box, "SKY", Skies, 48, -226, 560, () => R0().sky, i => Rule(r => { r.sky = (byte)i; return r; })); Choice(box, "LAPS", new[] { "1", "2", "3", "5", "8" }, 48, -310, 560, () => Array.IndexOf(Wire.Laps, (int)R0().laps), i => Rule(r => { r.laps = (byte)Wire.Laps[i]; return r; })); Choice(box, "COMPUTERS ON FREE PLACES", new[] { "NO", "YES" }, 48, -394, 210, () => R0().bots ? 1 : 0, i => Rule(r => { r.bots = i == 1; return r; })); Choice(box, "CARS", new[] { "4", "8", "12" }, 278, -394, 330, () => R0().cars <= 4 ? 0 : R0().cars <= 8 ? 1 : 2, i => Rule(r => { r.cars = CarChoice[i]; return r; })); Choice(box, "COMPUTERS DRIVE LIKE", Game.Levels, 48, -478, 560, () => R0().level, i => Rule(r => { r.level = (byte)i; return r; }));
+            var note = Ui.Fill(p, "Open"); openBox = note.gameObject; Ui.Label(note, "2 laps. The track and the sky change from race to race.\nEvery car goes equally well here, only the driver counts.\nPoints for everybody you beat.\n\nPress READY to start sooner.", 25, Ui.Text, TL, 48, -170, 560, 260, TextAnchor.UpperLeft, Ui.Face.Text, TL).lineSpacing = 1.25f;
+            for (int i = 0; i < Wire.MostPlayers; i++) Line(p, i, -92 - i * 41, 500, 41, people).box.GetComponent<RectTransform>().anchoredPosition = new Vector2(-48, -34 - i * 41);
+            for (int i = 0; i < Wire.Phrases.Length; i++) { byte k = (byte)i; phrases.Add(Ui.Button(p, Wire.Phrases[i], BR, BR, -48 - (2 - i % 3) * 168, 88 - i / 3 * 54, 160, 47, () => line.Say(k), false, 20)); }
+            Ui.Button(p, "LEAVE", BL, BL, 48, 34, 130, 84, () => OnlineBack(), false, 25); start = Ui.Button(p, "READY", BL, BL, 190, 34, 300, 84, Go, true, 42); refresh.Add(() => { if (line.room != null) Room(); });
+        }
+        /// <summary>Opens the list of apps that can take a line of text, with the code in it.</summary>
+        void SendCode()
+        {
+            if (line.room == null) return; string text = "Race with me in Apex Drive: ONLINE, room code " + line.room.code;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using var kind = new AndroidJavaClass("android.content.Intent"); using var send = new AndroidJavaObject("android.content.Intent", kind.GetStatic<string>("ACTION_SEND")); send.Call<AndroidJavaObject>("setType", "text/plain")?.Dispose(); send.Call<AndroidJavaObject>("putExtra", kind.GetStatic<string>("EXTRA_TEXT"), text)?.Dispose();
+                using var choose = kind.CallStatic<AndroidJavaObject>("createChooser", send, "Room " + line.room.code); using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"); using var phone = player.GetStatic<AndroidJavaObject>("currentActivity"); phone.Call("startActivity", choose); return;
+            }
+            catch (AndroidJavaException e) { Debug.LogWarning("Share: " + e.Message); }
+#endif
+            GUIUtility.systemCopyBuffer = text;
+        }
+        Member Me() => line.room?.members.Find(m => m.id == line.id);
+        void Go() { var r = line.room; if (r == null) return; if (!r.open && r.host == line.id) { if (r.members.Count > 1 || r.rules.bots) line.Start(); return; } var me = Me(); if (me != null) { me.ready = !me.ready; line.Ready(me.ready); Room(); } }
+
+        void Room()
+        {
+            var r = line.room; if (r == null) return; bool host = r.host == line.id; ruleBox.SetActive(!r.open); openBox.SetActive(r.open); roomTitle.text = r.open ? "QUICK RACE" : "ROOM " + r.code; string t; double left = (r.startsAt - line.ServerNow) / 1000;
+            if (line.link != Link.On) t = "NO NETWORK.  LOOKING FOR THE SERVER"; else if (on.called) t = "HERE WE GO"; else if (r.phase == Phase.Racing) t = "A RACE IS RUNNING.  THE NEXT ONE IS YOURS"; else if (r.phase == Phase.Over) t = "THE NEXT RACE COMES IN A MOMENT"; else if (r.startsAt > 0) t = "STARTS IN " + Mathf.Max(0, Mathf.CeilToInt((float)left)) + (r.members.Count == 1 ? "   LOOKING FOR OTHER PEOPLE" : ""); else t = host ? "TELL YOUR FRIENDS THE CODE, THEN PRESS START" : "THE HOST STARTS THE RACE"; if (roomState.text != t) roomState.text = t; roomState.color = r.startsAt > 0 ? Ui.Accent : Ui.Text;
+            for (int i = 0; i < people.Count; i++)
+            {
+                var o = people[i]; bool here = i < r.members.Count; if (o.box.activeSelf != here) o.box.SetActive(here); if (!here) continue; var m = r.members[i]; bool mine = m.id == line.id; o.back.Tone(mine ? Ui.Accent : Ui.Glass); o.b.color = mine ? Ui.OnAccent : Ui.Text; o.a.color = o.c.color = mine ? Ui.OnAccent : Ui.Muted; o.a.text = (i + 1).ToString(); o.b.text = m.who.name; o.c.text = m.id == r.host && !r.open ? "HOST" : Rank.Name(m.rating); int w = on.words.FindIndex(x => x.who == m.id);
+                o.d.text = w >= 0 ? Wire.Phrases[on.words[w].phrase % Wire.Phrases.Length] : m.ready ? "READY" : m.ping >= 999 ? "AWAY" : m.ping + " MS"; o.d.color = w >= 0 ? mine ? Ui.OnAccent : Ui.Accent : m.ready ? mine ? Ui.OnAccent : Ui.Green : mine ? Ui.OnAccent : Ui.Muted;
+            }
+            bool starts = !r.open && host; var me = Me(); start.Say(starts ? "START" : me != null && me.ready ? "NOT YET" : "READY"); start.Strong(r.phase == Phase.Waiting && (starts ? r.members.Count > 1 || r.rules.bots : me == null || !me.ready)); start.off = r.phase == Phase.Racing;
+        }
+
+        // --- Leaderboard ----------------------------------------------------------------------------------------
+        void BoardPage()
+        {
+            var p = Page("Board"); Title(p, "LEADERBOARD", "Everybody on this server"); Choice(p, "BEST LAPS", TrackNames, 48, -152, 560, () => Points ? -1 : boardTrack, i => ShowBoard(Net.Wire.Board(i, boardSky))); Choice(p, "SKY", Skies, 48, -240, 560, () => Points ? -1 : boardSky, i => ShowBoard(Net.Wire.Board(boardTrack, i))); Choice(p, "QUICK RACES", new[] { "MOST POINTS" }, 48, -328, 272, () => Points ? 0 : -1, i => ShowBoard(Net.Wire.ByPoints)); boardNote = Ui.Label(p, "", 24, Ui.Muted, TL, 50, -438, 560, 30, TextAnchor.UpperLeft, Ui.Face.Text, TL); for (int i = 0; i < 11; i++) Line(p, i, 0, 560, 50, laps).box.GetComponent<RectTransform>().anchoredPosition = new Vector2(-48, -60 - i * 50); Ui.Button(p, "BACK", BL, BL, 48, 34, 150, 62, () => OnlineBack(), false, 26);
+            refresh.Add(() =>
+            {
+                if (now != "Board") return; boardNote.text = board == null ? "A moment" : board.Count == 0 ? Points ? "Nobody has driven a race yet" : "Nobody has driven a lap here under this sky yet" : ""; for (int i = 0; i < laps.Count; i++) { var o = laps[i]; bool here = board != null && i < board.Count; o.box.SetActive(here); if (!here) continue; var b = board[i]; o.back.Tone(b.mine ? Ui.Accent : Ui.Glass); var ink = b.mine ? Ui.OnAccent : Ui.Text; o.a.color = o.c.color = b.mine ? ink : Ui.Muted; o.b.color = o.d.color = ink; o.a.text = b.place.ToString(); o.b.text = b.name; o.c.text = Rank.Name(b.rating); o.d.text = !Points ? Ui.Clock(b.ms / 1000f) : (b.ms > 0 ? b.ms + (b.ms == 1 ? " WIN   " : " WINS   ") : "") + b.rating; }
+            });
+        }
+        static readonly string[] TrackNames = Array.ConvertAll(Tracks.All, t => t.short_); bool Points => boardShown == Net.Wire.ByPoints;
+        /// <summary>which: see Wire.Board.</summary>
+        public void ShowBoard(int which) { boardShown = which; if (!Points) { boardTrack = which >> 4; boardSky = which & 15; } board = null; line.AskBoard((byte)which); }
+
+        // --- In the race -------------------------------------------------------------------------------------------
+        void OnlinePausePage()
+        {
+            var p = Page("OnlinePause"); Ui.Label(p, "THE RACE GOES ON", 72, Ui.Text, M, 0, 170, 700, 90, TextAnchor.MiddleCenter, Ui.Face.Title); Ui.Label(p, "Other people are driving, so it cannot stop", 23, Ui.Muted, M, 0, 116, 700, 30, TextAnchor.MiddleCenter, Ui.Face.Text); Ui.Button(p, "DRIVE ON", M, M, 0, 40, 360, 82, () => g.Pause(false), true, 40); Ui.Button(p, "SETTINGS", M, M, -92, -40, 176, 62, () => Open("Settings"), false, 25); Ui.Button(p, "SENSITIVITY", M, M, 92, -40, 176, 62, FineOpen, false, 25); Ui.Button(p, "LEAVE THE RACE", M, M, 0, -112, 360, 62, () => { g.Pause(false); g.ToMenu(); }, false, 27);
+        }
+
+        void OnlineResultPage()
+        {
+            var p = Page("OnlineResult"); Side(p, 700); resultHead = Ui.Label(p, "", 92, Ui.Accent, TL, 48, -26, 500, 100, TextAnchor.UpperLeft, Ui.Face.Title, TL); resultLines = Ui.Label(p, "", 25, Ui.Text, TL, 52, -132, 480, 200, TextAnchor.UpperLeft, Ui.Face.Text, TL); resultLines.lineSpacing = 1.15f; resultPhone = Ui.Label(p, "", 17, Ui.Muted, BR, -48, 14, 760, 48, TextAnchor.LowerRight, Ui.Face.Text, BR); for (int i = 0; i < Wire.MostCars; i++) Line(p, i, 0, 600, 49, results).box.GetComponent<RectTransform>().anchoredPosition = new Vector2(-48, -44 - i * 49);
+            toRoom = Ui.Button(p, "TO THE ROOM", BL, BL, 48, 116, 330, 84, () => g.ToMenu(), true, 36); Ui.Button(p, "LEAVE", BL, BL, 48, 40, 330, 62, () => { on.Leave(); g.ToMenu(); }, false, 27); refresh.Add(() => { if (now == "OnlineResult") ShowResult(); });
+        }
+        void ResultState() { var r = line.room; double left = r == null || r.phase == Phase.Racing || r.startsAt == 0 ? 0 : (r.startsAt - line.ServerNow) / 1000; toRoom.Say(r != null && r.phase == Phase.Waiting && r.open && left > 0 ? "NEXT RACE " + Mathf.CeilToInt((float)left) : "TO THE ROOM"); }
+
+        void ShowResult()
+        {
+            var race = on.race; if (race == null) return; bool all = line.resultFinal && line.result.Count > 0; var rows = new List<ResultRow>(); if (all) rows.AddRange(line.result); else
+            {
+                // Until the server has the whole result: who is through, then the others as they lie on the road.
+                foreach (var c in g.order) { byte n = race.mine; foreach (var o in on.others.Values) if (o.car == c) n = o.number; rows.Add(new ResultRow { car = n, time = c.finished ? Mathf.RoundToInt(c.raceTime * 1000) : 0, best = Mathf.RoundToInt(c.bestLap * 1000), rating = race.grid[n].rating, bot = race.grid[n].bot }); }
+                rows.Sort((a, b) => a.time == 0 && b.time == 0 ? g.order.IndexOf(CarOf(a.car)).CompareTo(g.order.IndexOf(CarOf(b.car))) : a.time == 0 ? 1 : b.time == 0 ? -1 : a.time.CompareTo(b.time));
+            }
+            int first = rows.Count > 0 ? rows[0].time : 0; for (int i = 0; i < results.Count; i++)
+            {
+                var o = results[i]; bool here = i < rows.Count; o.box.SetActive(here); if (!here) continue; var r = rows[i]; bool mine = r.car == race.mine; var ink = mine ? Ui.OnAccent : Ui.Text; o.back.Tone(mine ? Ui.Accent : Ui.Glass); o.a.text = (i + 1).ToString(); o.b.text = race.grid[r.car].who.name; o.a.color = o.c.color = mine ? ink : Ui.Muted; o.b.color = o.d.color = ink; o.c.text = r.bot ? "COMPUTER" : Rank.Name(r.rating) + (r.change == 0 ? "" : r.change > 0 ? "  +" + r.change : "  " + r.change);
+                o.d.text = r.time == 0 ? all ? "NOT THROUGH" : "DRIVING" : i == 0 ? Ui.Clock(r.time / 1000f) : "+" + ((r.time - first) / 1000f).ToString("0.000", CultureInfo.InvariantCulture);
+            }
+            int at = rows.FindIndex(r => r.car == race.mine); if (at < 0) return; var me = rows[at]; resultHead.text = me.time == 0 ? "NOT THROUGH" : at == 0 ? "WINNER" : Ui.Place(at + 1); resultHead.color = at == 0 && me.time > 0 ? Ui.Accent : Ui.Text;
+            resultLines.text = "Race time  " + Ui.Clock(me.time / 1000f) + "\nBest lap  " + Ui.Clock(me.best / 1000f) + (all ? "\nPrize  <color=#ffd21e>" + on.reward.ToString("N0", CultureInfo.InvariantCulture) + "</color>\n" + Rank.Name(line.rating) + "  " + line.rating + " points" + (me.change == 0 ? line.room != null && !line.room.open ? "  (points only in QUICK RACE)" : "" : "  <color=" + (me.change > 0 ? "#40e673>+" : "#ff5445>") + me.change + "</color>") : "\nWaiting for the others"); ResultState();
+        }
+        F1Car CarOf(byte n) => n == on.race.mine ? g.me : on.others.TryGetValue(n, out var c) ? c.car : null;
+    }
+
+    /// <summary>Calls something four times a second, also while the game stands still.</summary>
+    public sealed class Every : MonoBehaviour { public Action call; float next; void Update() { if (Time.unscaledTime < next) return; next = Time.unscaledTime + .25f; call?.Invoke(); } }
+}

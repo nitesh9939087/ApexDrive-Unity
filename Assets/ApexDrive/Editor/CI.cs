@@ -13,7 +13,7 @@ using UnityEngine.Rendering.Universal;
 namespace ApexDrive.Build
 {
     /// <summary>What GitHub does: builds the scene, drives the game by itself, takes pictures, makes the APK.</summary>
-    public static class CI
+    public static partial class CI
     {
         static string Out; static readonly StringBuilder notes = new StringBuilder(); static readonly HashSet<string> seen = new HashSet<string>(); static IEnumerator run; static float started; static bool failed;
 
@@ -52,7 +52,7 @@ namespace ApexDrive.Build
         static int lastFrame = -1;
         static void Step()
         {
-            if (Time.frameCount == lastFrame) return; lastFrame = Time.frameCount; Tape(); Person(Game.I); bool more; try { more = run.MoveNext(); } catch (Exception e) { Note("Tour failed: " + e); more = false; failed = true; }
+            if (Time.frameCount == lastFrame) return; lastFrame = Time.frameCount; Tape(); Beat(); Person(Game.I); bool more; try { more = run.MoveNext(); } catch (Exception e) { Note("Tour failed: " + e); more = false; failed = true; }
             if (!more) { EditorApplication.update -= Step; Shaders(); Note("Done after " + (Time.realtimeSinceStartup - started).ToString("0") + " s, problems: " + failed); EditorApplication.Exit(0); }
         }
 
@@ -105,7 +105,15 @@ namespace ApexDrive.Build
                 switch (w[0])
                 {
                     case "menu": if (g.stage != Stage.Menu) g.ToMenu(); g.menus.Open(w[1]); { var p = Wait(1.6f); while (p.MoveNext()) yield return null; } Shoot(cam, name, true); break;
+                    // track N: the circuit, see Tracks.cs
+                    case "track": g.save.track = (int)F(1); if (g.stage != Stage.Menu) g.ToMenu(); g.Change(); { var p = Wait(2.5f); while (p.MoveNext()) yield return null; } break;
                     case "sky": g.Sky((int)F(1)); yield return null; break;
+                    // car N: the person drives this car, see Cars.cs; coat N: its paint; pick N: only looks at it in the show room
+                    case "pick": g.pick = (int)F(1); g.Renew(); yield return null; break;
+                    case "car": g.save.car = (int)F(1); g.save.bought[g.save.car] = true; g.pick = -1; g.Renew(); yield return null; break;
+                    case "coat": g.save.coats[g.save.car] = (int)F(1) + 1; Game.Look(g.me).Paint((int)F(1)); yield return null; break;
+                    // beside N AHEAD X: car number N as others see it stands on the road, AHEAD metres in front of the person
+                    case "beside": { int k = (int)F(1); var c = F1Car.Make(g.assets, g.circuit, Cars.Rival(k, g.Car), 10, "NEXT", false, Coats.New[k], k); c.go = false; c.Place(g.me.Sim.s + F(2, 8), F(3, 3)); yield return null; yield return null; break; }
                     case "livery": g.save.livery = (int)F(1); Game.Look(g.me).Paint((int)F(1)); yield return null; break;
                     // place S X HEIGHT TURN TILT FOV: a camera standing at the road
                     case "place": { var c = g.circuit; float s = c.Wrap(F(1)); var q = c.Point(s, F(2)); var h = c.Heading(s); eye.transform.position = new Vector3(q.X, c.Height(s, Mathf.Clamp(F(2), -9, 9)) + F(3, 2.3f), q.Z); eye.transform.rotation = Quaternion.LookRotation(new Vector3(h.X, 0, h.Z)) * Quaternion.Euler(F(5, 4), F(4), 0); eye.fieldOfView = F(6, 54); eye.nearClipPlane = .3f; g.view.All(eye.transform.position); Shoot(eye, name, false); g.view.All(cam.transform.position); break; }
@@ -144,6 +152,8 @@ namespace ApexDrive.Build
                     case "boost": g.input.boost = F(1) > 0; break;
                     case "hop": g.me.Body.position += Vector3.up * F(1, .5f); break;   // lifts the car, metres: how does it come down?
                     case "menuend": g.ToMenu(); yield return null; break;
+                    // online WHAT: races against other people, see OnlineTest.cs
+                    case "online": { var p = OnlineStep(g, w); while (p.MoveNext()) yield return null; break; }
                     default: Note("What is " + line + "?"); break;
                 }
             }
@@ -161,7 +171,7 @@ namespace ApexDrive.Build
             PlayerSettings.Android.useCustomKeystore = true; PlayerSettings.Android.keystoreName = Path.GetFullPath("ci/test.keystore"); PlayerSettings.Android.keystorePass = "android"; PlayerSettings.Android.keyaliasName = "androiddebugkey"; PlayerSettings.Android.keyaliasPass = "android";
             var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Builder.ScenePath }, locationPathName = "build/Android/ApexDrive.apk", target = BuildTarget.Android, options = BuildOptions.CompressWithLz4HC }); Debug.Log("CI build: " + r.summary.result + " " + r.summary.totalSize); if (r.summary.result != BuildResult.Succeeded) { EditorApplication.Exit(1); return; }
             // The emulator of GitHub is a PC: it needs its own kind of APK, only for the test.
-            if (Environment.GetEnvironmentVariable("PHONE") != "yes") return; var kind = PlayerSettings.Android.targetArchitectures; PlayerSettings.Android.targetArchitectures = AndroidArchitecture.X86_64; try { r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Builder.ScenePath }, locationPathName = "build/Phone/ApexDrive.apk", target = BuildTarget.Android, options = BuildOptions.CompressWithLz4 }); Debug.Log("CI test build: " + r.summary.result); } finally { PlayerSettings.Android.targetArchitectures = kind; }
+            if (Environment.GetEnvironmentVariable("PHONE") != "yes") return; var kind = PlayerSettings.Android.targetArchitectures; PlayerSettings.Android.targetArchitectures = AndroidArchitecture.X86_64; try { r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Builder.ScenePath }, locationPathName = "build/Phone/ApexDrive.apk", target = BuildTarget.Android, extraScriptingDefines = new[] { "APEX_PHONE_TEST" }, options = BuildOptions.CompressWithLz4 }); Debug.Log("CI test build: " + r.summary.result); } finally { PlayerSettings.Android.targetArchitectures = kind; }
         }
     }
 }

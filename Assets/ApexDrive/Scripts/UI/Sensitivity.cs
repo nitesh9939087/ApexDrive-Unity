@@ -43,7 +43,7 @@ namespace ApexDrive
         void Pull(Transform to, string title, string note, float x, float y, float w, float usual, Func<float> get, Action<float> set) { var s = Slide.Make(to, title, note, x, y, w, usual, get, set); refresh.Add(s.Show); }
 
         void FineOpen() { fineFrom = now; Open("Sensitivity"); dim.color = new Color(.01f, .015f, .02f, .87f); }
-        void FineDone() { g.save.Keep(); if (fineFrom == "Pause") { g.hud.Fresh(); Open("Pause"); } else if (fineFrom == "Settings") { now = "Settings"; Open("Settings"); } else Open("Home"); }
+        void FineDone() { g.save.Keep(); if (fineFrom == "Pause" || fineFrom == "OnlinePause") { g.hud.Fresh(); Open(fineFrom); } else if (fineFrom == "Settings") { now = "Settings"; Open("Settings"); } else Open("Home"); }
 
         void FinePage()
         {
