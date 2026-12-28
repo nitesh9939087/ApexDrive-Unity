@@ -1,15 +1,11 @@
 # What GitHub looks at, see Editor/CI.cs
 menu Home
-menu Settings
 menu Sensitivity
-thumb Pull .5 down .9
-thumb Pull .5 drag .7
-thumb Pull .5 up .7
-thumb Touch .5 down .5
-thumb Touch .5 drag .62
-shot
-menu Pause
-race 0 1 12 2 1
+race 0 1 12 2 0
 person .97 .2 0 0
-smooth 12
-film 45
+film 30
+finish
+race 0 0 12 2 0
+person 99 .27 0 1
+film 30
+finish
