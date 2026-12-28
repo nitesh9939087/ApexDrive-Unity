@@ -1,70 +1,104 @@
-# What GitHub looks at, see Editor/CI.cs. Here: the endless road, now with a fuller road and close passes
+# What GitHub looks at, see Editor/CI.cs. Here: the brake that lets the rear go softly, and a road that fills slowly
+menu Sensitivity
+shot
 sky 0
 car 5
-menu Home
-shot
-menu Endless
-shot
+# VALLEY alone, with the arrow buttons: a tap on the brake, then the brake held in three bends
+track 1
+attack
+slide 1231 -2 165 1 0.2 0.27 2.3 1
+slide 1044 -2 137 1 0.8 2.0 0.2 1
+slide 1412 2 190 -1 0.3 2.0 0.7 1
+slide 3022 -4.5 155 1 0.5 2.0 0
+# DRIFT on: with gas, and with the brake
+slide 1044 -2 137 1 0.6 1.6 0 1 0 1
+slide 1412 2 190 -1 0.3 2.0 0.7 0 1 1
+# HARBOUR by the sea, the FORMULA and the MERCEDES
+car 0
+track 0
+attack
+slide 3073 2 190 -1 0.4 1.7 0 1
+slide 2276 2 190 -1 0.4 2.0 0.4
+car 18
+track 0
+attack
+slide 3073 2 190 -1 0.4 1.7 0 1
+# The same road in the rain
+sky 3
+attack
+slide 3073 2 175 -1 0.4 1.7 0
+sky 0
+# Both ways, normal: from the start
 meter
 ride go 7 1 0 1 0
-ride close 170
-ride near 1 90
+wait 1
 shot
-ride near 3 120
+ride who
+ride drive 170
+film 12
 shot
+ride metres 1500 120
+ride who
+shot
+around 0 24 34 60
+# As full as after ten kilometres
+ride far 10000
+ride metres 3500 200
+ride who
+shot
+around 0 24 34 60
 film 8
-wait 8
-shot
-ride near 6 120
+ride metres 6000 200
 shot
 smooth 10
 garbage
-ride metres 3000 200
+# A brake slide on the highway
+slide -1 0 0 1 0.2 0.9 0 1
+ride drive 170
+wait 6
+# A crash, and the road after it
+ride blind 170 1.8
+wait 14
+ride how
+ride drive 120
+wait 4
 shot
-ride horn 1
+ride who
+ride end
+shot
+# One way, four lanes, as in his picture
+ride go 9 1 1 1 0
 wait 1
 shot
-ride horn 0
-ride how
-ride blind 170 1.8
-ride over 200
+ride who
+ride drive 180
+film 8
+ride metres 1500 120
 shot
-menu Home
+ride far 10000
+ride metres 3500 200
+ride who
 shot
-# One way, everything full, at night, from the city
-ride go 11 5 1 2 3
-ride close 200
-ride near 2 90
+around 0 24 34 60
+film 10
+ride metres 6500 200
 shot
-film 6
-wait 6
-shot
-view 2
-ride near 4 60
-shot
-view 0
 smooth 8
+# Very slowly: the others go past
+ride drive 40
+wait 25
 ride how
-ride end
-shot
-# Rain in the hills, sunset in the desert, sunrise in the fields
-ride go 5 3 0 2 4
-ride close 150
-ride near 1 60
+ride who
 shot
 ride end
-ride go 9 4 0 0 1
-ride drive 190
-wait 12
 shot
-ride end
-ride go 3 2 0 1 2
-ride close 180
-ride near 2 90
+# Full, one way, in the city at night
+ride go 11 5 1 2 3
+ride far 10000
+ride close 190
+ride metres 3000 200
 shot
-ride metres 2600 200
-shot
-ride how
+ride who
 ride end
 # Back on a circuit all is as before
 track 0

@@ -26,7 +26,7 @@ namespace ApexDrive
     {
         public int version = Now, credits = 1000, livery, weather, laps = 3, level = 0, cars = 12, quality = -1, view;
         public int[] upgrades = new int[5]; public bool[] owned = { true, true, true, false, false }; public float[] best = new float[5]; public float bestRace; public int wins, races; public float hand = Field.Fresh; public int seen;   // hand: how fast the person drives the heavy car, for the others (Field.cs); seen: from so many laps
-        public bool brakeDrift = false; public bool autoGas = false, autoBrake = false, boosted = false, pro = false, leftHanded = false, racingLine = true, blur = true, km = true; public bool meter = false; public int frames = 60; public int steering = 1, steerHelp = 2, handling = 0, brakeHelp = 1; public float feel = Usual, music = .7f, engine = 1, world = 1;
+        public bool brakeSlide = true; public bool autoGas = false, autoBrake = false, boosted = false, pro = false, leftHanded = false, racingLine = true, blur = true, km = true; public bool meter = false; public int frames = 60; public int steering = 1, steerHelp = 2, handling = 0, brakeHelp = 1; public float feel = Usual, music = .7f, engine = 1, world = 1;
         // Sensitivity, 1 is 100 %: feel for how far a hand steers, quick for how fast the front wheels follow it, then gas, brake and turning the camera.
         public const float Usual = 1.2f; public float quick = Usual, gasFeel = 1, brakeFeel = 1, lookFeel = 1;
         public void Plain() { feel = quick = Usual; gasFeel = brakeFeel = lookFeel = 1; }

@@ -10,6 +10,9 @@
 *.csproj
 !/Server/**/*.csproj
 !/Tools/endless/dump/dump.csproj
+!/Tools/handling/handling.csproj
+/Tools/**/bin/
+/Tools/**/obj/
 /Tools/endless/dump/obj/
 /Server/**/bin/
 /Server/**/obj/

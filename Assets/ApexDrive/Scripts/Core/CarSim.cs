@@ -7,7 +7,7 @@ namespace ApexDrive
     /// <summary>What the driver does. steer -1 (left) to 1, pedals 0 to 1.</summary>
     public struct Controls
     {
-        public float steer, throttle, brake; public bool boost, flap, back, hand, lever, drift; public int shift;   // back: roll backwards; hand: hold the rear out in a slide, now; lever: the hand brake, that throws the car round; drift: the DRIFT switch is on, the car slides whenever it turns
+        public float steer, throttle, brake; public bool boost, flap, back, hand, lever, drift, ease; public int shift;   // back: roll backwards; hand: hold the rear out in a slide, now; lever: the hand brake, that throws the car round; drift: the DRIFT switch is on, the car slides whenever it turns; ease: the brake held in a fast bend lets the rear go little by little
     }
 
     /// <summary>Which helpers are on.</summary>
@@ -54,7 +54,7 @@ namespace ApexDrive
         public float wallHit, wallScrape; public int wallSide;    // of this step: metres per second into the wall, along it
         public float accelForward, accelSide;                     // felt by the driver, in g
         public float slipstream;                                  // 0 to 1, less air behind another car
-        public float gripScale = 1f, launch, leap; public bool walls = true; public float quick = 1f;   // quick: how fast the front wheels follow the hand, share of what the car has
+        public float gripScale = 1f, launch, leap; public bool walls = true; public bool mine; public float quick = 1f;   // quick: how fast the front wheels follow the hand, share of what the car has; mine: a person drives, and the brakes hold left and right alike, so that they never turn the car out of a bend
         public float drift;                                       // 0 to 1: the driver asks the rear to step out
 
         // The answer of a step, for the Rigidbody.

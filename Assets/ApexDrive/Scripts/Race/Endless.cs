@@ -112,7 +112,7 @@ namespace ApexDrive
         // Back on the road after a crash: into the lane with the most room, rolling, and safe for a moment.
         void BackOnRoad()
         {
-            lost = wrong = crashAt = 0; fade = 1; fadeTo = 0; float best = -1, x = 0; for (int i = 0; i < (save.oneWay ? 4 : 2); i++) { float at = (i - 1.5f) * Traffic.Lane, room = 400; foreach (var m in traffic.all) { if (!m.on || Mathf.Abs(m.x - at) > 2.4f) continue; float d = (float)(m.at - along); if (d > -35 && d < 0) room = Mathf.Min(room, -d); else if (d >= 0) room = Mathf.Min(room, d); } if (room > best) { best = room; x = at; } }
+            lost = wrong = crashAt = 0; fade = 1; fadeTo = 0; traffic.Clear(); float best = -1, x = 0; for (int i = 0; i < (save.oneWay ? 4 : 2); i++) { float at = (i - 1.5f) * Traffic.Lane, room = 400; foreach (var m in traffic.all) { if (!m.on || Mathf.Abs(m.x - at) > 2.4f) continue; float d = (float)(m.at - along); if (d > -35 && d < 0) room = Mathf.Min(room, -d); else if (d >= 0) room = Mathf.Min(room, d); } if (room > best) { best = room; x = at; } }
             PlaceAt(x, 21); ride.safe = Mathf.Max(ride.safe, 3.2f); rig.Fresh();
         }
 

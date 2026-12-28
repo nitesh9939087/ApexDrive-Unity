@@ -78,6 +78,10 @@ namespace ApexDrive
         public float arcLift = .65f, arcPowerFast = .7f;
         // The hand brake: what it takes from the speed by itself, m/s²; how far it throws the car round, slow and fast, radians, and how quickly, 1/s; what is left then of the side of the rear tyres, and how much better all of them hold the car while it still lies across its way, how much of its pace it keeps then with gas, and how hard its way is pulled round to the nose, m/s². How much wider the slide is with DRIFT switched on.
         public float arcLever = 9f, arcLeverSlow = 1.4f, arcLeverFast = .75f, arcLeverTurn = 3f, arcLeverHold = .6f, arcAcrossMore = .3f, arcAcrossKeep = .6f, arcAcrossPull = 20f, arcWild = 1.25f;
+        // The brake held in a bend: seconds of a tap that never slides, and until the rear is as free as it gets; how fast that goes there and back, 1/s; how far the rear hangs out then, slow and fast, radians, and how fast it goes there, radians a second; what is left then of the side of the rear tyres and of the brakes, and what the slide keeps of its pace.
+        public float arcEaseTap = .17f, arcEaseGrow = .55f, arcEaseIn = 2.6f, arcEaseOut = 1.5f, arcEaseSlow = .60f, arcEaseFast = .42f, arcEaseTurn = .62f, arcEaseHold = .85f, arcEaseStop = .16f, arcEaseGlide = .7f;
+        // How firmly the body follows that angle, 1/s and 1/s². How evenly the brakes hold left and right for a person, so that a tap in a bend does not stop the nose from turning.
+        public float arcEaseHand = 7f, arcEaseFirm = 14f, arcEven = .3f;
         // While DRIFT is not held the car stays behind its nose: what is left at least of the side of a rear tyre whatever the pedals ask; how softly the body stops turning faster than its way does, 1/s; how much the front wheels steer against a slide, and from which slide on, radians.
         public float arcGrab = .93f, arcCalm = 4f, arcCatch = .9f, arcCatchFrom = .06f;
 

@@ -8,11 +8,11 @@ namespace ApexDrive.Build
     /// <summary>Drives on the endless road for the pictures: looks for the free lane, turns the wheel and brakes as a person does.</summary>
     public static partial class CI
     {
-        static bool cruise, blind, tight; static float cruisePace, lane, laneNow, laneAsked, worst; static int rideSteps;
+        static bool cruise, blind, tight; static float cruisePace, lane, laneNow, laneAsked, worst; static int rideSteps, looks, shutLooks, ownSum, ownMost;
 
         static void Cruise(Game g)
         {
-            if (!cruise || !g || !g.OnRoad || g.stage != Stage.Racing || g.paused || g.traffic == null) return; var m = g.me.Sim; var c = m.circuit; float dt = Time.deltaTime, v = Mathf.Max(3, m.forward), near = 400, lead = 99; var all = g.traffic.all; double here = g.traffic.here; int lanes = g.save.oneWay ? 4 : 2; rideSteps++;
+            if (!cruise || !g || !g.OnRoad || g.stage != Stage.Racing || g.paused || g.traffic == null) return; var m = g.me.Sim; var c = m.circuit; float dt = Time.deltaTime, v = Mathf.Max(3, m.forward), near = 400, lead = 99; var all = g.traffic.all; double here = g.traffic.here; int lanes = g.save.oneWay ? 4 : 2; rideSteps++; Shut(g);
             // Which lane has the most room?
             if (!blind && Time.time > laneAsked) { laneAsked = Time.time + .15f; float best = -1e9f; for (int l = 0; l < lanes; l++) { float x_ = (l - 1.5f) * Traffic.Lane, room = 260; foreach (var o in all) { if (!o.on || Mathf.Abs(o.x - x_) > 2.4f) continue; float d = (float)(o.at - here); if (d > -9 && d < 300) room = Mathf.Min(room, d - 6 - Mathf.Max(0, v - o.speed * o.way) * .6f); } float worth = room - Mathf.Abs(x_ - m.x) * 7; if (worth > best) { best = worth; lane = x_; } } }
             // Somebody who wants points leaves half a metre to the one in the next lane.
@@ -23,9 +23,27 @@ namespace ApexDrive.Build
             float may = Mathf.Min(cruisePace, m.Allowed(c.Wrap(m.s + v * .2f)) * .95f); if (!blind && near < 200) { float safe = Mathf.Sqrt(Mathf.Max(0, Mathf.Max(lead, 0) * Mathf.Max(lead, 0) + 2 * 7 * (near - 7))); may = Mathf.Min(may, safe); } g.input.brake = v > may + 1.5f ? Mathf.Clamp((v - may) * .2f, .2f, 1) : 0; g.input.gas = g.input.brake > 0 ? 0 : v < may ? 1 : .25f; worst = Mathf.Max(worst, Mathf.Abs(m.x));
         }
 
+        // Is the whole own side closed somewhere in the next 220 metres, all lanes side by side? And how many go the own way within 200 metres?
+        static void Shut(Game g)
+        {
+            var all = g.traffic.all; double here = g.traffic.here; int own = g.save.oneWay ? 4 : 2, n = 0; bool shut = false; looks++;
+            foreach (var m in all)
+            {
+                if (!m.on || m.way < 0 || m.loose) continue; double d = m.at - here; if (d > 0 && d < 200) n++; if (d < 8 || d > 220) continue; int taken = 0;
+                for (int l = 0; l < own; l++) { float x = (l - 1.5f) * Traffic.Lane; foreach (var q in all) if (q.on && q.way > 0 && !q.loose && Mathf.Abs(q.x - x) < 1 + q.ride.wide && System.Math.Abs(q.at - m.at) < q.ride.half + m.ride.half + 7) { taken++; break; } }
+                if (taken >= own) shut = true;
+            }
+            if (shut) shutLooks++; ownSum += n; ownMost = Mathf.Max(ownMost, n);
+        }
+        // Where everybody is before the car: metres ahead, lane from the left, km/h.
+        static void Who(Game g)
+        {
+            var t = new StringBuilder("AHEAD "); var on = new System.Collections.Generic.List<Mover>(); foreach (var m in g.traffic.all) if (m.on && m.at > g.traffic.here - 5 && m.at < g.traffic.here + 500) on.Add(m); on.Sort((a, b) => a.at.CompareTo(b.at)); foreach (var m in on) t.Append((m.at - g.traffic.here).ToString("0")).Append(" m ").Append(m.way < 0 ? "oncoming " : "").Append("lane ").Append((m.x / Traffic.Lane + 2.5f).ToString("0.0")).Append(' ').Append(m.ride.id).Append(' ').Append((m.speed * 3.6f).ToString("0")).Append(" | "); Note(t.ToString());
+        }
+
         static void RideNote(Game g)
         {
-            var r = g.ride; if (r == null) { Note("No ride"); return; } int on = 0, before = 0; if (g.traffic != null) foreach (var o in g.traffic.all) if (o.on) { on++; if (o.at > g.traffic.here) before++; } var t = new StringBuilder("RIDE "); t.Append(r.metres.ToString("0")).Append(" m  ").Append(r.points.ToString("0")).Append(" points  lives ").Append(r.lives).Append("  near ").Append(r.nears).Append("  overtakes ").Append(r.overtakes).Append("  chain ").Append(r.chain).Append(" best ").Append(r.bestChain).Append("  crashes ").Append(r.crashes).Append("  ").Append((g.me.KmH).ToString("0")).Append(" km/h  x ").Append(g.me.Sim.x.ToString("0.0")).Append(" widest ").Append(worst.ToString("0.0")).Append("  y ").Append((g.me.transform.position.y - g.circuit.Height(g.me.Sim.s, g.me.Sim.x)).ToString("0.00")).Append("  traffic ").Append(on).Append(" (").Append(before).Append(" before)  stage ").Append(g.stage).Append("  land ").Append(g.OnRoad ? g.highway.road.LegAt((int)(g.traffic.here / 2)).country.ToString() : "-"); Note(t.ToString()); worst = 0;
+            var r = g.ride; if (r == null) { Note("No ride"); return; } int on = 0, before = 0; if (g.traffic != null) foreach (var o in g.traffic.all) if (o.on) { on++; if (o.at > g.traffic.here) before++; } var t = new StringBuilder("RIDE "); t.Append(r.metres.ToString("0")).Append(" m  ").Append(r.points.ToString("0")).Append(" points  lives ").Append(r.lives).Append("  near ").Append(r.nears).Append("  overtakes ").Append(r.overtakes).Append("  chain ").Append(r.chain).Append(" best ").Append(r.bestChain).Append("  crashes ").Append(r.crashes).Append("  ").Append((g.me.KmH).ToString("0")).Append(" km/h  x ").Append(g.me.Sim.x.ToString("0.0")).Append(" widest ").Append(worst.ToString("0.0")).Append("  y ").Append((g.me.transform.position.y - g.circuit.Height(g.me.Sim.s, g.me.Sim.x)).ToString("0.00")).Append("  traffic ").Append(on).Append(" (").Append(before).Append(" before)  stage ").Append(g.stage).Append("  land ").Append(g.OnRoad ? g.highway.road.LegAt((int)(g.traffic.here / 2)).country.ToString() : "-"); if (looks > 0) t.Append("  all own lanes shut ").Append((shutLooks * 100f / looks).ToString("0.0")).Append(" % of ").Append(looks).Append(" looks, own way in 200 m ").Append((ownSum / (float)looks).ToString("0.0")).Append(" most ").Append(ownMost); looks = shutLooks = ownSum = ownMost = 0; Note(t.ToString()); worst = 0;
         }
 
         static IEnumerator RideStep(Game g, string[] w, string number)
@@ -39,6 +57,9 @@ namespace ApexDrive.Build
                 case "drive": case "close": cruise = true; blind = false; tight = w[1] == "close"; cruisePace = F(2, 160) / 3.6f; laneNow = lane = g.me.Sim.x; break;
                 case "blind": cruise = true; blind = true; tight = false; cruisePace = F(2, 160) / 3.6f; laneNow = g.me.Sim.x; lane = F(3, -1.8f); break;
                 case "off": cruise = false; g.input.Free(); break;
+                // ride far N: the traffic is as if N metres were driven already; ride who: a list of everybody before the car
+                case "far": typeof(Traffic).GetField("from", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance).SetValue(g.traffic, g.traffic.here - F(2)); break;
+                case "who": Who(g); break;
                 case "horn": g.input.horn = F(2, 1) > 0; break;
                 case "how": RideNote(g); break;
                 // ride metres N: until so many metres are driven

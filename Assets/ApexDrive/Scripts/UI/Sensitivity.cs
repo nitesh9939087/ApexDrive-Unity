@@ -51,7 +51,7 @@ namespace ApexDrive
             void Row(int i, string t, string note, float usual, Func<float> get, Action<float> set) => Pull(p, t, note, 48, -124 - i * 94, W, usual, get, set);
             Row(0, "STEERING", "how far the car turns for your thumb", Save.Usual, () => s.feel, v => s.feel = v); Row(1, "STEERING SPEED", "how fast the front wheels follow", Save.Usual, () => s.quick, v => s.quick = v);
             Row(2, "GAS", "how soon the pedal is at its end", 1, () => s.gasFeel, v => s.gasFeel = v); Row(3, "BRAKE", "how soon the pedal is at its end", 1, () => s.brakeFeel, v => s.brakeFeel = v); Row(4, "CAMERA", "looking around with a finger", 1, () => s.lookFeel, v => s.lookFeel = v);
-            Ui.Button(p, "DONE", BL, BL, 48, 30, 220, 66, FineDone, true, 32); Ui.Button(p, "RESET", BL, BL, 282, 30, 150, 66, () => { s.Plain(); Fresh(); }, false, 26); Choice(p, "TAP ON THE BRAKE STARTS DRIFT", new[] { "OFF", "ON" }, 446, -602, 222, () => s.brakeDrift ? 1 : 0, i => s.brakeDrift = i == 1, TL, 46, 21);
+            Ui.Button(p, "DONE", BL, BL, 48, 30, 220, 66, FineDone, true, 32); Ui.Button(p, "RESET", BL, BL, 282, 30, 150, 66, () => { s.Plain(); Fresh(); }, false, 26); Choice(p, "BRAKE HELD IN A BEND DRIFTS", new[] { "OFF", "ON" }, 446, -602, 222, () => s.brakeSlide ? 1 : 0, i => s.brakeSlide = i == 1, TL, 46, 21);
 
             // The same controls as in the race, and the front wheels as they answer.
             var box = Ui.Box(p, "Try", TR, TR, -48, -124, 470, 470); Ui.Panel(box, new Color(.05f, .06f, .07f, .9f), 14); Ui.Label(box, "TRY IT HERE", 22, Ui.Muted, T, 0, -26, 300, 30); var axle = Ui.Box(box, "Axle", T, M, 0, -88, 150, 8); Ui.Panel(axle, new Color(1, 1, 1, .3f), 3); var t = box.gameObject.AddComponent<TryOut>(); t.g = g;

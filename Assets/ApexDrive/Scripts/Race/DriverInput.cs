@@ -61,21 +61,15 @@ namespace ApexDrive
         }
         // DRIFT is a switch: one tap and it is on, the next one and it is off. The thumb leaves the gas for that tap, so the gas stays on for a moment, until the thumb is back.
         public void DriftTap() { drift = !drift; keepFor = gasAge < .3f ? .6f : 0; }
-        // BRAKE TAP, if the person has switched it on: gas, an arrow held, a short tap on the brake, and the car slides until the wheel is straight, the brake is pressed again or the gas is let go.
-        float gasAge = 9, keepFor, tapAge, straightAge; bool keepGas, tapReady, braked, tapped, back;
+        // For that moment the gas stays where it was. The brake that is held in a fast bend lets the rear go little by little, see Ease in ArcadeDrive.cs; a tap on it only brakes.
+        float gasAge = 9, keepFor;
         void Drift(ref Controls c, Save s, CarSim sim, float dt)
         {
-            if (!sim.Arcade) { keepGas = tapped = false; keepFor = 0; return; } bool foot = c.throttle > .4f, stop = c.brake > .3f; gasAge = foot ? 0 : gasAge + dt; tapAge += dt;
-            if (s.brakeDrift)
-            {
-                if (stop && !braked) { if (tapped) { tapped = false; tapReady = false; } else tapReady = gasAge < .5f; tapAge = 0; } if (!stop && braked && tapReady && tapAge < .28f && Mathf.Abs(c.steer) > .4f && sim.forward > 14) { tapped = keepGas = true; back = false; gasAge = straightAge = 0; }
-                straightAge = Mathf.Abs(c.steer) < .15f ? straightAge + dt : 0; back |= foot; if (tapped && (straightAge > .2f || sim.forward < 8 || (back ? !foot : gasAge > .7f))) tapped = keepGas = false; c.hand |= tapped;
-            }
-            else tapped = false;
-            braked = stop; keepFor = foot || stop || c.lever ? 0 : keepFor - dt; if (!stop && !c.lever && (keepFor > 0 || keepGas && tapped)) c.throttle = 1;
+            c.ease = s.brakeSlide && sim.Arcade; sim.mine = true; if (!sim.Arcade) { keepFor = 0; return; } bool foot = c.throttle > .4f, stop = c.brake > .3f; gasAge = foot ? 0 : gasAge + dt;
+            keepFor = foot || stop || c.lever ? 0 : keepFor - dt; if (!stop && !c.lever && keepFor > 0) c.throttle = 1;
         }
         public void Level() { tiltOn = false; }
-        public void Free() { wheel = gas = brake = still = 0; wheelHeld = left = right = horn = boost = flap = lever = looking = boostOn = keepGas = tapReady = braked = tapped = false; gasAge = 9; keepFor = 0; look = Vector2.zero; raw = button = smooth = 0; Steer = 0; cameraTap = pauseTap = resetTap = startTap = false; shift = 0; }
+        public void Free() { wheel = gas = brake = still = 0; wheelHeld = left = right = horn = boost = flap = lever = looking = boostOn = false; gasAge = 9; keepFor = 0; look = Vector2.zero; raw = button = smooth = 0; Steer = 0; cameraTap = pauseTap = resetTap = startTap = false; shift = 0; }
     }
 
     /// <summary>Brakes for the person where the bend ahead asks for it, if they want this help.</summary>
