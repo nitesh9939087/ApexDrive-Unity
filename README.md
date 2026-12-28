@@ -19,7 +19,7 @@ Unity **6000.3.31f1** with Android Build Support. Open the folder, wait for the 
 
 | | Phone | Keyboard | Gamepad |
 |---|---|---|---|
-| Steer | round wheel at the lower left: pull the thumb to the side | A D or arrows | left stick |
+| Steer | two arrow buttons at the lower left (SETTINGS has a round wheel and tilting the phone too) | A D or arrows | left stick |
 | Gas | GAS: the higher the thumb on the pedal, the more | W or up | right trigger |
 | Brake | BRAKE, or slide over from GAS | S or down | left trigger |
 | Backwards | hold BRAKE in a standing car | S or down | left trigger |

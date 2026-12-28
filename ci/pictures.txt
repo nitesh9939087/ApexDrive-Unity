@@ -1,5 +1,6 @@
 # What GitHub looks at, see Editor/CI.cs
 menu Home
+menu Online
 sky 0
 car 5
 menu Cars
@@ -85,4 +86,23 @@ wait 3
 shot
 sky 0
 wait 3
+shot
+# The arrows, the switch DRIFT and the hand brake on the screen, and the camera all the way round
+car 5
+track 1
+sky 3
+race 0 1 12 1
+person 0
+keys 0 0 0 1 0 0 0
+wait 5
+shot
+look 180 5
+shot
+look 90 8
+shot
+keys 0 0 1 1 0 1 0
+wait 1
+shot
+keys 0 1 0 0 0 0 1
+wait .6
 shot
