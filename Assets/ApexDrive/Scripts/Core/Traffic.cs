@@ -10,6 +10,8 @@ namespace ApexDrive
         public string id; public int model = -1, coats = 1; public float wide, half, high, mass, slow, fast, share; public bool heavy;
         /// <summary>Hubs of the wheels, as in CarModel.</summary>
         public float frontX, frontZ, rearX, rearZ, radius;
+        /// <summary>Head lamps and rear lamps: metres to the side, and high.</summary>
+        public float lampX, lampY, tailX, tailY;
     }
 
     public static class Rides
@@ -20,13 +22,13 @@ namespace ApexDrive
         public static readonly Ride[] All =
         {
             Car(8, 24, 33, 13), Car(11, 24, 34, 14), Car(2, 19, 27, 7), Car(9, 25, 35, 6), Car(12, 28, 37, 6), Car(10, 27, 36, 5),
-            new Ride { id = "auto", coats = 2, wide = .70f, half = 1.40f, high = 1.78f, mass = 520, slow = 11, fast = 14.5f, share = 10, frontX = 0, frontZ = 1.02f, rearX = .56f, rearZ = -.82f, radius = .24f },
-            new Ride { id = "van", coats = 3, wide = .86f, half = 2.15f, high = 1.95f, mass = 1500, slow = 18, fast = 26, share = 12, frontX = .70f, frontZ = 1.42f, rearX = .70f, rearZ = -1.28f, radius = .32f },
-            new Ride { id = "truck", coats = 3, wide = 1.24f, half = 4.30f, high = 3.25f, mass = 11000, slow = 14, fast = 20, share = 15, heavy = true, frontX = 1.02f, frontZ = 2.90f, rearX = 1.02f, rearZ = -2.35f, radius = .50f },
-            new Ride { id = "tanker", coats = 2, wide = 1.24f, half = 4.90f, high = 3.25f, mass = 14000, slow = 13, fast = 19, share = 5, heavy = true, frontX = 1.02f, frontZ = 3.45f, rearX = 1.02f, rearZ = -2.95f, radius = .50f },
-            new Ride { id = "bus", coats = 3, wide = 1.27f, half = 5.40f, high = 3.20f, mass = 12000, slow = 18, fast = 25, share = 9, heavy = true, frontX = 1.05f, frontZ = 3.35f, rearX = 1.05f, rearZ = -2.75f, radius = .50f },
+            new Ride { id = "auto", coats = 2, wide = .70f, half = 1.40f, high = 1.78f, mass = 520, slow = 11, fast = 14.5f, share = 10, frontX = 0, frontZ = 1.02f, rearX = .56f, rearZ = -.82f, radius = .24f, lampX = 0, lampY = .78f, tailX = .575f, tailY = .72f },
+            new Ride { id = "van", coats = 3, wide = .86f, half = 2.15f, high = 1.95f, mass = 1500, slow = 18, fast = 26, share = 12, frontX = .70f, frontZ = 1.42f, rearX = .70f, rearZ = -1.28f, radius = .32f, lampX = .62f, lampY = .74f, tailX = .745f, tailY = 1.0f },
+            new Ride { id = "truck", coats = 3, wide = 1.24f, half = 4.30f, high = 3.25f, mass = 11000, slow = 14, fast = 20, share = 15, heavy = true, frontX = 1.02f, frontZ = 2.90f, rearX = 1.02f, rearZ = -2.35f, radius = .50f, lampX = .95f, lampY = .97f, tailX = 1.0f, tailY = .81f },
+            new Ride { id = "tanker", coats = 2, wide = 1.24f, half = 4.90f, high = 3.25f, mass = 14000, slow = 13, fast = 19, share = 5, heavy = true, frontX = 1.02f, frontZ = 3.45f, rearX = 1.02f, rearZ = -2.95f, radius = .50f, lampX = .95f, lampY = .97f, tailX = 1.0f, tailY = .81f },
+            new Ride { id = "bus", coats = 3, wide = 1.27f, half = 5.40f, high = 3.20f, mass = 12000, slow = 18, fast = 25, share = 9, heavy = true, frontX = 1.05f, frontZ = 3.35f, rearX = 1.05f, rearZ = -2.75f, radius = .50f, lampX = .93f, lampY = .97f, tailX = 1.12f, tailY = 1.6f },
         };
-        static Ride Car(int model, float slow, float fast, float share) { var c = Cars.All[model]; return new Ride { id = c.id, model = model, coats = Paints.Length, wide = c.wide - .04f, half = c.half, high = c.high, mass = 1250, slow = slow, fast = fast, share = share, frontX = c.frontX, frontZ = c.frontZ, rearX = c.rearX, rearZ = c.rearZ, radius = c.radiusFront }; }
+        static Ride Car(int model, float slow, float fast, float share) { var c = Cars.All[model]; return new Ride { id = c.id, model = model, coats = Paints.Length, wide = c.wide - .04f, half = c.half, high = c.high, mass = 1250, slow = slow, fast = fast, share = share, frontX = c.frontX, frontZ = c.frontZ, rearX = c.rearX, rearZ = c.rearZ, radius = c.radiusFront, lampX = c.wide - .28f, lampY = .66f, tailX = c.wide - .32f, tailY = .78f }; }
     }
 
     /// <summary>One vehicle of the traffic. at: metres along the whole endless road, x: metres right of its middle.</summary>
@@ -34,7 +36,7 @@ namespace ApexDrive
     {
         public Ride ride; public int number, coat; public double at; public float x, speed, want, laneX; public int way = 1; public bool on;
         /// <summary>Turned from the way that it should look, + to the right; sideways: metres each second to the right.</summary>
-        public float yaw, sideways, spin; public bool loose; public float looseFor, still; public float brake, seen; public bool passed, warned; public float wait;
+        public float yaw, sideways, spin; public bool loose; public float looseFor, still; public float brake, seen; public bool passed, warned; public float wait; public int born;                      // born: another number for each new vehicle in this place
         /// <summary>Its place in the world, for the picture and for knocks.</summary>
         public Vector3 place, ahead;
         public float roll;                                                          // how far its wheels have turned, radians
@@ -55,8 +57,8 @@ namespace ApexDrive
     {
         public const float Lane = 3.55f; const int Most = 40; const float Sight = 820, Behind = 130;
         public readonly Mover[] all = new Mover[Most]; public readonly List<Happened> news = new List<Happened>(); public readonly bool oneWay; readonly EndlessRoad road; EndlessRoad.Dice dice; readonly float[] next = new float[4]; float shares; int count;
-        /// <summary>How dense it is, 0 to 2, and how far the ride has come: both make it fuller.</summary>
-        public int dense = 1; public float ease; public bool ghost;                                      // ghost: nobody touches the player just now
+        /// <summary>How dense it is, 0 to 2. It gets fuller by itself with the metres of the ride.</summary>
+        public int dense = 1; public bool ghost;                                                         // ghost: nobody touches the player just now
         /// <summary>Metres that the player's car has gone along the whole road.</summary>
         public double here; public float hereX;
 
@@ -85,7 +87,7 @@ namespace ApexDrive
             // Somebody next to this place? Then the row would be closed: a little gap has to stay.
             int beside = 0; foreach (var o in all) { if (!o.on || o.way != way) continue; double d = Math.Abs(o.at - at); if (LaneOf(o.laneX) == lane) { if (d < 26 + o.ride.half) return false; } else if (d < 24 + o.ride.half) beside++; } if (beside > (oneWay ? 1 : 0)) return false;
             Ride r; do { float k = dice.Next() * shares; int i = 0; while (i < Rides.All.Length - 1 && k > Rides.All[i].share) k -= Rides.All[i++].share; r = Rides.All[i]; } while (r.heavy && !Outer(lane) && dice.Next() < .7f || r.id == "auto" && !Outer(lane));
-            m.on = true; m.ride = r; m.coat = dice.Of(r.coats); m.way = way; m.at = at; m.laneX = m.x = XOf(lane) + dice.In(-.18f, .18f); m.want = dice.In(r.slow, r.fast) * (Outer(lane) ? .92f : 1.06f) * (1 + .12f * (1 - MathF.Exp(-(float)here / 15000))); m.speed = m.want; m.yaw = m.sideways = m.spin = m.looseFor = m.still = m.brake = m.seen = 0; m.loose = m.passed = m.warned = false; m.wait = dice.In(2, 12); m.roll = dice.In(0, 6); Stand(m); count++; return true;
+            m.on = true; m.ride = r; m.coat = dice.Of(r.coats); m.way = way; m.at = at; m.laneX = m.x = XOf(lane) + dice.In(-.18f, .18f); m.want = dice.In(r.slow, r.fast) * (Outer(lane) ? .92f : 1.06f) * (1 + .12f * (1 - MathF.Exp(-(float)here / 15000))); m.speed = m.want; m.yaw = m.sideways = m.spin = m.looseFor = m.still = m.brake = m.seen = 0; m.loose = m.passed = m.warned = false; m.wait = dice.In(2, 12); m.roll = dice.In(0, 6); Stand(m); m.born = ++count; return true;
         }
 
         void Stand(Mover m)

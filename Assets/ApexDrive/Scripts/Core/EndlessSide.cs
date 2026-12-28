@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 
 namespace ApexDrive
@@ -154,9 +155,9 @@ namespace ApexDrive
         const int Date0 = 6, Date1 = 7, Wash0 = 8, Wash1 = 9, Oak0 = 10, Oak1 = 11, Pine0 = 12, Pine1 = 13, Cypress = 14, Bush = 15, Oleander = 16, Agave = 18, Tuft = 19, Tall = 20, Wood = 21;
         static readonly float[,] Cells = { { 1260, 468, 512, 144, 0, -.52f, 3.74f, .52f }, { 1788, 304, 224, 224, 0, -1.02f, 2.02f, 1.02f }, { 604, 836, 256, 72, 0, -.52f, 3.74f, .52f }, { 8, 8, 64, 512, -.345f, 0, .345f, 8.6f }, { 540, 8, 48, 512, -.31f, 0, .31f, 13.6f }, { 972, 616, 144, 172, -1.05f, 11.2f, 1.05f, 13.7f }, { 1788, 8, 176, 280, -3.214f, -.05f, 3.826f, 11.15f }, { 408, 536, 180, 280, -3.99f, -.05f, 3.21f, 11.15f }, { 1044, 8, 100, 396, -1.328f, -.05f, 2.518f, 15.181f }, { 1288, 8, 96, 396, -2.305f, -.05f, 1.387f, 15.181f }, { 604, 8, 424, 380, -5.503f, -.05f, 5.369f, 9.694f },
             { 88, 8, 436, 440, -5.675f, -.05f, 5.504f, 11.232f }, { 1400, 8, 372, 444, -5.415f, -.05f, 4.918f, 12.283f }, { 604, 404, 352, 416, -4.737f, -.05f, 4.526f, 10.897f }, { 1160, 8, 112, 416, -1.485f, -.05f, 1.542f, 11.193f }, { 64, 712, 324, 168, -2.242f, -.05f, 2.136f, 2.22f }, { 1788, 544, 240, 228, -1.814f, -.05f, 1.429f, 3.031f }, { 88, 464, 300, 232, -2.132f, -.05f, 2.034f, 3.172f }, { 408, 832, 172, 88, -1.008f, -.05f, .904f, .928f }, { 1788, 788, 240, 120, -1.078f, -.05f, .842f, .91f }, { 996, 440, 248, 160, -1.506f, -.05f, 1.447f, 1.855f }, { 1132, 628, 640, 218, -20, -.05f, 20, 13.6f } };       // Tools/plants_sheet.json
-        void Plant(Vector3 at, int kind, float size)
+        void Plant(Vector3 at, int kind, float size, bool near = false)
         {
-            if (!plants.Room(4)) return; float px = Cells[kind, 0], py = Cells[kind, 1], w = Cells[kind, 2], h = Cells[kind, 3], own = dice.Next(), shade = dice.In(-1, 1); bool flip = dice.Next() < .5f && kind > 9; uint c = Pack.Tone((kind + .5f) / 32, shade * .5f + .5f, ((kind < 10 ? 4 : kind == Tall || kind == Tuft ? 3 : dice.Of(6)) + .5f) / 8, 0); int n = plants.n;
+            if (!plants.Room(4)) return; float px = Cells[kind, 0], py = Cells[kind, 1], w = Cells[kind, 2], h = Cells[kind, 3], own = dice.Next(), shade = dice.In(-1, 1); bool flip = dice.Next() < .5f && kind > 9; uint c = Pack.Tone((kind + .5f) / 32, shade * .5f + .5f, ((kind < 10 ? 4 : kind == Tall || kind == Tuft ? 3 : dice.Of(6)) + .5f) / 8, near ? 1 : 0); int n = plants.n; if (near) palms.Add(new Palm { at = at, size = size, own = own, shade = shade, kind = kind });
             for (int e = 0; e < 4; e++)
             {
                 float ex = e == 1 || e == 2 ? 1 : 0, ey = e > 1 ? 1 : 0, ux = flip ? 1 - ex : ex, high = Cells[kind, 7] - Cells[kind, 5], x = (Cells[kind, 4] + (Cells[kind, 6] - Cells[kind, 4]) * ex) * size, y = (Cells[kind, 5] + high * ey) * size;
@@ -164,6 +165,9 @@ namespace ApexDrive
             }
             plants.Quad(n, n + 2, n + 1, n); plants.m -= 6; plants.Tri(n, n + 2, n + 1); plants.Tri(n, n + 3, n + 2);
         }
+        /// <summary>A palm next to the road: near by it gets real leaves instead of its picture, as in WorldView.Palms. kind: 6 and 7 a date palm, 8 and 9 a fan palm.</summary>
+        public struct Palm { public Vector3 at; public float size, own, shade; public int kind; }
+        public readonly List<Palm> palms = new List<Palm>();
         /// <summary>Is there room for a plant or a house? Not in the sea, not on another part of the road, not where a house stands.</summary>
         bool Free(Vector3 p, float wide, int hand, float off) { if (off > 150 && Other(p, out _) < 34 + wide) return false; if (p.Y < -1.1f) return false; for (int i = 0; i < built; i++) { float dx = p.X - houses[i].X, dz = p.Z - houses[i].Y, d = houses[i].Z + wide; if (dx * dx + dz * dz < d * d) return false; } return true; }
 
@@ -172,14 +176,14 @@ namespace ApexDrive
             for (int k = 0; k < many; k++)
             {
                 int hand = dice.Next() < .5f ? -1 : 1; float u = dice.In(0, Metres), off = from + (to - from) * MathF.Pow(dice.Next(), 1.35f); int i = I(first + (int)(u / 2)); bool sea_ = country == Country.Coast && r.shore[i] == hand; if (sea_ != seaSide && country == Country.Coast) { if (seaSide) continue; hand = -hand; }
-                float far = Math.Abs(Den(u)); if (far < 158 && off < 12) continue; var p = On(hand, u, Col(off)); int kind = kinds[dice.Of(kinds.Length)]; if (Free(p, 1.5f, hand, off)) Plant(p, kind, dice.In(a, b));
+                float far = Math.Abs(Den(u)); if (far < 158 && off < 12) continue; var p = On(hand, u, Col(off)); int kind = kinds[dice.Of(kinds.Length)]; if (Free(p, 1.5f, hand, off)) Plant(p, kind, dice.In(a, b), off < 30 && kind < 10);
             }
         }
-        void Rows_(float off, int every, int hand, float a, float b, params int[] kinds) { for (int j = 0; j < Long; j++) if ((first + j) % every == 0 && Math.Abs(Den(j * 2)) > 175) { var p = On(hand, j * 2, Col(off)); if (Free(p, 1, hand, off)) Plant(p, kinds[dice.Of(kinds.Length)], dice.In(a, b)); } }
+        void Rows_(float off, int every, int hand, float a, float b, params int[] kinds) { for (int j = 0; j < Long; j++) if ((first + j) % every == 0 && Math.Abs(Den(j * 2)) > 175) { var p = On(hand, j * 2, Col(off)); if (Free(p, 1, hand, off)) { int kind = kinds[dice.Of(kinds.Length)]; Plant(p, kind, dice.In(a, b), off < 30 && kind < 10); } } }
 
         void Grow()
         {
-            built = 0; Places(); int i = I(first + Long / 2), shore = r.shore[i];
+            built = 0; palms.Clear(); Places(); int i = I(first + Long / 2), shore = r.shore[i];
             switch (country)
             {
                 case Country.Coast:
