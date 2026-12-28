@@ -7,7 +7,7 @@ menu Season
 meter
 online on
 shot
-online create 1 12 1 1
+online create 1 1 1
 wait 7
 shot
 online start
@@ -32,6 +32,9 @@ online fine
 wait 1
 shot
 online pause 0
+wait 4
+shot
+online how
 finish
 shot
 online room
@@ -47,9 +50,16 @@ shot
 online leave
 car 18
 online quick
-wait 6
+wait 3
 shot
-online ready
+online drive
+person .95 .2
+wait 4
+shot
+wait 5
+shot
+wait 2
+shot
 online racing
 online how
 person .95 .2

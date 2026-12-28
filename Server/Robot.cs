@@ -17,7 +17,7 @@ public sealed class Robot
     {
         this.circuits = circuits; circuit = circuits[0]; this.seed = seed; this.share = share; this.token = token ?? RandomNumberGenerator.GetBytes(16); who = new Profile { name = name, car = (byte)model, paint = (byte)(seed % 5) };
         net.RaceStarts += r => { var track = Tracks.Of(r.rules.track); circuit = circuits[r.rules.track]; car = new Driver(circuit, who.car, 100 + seed, 1, share, 0, .5f); Wire.GridPlace(track, r.mine, out float s, out float x); car.body.Place(s, x, 0); simulated = Math.Min(0, net.RaceNow); nextSend = -5000; others.Clear(); crossed = 0; progress = circuit.Ahead(track.line, s); if (net.RaceNow > 500) net.Back(); };
-        net.CarMoved += c => { if (net.race == null || c.car == net.race.mine) return; if (!others.TryGetValue(c.car, out var f)) others[c.car] = f = new Follower(circuit); f.Take(c.state, net.RaceNow); };
+        net.CarMoved += c => { if (net.race == null || c.car == net.race.mine) return; if (c.marks.HasFlag(CarMarks.Gone)) { others.Remove(c.car); return; } if (!others.TryGetValue(c.car, out var f)) others[c.car] = f = new Follower(circuit); f.Take(c.state, net.RaceNow); };
         net.Resumed += (s, laps) => { car.body.Place(s.s, s.x, Math.Max(0, s.along)); progress = laps * (double)circuit.Length + circuit.Wrap(s.s - Tracks.Of(net.race.rules.track).line); simulated = net.RaceNow; };
     }
     public void Connect(string address, uint mark) => net.Connect(address, token, who, mark);
