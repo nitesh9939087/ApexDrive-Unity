@@ -30,7 +30,7 @@ The same command again brings a newer version. Drivers, points and best laps sta
 Not TCP: with TCP nothing arrives.
 
 **4. The address.** Write the public IP of the machine as one line into `Assets/ApexDrive/Resources/server.txt` and build the game.
-To try it without a new build, type it on the page ONLINE of the game, at SERVER.
+Players never see or type it: they press QUICK RACE or MAKE A ROOM, or type the code of a room.
 
 ### Does it answer?
 

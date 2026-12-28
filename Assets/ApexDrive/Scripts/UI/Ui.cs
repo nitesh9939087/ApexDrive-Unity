@@ -122,7 +122,7 @@ namespace ApexDrive
             if (thumbs.Count > 0 && Fingers.Gone) thumbs.Clear(); Follow(); if (on != 0) { input.left = on < 0; input.right = on > 0; }
             float step = Time.unscaledDeltaTime * 14, l = on < 0 ? 1 : 0, r = on > 0 ? 1 : 0; if (shownLeft != l) Show(left, shownLeft = Mathf.MoveTowards(shownLeft, l, step)); if (shownRight != r) Show(right, shownRight = Mathf.MoveTowards(shownRight, r, step));
             // The ring shows how far the wheel is turned.
-            float t = Mathf.Round(input.Steer * 40) / 40; leftTurn.Set(1 - Mathf.Max(.002f, -t), 1); rightTurn.Set(0, Mathf.Max(.002f, t));
+            float t = Mathf.Round(input.Steer * 40) / 40; leftTurn.Set(1 + Mathf.Min(0, t), 1); rightTurn.Set(0, Mathf.Max(0, t));
         }
     }
 
