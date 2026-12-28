@@ -23,3 +23,15 @@ person .9 .25 0 1
 film 6
 finish
 shot
+sky 3
+car 1
+track 0
+attack
+person .9 .25 0 1
+wait 12
+shot
+track 1
+attack
+person .9 .25 0 1
+wait 6
+shot

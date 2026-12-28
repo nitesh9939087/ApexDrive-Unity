@@ -296,10 +296,23 @@ def plants(f, land, spots, out):
     p = json.load(open(os.path.join(line.HERE, '../../Assets/ApexDrive/World/plants.json'))); green = np.array([.86, 1.1, .8]); tall = ('oak0', 'oak1', 'bush', 'wood', 'tuft', 'tall')
     p['palms'] = [[], []]; p['leaf'] = [[round(float(x), 4) for x in np.array(c) * (green if n_ in tall else 1)] for n_, c in zip(p['names'], p['leaf'])]; json.dump(p, open(out + '/plants.json', 'w'))
 
+def grass(f):
+    """Cards with blades of grass on the strip between kerb and wall, where it is grass. They turn to the viewer; Blades.shader gives them the colour of the ground below."""
+    r = np.random.default_rng(21); rows = []
+    for side in (0, 1):
+        s, k = np.meshgrid(np.arange(0, LAP, 1.35), np.arange(0, 14)); s, k = s.reshape(-1), k.reshape(-1); s = (s + r.uniform(-.6, .6, len(s)) + (k % 2) * .67) % LAP; x = FOOT + .55 + k * 1.05 + r.uniform(-.42, .42, len(s)); soft = L.soft[side][s.astype(int) % N]
+        keep = (x < FOOT + L.at(L.room[side], s) - .12) & ((soft == 1) | (soft == 2) & (x < 9.4)); s, x = s[keep], x[keep]; p = L.flat(s, x * SIGN[side], np.full(len(s), -.03)); edge = FOOT + L.at(L.room[side], s) - x; tall = r.uniform(.24, .44, len(s)) * (.5 + .5 * np.clip((x - FOOT) / 2.4, 0, 1)) * (1 + .45 * np.sin(s * .21 + x * .9) * np.sin(s * .053 + 1) + .7 * np.exp(-(edge / .8) ** 2)); rows.append(np.c_[p, s, x, r.uniform(.9, 1.5, len(s)), tall, r.random(len(s))])
+    q = np.concatenate(rows); n = len(q); corner = np.array([[-.5, 0], [.5, 0], [.5, 1], [-.5, 1]]); U = np.stack([(q[:, 7:8] + corner[None, :, 0] * q[:, 5:6] / 2.3), np.tile(corner[:, 1], (n, 1))], -1).reshape(-1, 2)
+    attrs = [('Position', 'f4', np.repeat(q[:, :3], 4, 0)), ('TexCoord0', 'f2', U), ('TexCoord1', 'f2', np.stack([corner[None, :, 0] * q[:, 5:6], corner[None, :, 1] * q[:, 6:7]], -1).reshape(-1, 2)), ('TexCoord2', 'f4', np.repeat(q[:, 3:5], 4, 0))]
+    T = (np.array([[0, 2, 1], [0, 3, 2]])[None] + np.arange(n)[:, None, None] * 4).reshape(-1, 3); key = np.repeat(q[:, 3] // 40, 2).astype(int)
+    for j in np.unique(key): f.mesh(f'blades/{j:02d}', *apx.compact(attrs, T[key == j]), .5)
+    print('grass', n, 'cards in', len(np.unique(key)), 'pieces')
+
 def main(out, what):
     if 'side' in what:
         H = Harbour(); f = apx.File(); roadside(f, H); f.save(out + '/Roadside.apx'); f = apx.File(); stands(f, H); f.save(out + '/Stands.apx')
     if 'ground' in what: f = apx.File(); ground(f); pond(f); f.save(out + '/Ground.apx')
+    if 'grass' in what: f = apx.File(); grass(f); f.save(out + '/Grass.apx')
     if 'plants' in what: land = Land(); f = apx.File(); spots = village(f, land); f.save(out + '/Town.apx'); f = apx.File(); plants(f, land, spots, out); f.save(out + '/Plants.apx')
 
-if __name__ == '__main__': main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else 'side ground plants')
+if __name__ == '__main__': main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else 'side ground plants grass')

@@ -26,7 +26,7 @@ Shader "Apex/Car"
         CBUFFER_END
         float4x4 _ApexBones[6];
         float4 _ApexCarNow;       // rear lamp, heat of the discs, blur of the wheels, lamp of the hall
-        float4 _ApexRoadLight;    // light that comes up from the road, 1 outside
+        half4 _ApexRoadLight;    // light that comes up from the road, 1 outside
         float4 _ApexRoadWay;      // heading of the road (x, z), metres driven, 1 in the tunnel
         struct In { float4 at : POSITION; float3 n : NORMAL; float2 uv : TEXCOORD0; float4 part : TEXCOORD1; };
         void Moved(In v, out float3 p, out float3 n)
