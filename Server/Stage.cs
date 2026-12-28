@@ -24,12 +24,12 @@ public static class Stage
             lobby.Tick(); double now = Clock.Now;
             for (int i = 0; i < n; i++)
             {
-                // They go where the person is. The second one loses its network for a while in each race.
+                // They go where the person is, and leave a room the person has left. The second one loses its network for a while in each race.
                 var r = all[i]; r.silent = i == 1 && r.net.race != null && r.net.RaceNow > 22000 && r.net.RaceNow < 31000; if (i == 1 && !r.silent && r.net.race != null && r.net.RaceNow is > 31000 and < 31400) r.net.Back(); r.Tick(); if (r.net.link != Link.On || now < calm[i]) continue;
                 // The person waits alone in a quick race for a while. The third robot gives each race up.
                 if (i == 2 && r.net.race != null && r.net.room?.phase == Phase.Racing && r.net.RaceNow > 33000) { r.net.Leave(); calm[i] = now + 20000; continue; }
                 if (r.net.room == null) { var room = lobby.Rooms.FirstOrDefault(o => o.phase == Phase.Waiting && o.players.Any(p => all.All(q => q.net.id != p.id))); if (room != null && room.code != seen) { seen = room.code; since = now; } if (room != null && room.players.Count <= n && (!room.open || now - since > 11000)) { r.net.Join(room.code); calm[i] = now + 900 + i * 350; } continue; }
-                if (r.net.room.phase != Phase.Waiting) { word[i] = 0; continue; } if (r.net.room.members.Find(o => o.id == r.net.id) is { ready: false }) { r.net.Ready(true); calm[i] = now + 1200; } else if (word[i] == 0 && i % 3 == 0) { word[i] = 1; r.net.Say((byte)(i / 3 % Wire.Phrases.Length)); }
+                if (r.net.room.phase != Phase.Waiting) { word[i] = 0; continue; } if (r.net.room.members.All(m => all.Any(q => q.net.id == m.id))) { r.net.Leave(); word[i] = 0; calm[i] = now + 500; continue; } if (r.net.room.members.Find(o => o.id == r.net.id) is { ready: false }) { r.net.Ready(true); calm[i] = now + 1200; } else if (word[i] == 0 && i % 3 == 0) { word[i] = 1; r.net.Say((byte)(i / 3 % Wire.Phrases.Length)); }
             }
             if (now > next) { next = now + 10000; Console.WriteLine($"{now / 1000:0} s, {Interlocked.Read(ref heard)} beats, {lobby.People} people: " + string.Join("  ", lobby.Rooms.Select(o => $"{o.code} {o.phase} {o.players.Count} at {o.RaceNow / 1000:0.0}"))); } Thread.Sleep(1);
         }
