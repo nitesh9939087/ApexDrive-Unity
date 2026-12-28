@@ -68,11 +68,11 @@ namespace ApexDrive
         public float arcSlow = 42f, arcFast = 52f, arcBrakeSlow = 18f, arcBrakeFast = 31f, arcStart = 14f, arcPull = 1.3f, arcPeakFront = .15f, arcPeakRear = .11f, arcFall = .86f, arcReach = 1.02f, arcFront = .98f, arcTrail = .4f, arcPower = 1f, arcTurn = 5.5f, arcBack = 8f;
         // How softly the body stops turning, 1/s; the slide that the driver has to catch himself, radians. DRIFT switched on: how far the rear hangs out with a full wheel, slow and fast, radians, how fast it goes there, radians a second, what is left meanwhile of the side of all tyres, so that a heavy car slides on where it was going instead of being thrown to the other rail, and what the slide keeps of its pace with full gas. What a hit takes for each m/s into the wall
         // and what rubbing along it takes, m/s²; how far full gas throws the rear out in a slow bend, radians, and the speed from which it does not any more, m/s.
-        public float arcSteady = 3f, arcLoose = .2f, arcHangSlow = .62f, arcHangFast = .46f, arcHangTurn = .95f, arcHangGrip = .62f, arcGlide = .9f, arcCrash = .006f, arcRub = 3.5f, arcTail = .075f, arcTailFast = 58f;
+        public float arcSteady = 3f, arcLoose = .2f, arcHangSlow = .62f, arcHangFast = .46f, arcHangTurn = .95f, arcHangGrip = .62f, arcGlide = .9f, arcCrash = .003f, arcRub = 3.5f, arcTail = .075f, arcTailFast = 58f;
 
         // With the wheel at its end: share of the gas that the engine keeps back, and what the scrubbing tyres take, m/s², seconds until a turned wheel counts as held there. Walls: most that one takes, metres per second into the wall that cost nothing, from where the engine is away for a moment and for how long, how quickly the car comes to lie along the wall, 1/s.
         // Boost: push, m/s², seconds that a full store lasts, highest speed, m/s. Guard: how far ahead it looks, seconds, and how hard the car can be stopped on its way to the side, m/s², also in a slide.
-        public float arcSpare = .1f, arcHeld = .12f, arcBite = 0f, arcCrashMost = .8f, arcBoost = 8f, arcBoostTime = 4.5f, arcBoostTop = 101f, arcSee = .18f, arcRoom = 1.4f, arcRoomLoose = 3f, arcTouch = 2f, arcStunFrom = 12f, arcStun = .7f, arcAlign = 4.5f;
+        public float arcSpare = .1f, arcHeld = .12f, arcBite = 0f, arcCrashMost = .8f, arcBoost = 8f, arcBoostTime = 4.5f, arcBoostTop = 101f, arcSee = .18f, arcRoom = 1.4f, arcRoomLoose = 3f, arcTouch = 2f, arcStunFrom = 17f, arcStun = .7f, arcAlign = 4.5f;
 
         // The pedals in a bend: how much of the rear tyres the engine takes when the driver lifts, so that the nose tucks in; what is left at speed of arcPower.
         public float arcLift = .65f, arcPowerFast = .7f;
