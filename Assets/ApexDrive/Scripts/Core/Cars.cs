@@ -63,7 +63,7 @@ namespace ApexDrive
         public static CarModel Of(int i) => All[Math.Clamp(i, 0, All.Length - 1)];
 
         /// <summary>What car number i is made of, without the upgrades of the garage.</summary>
-        public static CarSpec Spec(int i) { var c = new CarSpec(); if (i <= 0 || i >= All.Length) return c; var m = All[i]; Shape(c, m); Pace(c, m); Tyres(c, m); return c; }
+        public static CarSpec Spec(int i) { var c = new CarSpec(); if (i <= 0 || i >= All.Length) return c; var m = All[i]; Shape(c, m); Pace(c, m); Tyres(c, m); Body(c, m); return c; }
 
         /// <summary>
         /// A car of the others in the race of somebody who drives car number mine. All together they are as quick as that car, so a race stays a race with every car,
@@ -73,7 +73,7 @@ namespace ApexDrive
         {
             var c = new CarSpec(); if (i <= 0 || i >= All.Length) return c; CarModel m = All[i], o = Of(mine); Shape(c, m); var f = Field(mine); float Mix(Func<CarModel, float> v, float own = .4f) { float sum = 0; foreach (int k in f) sum += v(All[k]); return v(o) * MathF.Pow(v(m) * f.Length / sum, own); }
             // Its tyres are those of the Formula car, which hold more than it asks of them: computers drive with the real tyre model, and must not slip off the line.
-            Pace(c, new CarModel { slow = Mix(k => k.slow), fast = Mix(k => k.fast), stop = Mix(k => k.stop), pull = Mix(k => k.pull), start = Mix(k => k.start), top = Mix(k => k.top), radiusRear = m.radiusRear, gears = m.gears, shift = m.shift, motor = m.motor, revs = m.revs, voice = m.voice }); return c;
+            Pace(c, new CarModel { slow = Mix(k => k.slow), fast = Mix(k => k.fast), stop = Mix(k => k.stop), pull = Mix(k => k.pull), start = Mix(k => k.start), top = Mix(k => k.top), radiusRear = m.radiusRear, gears = m.gears, shift = m.shift, motor = m.motor, revs = m.revs, voice = m.voice }); Body(c, m); return c;
         }
         /// <summary>Races against other people: every car keeps its shape and its sound and goes like the Formula car, so that only the driver counts. A number that this game does not know yet is a Formula car.</summary>
         public static CarSpec Online(int i) { var c = new CarSpec(); if (i <= 0 || i >= All.Length) return c; var m = All[i]; Shape(c, m); Pace(c, new CarModel { radiusRear = m.radiusRear, revs = m.revs }); Sound(c, m); return c; }
@@ -94,6 +94,9 @@ namespace ApexDrive
             // A shorter car with the same mass turns and nods as before when its inertia shrinks with it.
             float k = c.Wheelbase / old, w = m.rearX / oldTrack; c.inertiaYaw *= k * k; c.inertiaPitch *= k * k; c.inertiaRoll *= w * w;
         }
+
+        // The springs: a closed car leans, dives and squats more than the flat Formula car and swings slower, an old heavy one most of all. It hardly changes how the car drives (see ArcadeDrive), only how it feels.
+        static void Body(CarSpec c, CarModel m) { if (m.open) return; float l = m.lean; c.arcRoll = 3.2f * l; c.arcNod = 1.7f * l; c.arcRise = 1.5f * l; c.arcFloat = 1.9f / MathF.Pow(l, .45f); c.arcTravel = .085f * MathF.Pow(l, .4f); c.arcDamp = .3f; }
 
         static void Pace(CarSpec c, CarModel m)
         {

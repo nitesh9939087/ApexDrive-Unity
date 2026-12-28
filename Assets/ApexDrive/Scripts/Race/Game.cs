@@ -155,12 +155,14 @@ namespace ApexDrive
         // What the hands feel: kerbs, gears, tyres that let go.
         void Feel(float dt)
         {
+            // The body comes down on its springs: after a jump, a crest or a kerb taken hard.
+            if (me.thud > .8f && thudRest <= 0) { thudRest = .25f; float p = Mathf.Clamp01((me.thud - .6f) / 2); rig.Thud(me.thud); sounds.Play("thump_0", .3f + .7f * p, 1.12f - .3f * p); Buzz((int)(12 + 38 * p)); rumble = .1f; } thudRest -= dt;
             var s = me.Sim; int g = s.drive.gear; if (g != feltGear) { if (g > feltGear && feltGear > 0 && s.forward > 10) { rig.Nod(.55f); Buzz(9); } feltGear = g; } rumble -= dt; if (rumble > 0 || s.forward < 8) return; bool kerb = false; float loose = 0; for (int i = 0; i < 4; i++) { ref var w = ref s.wheels[i]; kerb |= w.grounded && w.surface == Surface.Kerb; if (w.grounded) loose = Mathf.Max(loose, w.use); }
             if (kerb || me.scrape > 3) { Buzz(14); rumble = .085f; } else if (loose > 1.25f) { Buzz(loose > 1.7f ? 7 : 4); rumble = loose > 1.7f ? .1f : .15f; } else if (s.Arcade && s.brake > .65f && s.forward > 16) { Buzz(5); rumble = .14f; }
         }
-        int feltGear; float rumble; Ghost ghost;
+        int feltGear; float rumble, thudRest; Ghost ghost;
         void LateUpdate() { showNew = true; }
-        void FixedUpdate() { if (showNew) { showNew = false; foreach (var c in F1Car.All) c.hit = 0; } if (stage == Stage.Racing || stage == Stage.Over) Air(); }
+        void FixedUpdate() { if (showNew) { showNew = false; foreach (var c in F1Car.All) c.hit = c.thud = 0; } if (stage == Stage.Racing || stage == Stage.Over) Air(); }
 
         float Tunnel(CarSim s) { float a = circuit.InTunnel(circuit.Wrap(s.s - 14)) ? 1 : 0, b = circuit.InTunnel(circuit.Wrap(s.s + 14)) ? 1 : 0; tunnel = Mathf.MoveTowards(tunnel, (a + b) * .5f, Time.deltaTime * 5); return tunnel; } float tunnel;
 

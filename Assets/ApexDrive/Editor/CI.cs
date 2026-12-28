@@ -148,6 +148,7 @@ namespace ApexDrive.Build
                     // cost METRES: what a picture costs along the lap
                     case "cost": { var p = Smooth.Cost(g, eye, F(1, 120), Out + "/" + name + ".csv", Note); while (p.MoveNext()) yield return null; break; }
                     case "boost": g.input.boost = F(1) > 0; break;
+                    case "hop": g.me.Body.position += Vector3.up * F(1, .5f); break;   // lifts the car, metres: how does it come down?
                     case "menuend": g.ToMenu(); yield return null; break;
                     default: Note("What is " + line + "?"); break;
                 }

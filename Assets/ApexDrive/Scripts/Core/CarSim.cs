@@ -75,7 +75,7 @@ namespace ApexDrive
             float g = 9.81f, wf = spec.mass * g * (spec.massZ - spec.rearAxle) / spec.Wheelbase / 2, wr = spec.mass * g / 2 - wf;
             spec.front.preload = Suspension.PreloadFor(wf, 1, spec.front.stiffness, spec.sagFront);
             spec.rear.preload = Suspension.PreloadFor(wr, 1, spec.rear.stiffness, spec.sagRear);
-            drive.gear = 1; drive.engineRpm = spec.engine.idleRpm;
+            drive.gear = 1; drive.engineRpm = spec.engine.idleRpm; ArcadeSprings();
         }
 
         TireModelParams Tyre(float grip, float peakAngle)
@@ -91,11 +91,11 @@ namespace ApexDrive
         /// <summary>Puts the car on the road, standing.</summary>
         public void Place(float at, float side, out Vector3 position, out Quaternion rotation, float speed = 0)
         {
-            s = circuit.Wrap(at); x = side; { var hh = circuit.Heading(s); heading = MathF.Atan2(hh.X, hh.Z); } circuit.Ground(s, x, out _, out var up); position = circuit.Point(s, x); var h = circuit.Heading(s);
+            s = circuit.Wrap(at); x = side; soft = Arcade ? 1 : 0; { var hh = circuit.Heading(s); heading = MathF.Atan2(hh.X, hh.Z); } circuit.Ground(s, x, out _, out var up); position = circuit.Point(s, x); var h = circuit.Heading(s);
             var right = Vector3.Normalize(Vector3.Cross(up, h)); h = Vector3.Cross(right, up); rotation = Look(right, up, h);
             for (int i = 0; i < 4; i++)
             {
-                ref var w = ref wheels[i]; w.tyre = TireState.Rolling(speed, w.radius); w.spring = new SuspensionState { compression = i < 2 ? spec.sagFront : spec.sagRear }; w.s = s; w.x = x; w.load = w.press = spec.mass * 2.375f;
+                ref var w = ref wheels[i]; w.tyre = TireState.Rolling(speed, w.radius); w.spring = new SuspensionState { compression = Sag(i) }; w.s = s; w.x = x; w.load = w.press = spec.mass * 2.375f;
             }
             drive = new DrivetrainState { gear = 1, engineRpm = spec.engine.idleRpm }; lastVelocity = h * speed; steerAngle = 0; throttle = brake = 0; boosting = flapOpen = false; wallHit = wallScrape = 0; stunned = wounded = calmYaw = 0; EasyFresh(); ArcadeFresh();
             if (speed > 5) { drive.gear = spec.gearbox.gears.Length; while (drive.gear > 1 && Rpm(speed, drive.gear) < spec.downshift * 1.14f) drive.gear--; drive.clutch = ClutchState.Locked; drive.engineRpm = Rpm(speed, drive.gear); }
@@ -134,12 +134,13 @@ namespace ApexDrive
             if (helpers.keep > 0) { float ask = c.hand && forward > 7 ? 1 : forward > 16 ? .42f * Math.Clamp((brake - .3f) * 2.5f, 0, 1) * Math.Clamp((Math.Abs(c.steer) - .45f) * 2.5f, 0, 1) * Math.Clamp(1.9f - Math.Abs(slide) * 9f, 0, 1) : 0; drift += Math.Clamp(ask - drift, -3.4f * dt, 6 * dt); handbrake = c.hand && forward > 1; }
 
             // --- Springs. Both sides of an axle hold each other through the roll bar.
+            soft += Math.Clamp((Arcade ? 1 : 0) - soft, -1.2f * dt, 4 * dt);
             Span<Vector3> hub = stackalloc Vector3[4], normal = stackalloc Vector3[4];
             for (int i = 0; i < 4; i++)
             {
-                ref var w = ref wheels[i]; bool f = i < 2; var sp = f ? spec.front : spec.rear; var ty = f ? spec.tyreFront : spec.tyreRear;
+                ref var w = ref wheels[i]; bool f = i < 2; var sp = Springs(f); var ty = f ? spec.tyreFront : spec.tyreRear;
                 // The spring is pressed by its sag when the car stands: then the wheel touches the ground.
-                float sag = f ? spec.sagFront : spec.sagRear, rest = spec.mass * 2.375f / ty.stiffness;
+                float sag = Sag(i), rest = spec.mass * 2.375f / ty.stiffness;
                 hub[i] = position + right * w.mount.X + ahead * w.mount.Z + up * (w.radius - sag - rest - spec.ride);
                 circuit.Locate(hub[i], ref w.s, out w.x); circuit.Ground(w.s, w.x, out float ground, out normal[i]); w.surface = circuit.On(w.s, w.x);
                 float cos = Math.Max(.4f, Vector3.Dot(up, normal[i])), high = (hub[i].Y - ground) * normal[i].Y;
@@ -147,13 +148,15 @@ namespace ApexDrive
                 var o = Suspension.Step(ref w.spring, sp, ty, dt, pen > 0, pen, rate, cos, 0); w.load = o.Fz; w.grounded = o.Fz > 0; w.height = w.spring.compression;
                 float push = o.springForce;
                 // Hard rubber at the end of the way.
-                float over = w.spring.compression - sp.travel * .86f; if (over > 0) push += over * 500000f;
+                float over = w.spring.compression - Mix(sp.travel * .86f, softSag + spec.arcTravel * .8f, soft); if (over > 0) { float hard = over * (500000f - 250000f * soft) + soft * 4000f * Math.Max(0, w.spring.velocity); push += hard; if (w.grounded) w.load += hard * soft; if (soft > .5f) thud = Math.Max(thud, w.spring.velocity); }
+                // At the very end of the way the tyre alone carries what lies on it.
+                if (soft > 0 && o.bottomedOut) push = Math.Max(push, o.Fz * soft);
                 if (!w.grounded) push = 0;
                 AddAt(normal[i] * Math.Min(push, 42000f), hub[i], com);
             }
             for (int axle = 0; axle < 2; axle++)
             {
-                int l = axle * 2, r = l + 1; float k = axle == 0 ? spec.rollBarFront : spec.rollBarRear, d = (wheels[l].spring.compression - wheels[r].spring.compression) * k;
+                int l = axle * 2, r = l + 1; float k = (axle == 0 ? spec.rollBarFront : spec.rollBarRear) * (1 - soft), d = (wheels[l].spring.compression - wheels[r].spring.compression) * k;
                 d = Math.Clamp(d, -Math.Min(9000, wheels[r].load), Math.Min(9000, wheels[l].load + 1)); // a bar cannot lift a wheel that carries nothing
                 AddAt(up * d, hub[l], com); AddAt(up * -d, hub[r], com);
                 wheels[l].load = Math.Max(0, wheels[l].load + d); wheels[r].load = Math.Max(0, wheels[r].load - d);
@@ -214,7 +217,7 @@ namespace ApexDrive
 
             // --- Air.
             air:
-            float v2 = forward * Math.Abs(forward), air = 1 - .28f * slipstream; float dn = spec.down * spec.aero * v2 * (flapOpen ? spec.downFlap : 1) * (1 - .12f * slipstream), dr = spec.drag * v2 * (flapOpen ? spec.dragFlap : 1) * air;
+            float v2 = forward * Math.Abs(forward), air = 1 - .28f * slipstream; float dn = spec.down * spec.aero * v2 * (flapOpen ? spec.downFlap : 1) * (1 - .12f * slipstream) * Mix(1, spec.arcSink, soft), dr = spec.drag * v2 * (flapOpen ? spec.dragFlap : 1) * air;
             float bal = Arcade ? .5f : flapOpen ? spec.balance + .05f : spec.balance; bal += Math.Clamp(-slide * slide * .3f, -.05f, 0);
             AddAt(up * -(dn * bal), position + ahead * spec.frontAxle, com); AddAt(up * -(dn * (1 - bal)), position + ahead * spec.rearAxle, com);
             AddAt(ahead * -dr, com + up * .1f, com); force += right * -(sideways * Math.Abs(sideways) * 1.6f);
