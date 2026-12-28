@@ -75,7 +75,7 @@ namespace ApexDrive
         Tap Arrow(Transform to, Vector2 a, float x, float y, bool l) { var t = Round(to, "", a, x, y, 150, null, 10, .6f); t.sound = null; var s = Ui.Fill(t.transform, "Arrow").gameObject.AddComponent<Shape>(); s.kind = Shape.Kind.Path; s.thick = 9; s.color = Ui.Text; s.raycastTarget = false; float k = l ? 1 : -1; s.path = new[] { new Vector2(14 * k, 30), new Vector2(-16 * k, 0), new Vector2(14 * k, -30) }; return t; }
 
         // A round wheel with a mark at the top, as it was before.
-        static void Wheel(RectTransform w)
+        public static void Wheel(RectTransform w)
         {
             Ui.Ring(w, new Color(.05f, .055f, .06f, .5f), 200); Ui.Ring(Ui.Fill(w, "Rim"), new Color(.10f, .11f, .12f, .92f), 34); Ui.Ring(Ui.Fill(w, "Rim light", 2, 2, 2, 2), new Color(1, 1, 1, .2f), 2.5f); Ui.Ring(Ui.Fill(w, "Rim inner", 32, 32, 32, 32), new Color(1, 1, 1, .1f), 2); foreach (var (from, to) in new[] { (.19f, .31f), (.69f, .81f) }) Ui.Ring(Ui.Fill(w, "Grip", 3, 3, 3, 3), new Color(.22f, .235f, .25f, .95f), 28, from, to); Ui.Ring(Ui.Fill(w, "Mark", 1, 1, 1, 1), Ui.Accent, 33, -.022f, .022f);
             Ui.Panel(Ui.Box(w, "Spoke", M, M, 0, 4, 206, 34), new Color(.12f, .13f, .14f, .95f), 8); Ui.Panel(Ui.Box(w, "Spoke low", M, M, 0, -58, 34, 92), new Color(.12f, .13f, .14f, .95f), 8); Ui.Panel(Ui.Box(w, "Hub", M, M, 0, 2, 104, 78), new Color(.17f, .185f, .2f, 1), 16); Ui.Panel(Ui.Box(w, "Hub edge", M, M, 0, 2, 104, 78), new Color(1, 1, 1, .16f), 16, 0, 2); Ui.Label(Ui.Box(w, "Name", M, M, 0, 3, 90, 40), "APEX", 26, Ui.Accent, TextAnchor.MiddleCenter, Ui.Face.Title); foreach (var (x, tone) in new[] { (-78f, Ui.Red), (78f, Ui.Green) }) Ui.Ring(Ui.Box(w, "Knob", M, M, x, 4, 17, 17), tone, 20);

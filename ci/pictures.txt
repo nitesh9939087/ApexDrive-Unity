@@ -1,15 +1,15 @@
 # What GitHub looks at, see Editor/CI.cs
 menu Home
-season 0 1
-wait 3.4
+menu Settings
+menu Sensitivity
+thumb Pull .5 down .9
+thumb Pull .5 drag .7
+thumb Pull .5 up .7
+thumb Touch .5 down .5
+thumb Touch .5 drag .62
 shot
-person 99 .27 0 1
-finish
-shot
-points
-season 0 1
-wait 2
-shot
+menu Pause
+race 0 1 12 2 1
 person .97 .2 0 0
-finish
-points
+smooth 12
+film 45

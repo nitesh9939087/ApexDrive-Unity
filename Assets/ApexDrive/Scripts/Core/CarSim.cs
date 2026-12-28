@@ -54,7 +54,7 @@ namespace ApexDrive
         public float wallHit, wallScrape; public int wallSide;    // of this step: metres per second into the wall, along it
         public float accelForward, accelSide;                     // felt by the driver, in g
         public float slipstream;                                  // 0 to 1, less air behind another car
-        public float gripScale = 1f, launch; public bool walls = true;
+        public float gripScale = 1f, launch; public bool walls = true; public float quick = 1f;   // quick: how fast the front wheels follow the hand, share of what the car has
         public float drift;                                       // 0 to 1: the driver asks the rear to step out
 
         // The answer of a step, for the Rigidbody.
