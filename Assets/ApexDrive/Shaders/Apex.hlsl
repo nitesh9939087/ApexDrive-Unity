@@ -57,8 +57,13 @@ float ApexPool(float side, float turn) { float a = turn * turn; return a * a * (
 // Floodlights shine on the track and on what stands next to it: 1 in daylight.
 float ApexFlood(float4 spot, float y)
 {
-    float2 off = smoothstep(float2(13.0, 6.0), float2(46.0, 24.0), float2(abs(spot.x), max(0.0, y - spot.y)));
-    return 1.0 - _ApexMood.y * (1.0 - (1.0 - off.x) * (1.0 - off.y * 0.85) * (0.62 + 0.5 * ApexPool(spot.x, spot.z)));
+    float lit = 1.0;
+    if (_ApexMood.y > 0.0)
+    {
+        float2 off = smoothstep(float2(13.0, 6.0), float2(46.0, 24.0), float2(abs(spot.x), max(0.0, y - spot.y)));
+        lit = 1.0 - _ApexMood.y * (1.0 - (1.0 - off.x) * (1.0 - off.y * 0.85) * (0.62 + 0.5 * ApexPool(spot.x, spot.z)));
+    }
+    return lit;
 }
 
 // Inside the tunnel: 0 to 1.
@@ -118,15 +123,22 @@ half3 ApexLit(half3 colour, float3 n, float3 v, half rough, half metal, half ope
     half3 around = lerp(ApexSkyAt(r, rough), _ApexHemiLow.rgb * (0.4 * INV_PI) + _ApexBounce.rgb, 1.0 - smoothstep(-0.25 - 0.4 * rough, 0.15, r.y)) * (flood * open);
     return matt * light * INV_PI + beam * (glint * (shine + (1.0 - shine) * ApexFifth(1.0 - vh))) + around * ApexMirror(shine, rough, nv);
 }
+// The same for grass, gravel and rock: so rough that the soft light of the whole sky is all they mirror.
+half3 ApexChalk(half3 colour, float3 n, float3 v, half rough, half open, half shadow, half flood)
+{
+    half3 round_ = ApexRound(n) * (flood * open), beam = _ApexSun.rgb * (saturate(dot(n, _ApexSunWay.xyz)) * shadow * flood); float vh, glint = min(ApexGlint(n, v, _ApexSunWay.xyz, rough, vh), 1.6);
+    return colour * ((lerp(_ApexHemiLow.rgb, _ApexHemiHigh.rgb, n.y * 0.5 + 0.5) * ((0.35 + 0.65 * flood) * open) + beam) * (half)INV_PI + round_) + beam * (glint * (0.04 + 0.96 * ApexFifth(1.0 - vh))) + round_ * ApexMirror(0.04, rough, saturate(dot(n, v)) + 1e-3);
+}
 // What stands beside the road, as a mirror at this place shows it: a picture with one column for every step of the lap (Tools/view/around.py).
 // along: ApexAlong of the place, side: metres right of the middle, blur: 0 sharp to 1, bent: how much the way turns from one pixel to the next.
 float ApexAlong(float3 world) { return _ApexAroundAt.x + dot(world.xz, _ApexAroundAt.zw) * _ApexAroundAt.y; }
-float4 ApexAround(float3 way, float along, float side, float blur, float bent)
+float3 ApexAroundUv(float3 way, float along, float side, float bent)
 {
     float2 h = _ApexAroundAt.zw; float aside = way.x * h.y - way.z * h.x, ahead = dot(way.xz, h), hand = aside < 0.0 ? -1.0 : 1.0, wide = max(abs(aside), 0.03), up = max(way.y, 0.0), high = up / (abs(aside) + up + 1e-4);
-    float far = lerp(8.4 - hand * side, 20.0, high), step_ = log2(1.0 + 70.0 * (blur + bent) + 6.0 * bent / (wide * wide));
-    float4 c = SAMPLE_TEXTURE2D_LOD(_ApexAround, sampler_ApexAround, float2(along + far * ahead / wide * _ApexAroundAt.y, 0.5 + 0.5 * hand * high), step_); return float4(c.rgb * (2.0 * _ApexAroundLight.rgb), c.a);
+    return float3(along + lerp(8.4 - hand * side, 20.0, high) * ahead / wide * _ApexAroundAt.y, 0.5 + 0.5 * hand * high, 1.0 + bent * (70.0 + 6.0 / (wide * wide)));
 }
+half4 ApexAroundAs(float3 uv, float blur) { half4 c = SAMPLE_TEXTURE2D_LOD(_ApexAround, sampler_ApexAround, uv.xy, log2(uv.z + 70.0 * blur)); return half4(c.rgb * (half3)(2.0 * _ApexAroundLight.rgb), c.a); }
+half4 ApexAround(float3 way, float along, float side, float blur, float bent) { return ApexAroundAs(ApexAroundUv(way, along, side, bent), blur); }
 // The lean of a picture (to its right and up) put on a surface that knows only its direction and its place in the picture.
 float3 ApexLean(float3 n, float3 world, float2 uv, float2 lean)
 {

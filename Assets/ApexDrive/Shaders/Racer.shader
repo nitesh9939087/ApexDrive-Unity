@@ -92,12 +92,12 @@ Shader "Apex/Racer"
                     if (coat > 0.0) { float b = max(slick * slick, 0.0016), cq = nh * nh * (b - 1.0) + 1.0; shine += beam * (coat * min(b * INV_PI / (cq * cq) * k, 130.0) * (0.04 + 0.96 * fh)); }
                 }
                 // The sky, what stands beside the road, and the road below: on matt parts, in the metal and in the lacquer.
-                float along = ApexAlong(i.world), outside = 1.0 - in_, cone = rough * rough; float3 up = float3(N.y, R.y, R.y), wide = float3(0.6, rough * 0.6, slick * 0.6), below = 1.0 - smoothstep(-0.10 - wide, 0.04 + wide, up), road = _ApexRoadLight.rgb;
-                float4 beside = ApexAround(R, along, i.spot.x, slick * slick, bent), hazy = ApexAround(R, along, i.spot.x, cone * 0.5, bent); float wall = 0.55 - 0.55 * smoothstep(0.02, 0.9, abs(N.y - 0.04));
+                float cone = rough * rough; float3 up = float3(N.y, R.y, R.y), wide = float3(0.6, rough * 0.6, slick * 0.6), below = 1.0 - smoothstep(-0.10 - wide, 0.04 + wide, up), road = _ApexRoadLight.rgb;
+                float3 at = ApexAroundUv(R, ApexAlong(i.world), i.spot.x, bent); half4 beside = ApexAroundAs(at, slick * slick), hazy = ApexAroundAs(at, cone * 0.5); float wall = 0.55 - 0.55 * smoothstep(0.02, 0.9, abs(N.y - 0.04));
                 float3 round_ = lerp(lerp(ApexRound(N) * 1.2, road * 0.8, wall), road, below.x) * PI, dull = lerp(lerp(ApexSkyAt(R, rough) * 1.35, hazy.rgb, hazy.a), road, below.y), clear = lerp(lerp(ApexSkyAt(R, slick) * 1.1, beside.rgb, beside.a), road * (0.55 + 0.45 * smoothstep(0.0, -0.5, R.y)), below.z);
                 float3 soft = matt * INV_PI * open * (round_ + lerp(_ApexHemiLow.rgb, _ApexHemiHigh.rgb, 0.5 * N.y + 0.5)), back = dull * ApexMirror(F0, rough, nv) * open; float seen = coat * (0.055 + 0.75 * edge); float3 skin = clear * (seen * saturate(open * 1.35));
                 // Masts of the night race: their light on the paint, and the lamps themselves in the lacquer.
-                float3 night = (matt + F0 * 0.35) * (_ApexMood.y * open * (0.34 + 0.2 * N.y + 0.16 * abs(N.x))) + _ApexMood.y * open * coat * 0.5 * pow(saturate(R.y), 20.0) * (0.4 + 0.6 * ApexPool(i.spot.x, i.spot.z));
+                float3 night = 0.0; if (_ApexMood.y > 0.0) night = _ApexMood.y * open * ((matt + F0 * 0.35) * (0.34 + 0.2 * N.y + 0.16 * abs(N.x)) + coat * 0.5 * pow(saturate(R.y), 20.0) * (0.4 + 0.6 * ApexPool(i.spot.x, i.spot.z)));
                 if (in_ > 0.0) { float3 den = ApexDen(float3(i.spot.x, i.world.y - i.spot.y, i.spot.w), N); soft = lerp(soft, (matt + F0 * 0.3) * den * open, in_); back *= 1.0 - in_ * 0.72; skin = lerp(skin, den * seen * (0.35 + 1.6 * pow(saturate(R.y), 12.0)), in_); night *= 1.0 - in_; }
                 float3 light = (soft + lit + night) * (1.0 - seen) + shine + back * (1.0 - seen) + skin + i.glow * (0.35 + 0.65 * nv);
                 return half4(ApexThrough(light, i.air), 1);

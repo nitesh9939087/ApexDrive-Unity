@@ -107,7 +107,7 @@ Shader "Apex/Road"
                 // Light. sunny: straight from the sun; inside: in the tunnel.
                 float deep = 150.0 - abs(i.spot.w), inside = smoothstep(-0.6, 0.6, deep), mouth = exp(-max(deep, 0.0) * 0.09), sunny = (1.0 - inside) * ApexShadow(i.world), wet = _ApexMood.z;
                 float3 up = _ApexHemiHigh.rgb + ApexRound(float3(0, 1, 0)) * PI, sky = up * lerp(1.0, 0.02 + 0.45 * mouth, inside) * (1.0 - 0.3 * smoothstep(wall - 1.1, wall + 0.4, ax));
-                float3 V = normalize(_WorldSpaceCameraPos - i.world), T = normalize(cross(i.n, float3(0, 0, 1))), base = normalize(i.n); float3 N = normalize(base + float3(lean.x * 0.8 + slope.x, 0, lean.y * 0.8 + slope.y)); float ny = max(dot(N, V), 0.02);
+                float3 V = normalize(_WorldSpaceCameraPos - i.world), base = normalize(i.n); float3 N = normalize(base + float3(lean.x * 0.8 + slope.x, 0, lean.y * 0.8 + slope.y)); float ny = max(dot(N, V), 0.02);
 
                 // Water: a film on everything, and pools in the low places, in the tracks of the tyres and along the edges.
                 float pool = 0.0, film = 0.0;

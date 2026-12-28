@@ -44,7 +44,7 @@ Shader "Apex/Ground"
                 if (_ApexFine > 0.5)
                 {
                     float2 uv = over ? at2 : at1; half3 r = SAMPLE_TEXTURE2D_ARRAY(_Relief, sampler_Relief, uv, top).rgb; if (over && b > 2 && b < 7) { r.xy = r.yx; uv = uv.yx; }
-                    n = ApexLean(n, i.world, uv, (r.rg - 0.5) * 2.0); light = ApexLit(c, n, normalize(_WorldSpaceCameraPos - i.world), ROUGH[top] * (1.0 - 0.45 * wet), 0.0, r.b, shadow, i.flood);
+                    n = ApexLean(n, i.world, uv, (r.rg - 0.5) * 2.0); light = ApexChalk(c, n, normalize(_WorldSpaceCameraPos - i.world), ROUGH[top] * (1.0 - 0.45 * wet), r.b, shadow, i.flood);
                 }
                 else light = ApexMatt(c, n, shadow, i.flood);
                 light += c * _ApexBounce.rgb * (1.0 - max(0.0, n.y));
