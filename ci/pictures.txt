@@ -1,18 +1,46 @@
 # What GitHub looks at, see Editor/CI.cs
-race 0 1 12 2 0
+car 7
+race 0 1 12 1 0
 person .97 .2 0 0
-film 24
-view 4
-film 24
-hop .5
-film 3
+to 700
+around 90 2 5 45
+to 752
+around 180 3 5 45
+view 2
+to 1458
+shot
+around 0 4 6 45
+car 5
+race 0 1 12 1 0
+person .97 .2 0 0
+to 700
+around 90 2 5 45
+to 752
+around 200 3 5 45
+car 15
+race 0 1 12 1 0
+person .97 .2 0 0
+to 700
+around 270 2 5 45
+to 752
+around 160 3 5 45
+car 18
+race 0 1 12 1 0
+person .97 .2 0 0
+to 700
+around 90 2 5 45
+to 752
+around 180 3 5 45
+view 2
+wait 1
+shot
+car 6
+race 0 1 12 1 0
+person .97 .2 0 0
+view 2
+to 690
+shot
 view 0
-wait 2
-hop .5
-film 3
-smooth 12
-finish
-race 0 0 12 2 0
-person 99 .27 0 1
-film 14
+to 752
+around 180 3 5 45
 finish
