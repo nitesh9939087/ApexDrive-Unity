@@ -57,7 +57,9 @@ namespace ApexDrive
         float asked = -9; Text leave;
 
         // A soft dark side, so that letters can be read before the bright world.
-        static void Side(Transform to, float w) { var s = Ui.Box(to, "Shade", BL, BL, -60, 0, w + 60, 0); s.anchorMax = new Vector2(0, 1); var i = s.gameObject.AddComponent<RawImage>(); i.texture = Fade(); i.color = new Color(.012f, .018f, .025f, .9f); i.raycastTarget = false; }
+        static void Side(Transform to, float w) { var s = Ui.Box(to, "Shade", BL, BL, -60, 0, w + 60, 0); s.anchorMax = new Vector2(0, 1); var i = s.gameObject.AddComponent<RawImage>(); i.texture = Fade(); i.color = new Color(.012f, .018f, .025f, .9f); i.raycastTarget = false;
+            // A phone with a hole for its camera keeps the page away from the edge of the glass: up to there it is dark as well.
+            var rest = Ui.Box(to, "Shade to the edge", BL, BL, -460, 0, 400, 0); rest.anchorMax = new Vector2(0, 1); rest.SetSiblingIndex(0); var j = rest.gameObject.AddComponent<Image>(); j.color = i.color; j.raycastTarget = false; }
         static Texture2D fade; static Texture2D Fade() { if (fade) return fade; fade = new Texture2D(64, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp }; for (int x = 0; x < 64; x++) { float t = x / 63f, a = 1 - t * t * (3 - 2 * t); fade.SetPixel(x, 0, new Color(1, 1, 1, a)); } fade.Apply(false, true); return fade; }
         static void Title(Transform to, string big, string small) { Ui.Label(to, big, 74, Ui.Text, TL, 44, -30, 500, 80, TextAnchor.UpperLeft, Ui.Face.Title, TL); if (small != null) Ui.Label(to, small, 22, Ui.Muted, TL, 47, -108, 460, 30, TextAnchor.UpperLeft, Ui.Face.Text, TL); }
 

@@ -45,7 +45,8 @@ The first answers and the second does not: step 3 is missing. To try a race with
 
 ### Login with Telegram
 
-Players can log in with Telegram: name, points, wins and best laps are then kept on any phone. For that the server needs a bot.
+Players can log in with Telegram: name, photo, points, best laps and everything they have reached in the game (coins, cars, upgrades,
+stars, records) are then kept on the server and come back on any phone, also after the game was deleted. For that the server needs a bot.
 Get its token from [@BotFather](https://t.me/BotFather) and run this on the machine:
 
 ```
@@ -59,14 +60,17 @@ server can read. Never put it into the game, the repository or a chat: who has i
 * No door has to be opened: the server asks Telegram by itself (HTTPS, outgoing).
 * What happens: the game shows a number and opens `t.me/BOT?start=CODE`. The code is good once and for five minutes. The bot asks
   "Log in to Apex Drive?" with that number, and only YES of the person who opened it logs the phone in.
-* The server keeps the first name (twelve letters) and a fingerprint of the number that Telegram has for a person, not the number itself.
+* The server keeps the name (twelve letters), the small profile photo, what the person has reached, and a fingerprint of the number that
+  Telegram has for a person, not the number itself. Photo and name are read again with each login. The other players see both.
+  LOG OUT on the last phone takes the photo away.
 * Without a bot everything else works as before.
 
 ### Good to know
 
 * Oracle may take back free machines that stand idle for a week (processor, network and memory all below 20 %,
-  [their rules](https://docs.oracle.com/en-us/iaas/Content/FreeTier/resourceref.htm)). Keep a copy of
-  `/var/lib/apex-server/drivers.json`: with it and the command above, a new machine is ready in minutes.
+  [their rules](https://docs.oracle.com/en-us/iaas/Content/FreeTier/resourceref.htm)). Keep a copy of the
+  folder `/var/lib/apex-server` (drivers, photos, progress): with it and the command above, a new machine is ready in minutes.
+  Give that copy to nobody: the token of the bot lies in it.
 * Another port: `curl … | sudo APEX_PORT=9000 bash`, and `IP:9000` as the address.
 * Away with it: `sudo bash install.sh remove`.
 
@@ -83,6 +87,7 @@ server can read. Never put it into the game, the repository or a chat: who has i
 | QUICK RACE | an open room: starts by itself 15 s after the second person has come, sooner when all are ready; counts for points. People who wait in two rooms are brought together in one, also after a race |
 | ROOM | five digits for friends; the host chooses track, laps and sky and starts |
 | Who is who | each phone makes up a secret once; the server keeps only its fingerprint, the name, points and best laps. Who logs in with Telegram has them on each phone |
+| Work of the machine | with nobody there it looks after its news 25 times a second, in a race 500 times; phones get news of far cars less often than of near ones |
 
 `Net/` and `Core/` are the same files in the game and in the server. When `Wire.cs` changes what is sent, raise `Wire.Version`:
 old games are then told to update. When a `circuit.bytes` changes, the server refuses old games by itself. A new circuit

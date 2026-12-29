@@ -18,10 +18,10 @@ public static class Stage
     {
         using var ear = new UdpClient(new IPEndPoint(IPAddress.Loopback, clockPort)); new Thread(() => { var from = new IPEndPoint(IPAddress.Any, 0); try { while (true) { var b = ear.Receive(ref from); if (b.Length == 8) { Volatile.Write(ref time, Math.Max(Volatile.Read(ref time), BitConverter.ToDouble(b))); Interlocked.Increment(ref heard); } } } catch (Exception) { } }) { IsBackground = true }.Start();
         NetClient.Source = () => Volatile.Read(ref time); var files = Program.Circuits(); var lobby = new Lobby(files, new Store(null)); if (!lobby.Open(port)) { Console.Error.WriteLine("Could not open the port"); return 1; } lobby.telegram = Telegram.Pretend("ApexTestBot"); var c = lobby.circuits; uint mark = Wire.Mark(files);
-        string[] names = { "RAVI", "AISHA", "KABIR", "MEERA", "ZOYA", "ARJUN", "DEV", "SARA", "OMAR", "LEELA", "VIK" }; var all = Enumerable.Range(0, n).Select(i => new Robot(c, names[i % names.Length], i + 1, .9f + .07f * i / Math.Max(1, n), null, i % 3 == 1 ? 0 : 1 + i % (Cars.All.Length - 1))).ToArray(); var calm = new double[n]; var word = new double[n]; string seen = ""; double since = 0; foreach (var r in all) r.Connect("127.0.0.1:" + port, mark); Console.WriteLine($"Stage on {port}, clock on {clockPort}, {n} robots"); double next = 0;
+        string[] names = { "RAVI", "AISHA", "KABIR", "MEERA", "ZOYA", "ARJUN", "DEV", "SARA", "OMAR", "LEELA", "VIK" }; var all = Enumerable.Range(0, n).Select(i => new Robot(c, names[i % names.Length], i + 1, .9f + .07f * i / Math.Max(1, n), null, i % 3 == 1 ? 0 : 1 + i % (Cars.All.Length - 1))).ToArray(); var calm = new double[n]; var word = new double[n]; string seen = ""; double since = 0; byte[] face = System.IO.File.Exists("ci/face.jpg") ? System.IO.File.ReadAllBytes("ci/face.jpg") : null; foreach (var r in all) r.Connect("127.0.0.1:" + port, mark); Console.WriteLine($"Stage on {port}, clock on {clockPort}, {n} robots"); double next = 0;
         while (true)
         {
-            lobby.Tick(); lobby.telegram.SayYes("NITESH", 25); double now = Clock.Now;
+            lobby.Tick(); lobby.telegram.SayYes("NITESH", 25, face); double now = Clock.Now;
             for (int i = 0; i < n; i++)
             {
                 // They go where the person is, and leave a room the person has left. The second one loses its network for a while in each race.
