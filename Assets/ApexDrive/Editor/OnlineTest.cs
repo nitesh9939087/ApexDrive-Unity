@@ -24,7 +24,7 @@ namespace ApexDrive.Build
             if (n.race != null) { t.Append(" | race ").Append((n.RaceNow / 1000).ToString("0.0")).Append(" own ").Append((o.Now / 1000).ToString("0.0")).Append(" age"); foreach (var c in o.others.Values) t.Append(' ').Append((c.Age((float)o.Now) * 1000).ToString("0")); } return t.Append(" | stage ").Append(Game.I.stage).ToString();
         }
 
-        /// <summary>online on | quick | create LAPS SKY TRACK | drive | start | ready | say N | racing | room | away SECONDS | login | loggedin | how | leave</summary>
+        /// <summary>online on | quick | create LAPS SKY TRACK | drive | start | ready | say N | racing | room | away SECONDS | login | loggedin | see NAME ROUND | how | leave</summary>
         static IEnumerator OnlineStep(Game g, string[] w)
         {
             var o = g.online; var n = o.net; int N(int i, int other) => i < w.Length ? int.Parse(w[i]) : other;
@@ -47,6 +47,8 @@ namespace ApexDrive.Build
                 // The way of a login: the page, the code (nothing is opened here), and the yes that the make-believe bot says after a while.
                 case "login": g.menus.Open("Login"); o.LogIn(); { var p = Until(() => o.Asking, 20, "a code"); while (p.MoveNext()) yield return null; } Note("Login: " + (o.asked.Link == "https://t.me/ApexTestBot?start=" + o.asked.code ? "link right" : "LINK WRONG") + ", number " + o.asked.number); break;
                 case "loggedin": { var p = Until(() => o.LoggedInAs(out _), 200, "the login"); while (p.MoveNext()) yield return null; } Note("Logged in as " + n.login.who + ", name " + o.Name); break;
+                // see NAME ROUND: the car of somebody on the grid, from near
+                case "see": { var c = g.order.FirstOrDefault(x => x.driver == w[2]); if (!c) { Note("Nobody is called " + w[2]); break; } var eye = GameObject.Find("Eye").GetComponent<Camera>(); eye.transform.position = c.transform.TransformPoint(Quaternion.Euler(16, N(3, 215), 0) * Vector3.back * 6.4f) + Vector3.up * .3f; eye.transform.LookAt(c.transform.position + Vector3.up * .4f); eye.fieldOfView = 42; eye.nearClipPlane = .1f; g.view.All(eye.transform.position); yield return null; yield return null; Shoot(eye, "see-" + w[2] + "-" + N(3, 215), false); break; }
                 case "leave": o.Leave(); g.ToMenu(); break;
                 case "how": break;
                 default: Note("Online what? " + w[1]); break;
