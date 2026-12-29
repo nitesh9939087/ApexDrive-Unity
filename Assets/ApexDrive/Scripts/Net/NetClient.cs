@@ -88,7 +88,7 @@ namespace ApexDrive.Net
                 if (to != null) Dial(to); else { var _ = a.Exception; trouble = "Nobody knows this address"; if (Now - lostAt > 12000 * Pace && !wasOn) { wanted = false; link = Link.Off; Changed?.Invoke(); } else nextTry = Now + 2000 * Pace; }
             }
             if (wanted && peer == null && asking == null && nextTry > 0 && Now > nextTry) { nextTry = 0; Ask(); }
-            if (link == Link.On && Now > nextTime) { nextTime = Now + (samples < 8 ? 120 : 1000) * Pace; w.Reset(); w.Put((byte)FromPhone.Time); w.Put(Now); Go(DeliveryMethod.Unreliable); }
+            if (link == Link.On && Now > nextTime) { nextTime = Now + (samples < 8 ? 120 : race != null ? 1500 : 4000) * Pace; w.Reset(); w.Put((byte)FromPhone.Time); w.Put(Now); Go(DeliveryMethod.Unreliable); }
         }
 
         // --- What the phone says ---------------------------------------------------------------------------------
@@ -157,6 +157,16 @@ namespace ApexDrive.Net
         }
         /// <summary>ms to the server and back, measured by the network thread itself: how long a picture takes to draw is not in it.</summary>
         public int ping => peer == null ? 0 : peer.RoundTripTime;
+        /// <summary>The same for people to read: the middle of the last seconds, without the jumps that every phone network makes, and changed only when it really has.</summary>
+        public int CalmPing
+        {
+            get
+            {
+                if (peer == null || link != Link.On) { trips.Clear(); calm = 0; return 0; } if (Now < nextTrip) return calm; nextTrip = Now + 500 * Pace; if (peer.RoundTripTime <= 0) return calm; trips.Add(peer.RoundTripTime); if (trips.Count > 15) trips.RemoveAt(0);
+                var s = new List<int>(trips); s.Sort(); int mid = s[s.Count / 2]; if (calm == 0 || Math.Abs(mid - calm) > Math.Max(4, calm / 10)) calm = mid; return calm;
+            }
+        }
+        readonly List<int> trips = new List<int>(); int calm; double nextTrip;
         /// <summary>The clock of a phone stands still while it sleeps: asks the server for the time again.</summary>
         public void Resync() { samples = 0; bestTrip = 1e9; nextTime = 0; }
         public NetStatistics Traffic => net?.Statistics;

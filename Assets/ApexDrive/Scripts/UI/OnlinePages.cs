@@ -69,7 +69,7 @@ namespace ApexDrive
         {
             if (line.link == Link.On) trouble = ""; else if (line.trouble != "") trouble = line.trouble; string t; Color c = Ui.Text; string dots = new string('.', 1 + (int)(Time.unscaledTime * 3) % 3);
             if (on.note != "" && line.link != Link.Connecting) { t = on.note; c = Ui.Accent; }
-            else if (line.link == Link.On) t = "<color=#40e673>ONLINE</color>   " + line.ping + " MS   " + (line.crowd == 1 ? "ONLY YOU ARE HERE" : line.crowd + " PEOPLE HERE");
+            else if (line.link == Link.On) t = "<color=#40e673>ONLINE</color>   " + line.CalmPing + " MS   " + (line.crowd == 1 ? "ONLY YOU ARE HERE" : line.crowd + " PEOPLE HERE");
             else if (trouble != "") { t = trouble.ToUpperInvariant() + ".  TRYING AGAIN" + dots; c = Ui.Red; }
             else { t = (wish != null ? wishWord : "CONNECTING") + dots; c = wish != null ? Ui.Accent : Ui.Muted; }
             if (status.text != t) status.text = t; status.color = c; var l = on.LoggedInAs(out _) ? "MY ACCOUNT" : "TELEGRAM LOGIN"; if (loginButton.word.text != l) loginButton.Say(l); var r = line.link == Link.On ? "<color=#ffd21e>" + Rank.Name(line.rating) + "</color>  " + line.rating + " POINTS\n<size=18><color=#adb8bf>" + line.races + " races   " + line.wins + " wins</color></size>" : ""; if (rankLine.text != r) rankLine.text = r;
@@ -150,7 +150,7 @@ namespace ApexDrive
             {
                 // Below the people of a quick race: the place that is still being looked for.
                 var o = people[i]; bool next = r.open && r.phase == Phase.Waiting && i == r.members.Count, here = i < r.members.Count; if (o.box.activeSelf != (here || next)) o.box.SetActive(here || next); if (next) { o.back.Tone(Ui.Glass); o.b.color = Ui.Muted; o.face.Show(null, 0); o.a.text = o.c.text = ""; o.b.text = "LOOKING" + new string('.', 1 + (int)(Time.unscaledTime * 2) % 3); o.d.text = ""; } if (!here) continue; var m = r.members[i]; bool mine = m.id == line.id; o.back.Tone(mine ? Ui.Accent : Ui.Glass); o.b.color = mine ? Ui.OnAccent : Ui.Text; o.a.color = o.c.color = mine ? Ui.OnAccent : Ui.Muted; o.a.text = (i + 1).ToString(); o.face.Show(m.who.name, line.PhotoOf(m.id)); o.b.text = m.who.name; o.c.text = m.id == r.host && !r.open ? "HOST" : Rank.Name(m.rating); int w = on.words.FindIndex(x => x.who == m.id);
-                o.d.text = w >= 0 ? Wire.Phrases[on.words[w].phrase % Wire.Phrases.Length] : m.ready ? "READY" : m.ping >= 999 ? "AWAY" : m.ping + " MS"; o.d.color = w >= 0 ? mine ? Ui.OnAccent : Ui.Accent : m.ready ? mine ? Ui.OnAccent : Ui.Green : mine ? Ui.OnAccent : Ui.Muted;
+                o.d.text = w >= 0 ? Wire.Phrases[on.words[w].phrase % Wire.Phrases.Length] : m.ready ? "READY" : m.ping >= 999 ? "AWAY" : (m.id == line.id ? line.CalmPing : m.ping) + " MS"; o.d.color = w >= 0 ? mine ? Ui.OnAccent : Ui.Accent : m.ready ? mine ? Ui.OnAccent : Ui.Green : mine ? Ui.OnAccent : Ui.Muted;
             }
             bool starts = !r.open && host; var me = Me(); start.Say(starts ? r.members.Count == 1 ? "DRIVE ALONE" : "START" : me != null && me.ready ? "NOT YET" : "READY"); start.Strong(r.phase == Phase.Waiting && r.members.Count > 1 && (starts || me == null || !me.ready)); start.off = r.phase == Phase.Racing;
         }

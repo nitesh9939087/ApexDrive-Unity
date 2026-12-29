@@ -13,6 +13,8 @@ namespace ApexDrive.Net
         public const int Port = 7777, MostCars = 12, MostPlayers = 12, NameMost = 12, Skies = 5, ByPoints = Skies;
         /// <summary>So often a second a phone sends its car, and the server sends all cars.</summary>
         public const int Beat = 30;
+        /// <summary>News of a car that far away along the road, in metres, are told with each beat, or only with each second, third or sixth: nobody sees the difference, and server and phones have less to do.</summary>
+        public static int Every(float metres) { metres = Math.Abs(metres); return metres < 80 ? 1 : metres < 200 ? 2 : metres < 500 ? 3 : 6; }
         /// <summary>Who does not drive in a quick race makes room for others so many ms after GO. From IdleWarn on the phone says so.</summary>
         public const int IdleMost = 90000, IdleWarn = 60000;
         public static readonly int[] Laps = { 1, 2, 3, 5, 8 };

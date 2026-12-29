@@ -31,7 +31,7 @@ public sealed class Robot
             looks.Clear(); looks.Add(car.sim); foreach (var f in others.Values) { var a = f.At(t); looks.Add(new CarSim(car.sim.spec, circuit) { s = a.s, x = a.x, forward = a.along }); }
             while (t - simulated >= 10) { simulated += 10; float s = car.sim.s; car.Step(looks, .01f, simulated > 0); double was = progress; progress += circuit.Ahead(s, car.sim.s); double goal = net.race.rules.laps * (double)circuit.Length; if (was < goal && progress >= goal) crossed = simulated - 10 + 10 * (goal - was) / (progress - was); }
         }
-        if (t >= nextSend) { nextSend = Math.Max(nextSend + 1000.0 / Wire.Beat, t); net.Send(CarState.Of(car.sim, car.body.Position, car.body.Velocity, (int)Math.Round(simulated))); } Drove?.Invoke(this);
+        if (t >= nextSend) { int often = t < 5000 ? 1 : 3; foreach (var f in others.Values) often = Math.Min(often, Wire.Every(circuit.Ahead(car.sim.s, f.At(t).s))); nextSend = Math.Max(nextSend + often * 1000.0 / Wire.Beat, t); net.Send(CarState.Of(car.sim, car.body.Position, car.body.Velocity, (int)Math.Round(simulated))); } Drove?.Invoke(this);
     }
 
     public static int Ping(string address)

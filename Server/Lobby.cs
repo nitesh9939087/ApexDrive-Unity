@@ -35,7 +35,7 @@ sealed class Silent : INetLogger { public void WriteNet(NetLogLevel level, strin
 public sealed class Lobby
 {
     const int MostPeople = 600, MostFromOne = 60, MostNews = 160;    // a phone company often puts many people behind one number
-    public readonly Circuit[] circuits; public readonly Store store; readonly uint[] marks; readonly NetManager net; readonly EventBasedNetListener ears = new(); readonly NetDataWriter w = new(); readonly Dictionary<string, Player> players = new(); readonly Dictionary<string, Room> rooms = new(); ushort lastId; double nextCare, nextWords; int told = -1; bool sent;
+    public readonly Circuit[] circuits; public readonly Store store; readonly uint[] marks; readonly NetManager net; readonly EventBasedNetListener ears = new(); readonly NetDataWriter w = new(); readonly Dictionary<string, Player> players = new(); readonly Dictionary<string, Room> rooms = new(); ushort lastId; double nextCare, nextWords, nextCrowd; int told = -1; bool sent;
     /// <summary>The login with Telegram, null on a server without a bot.</summary>
     public Telegram telegram;
     public int Port => net.LocalPort; public int People => net.ConnectedPeersCount; public IEnumerable<Room> Rooms => rooms.Values; public NetStatistics Traffic => net.Statistics; public Account AccountOf(ushort id) => players.Values.First(p => p.id == id).account;
@@ -43,13 +43,15 @@ public sealed class Lobby
     public Lobby(byte[][] files, Store store)
     {
         circuits = Array.ConvertAll(files, f => new Circuit(f)); marks = files.Select((_, i) => Wire.Mark(files.Take(i + 1).ToArray())).ToArray(); this.store = store;
-        NetDebug.Logger = new Silent(); net = new NetManager(ears) { UpdateTime = 5, DisconnectTimeout = 8000, AllowPeerAddressChange = true, EnableStatistics = true, IPv6Enabled = true };
+        NetDebug.Logger = new Silent(); net = new NetManager(ears) { UpdateTime = 5, PingInterval = 2000, DisconnectTimeout = 8000, AllowPeerAddressChange = true, EnableStatistics = true, IPv6Enabled = true };
         ears.ConnectionRequestEvent += Knock; ears.PeerDisconnectedEvent += (p, i) => Gone(p); ears.NetworkReceiveEvent += (p, r, ch, m) => { try { Hear(p, r); } catch (Exception) { Strange(p); } finally { r.Recycle(); } };
     }
 
     public bool Open(int port) => net.Start(port);
     public void Close() { foreach (var p in players.Values) p.peer?.Disconnect(new[] { (byte)Refusal.Closing }); net.PollEvents(); System.Threading.Thread.Sleep(60); net.Stop(); store.Keep(true); }
 
+    /// <summary>So many ms the server may sleep until the next round: hardly at all while a race runs, long while nobody is there.</summary>
+    public int Rest { get { bool races = false; foreach (var r in rooms.Values) races |= r.phase != Phase.Waiting; net.UpdateTime = races ? 5 : 15; return races ? 2 : People > 0 ? 8 : 40; } }
     /// <summary>Called some hundred times a second.</summary>
     public void Tick()
     {
@@ -63,7 +65,7 @@ public sealed class Lobby
             // A hole in the network is forgiven: in a race until its end, else for some seconds.
             if (p.Online) continue; bool holds = p.room != null && p.room.Holds(p); if (!holds && now - p.goneAt > 15000) { p.room?.Leave(p); players.Remove(p.key); }
         }
-        Gather(); foreach (var r in rooms.Values.Where(r => r.Empty).ToArray()) rooms.Remove(r.code); Around(); store.Keep(); if (People != told) { told = People; w.Reset(); w.Put((byte)FromServer.Crowd); w.Put(People); net.SendToAll(w, DeliveryMethod.ReliableOrdered); }
+        Gather(); foreach (var r in rooms.Values.Where(r => r.Empty).ToArray()) rooms.Remove(r.code); Around(); store.Keep(); if (People != told && now > nextCrowd) { told = People; nextCrowd = now + 4000; w.Reset(); w.Put((byte)FromServer.Crowd); w.Put(People); net.SendToAll(w, DeliveryMethod.ReliableOrdered); }
         if (now > nextWords) { nextWords = now + 600000; Log.Say($"{People} people, {rooms.Count} rooms, {store.Count} drivers known, sent {Traffic.BytesSent / 1048576} MB, heard {Traffic.BytesReceived / 1048576} MB"); }
     }
 

@@ -114,8 +114,11 @@ namespace ApexDrive
 
         void FixedUpdate()
         {
-            if (!racing || net.race == null || !lagGood) return; nextSend -= Time.fixedDeltaTime; if (nextSend > .0001f) return; nextSend += 1f / Wire.Beat; if (nextSend < 0) nextSend = 1f / Wire.Beat; var me = g.me; if (askPlace) return; var p = me.Body.position; var v = me.Velocity; var s = me.Sim; float at = s.s; s.circuit.Locate(new System.Numerics.Vector3(p.x, p.y, p.z), ref at, out float x); var st = CarState.Of(s, new System.Numerics.Vector3(p.x, p.y, p.z), new System.Numerics.Vector3(v.x, v.y, v.z), (int)Math.Round(FixedNow)); st.s = at; st.x = x; net.Send(st);
+            if (!racing || net.race == null || !lagGood) return; nextSend -= Time.fixedDeltaTime; if (nextSend > .0001f) return; var me = g.me; float gap = Often(me) / (float)Wire.Beat; nextSend += gap; if (nextSend < 0) nextSend = gap; if (askPlace) return; var p = me.Body.position; var v = me.Velocity; var s = me.Sim; float at = s.s; s.circuit.Locate(new System.Numerics.Vector3(p.x, p.y, p.z), ref at, out float x); var st = CarState.Of(s, new System.Numerics.Vector3(p.x, p.y, p.z), new System.Numerics.Vector3(v.x, v.y, v.z), (int)Math.Round(FixedNow)); st.s = at; st.x = x; net.Send(st);
         }
+
+        // With nobody near the own car is told less often, and at the lights and near others with each beat.
+        int Often(F1Car me) { if (g.stage != Stage.Racing || net.RaceNow < 5000) return 1; int least = 3; foreach (var c in others.Values) if (c.car) least = Mathf.Min(least, Wire.Every(me.Sim.circuit.Ahead(me.Sim.s, c.car.Sim.s))); return least; }
 
         // --- News ------------------------------------------------------------------------------------------------
         public void Begin() { racing = true; called = false; lagGood = false; nextSend = 0; away = 0; askPlace = false; if (homeSky < 0) homeSky = g.save.weather; others.Clear(); leftEarly = 0; drove = false; }
