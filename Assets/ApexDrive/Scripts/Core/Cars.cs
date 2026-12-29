@@ -88,7 +88,7 @@ namespace ApexDrive
         /// <summary>Who drives against car number mine: Formula cars against a car with open wheels, against a closed one the eleven that come nearest to it, so slow cars meet slow ones and quick ones quick ones.</summary>
         public static int Against(int mine, int r) { if (Of(mine).open || mine <= 0) return 0; var f = Field(mine); return f[r * Apart(f.Length) % f.Length]; }
         const int Others = 11;
-        static int[] Field(int mine) { if (fields[Math.Max(0, mine)] == null) { var o = Of(mine); fields[Math.Max(0, mine)] = All.Select((c, i) => i).Where(i => i > 0 && i != mine && !All[i].open).OrderBy(i => Math.Abs(All[i].later - o.later)).ThenBy(i => i).Take(Others).ToArray(); } return fields[Math.Max(0, mine)]; }
+        static int[] Field(int mine) { if (fields[Math.Max(0, mine)] == null) { var o = Of(mine); fields[Math.Max(0, mine)] = All.Select((c, i) => i).Where(i => i > 0 && i != mine && !All[i].open && (All[i].rough <= 0 || o.rough > 0)).OrderBy(i => Math.Abs(All[i].later - o.later)).ThenBy(i => i).Take(Others).ToArray(); } return fields[Math.Max(0, mine)]; }
         static readonly int[][] fields = new int[All.Length][];
         // Steps through the list, so that neighbours in it do not always meet. Without a common divisor nobody comes twice before all were there.
         static int Apart(int n) { int s = 5; while (Shared(s, n) > 1) s++; return s; }
