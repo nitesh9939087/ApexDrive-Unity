@@ -189,7 +189,7 @@ namespace ApexDrive
         {
             // The body comes down on its springs: after a jump, a crest or a kerb taken hard.
             if (me.thud > .8f && thudRest <= 0) { thudRest = .25f; float p = Mathf.Clamp01((me.thud - .6f) / 2); rig.Thud(me.thud); sounds.Play("thump_0", .3f + .7f * p, 1.12f - .3f * p); } thudRest -= dt;
-            var s = me.Sim; int g = s.drive.gear; if (g != feltGear) { if (g > feltGear && feltGear > 0 && s.forward > 10) rig.Nod(1.4f); feltGear = g; }
+            var s = me.Sim; int g = s.drive.gear; if (g != feltGear) { if (g > feltGear && feltGear > 0 && s.forward > 10) rig.Nod(.55f); feltGear = g; }
         }
         int feltGear; float thudRest; Ghost ghost;
         void LateUpdate() { showNew = true; }
@@ -220,10 +220,10 @@ namespace ApexDrive
             int cell = Mathf.Clamp((int)(circuit.Ahead0(F1Car.Line, me.Sim.s) / circuit.Length * 256), 0, 255); pace[cell] = me.lapTime; if (hasBest && best[cell] > 0) delta = me.lapTime - best[cell];
             Lost(dt);
         }
-        // Turned around or stuck.
+        // Turned around or stuck. The hand brake turns the car round on purpose: whoever did that has a moment to come back by himself.
         void Lost(float dt)
         {
-            float along = Vector3.Dot(me.transform.forward, F1Car.V(circuit.Heading(me.Sim.s))); bool over = me.transform.up.y < .35f; bool away = along < -.25f && !me.Sim.reversing, still = over || me.raceTime > 3 && !me.Sim.Stunned && me.controls.throttle > .2f && (me.KmH < 7 || me.KmH < 45 && along < .35f); wrong = away ? wrong + dt : 0; lost = away || still ? lost + dt : Mathf.Max(0, lost - dt * 1.5f); if (wrong > .7f) hud.Say("WRONG WAY", "Turning you round", .3f, true); else if (me.Sim.Arcade && still && lost > .7f) hud.Say("STUCK", "Steer away from the wall", .3f, true); if (lost > (me.Sim.Arcade && !away && !over ? 3.2f : 1.9f) || me.transform.position.y < -20) PutBack();
+            float along = Vector3.Dot(me.transform.forward, F1Car.V(circuit.Heading(me.Sim.s))); bool over = me.transform.up.y < .35f; bool away = along < -.25f && !me.Sim.reversing && me.Sim.Spun <= 0, still = over || me.raceTime > 3 && !me.Sim.Stunned && me.Sim.Spun <= 0 && me.controls.throttle > .2f && (me.KmH < 7 || me.KmH < 45 && along < .35f); wrong = away ? wrong + dt : 0; lost = away || still ? lost + dt : Mathf.Max(0, lost - dt * 1.5f); if (wrong > .7f) hud.Say("WRONG WAY", "Turning you round", .3f, true); else if (me.Sim.Arcade && still && lost > .7f) hud.Say("STUCK", "Steer away from the wall", .3f, true); if (lost > (over ? 1.9f : away ? OnRoad ? 3.6f : 2.4f : me.Sim.Arcade ? 3.2f : 1.9f) || me.transform.position.y < -20) PutBack();
         }
         public void PutBack() { if (stage != Stage.Racing || me.finished) return; if (OnRoad) { BackOnRoad(); return; } lost = wrong = 0; float s = me.Sim.s; for (int i = 0; i < 8; i++) { bool free = true; foreach (var o in F1Car.Sims) if (o != me.Sim && Mathf.Abs(circuit.Ahead(s, o.s)) < 9) free = false; if (free) break; s = circuit.Wrap(s - 6); } fade = 1; fadeTo = 0; me.Place(s, circuit.Line(s), me.Sim.Arcade ? 6 : 20); rig.Fresh(); }
 

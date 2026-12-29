@@ -126,7 +126,7 @@ namespace ApexDrive
             circuit.Locate(position, ref s, out x);
             speed = velocity.Length(); forward = Vector3.Dot(velocity, ahead); sideways = Vector3.Dot(velocity, right); yawRate = Vector3.Dot(spin, up);
             heading = MathF.Atan2(ahead.X, ahead.Z);
-            slide = Math.Abs(forward) > 3 ? MathF.Atan2(sideways, Math.Abs(forward)) : 0; Slides(ref c, dt);
+            slide = spun > 0 && speed > 1.5f ? MathF.Atan2(sideways, forward) : Math.Abs(forward) > 3 ? MathF.Atan2(sideways, Math.Abs(forward)) : 0; Slides(ref c, dt);
             var a = (velocity - lastVelocity) / dt; lastVelocity = velocity; accelForward += (Vector3.Dot(a, ahead) / 9.81f - accelForward) * .2f; accelSide += (Vector3.Dot(a, right) / 9.81f - accelSide) * .2f;
 
             easy = helpers.easy <= 0 ? 0 : Math.Clamp((forward - 1.5f) / 3.5f, 0, 1); if (Arcade) { ArcadeSteer(c, dt); Pedals(c, dt); } else { Steer(c, dt); Pedals(c, dt); } reversing = c.back && forward < 1.5f; if (reversing) { brake = throttle = 0; }

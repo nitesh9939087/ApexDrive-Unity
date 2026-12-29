@@ -17,10 +17,15 @@ namespace ApexDrive
         /// <summary>The eye goes round the car, close to it.</summary>
         public bool Round => outside > .35f || view <= View.Far && Mathf.Abs(peeked.x) + Mathf.Abs(peeked.y) > 20;
         public float turn = 215, high = 11, away = 7.2f, side; public bool turning = true; public float sway; public Vector3 look = new Vector3(0, .55f, 0); public float showFov = 36;
-        float camX, camV, yaw, slope, back, nod, nodV, seenY, hitTime = 9, hitPower, fov = 54, camS, carS, dip, dipV, clock, lean, kerb, swing, yawV, eyeTurn, thrust, punch, punchV, showTurn, showHigh, showAway; Vector3 showLook; bool fresh = true, pushed;
+        float camX, camV, yaw, slope, back, nod, nodV, seenY, hitTime = 9, hitPower, fov = 54, camS, carS, dip, dipV, clock, lean, kerb, yawV, eyeTurn, thrust, punch, punchV, showTurn, showHigh, showAway; Vector3 showLook; bool fresh = true, pushed;
 
         // height, distance, degrees down, field of view
         static readonly Vector4[] Shots = { new Vector4(2.3f, 6.5f, 7.2f, 54), new Vector4(3.7f, 9.6f, 10.2f, 54) };
+        // The same for the heavy car, but above its roof and behind its tail.
+        static readonly Vector4[] Ties = { new Vector4(1f, 2.85f, 9.5f, 60), new Vector4(2.3f, 5.8f, 12.5f, 60) };
+
+        // Where the eye is behind the standing car.
+        Vector4 Rest(CarSim sim) { if (!sim.Arcade) return Shots[view == View.Far ? 1 : 0]; var tie = Ties[view == View.Far ? 1 : 0]; tie.x += car.Look.Roof.y; tie.y += sim.spec.halfLength; return tie; }
 
         public void Fresh() { fresh = true; finish = false; scene = 0; }
         // With the heavy car walls and cars are touched often: only a real hit shakes the picture, and a small one does not cut off a big one.
@@ -55,7 +60,7 @@ namespace ApexDrive
             }
             else
             {
-                float k = Mathf.SmoothStep(0, 1, (at - First) / (1 - First)), turnTo = Mathf.Lerp(152, 0, k); var shot = Shots[view == View.Far ? 1 : 0]; float far = Mathf.Lerp(4.7f, shot.y, k), up = Mathf.Lerp(.85f, shot.x, k); var q = Quaternion.Euler(0, t.eulerAngles.y + turnTo, 0); p = t.position + q * new Vector3(0, up, -far); to = Vector3.Lerp(t.position + Vector3.up * .55f, p + Quaternion.Euler(shot.z, t.eulerAngles.y, 0) * Vector3.forward * far, k * k); fov_ = Mathf.Lerp(44, shot.w, k);
+                float k = Mathf.SmoothStep(0, 1, (at - First) / (1 - First)), turnTo = Mathf.Lerp(152, 0, k); var shot = Rest(car.Sim); float far = Mathf.Lerp(4.7f, shot.y, k), up = Mathf.Lerp(.85f, shot.x, k); var q = Quaternion.Euler(0, t.eulerAngles.y + turnTo, 0); p = t.position + q * new Vector3(0, up, -far); to = Vector3.Lerp(t.position + Vector3.up * .55f, p + Quaternion.Euler(shot.z, t.eulerAngles.y, 0) * Vector3.forward * far, k * k); fov_ = Mathf.Lerp(44, shot.w, k);
             }
             cam.nearClipPlane = .1f; cam.fieldOfView = fov_; fov = fov_; cam.transform.SetPositionAndRotation(p, Quaternion.LookRotation(to - p));
         }
@@ -69,35 +74,49 @@ namespace ApexDrive
         {
             if (!car || !cam) return; float dt = Mathf.Min(Time.deltaTime, .05f); if (show) { finish = false; scene = 0; Around(Time.unscaledDeltaTime); return; } if (scene > 0) { Scene(dt); return; } if (finish) { Flag(dt); return; } if (dt <= 0 && !fresh) return; clock += dt; hitTime += dt;
             var sim = car.Sim; var t = car.transform; float v = sim.Arcade && sim.forward > -1 ? sim.speed : sim.forward, fast = Mathf.Clamp01((v * 3.6f - 90) / 230); float push = hitTime < .7f ? Mathf.Exp(-7 * hitTime) * Mathf.Sin(hitTime * 31) * hitPower : 0; float onKerb = 0; for (int i = 0; i < 4; i++) { var on = sim.wheels[i].surface; onKerb = Mathf.Max(onKerb, on == Surface.Kerb ? 1 : on == Surface.Gravel ? .9f : on == Surface.Grass ? .45f : 0); } kerb = Ease(kerb, v > 8 ? onKerb : 0, 14, dt);
-            float want; if (view <= View.Far) Behind(sim, t, v, fast, push, dt, out want); else On(sim, t, v, fast, push, dt, out want); fov = fresh ? want : Ease(fov, want, 5, dt);
+            float want; if (view <= View.Far && sim.Arcade) Tied(sim, t, push, dt, out want); else if (view <= View.Far) Behind(sim, t, v, fast, push, dt, out want); else On(sim, t, v, fast, push, dt, out want); fov = fresh ? want : Ease(fov, want, 5, dt);
             // BOOST: a short jolt of the lens, then it opens and the eye falls back behind the car.
-            if (fresh) thrust = punch = punchV = 0; else { if (sim.boosting && !pushed && sim.Arcade) punchV -= 95; thrust = Ease(thrust, sim.boosting ? 1 : 0, sim.boosting ? 5 : 2.6f, dt); punch += Spring(-punch, ref punchV, 15, .42f, dt); } pushed = sim.boosting;
-            bool behind = view <= View.Far; cam.fieldOfView = Mathf.Clamp(fov + thrust * (sim.Arcade ? behind ? 7 : 5 : behind ? 5 : 3) + punch * (behind ? 1 : .5f), 20, 100); fresh = false;
+            if (fresh) thrust = punch = punchV = 0; else { if (sim.boosting && !pushed && sim.Arcade) punchV -= 45; thrust = Ease(thrust, sim.boosting ? 1 : 0, sim.boosting ? 5 : 2.6f, dt); punch += Spring(-punch, ref punchV, 15, .42f, dt); } pushed = sim.boosting;
+            bool behind = view <= View.Far; cam.fieldOfView = Mathf.Clamp(fov + thrust * (behind ? 5 : sim.Arcade ? 5 : 3) + punch * (behind ? 1 : .5f), 20, 100); fresh = false;
+        }
+
+        // Behind the heavy car the eye is tied to it, close behind its tail and a little above its roof. It looks where the car goes and comes round right after it, without swinging over, so that a turned wheel is seen at once.
+        // It does not lean, nod, sway or tremble: in the picture only the car moves. In a slide it goes on looking where the car slides to, and one sees the car from the side.
+        void Tied(CarSim sim, Transform t, float push, float dt, out float want)
+        {
+            var shot = Rest(sim); var c = sim.circuit; var vel = car.Velocity; vel.y = 0; float v = vel.magnitude, head = Mathf.Atan2(t.forward.x, t.forward.z) * Mathf.Rad2Deg, goal = head, whirl = sim.Spun;
+            if (sim.forward > -1 || whirl > 0) goal += Mathf.DeltaAngle(head, Mathf.Atan2(vel.x, vel.z) * Mathf.Rad2Deg) * Mathf.Clamp01((v - 2) / 4);
+            if (fresh) { yaw = goal; yawV = back = 0; follow.Fresh(); carS = camS = sim.s; } else { yaw = Mathf.Repeat(yaw + Spring(Mathf.DeltaAngle(yaw, goal), ref yawV, Mathf.Lerp(15, 7, whirl), 1, dt), 360); back = Ease(back, Mathf.Clamp(sim.accelForward * .2f, -.35f, .28f) * (1 - whirl), 3.5f, dt); }
+            // The faster, the further behind.
+            float far = shot.y + 1.2f * (1 - Mathf.Exp(-v / 16)) + back + thrust * .3f, high = shot.x, up = Rise(sim, 9); slope = fresh ? up : Ease(slope, up, 5, dt); Peek(dt);
+            // It follows the road and not the body, which moves on its springs.
+            var from = t.position; c.Locate(new System.Numerics.Vector3(from.x, from.y, from.z), ref carS, out float beside); float road = c.Height(carS, Mathf.Clamp(beside, -7.2f, 7.2f)); from.y = road + (from.y - road) * .35f; seenY = fresh ? from.y : Ease(seenY, from.y, 16, dt); from.y = seenY;
+            var at = from + Quaternion.Euler(-slope + peeked.y, yaw + peeked.x, 0) * new Vector3(push * .1f, high + push * .08f + Quiver(8, 17) * kerb * .008f, -far); at = Kept(c, at);
+            cam.nearClipPlane = .3f; cam.transform.SetPositionAndRotation(at, Quaternion.Euler(shot.z - slope + peeked.y, yaw + peeked.x, push * .5f)); LookRound(sim, from, high, far, at); want = shot.w + 7 * Opened(v);
+        }
+        // Never inside a wall, never below the road.
+        Vector3 Kept(Circuit c, Vector3 at)
+        {
+            c.Locate(new System.Numerics.Vector3(at.x, at.y, at.z), ref camS, out float x); float inside = Mathf.Clamp(x, -c.WallLeft(camS) + .5f, c.WallRight(camS) - .5f); if (inside != x) { var h = F1Car.V(c.Heading(camS)); at += new Vector3(h.z, 0, -h.x) * (inside - x); } at.y = Mathf.Max(at.y, c.Height(camS, Mathf.Clamp(inside, -9, 9)) + .8f); return at;
+        }
+        // Who looks around goes round the car, and the car stays in the middle of the picture.
+        void LookRound(CarSim sim, Vector3 from, float high, float far, Vector3 at)
+        {
+            float all = Mathf.SmoothStep(0, 1, (Mathf.Abs(peeked.x) + Mathf.Abs(peeked.y) - 4) / 26); if (all <= 0) return; Orbit(sim, from, yaw, Mathf.Atan2(high - .75f, far) * Mathf.Rad2Deg, far, out var p, out var q); cam.transform.SetPositionAndRotation(Vector3.Lerp(at, p, all), Quaternion.Slerp(cam.transform.rotation, q, all));
         }
 
         void Behind(CarSim sim, Transform t, float v, float fast, float push, float dt, out float want)
         {
-            var shot = Shots[(int)view]; var c = sim.circuit; var vel = car.Velocity; float head = Mathf.Atan2(t.forward.x, t.forward.z) * Mathf.Rad2Deg, way = vel.sqrMagnitude > 16 && sim.forward > -1 ? Mathf.Atan2(vel.x, vel.z) * Mathf.Rad2Deg : head, goal = head + Mathf.Clamp(Mathf.DeltaAngle(head, way), -92, 92) * (sim.Arcade ? .92f * Mathf.Clamp01((v - 4) / 9) : .4f);
-            // The eye hangs on a loose spring behind the way that the car takes, not behind its nose. So the car turns in the picture first and the eye swings round after it, and in a slide one sees the car from the side.
-            float swift = sim.Arcade ? 3.3f + 1.7f * fast : 8 + 4 * fast;
+            var shot = Shots[(int)view]; var c = sim.circuit; var vel = car.Velocity; float head = Mathf.Atan2(t.forward.x, t.forward.z) * Mathf.Rad2Deg, way = vel.sqrMagnitude > 16 && sim.forward > -1 ? Mathf.Atan2(vel.x, vel.z) * Mathf.Rad2Deg : head, goal = head + Mathf.Clamp(Mathf.DeltaAngle(head, way), -92, 92) * .4f, swift = 8 + 4 * fast;
             // The camera looks along the road, and the car moves in the picture: first it, then the eye.
             float beside = 0; if (sim.easy > .1f) { var way_ = c.Heading(c.Wrap(sim.s + 7 + v * .12f)); float road = Mathf.Atan2(way_.X, way_.Z) * Mathf.Rad2Deg, off = Mathf.DeltaAngle(road, head); if (Mathf.Abs(off) < 55) { goal = road + off * .16f; swift = 13; if (fresh || Mathf.Abs(sim.x - camX) > 3) { camX = sim.x; camV = 0; } camV += (sim.x - camX) * 78 * dt; camV *= Mathf.Exp(-15 * dt); camX += camV * dt; beside = Mathf.Clamp(camX - sim.x, -2.2f, 2.2f); } else camX = sim.x; } else camX = sim.x;
-            if (fresh) { yaw = goal; yawV = 0; } else yaw = Mathf.Repeat(yaw + Spring(Mathf.DeltaAngle(yaw, goal), ref yawV, swift, sim.Arcade ? .86f : 1, dt), 360);
-            // The lens opens with speed; the eye of the heavy car comes closer and lower meanwhile, so that the car stays as big and the world rushes past it.
-            float open = Mathf.Tan(shot.w * .5f * Mathf.Deg2Rad) / Mathf.Tan(Mathf.Max(shot.w, fov) * .5f * Mathf.Deg2Rad), far = sim.Arcade ? shot.y * Mathf.Lerp(1, open, .7f) : shot.y + fast * .35f, high = shot.x - fast * (sim.Arcade ? .38f : .16f);
-            float up = Rise(sim, 9); slope = fresh ? up : Ease(slope, up, 5, dt);
-            // The camera is thrown back when the car pulls away or gets BOOST, and comes close when it brakes; in a bend it is carried outwards.
-            if (fresh) { follow.Fresh(); back = swing = nod = nodV = 0; } else { nod += Spring(-nod, ref nodV, 6.5f, .73f, dt); var off = Quaternion.Euler(0, -yaw, 0) * follow.Step(vel, 6.2f, .78f, sim.Arcade ? 1.15f : .6f, dt); back = Mathf.Clamp(-off.z, -.5f, .75f) + nod + (sim.Arcade ? thrust * .75f : 0); swing = sim.Arcade ? Mathf.Clamp(off.x, -.8f, .8f) : 0; }
-            float rough = sim.Arcade ? fast * fast * .006f + kerb * .012f + thrust * .008f : fast * fast * .0065f + kerb * .017f; eyeTurn = fresh ? 0 : Ease(eyeTurn, sim.steerAngle * Mathf.Rad2Deg * (sim.easy > .1f || sim.Arcade ? .10f : .22f), sim.Arcade ? 4 : 30, dt); float sx = sim.Arcade ? Quiver(7, 3) : Mathf.Sin(clock * 71), sy = sim.Arcade ? Quiver(8, 17) : Mathf.Sin(clock * 89 + 2); Peek(dt); var turnQ = Quaternion.Euler(-slope + peeked.y, yaw + peeked.x, 0); float tremble = Tremble(sim, v), tx = Quiver(19, 31) * tremble, ty = Quiver(23, 43) * tremble; var from = t.position; if (fresh) { carS = sim.s; dip = dipV = 0; }
-            // The eye follows the road, not the body: so one sees the car dive, squat, hop over a kerb and fall back on its springs.
-            c.Locate(new System.Numerics.Vector3(from.x, from.y, from.z), ref carS, out float beside_); float road_ = c.Height(carS, Mathf.Clamp(beside_, -7.2f, 7.2f)); if (sim.Arcade) from.y = road_ + (from.y - road_) * .35f; seenY = fresh ? from.y : Ease(seenY, from.y, 22, dt); dipV += (-dip * 190 - dipV * 15) * dt; dip += dipV * dt; from.y = seenY + dip;
-            var at = from + turnQ * new Vector3(beside + swing + push * .17f + sx * rough, high + push * .12f + sy * rough, -(far + back + sim.drift * .4f));
-            // Never inside a wall, never below the road.
-            var n = new System.Numerics.Vector3(at.x, at.y, at.z); if (fresh) camS = sim.s; c.Locate(n, ref camS, out float x); float l = -c.WallLeft(camS) + .5f, r = c.WallRight(camS) - .5f, inside = Mathf.Clamp(x, l, r); if (inside != x) { var h = F1Car.V(c.Heading(camS)); at += new Vector3(h.z, 0, -h.x) * (inside - x); } float ground = c.Height(camS, Mathf.Clamp(inside, -9, 9)); at.y = Mathf.Max(at.y, ground + .8f);
-            lean = Ease(lean, Mathf.Clamp(-sim.accelSide * (sim.Arcade ? 1.05f : .55f), -2.9f, 2.9f), 5, dt); cam.nearClipPlane = .3f; cam.transform.SetPositionAndRotation(at, Quaternion.Euler(shot.z - slope - fast * (sim.Arcade ? 1.3f : .7f) + peeked.y - (sim.Arcade ? Mathf.Min(back, .6f) * 1.4f : 0) + ty, yaw + peeked.x + eyeTurn + tx, lean + push * .7f));
-            // Who looks around goes round the car, and the car stays in the middle of the picture.
-            float all = Mathf.SmoothStep(0, 1, (Mathf.Abs(peeked.x) + Mathf.Abs(peeked.y) - 4) / 26); if (all > 0) { Orbit(sim, from, yaw, Mathf.Atan2(shot.x - .75f, shot.y) * Mathf.Rad2Deg, far + back, out var p, out var q); cam.transform.SetPositionAndRotation(Vector3.Lerp(at, p, all), Quaternion.Slerp(cam.transform.rotation, q, all)); }
-            want = shot.w + (sim.Arcade ? 14 * Opened(v) : fast * fast * 12);
+            if (fresh) { yaw = goal; yawV = 0; camS = sim.s; } else yaw = Mathf.Repeat(yaw + Spring(Mathf.DeltaAngle(yaw, goal), ref yawV, swift, 1, dt), 360);
+            float far = shot.y + fast * .35f, high = shot.x - fast * .16f, up = Rise(sim, 9); slope = fresh ? up : Ease(slope, up, 5, dt);
+            // The camera is thrown back when the car pulls away, and comes close when it brakes.
+            if (fresh) { follow.Fresh(); back = nod = nodV = 0; } else { nod += Spring(-nod, ref nodV, 6.5f, .73f, dt); var off = Quaternion.Euler(0, -yaw, 0) * follow.Step(vel, 6.2f, .78f, .6f, dt); back = Mathf.Clamp(-off.z, -.5f, .75f) + nod; }
+            float rough = fast * fast * .0065f + kerb * .017f; eyeTurn = fresh ? 0 : Ease(eyeTurn, sim.steerAngle * Mathf.Rad2Deg * (sim.easy > .1f ? .10f : .22f), 30, dt); Peek(dt); var from = t.position; if (fresh) dip = dipV = 0; seenY = fresh ? from.y : Ease(seenY, from.y, 22, dt); dipV += (-dip * 190 - dipV * 15) * dt; dip += dipV * dt; from.y = seenY + dip;
+            var at = Kept(c, from + Quaternion.Euler(-slope + peeked.y, yaw + peeked.x, 0) * new Vector3(beside + push * .17f + Mathf.Sin(clock * 71) * rough, high + push * .12f + Mathf.Sin(clock * 89 + 2) * rough, -(far + back + sim.drift * .4f)));
+            lean = Ease(lean, Mathf.Clamp(-sim.accelSide * .55f, -2.9f, 2.9f), 5, dt); cam.nearClipPlane = .3f; cam.transform.SetPositionAndRotation(at, Quaternion.Euler(shot.z - slope - fast * .7f + peeked.y, yaw + peeked.x + eyeTurn, lean + push * .7f)); LookRound(sim, from, shot.x, far + back, at); want = shot.w + fast * fast * 12;
         }
 
         void Peek(float dt) { if (fresh) { orbit.Fresh(); outside = 0; leaves = false; } else orbit.Step(peek, held, dt); }
@@ -134,7 +153,7 @@ namespace ApexDrive
             else if (view == View.Onboard) { at = car.Look.Roof + Vector3.up * (push * .03f); down = 9; want = 58 + fast * fast * 11; steady = .4f; } else { at = car.Look.Nose + Vector3.up * (push * .03f); down = 1; want = 60 + fast * fast * 11; steady = .5f; }
             // The heavy car moves the eye that sits on it: the nose goes down on the brakes and up on the gas, the road leans in the bends.
             if (sim.Arcade) steady *= .4f; if (car.Look) at.y += car.Look.hull.localPosition.y;
-            var flat = Quaternion.Euler(-slope, Mathf.Atan2(t.forward.x, t.forward.z) * Mathf.Rad2Deg, 0); float up = Rise(sim, 6); slope = fresh ? up : Ease(slope, up, 7, dt); yaw = t.eulerAngles.y; back = nod = nodV = yawV = swing = 0; follow.Fresh(); float tremble = Tremble(sim, v); seenY = t.position.y;
+            var flat = Quaternion.Euler(-slope, Mathf.Atan2(t.forward.x, t.forward.z) * Mathf.Rad2Deg, 0); float up = Rise(sim, 6); slope = fresh ? up : Ease(slope, up, 7, dt); yaw = t.eulerAngles.y; back = nod = nodV = yawV = 0; follow.Fresh(); float tremble = Tremble(sim, v); seenY = t.position.y;
             float into = view == View.Cockpit ? sim.steerAngle * Mathf.Rad2Deg * .5f : sim.steerAngle * Mathf.Rad2Deg * .2f; side = Ease(side, into, 7, dt); cam.transform.SetPositionAndRotation(t.TransformPoint(at), Quaternion.Slerp(t.rotation, flat, steady) * Quaternion.Euler(down + peeked.y * .5f + Quiver(23, 43) * tremble, side + Mathf.Clamp(peeked.x, -75, 75) + Quiver(19, 31) * tremble, push * .8f));
             // Looking further round than a head turns, the eye leaves the car and goes round it. Back in front it takes its place again.
             float wide = Mathf.Abs(peeked.x); if (wide > 62 || peeked.y > 20) leaves = true; else if (wide < 46 && peeked.y < 13) leaves = false; outside = Mathf.MoveTowards(outside, leaves ? 1 : 0, dt * 3.2f);

@@ -38,7 +38,7 @@ namespace ApexDrive
             air = s.slipstream > .3f && s.forward > 35 ? air + dt : 0; if (air > .6f && airSaid <= 0) { airSaid = 9; g.hud.Toast("SLIPSTREAM", new Color(.45f, .8f, 1)); }
             // A slide gives points while it is a clean one: faster than 60 km/h, the rear really out, nothing touched. More when it is wide and fast, and more after each swing to the other side.
             // Touching a rail or another car, or losing the car, ends it without points.
-            bool lostIt = now - touched < .1f || Mathf.Abs(s.slide) > .84f && s.speed > 5 || s.forward < -1, wide = s.Drifts && now - touched > .6f;
+            bool lostIt = now - touched < .1f || Mathf.Abs(s.slide) > .84f && s.speed > 5 && s.Spun <= 0 || s.forward < -1 && s.Spun <= 0, wide = s.Drifts && now - touched > .6f;
             if (lostIt) { spoiled = true; score = calm = cleanDrift = 0; times = 1; way = 0; }
             else if (wide) { spoiled = false; calm = 0; cleanDrift += s.speed * dt; int to = s.slide > 0 ? 1 : -1; if (way != 0 && way != to && score > 60) times = Mathf.Min(5, times + 1); way = to; score += s.speed * 3.6f * Mathf.Clamp(Mathf.Abs(s.slide) * 1.6f, .3f, 1.1f) * times * 2 * dt; }
             else if ((calm += dt) > .7f) { int got = Mathf.RoundToInt(score / 10) * 10; if (got >= 150) { s.Fill(Mathf.Min(.2f, got / 8000f)); if (g.OnRoad) g.ride.Drift(got); g.sounds.Play("combo_0", .4f); g.hud.Toast("DRIFT " + got, new Color(1, .6f, .25f)); } score = cleanDrift = 0; times = 1; way = 0; }
