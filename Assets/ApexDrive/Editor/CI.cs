@@ -79,7 +79,7 @@ namespace ApexDrive.Build
         static int lastFrame = -1;
         static void Step()
         {
-            if (Time.frameCount == lastFrame) return; lastFrame = Time.frameCount; Tape(); Beat(); while (keys.Count > 0 && Time.time >= keys.Peek().at && Game.I) { var q = keys.Dequeue(); var i = Game.I.input; person = false; Game.I.me.pilot = null; i.wheelHeld = false; i.left = q.left; i.right = q.right; i.gas = q.gas; i.brake = q.brake; i.drift = q.drift; i.lever = q.lever; } Person(Game.I); Cruise(Game.I); bool more; try { more = run.MoveNext(); } catch (Exception e) { Note("Tour failed: " + e); more = false; failed = true; }
+            if (Time.frameCount == lastFrame) return; lastFrame = Time.frameCount; Tape(); Beat(); Deep(Game.I); while (keys.Count > 0 && Time.time >= keys.Peek().at && Game.I) { var q = keys.Dequeue(); var i = Game.I.input; person = false; Game.I.me.pilot = null; i.wheelHeld = false; i.left = q.left; i.right = q.right; i.gas = q.gas; i.brake = q.brake; i.drift = q.drift; i.lever = q.lever; } Person(Game.I); Cruise(Game.I); bool more; try { more = run.MoveNext(); } catch (Exception e) { Note("Tour failed: " + e); more = false; failed = true; }
             if (!more) { EditorApplication.update -= Step; Shaders(); Note("Done after " + (Time.realtimeSinceStartup - started).ToString("0") + " s, problems: " + failed); EditorApplication.Exit(0); }
         }
 
@@ -191,6 +191,10 @@ namespace ApexDrive.Build
                     // online WHAT: races against other people, see OnlineTest.cs
                     case "finger": case "glass": { var p = FingerStep(g, w); while (p.MoveNext()) yield return null; break; }
                     case "must": Must(g, w); break;
+                    // auto 1: AUTO BRAKE is on; with person 9 nobody else brakes
+                    case "auto": g.save.autoBrake = F(1) > 0; break;
+                    case "crash": { var p = Crash(g, w); while (p.MoveNext()) yield return null; break; }
+                    case "bodies": { var p = Bodies(g); while (p.MoveNext()) yield return null; break; }
                     case "online": { var p = OnlineStep(g, w); while (p.MoveNext()) yield return null; break; }
                     // ride WHAT: the endless road, see EndlessTest.cs
                     case "ride": { var p = RideStep(g, w, n.ToString("00")); while (p.MoveNext()) yield return null; break; }
@@ -207,7 +211,7 @@ namespace ApexDrive.Build
         public static void Apk()
         {
             if (!File.Exists(Builder.ScenePath) || Environment.GetEnvironmentVariable("KEEP_SCENE") != "yes") Builder.All(); Directory.CreateDirectory("build/Android"); Directory.CreateDirectory("build/Phone"); EditorUserBuildSettings.buildAppBundle = false; EditorUserBuildSettings.androidBuildSystem = AndroidBuildSystem.Gradle;
-            // The same test key each time: a new APK then installs over the old one and keeps the records. Take your own key for a store.
+            // Unity knows only the open test key. The release key comes afterwards, see ci/sign.sh.
             PlayerSettings.Android.useCustomKeystore = true; PlayerSettings.Android.keystoreName = Path.GetFullPath("ci/test.keystore"); PlayerSettings.Android.keystorePass = "android"; PlayerSettings.Android.keyaliasName = "androiddebugkey"; PlayerSettings.Android.keyaliasPass = "android";
             var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Builder.ScenePath }, locationPathName = "build/Android/ApexDrive.apk", target = BuildTarget.Android, options = BuildOptions.CompressWithLz4HC }); Debug.Log("CI build: " + r.summary.result + " " + r.summary.totalSize); if (r.summary.result != BuildResult.Succeeded) { EditorApplication.Exit(1); return; }
             // The emulator of GitHub is a PC: it needs its own kind of APK, only for the test.

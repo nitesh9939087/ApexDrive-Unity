@@ -7,7 +7,7 @@ using UnityEngine;
 namespace ApexDrive
 {
     /// <summary>
-    /// Races against other people. The own car is driven here, as in the race alone, and is told to the server twenty times
+    /// Races against other people. The own car is driven here, as in the race alone, and is told to the server thirty times
     /// a second; the others are shown by NetCar. Lights, laps, places and times are the server's.
     /// </summary>
     [DefaultExecutionOrder(-40)]
@@ -24,7 +24,7 @@ namespace ApexDrive
         {
             var o = new GameObject("Online").AddComponent<Online>(); o.g = g; o.mark = Wire.Mark(Array.ConvertAll(g.assets.tracks, t => t.circuit.bytes)); NameTags.Make(g); WaitSign.Make(g); var n = o.net;
             n.Changed += () => { if (o.racing && n.link == Link.Off) o.Broken(); else if (o.racing && n.link == Link.On && n.race == null) { o.Broken(); o.note = Why(Refusal.Away); } o.Fresh?.Invoke(); }; n.RoomChanged += r => { if (r == null && o.racing) o.Broken(); o.Fresh?.Invoke(); }; n.Refused += why => { o.note = Why(why); o.Fresh?.Invoke(); };
-            n.RaceStarts += r => { o.race = r; o.note = ""; o.reward = 0; o.rewarded = false; o.others.Clear(); o.called = true; o.Fresh?.Invoke(); g.BeginOnline(r); }; n.CarMoved += o.Moved; n.Resumed += o.PutWhere; n.CarFinished += o.Through; n.ResultReady += o.Results; n.Said += (who, p) => { o.words.RemoveAll(w => w.who == who); o.words.Add((who, p, Time.unscaledTime + 4)); g.sounds.Play("pop_0", .4f); o.Fresh?.Invoke(); }; return o;
+            n.RaceStarts += r => { o.race = r; o.note = ""; o.reward = 0; o.rewarded = false; o.others.Clear(); o.called = true; o.Fresh?.Invoke(); g.BeginOnline(r); }; n.CarMoved += o.Moved; n.Resumed += o.PutWhere; n.CarFinished += o.Through; n.ResultReady += o.Results; n.Said += (who, p) => { o.words.RemoveAll(w => w.who == who); o.words.Add((who, p, Time.unscaledTime + 4)); g.sounds.Play("pop_0", .4f); o.Fresh?.Invoke(); }; n.LoginCame += o.LoggedIn; n.Changed += o.Look; o.cloud = new Cloud(o, g); Faces.Begin(o); return o;
         }
 
         // --- Who one is ------------------------------------------------------------------------------------------
@@ -46,7 +46,32 @@ namespace ApexDrive
             var t = Resources.Load<TextAsset>("server"); if (t) foreach (var l in t.text.Split('\n')) { var s = l.Trim(); if (s != "" && s[0] != '#') return s; } return "";
 #endif
         }
-        static string Why(Refusal r) => r switch { Refusal.OldGame => "PLEASE UPDATE THE GAME", Refusal.OldServer => "THE SERVER IS TOO OLD FOR THIS GAME", Refusal.OtherCircuit => "GAME AND SERVER ARE NOT THE SAME VERSION", Refusal.Full => "THE SERVER IS FULL", Refusal.NoSuchRoom => "NO ROOM WITH THIS CODE", Refusal.RoomFull => "THIS ROOM IS FULL", Refusal.TooFast => "WAIT A MOMENT, THEN TRY AGAIN", Refusal.ReplacedByOtherPhone => "PLAYING ON ANOTHER PHONE NOW", Refusal.Idle => "YOU DID NOT DRIVE", Refusal.Closing => "THE SERVER IS CLOSING", Refusal.Away => "YOU WERE AWAY FOR TOO LONG", _ => "" };
+        static string Why(Refusal r) => r switch { Refusal.OldGame => "PLEASE UPDATE THE GAME", Refusal.OldServer => "THE SERVER IS TOO OLD FOR THIS GAME", Refusal.OtherCircuit => "GAME AND SERVER ARE NOT THE SAME VERSION", Refusal.Full => "THE SERVER IS FULL", Refusal.NoSuchRoom => "NO ROOM WITH THIS CODE", Refusal.RoomFull => "THIS ROOM IS FULL", Refusal.TooFast => "WAIT A MOMENT, THEN TRY AGAIN", Refusal.ReplacedByOtherPhone => "PLAYING ON ANOTHER PHONE NOW", Refusal.Idle => "YOU DID NOT DRIVE, SO YOUR PLACE WENT TO SOMEBODY ELSE", Refusal.Closing => "THE SERVER IS CLOSING", Refusal.Away => "YOU WERE AWAY FOR TOO LONG", _ => "" };
+
+        // --- Login with Telegram ---------------------------------------------------------------------------------
+        const string WhoKey = "apex-online-who", PhotoKey = "apex-online-photo"; public Cloud cloud { get; private set; }
+        /// <summary>The name in Telegram of who is logged in on this phone, also without a line to the server. Empty: nobody.</summary>
+        public string Who_ => PlayerPrefs.GetString(WhoKey, ""); public bool Known => Who_ != "";
+        /// <summary>The number of the own photo, 0: none.</summary>
+        public uint Photo => uint.TryParse(PlayerPrefs.GetString(PhotoKey, ""), out var n) ? n : 0;
+        void Remember(string who, uint photo) { if (Who_ == who && Photo == photo) return; PlayerPrefs.SetString(WhoKey, who); PlayerPrefs.SetString(PhotoKey, photo.ToString()); PlayerPrefs.Save(); if (photo == 0) Faces.Forget(); else Faces.Of(photo); }
+        // The server says in a message of its own whose photo is which.
+        void Look() { if (net.link == Link.On && net.login.state == LoginState.In && net.photos.ContainsKey(net.id)) Remember(net.login.who, net.PhotoOf(net.id)); }
+        /// <summary>The last code that the server gave out, and when it gets too old. It stays good while the game sleeps behind Telegram.</summary>
+        public LoginNews asked { get; private set; } float askedEnd, openAt; bool wantsCode; public bool Asking => asked.Link != null && Time.unscaledTime < askedEnd;
+        public bool LoggedInAs(out string who) { who = net.login.who; return net.link == Link.On && net.login.state == LoginState.In; }
+        /// <summary>Asks for a new code. As soon as it is here, the bot opens in Telegram.</summary>
+        public void LogIn() { asked = default; wantsCode = true; net.Login(LoginWish.Begin); }
+        public void LogOut() { asked = default; cloud.Last(); net.Login(LoginWish.Out); }
+        public void OpenBot() { openAt = 0; if (!Asking) LogIn(); else if (Other == null) Application.OpenURL(asked.Link); }
+        void LoggedIn(LoginNews n)
+        {
+            if (n.state == LoginState.Code) { asked = n; askedEnd = Time.unscaledTime + 290; if (wantsCode) openAt = Time.unscaledTime + 1.6f; wantsCode = false; }
+            else if (n.state != LoginState.Out) { if (n.state == LoginState.In && Asking) g.sounds.Play("pop_0", .6f); asked = default; wantsCode = false; openAt = 0; }
+            if (n.state == LoginState.Out && Known) Remember("", 0); if (n.state == LoginState.In && !string.IsNullOrEmpty(n.who) && Who_ != n.who) { Remember(n.who, 0); cloud.Again(); }
+            // The driver has a name already, from another phone or from Telegram.
+            if (n.state == LoginState.In && !string.IsNullOrEmpty(n.name)) Name = n.name; Fresh?.Invoke();
+        }
 
         public void Connect() { if (net.link != Link.Off || Address == "") return; note = ""; net.Connect(Address, Token(), Who, mark); }
         /// <summary>Which page the menu opens with when a race is left.</summary>
@@ -71,18 +96,32 @@ namespace ApexDrive
 
         void Update()
         {
-            net.Poll(); if (!Waiting || net.room.startsAt > 0 || net.room.phase != Phase.Waiting) looking = -1; else if (looking < 0) looking = Time.unscaledTime; if (words.Count > 0 && words.RemoveAll(w => w.until < Time.unscaledTime) > 0) Fresh?.Invoke(); if (!racing || net.race == null) return;
+            // Two games in two windows of one phone, or a message that has slid over the picture: Android stops a game that is seen but not touched, and
+            // the others would wait for it. While there is a line to the server it goes on; who drives alone still finds the game stopped.
+            if (Application.isMobilePlatform && Application.runInBackground != (net.link != Link.Off)) Application.runInBackground = net.link != Link.Off;
+            net.Poll(); cloud.Step(Time.unscaledDeltaTime); if (openAt > 0 && Time.unscaledTime > openAt) OpenBot(); if (!Waiting || net.room.startsAt > 0 || net.room.phase != Phase.Waiting) looking = -1; else if (looking < 0) looking = Time.unscaledTime; if (words.Count > 0 && words.RemoveAll(w => w.until < Time.unscaledTime) > 0) Fresh?.Invoke(); if (!racing || net.race == null) return;
             double off = net.RaceNow - Now; if (!lagGood || Math.Abs(off) > 150) { lag += off; lagGood = true; } else lag += off * (1 - Math.Exp(-2 * Time.unscaledDeltaTime)); var me = g.me; if (g.stage == Stage.Racing && !me.finished) { float t = (float)(Now / 1000); me.lapTime += t - me.raceTime; me.raceTime = t; }
-            if (askPlace && net.link == Link.On && net.ClockGood) { askPlace = false; net.Back(); } if (net.link != Link.On) { away += Time.unscaledDeltaTime; if (away > .5f && g.stage != Stage.Over) g.hud.Say("NO NETWORK", "Looking for the server", .4f, true, Ui.Red); } else away = 0;
+            Still(); if (askPlace && net.link == Link.On && net.ClockGood) { askPlace = false; net.Back(); } if (net.link != Link.On) { away += Time.unscaledDeltaTime; if (away > .5f && g.stage != Stage.Over) g.hud.Say("NO NETWORK", "Looking for the server", .4f, true, Ui.Red); } else away = 0;
         }
+
+        /// <summary>In a quick race the server gives the place of somebody who does not drive at all to others. Before that the phone says so.</summary>
+        void Still()
+        {
+            if (g.stage != Stage.Racing || g.me.finished || drove || net.room == null || !net.room.open) return; double t = net.RaceNow; if (t > 0 && Math.Abs(g.me.Sim.forward) > 5) { drove = true; return; }
+            if (t > Wire.IdleWarn && t < Wire.IdleMost && net.link == Link.On) g.hud.Say("PRESS GAS", "Or you leave this race in " + (int)Math.Ceiling((Wire.IdleMost - t) / 1000) + " seconds", .4f, true, Ui.Red);
+        }
+        bool drove;
 
         void FixedUpdate()
         {
-            if (!racing || net.race == null || !lagGood) return; nextSend -= Time.fixedDeltaTime; if (nextSend > .0001f) return; nextSend += 1f / Wire.Beat; if (nextSend < 0) nextSend = 1f / Wire.Beat; var me = g.me; if (askPlace) return; var p = me.Body.position; var v = me.Velocity; var s = me.Sim; float at = s.s; s.circuit.Locate(new System.Numerics.Vector3(p.x, p.y, p.z), ref at, out float x); var st = CarState.Of(s, new System.Numerics.Vector3(p.x, p.y, p.z), new System.Numerics.Vector3(v.x, v.y, v.z), (int)Math.Round(FixedNow)); st.s = at; st.x = x; net.Send(st);
+            if (!racing || net.race == null || !lagGood) return; nextSend -= Time.fixedDeltaTime; if (nextSend > .0001f) return; var me = g.me; float gap = Often(me) / (float)Wire.Beat; nextSend += gap; if (nextSend < 0) nextSend = gap; if (askPlace) return; var p = me.Body.position; var v = me.Velocity; var s = me.Sim; float at = s.s; s.circuit.Locate(new System.Numerics.Vector3(p.x, p.y, p.z), ref at, out float x); var st = CarState.Of(s, new System.Numerics.Vector3(p.x, p.y, p.z), new System.Numerics.Vector3(v.x, v.y, v.z), (int)Math.Round(FixedNow)); st.s = at; st.x = x; net.Send(st);
         }
 
+        // With nobody near the own car is told less often, and at the lights and near others with each beat.
+        int Often(F1Car me) { if (g.stage != Stage.Racing || net.RaceNow < 5000) return 1; int least = 3; foreach (var c in others.Values) if (c.car) least = Mathf.Min(least, Wire.Every(me.Sim.circuit.Ahead(me.Sim.s, c.car.Sim.s))); return least; }
+
         // --- News ------------------------------------------------------------------------------------------------
-        public void Begin() { racing = true; called = false; lagGood = false; nextSend = 0; away = 0; askPlace = false; if (homeSky < 0) homeSky = g.save.weather; others.Clear(); leftEarly = 0; }
+        public void Begin() { racing = true; called = false; lagGood = false; nextSend = 0; away = 0; askPlace = false; if (homeSky < 0) homeSky = g.save.weather; others.Clear(); leftEarly = 0; drove = false; }
         public void AskPlace() => askPlace = true;
         void Moved(CarNews n)
         {
@@ -146,17 +185,14 @@ namespace ApexDrive
             return all;
         }
 
-        // Seen from outside, the Formula cars of the others wear the paint of a team: the one that is most like their own, as long as nobody else has it.
-        static readonly int[] Teams = { 5, 1, 3, 6, 4 };
-        static int Team(Starter o, HashSet<int> worn) { if (o.who.paint < Teams.Length && worn.Add(Teams[o.who.paint])) return Teams[o.who.paint]; for (int t = 0; t < 10; t++) if (worn.Add(t)) return t; return o.who.paint % 10; }
-        /// <summary>Puts everybody on the grid that the server has drawn up.</summary>
+        /// <summary>Puts everybody on the grid that the server has drawn up. Each car has on every phone the paint that its owner has chosen.</summary>
         void SetOnline(RaceInfo r)
         {
-            Pause(false); EndOpening(); mode = Mode.Race; laps = r.rules.laps; ClearRivals(); pick = -1; MakeMine(); stage = Stage.Lights; lights = light_.startLights = 0; light_.yellow = false; hasBest = false; delta = 0; lost = wrong = 0; drs = false; order.Clear(); var worn = new HashSet<int> { Teams[Mathf.Clamp(save.livery, 0, Teams.Length - 1)] };
+            Pause(false); EndOpening(); mode = Mode.Race; laps = r.rules.laps; ClearRivals(); pick = -1; MakeMine(); stage = Stage.Lights; lights = light_.startLights = 0; light_.yellow = false; hasBest = false; delta = 0; lost = wrong = 0; drs = false; order.Clear();
             for (int i = 0; i < r.grid.Count; i++)
             {
                 Wire.GridPlace(Tracks.Of(r.rules.track), i, out float s, out float x); var who = r.grid[i].who; int kind = who.car < Cars.All.Length ? who.car : 0, coat = who.paint % Coats.Names.Length; if (i == r.mine) { me.driver = r.grid[i].who.name; me.go = false; me.Place(s, x); me.StartRace(); order.Add(me); continue; }
-                var c = F1Car.Make(assets, circuit, Cars.Online(kind), kind > 0 ? 10 + coat : Team(r.grid[i], worn), who.name, false, coat, kind); c.go = false; c.Place(s, x); c.StartRace(); order.Add(c); online.others[(byte)i] = new NetCar(c, (byte)i, circuit); if (online.net.cars.TryGetValue((byte)i, out var news)) online.others[(byte)i].News(news, online.net.RaceNow);
+                var c = F1Car.Make(assets, circuit, Cars.Online(kind), kind > 0 ? 10 + coat : RivalLook.Own + who.paint, who.name, false, coat, kind); c.go = false; c.Place(s, x); c.StartRace(); order.Add(c); online.others[(byte)i] = new NetCar(c, (byte)i, circuit); if (online.net.cars.TryGetValue((byte)i, out var news)) online.others[(byte)i].News(news, online.net.RaceNow);
             }
             for (int i = 0; i < order.Count; i++) order[i].place = i + 1; Sky(r.rules.sky); input.drift = false; rig.show = false; rig.view = (View)Mathf.Clamp(save.view, 0, 4); rig.turning = false; rig.Fresh(); ViewSet(); effects.Clear(); effects.line = save.racingLine; effects.racing = true; sounds.racing = true; input.Free(); input.Level(); brakeHint = 0; ghost.Stop(); menuCanvas.gameObject.SetActive(false); hudCanvas.gameObject.SetActive(true); hud.Fresh(); rewards.Fresh(); quality.measure = true; quality.Fresh(); AudioDuck(1); driven = 0;
         }

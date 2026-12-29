@@ -40,7 +40,7 @@ public sealed class World : IDisposable
     }
     public void Run(double seconds) { var end = DateTime.UtcNow.AddSeconds(seconds); Until(() => DateTime.UtcNow > end, seconds + 5, "time goes by"); }
 
-    public void Dispose() { stop = true; thread.Join(); foreach (var r in robots) r.net.Close(); lobby.Close(); foreach (var l in lines) l.Dispose(); }
+    public void Dispose() { stop = true; thread.Join(); foreach (var r in robots) r.net.Close(); lobby.telegram?.Dispose(); lobby.Close(); foreach (var l in lines) l.Dispose(); }
 }
 
 /// <summary>A phone network: packets come late, in another order, or never. Times are ms of the race clock, one way.</summary>

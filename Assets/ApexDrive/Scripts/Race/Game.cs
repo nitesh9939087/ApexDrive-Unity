@@ -79,6 +79,8 @@ namespace ApexDrive
         public Helpers Mine => Handling == 3 ? Helpers.Pro : Handling == 2 ? Helpers.Mine : Handling == 1 ? Helpers.Thumbs : Heavy;
         Helpers Heavy { get { var h = Helpers.Arcade; h.guard = HelpShare[Mathf.Clamp(save.steerHelp, 0, 2)]; h.room = mode == Mode.Endless ? 5.5f : 1; return h; } }
         public void Renew() { var p = me.transform.position; float s = me.Sim.s, x = me.Sim.x; MakeMine(); me.go = false; me.Place(s, x); rig.car = me; Look(me)?.Close(stage == Stage.Menu); order.Clear(); order.Add(me); if (stage == Stage.Menu) AudioDuck(.35f); }
+        /// <summary>The save has become another one, with the login: car, circuit and championship follow it.</summary>
+        public void Restored() { save.Keep(); season.Load(save); Renew(); Sky(save.weather); menus.Again(); Change(); }
         public static CarLook Look(F1Car c) => c.Look;
 
         public void Sky(int i) { save.weather = i; light_.Set(Weather.Order[Mathf.Clamp(i, 0, 4)]); float wet = light_.Look.wet > .5f ? 1 : light_.Look.wet * .4f; foreach (var c in F1Car.All) c.Sim.wet = wet; }
@@ -168,6 +170,8 @@ namespace ApexDrive
             paused = on; Time.timeScale = on && !OnlineRace ? 0 : 1; AudioListener.pause = on && !OnlineRace; if (hudCanvas) { if (on) { menuCanvas.gameObject.SetActive(true); menus.Open(OnlineRace ? "OnlinePause" : "Pause"); input.Free(); } else if (stage != Stage.Menu && stage != Stage.Over) menuCanvas.gameObject.SetActive(false); }
         }
         void OnApplicationPause(bool away) { if (away && (stage == Stage.Racing || stage == Stage.Lights) && !paused && !OnlineRace) Pause(true); if (away) { KeepFar(); save?.Keep(); } }
+        // With a line to the server Android does not stop the game when another window is touched (see Online.Update). A race alone stops by itself then.
+        void OnApplicationFocus(bool has) { if (!has && Application.isMobilePlatform && Application.runInBackground) OnApplicationPause(true); }
 
         // --- Every picture ---------------------------------------------------------------------------------------
         void Update()
@@ -178,7 +182,7 @@ namespace ApexDrive
                 if (input.pauseTap) { input.pauseTap = false; Pause(!paused); } if (!paused)
                 {
                     if (input.cameraTap) { input.cameraTap = false; NextView(); } if (input.resetTap) { input.resetTap = false; PutBack(); }
-                    if (me.pilot == null) { var c = input.Read(save, me.Sim, dt); if (thumb != null) { var h = circuit.Heading(me.Sim.s); var q = me.Velocity; c = thumb.Drive(me.Sim, q.x * h.Z - q.z * h.X, dt); } if (stage != Stage.Racing) c.back = false; else if (Handling == 2) c.steer = help.Steer(me.Sim, c.steer, HelpShare[Mathf.Clamp(save.steerHelp, 0, 2)]); float need = stage == Stage.Racing ? BrakeHelp.Need(me.Sim, 1) : 0; brakeHint = c.brake > .05f ? 0 : Mathf.Clamp01(need * 6); if (save.brakeHelp > 0 && stage == Stage.Racing) { need = BrakeHelp.Need(me.Sim, save.brakeHelp > 1 ? .96f : BrakeHelp.Little); if (need > .02f) { if (need > .3f) input.BoostOff(); c.brake = Mathf.Max(c.brake, need); c.throttle *= 1 - Mathf.Clamp01(need * 5); } } Flap(ref c); me.controls = c; if (stage == Stage.Lights) rewards.Lights(c.throttle > .3f); }
+                    if (me.pilot == null) { var c = input.Read(save, me.Sim, dt); if (thumb != null) { var h = circuit.Heading(me.Sim.s); var q = me.Velocity; c = thumb.Drive(me.Sim, q.x * h.Z - q.z * h.X, dt); } if (stage != Stage.Racing) c.back = false; else if (Handling == 2) c.steer = help.Steer(me.Sim, c.steer, HelpShare[Mathf.Clamp(save.steerHelp, 0, 2)]); float need = stage == Stage.Racing ? BrakeHelp.Need(me.Sim, 1) : 0; brakeHint = c.brake > .05f ? 0 : Mathf.Clamp01(need * 6); if (save.autoBrake && stage == Stage.Racing) { need = BrakeHelp.Need(me.Sim); if (need > .02f) { if (need > .3f) input.BoostOff(); c.brake = Mathf.Max(c.brake, need); c.throttle *= 1 - Mathf.Clamp01(need * 5); } } Flap(ref c); me.controls = c; if (stage == Stage.Lights) rewards.Lights(c.throttle > .3f); }
                 }
             }
             if (paused && OnlineRace && me.pilot == null) me.controls = default; rig.peek = input.look; rig.held = input.lookHeld; if (stage == Stage.Racing && (seenIn != rig.Inside || seenRound != rig.Round)) ViewSet(); if (stage == Stage.Racing && (!paused || OnlineRace)) { if (OnRoad) Riding(dt); else Racing(dt); if (stage == Stage.Racing) { rewards.Step(this, dt); if (mode == Mode.Race && !OnlineRace) goals.Step(this, dt); } Feel(dt); if (mode == Mode.TimeAttack) ghost.Drive(me); }

@@ -9,7 +9,7 @@ namespace ApexDrive
     {
         public sealed class Goal { public string word; public Func<Game, bool> done; public bool early, won; }   // early: counts as soon as it is reached, not only at the flag
         public readonly List<Goal> all = new List<Goal>(3); public int won, prize, from; float look;
-        const string Key = "apex-stars"; public static int Stars { get => PlayerPrefs.GetInt(Key, 0); private set => PlayerPrefs.SetInt(Key, value); }
+        const string Key = "apex-stars"; public static int Stars { get => PlayerPrefs.GetInt(Key, 0); set { Save.Touched++; PlayerPrefs.SetInt(Key, value); } }
         /// <summary>What the stars make of a driver.</summary>
         static readonly string[] Ranks = { "NEWCOMER", "TALENT", "PRO", "STAR", "MASTER", "LEGEND" }; static readonly int[] From = { 0, 6, 18, 36, 60, 100 };
         static int Step_ { get { int i = From.Length - 1; while (i > 0 && Stars < From[i]) i--; return i; } }

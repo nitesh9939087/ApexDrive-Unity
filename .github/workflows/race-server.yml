@@ -60,6 +60,17 @@ jobs:
           sudo journalctl -u apex-server --no-pager | tail -30
           systemctl is-active apex-server
 
+      # A token that nobody has: does the finished program reach Telegram, and does it say so?
+      - name: The bot of the login
+        run: |
+          echo 1000000001:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA | sudo /opt/apex-server/apex-server telegram | tee said.txt || true
+          grep -q "does not know this token" said.txt
+          sudo test ! -e /var/lib/apex-server/telegram.txt
+          # And with a pretend Telegram: how the line to it holds for a while.
+          python3 ci/fake-telegram.py 8099 none.txt > fake.txt 2>&1 &
+          APEX_TELEGRAM_TOKEN=1:only-for-this-test APEX_TELEGRAM_API=http://127.0.0.1:8099 timeout -s INT 50 out/apex-server --port 7790 --data held > held.txt || true
+          grep Telegram held.txt; cat fake.txt; kill %1
+
       # Only told, never a reason to fail: the machine may be switched off, or its door still closed.
       - name: Does the server that the game knows answer?
         if: matrix.kind == 'linux-x64'

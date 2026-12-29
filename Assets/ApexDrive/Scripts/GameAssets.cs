@@ -21,7 +21,7 @@ namespace ApexDrive
         public Texture2D[] skins;
 
         [Header("The others")]
-        public Mesh[] rivals; public Material rival;
+        public Mesh[] rivals; public Material rival; public Texture rivalsOwn;   // the same cars in the paints that one can choose (Tools/ownpaint.py)
 
         [Header("Closed cars, in the order of Cars.cs without the Formula car")]
         public RacerShapes[] racers; public Material racer;

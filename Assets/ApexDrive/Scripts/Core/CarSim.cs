@@ -244,9 +244,9 @@ namespace ApexDrive
             if (wounded > 0) force -= new Vector3(velocity.X, 0, velocity.Z) * (spec.mass * 2.2f * wounded);
             Parting(right, dt);
 
-            if (Arcade) { noseIn = false; ArcadeWalls(com, position, right, ahead, velocity, dt); if (walls) Unpin(ahead, dt); return; }
+            if (Arcade) { noseIn = false; ArcadeWalls(com, position, right, ahead, velocity, dt); if (walls) Unpin(ahead, dt); Hold(velocity, spin, right, ahead, dt); return; }
             if (easy > 0) EasySide(c, com, up, ahead, velocity, spin, dt); else if (helpers.easy > 0) EasyIdle(up, dt);
-            if (easy < 1) { var t = torque; Steady(right, up, spin, dt); torque = t + (torque - t) * (1 - easy); } if (helpers.easy > 0) EasyWalls(position, com, right, ahead, velocity, dt); else Walls(position, com, right, ahead, velocity, spin, dt);
+            if (easy < 1) { var t = torque; Steady(right, up, spin, dt); torque = t + (torque - t) * (1 - easy); } if (helpers.easy > 0) EasyWalls(position, com, right, ahead, velocity, dt); else Walls(position, com, right, ahead, velocity, dt); Hold(velocity, spin, right, ahead, dt);
         }
 
         float Fade(float load) => Math.Clamp(1 - spec.gripFade * (load / 2400f - 1), .72f, 1.06f);
@@ -308,19 +308,15 @@ namespace ApexDrive
         }
 
         // Walls stand along the road. A car that touches one slides along it and loses speed.
-        void Walls(Vector3 position, Vector3 com, Vector3 right, Vector3 ahead, Vector3 velocity, Vector3 spin, float dt)
+        void Walls(Vector3 position, Vector3 com, Vector3 right, Vector3 ahead, Vector3 velocity, float dt)
         {
-            wallHit = wallScrape = 0; if (!walls || Math.Abs(x) < Math.Min(circuit.WallLeft(s), circuit.WallRight(s)) - 3.4f) return;
+            wallHit = wallScrape = 0; if (!Touches(position, com, right, ahead, velocity, dt)) return;
             for (int i = 0; i < 4; i++)
             {
-                var p = position + right * ((i & 1) == 0 ? -spec.halfWidth : spec.halfWidth) + ahead * (i < 2 ? spec.noseZ : spec.tailZ); float ps = s; circuit.Locate(p, ref ps, out float px);
-                bool r = px > 0; float over = Math.Abs(px) - (r ? circuit.WallRight(ps) : circuit.WallLeft(ps)); if (over <= 0) continue;
-                var h = circuit.Heading(ps); var inward = new Vector3(h.Z, 0, -h.X) * (r ? -1 : 1); var arm = p - com; var v = velocity + Vector3.Cross(spin, arm); float into = -Vector3.Dot(v, inward), along = Vector3.Dot(v, h);
-                float ry = arm.Z * inward.X - arm.X * inward.Z, share = 1 / (1 / spec.mass + ry * ry / spec.inertiaYaw);
-                float push = Math.Clamp(into * share * 1.12f / dt * .55f + over * share * 260f, 0, spec.mass * 520f); if (push <= 0) continue;
-                // A knock and every metre along the wall cost speed: the wall is never the quick way round.
-                float rub = helpers.keep > 0 ? push * (.45f + 1.9f * Math.Clamp((into - 4) / 22, 0, 1)) + spec.mass * 14 : push * .17f; var f = inward * push; force += f - h * (Math.Sign(along) * Math.Min(rub, Math.Abs(along) * share / dt * .3f));
-                float yaw = arm.Z * f.X - arm.X * f.Z; torque += new Vector3(0, yaw * .8f, 0);
+                ref var c = ref corners[i]; float into = Closing(c, velocity, yawRate); if (c.gap - Math.Max(0, into) * dt > .015f) continue; bool r = c.right; var h = c.way; float along = (velocity.X + yawRate * c.arm.Z) * h.X + (velocity.Z - yawRate * c.arm.X) * h.Z;
+                float ry = c.arm.Z * c.inward.X - c.arm.X * c.inward.Z, share = 1 / (1 / spec.mass + ry * ry / spec.inertiaYaw), push = Math.Min(Math.Max(0, into) * share / dt, spec.mass * 520f);
+                // A knock and every metre along the wall cost speed: the wall is never the quick way round. The way into it is stopped by Hold.
+                float rub = helpers.keep > 0 ? push * (.45f + 1.9f * Math.Clamp((into - 4) / 22, 0, 1)) + spec.mass * 14 : push * .17f; force -= h * (Math.Sign(along) * Math.Min(rub, Math.Abs(along) * share / dt * .3f));
                 if (helpers.keep > 0 && into > 6) { stunned = Math.Max(stunned, Math.Min(1.1f, into * .045f)); wounded = Math.Max(wounded, Math.Clamp((into - 9) / 20, 0, 1)); } if (into > wallHit) { wallHit = into; wallSide = r ? 1 : -1; } wallScrape = Math.Max(wallScrape, Math.Abs(along));
             }
         }

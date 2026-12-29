@@ -126,7 +126,8 @@ namespace ApexDrive
         /// <summary>A car has left the race: one place less, and no dot on the map.</summary>
         public void Fewer() { placeOf.text = "/" + g.order.Count; for (int i = 0; i < dots.Count && i < dotCars.Count; i++) if (dots[i] && !g.order.Contains(dotCars[i])) dots[i].gameObject.SetActive(false); if (g.order.Count < 2) rows.SetActive(false); }
         static readonly Color[] Teams = { new Color(1, .32f, .05f), new Color(.2f, .75f, .95f), new Color(.98f, .80f, .10f), new Color(.35f, .42f, .5f), new Color(.85f, .1f, .12f), new Color(.95f, .45f, .08f), new Color(.92f, .92f, .92f), new Color(.2f, .35f, .85f), new Color(.2f, .75f, .4f), new Color(.85f, .62f, .20f) };
-        public static Color TeamColor(int t) => t >= 10 ? Coats.Seen(Coats.First[(t - 10) % Coats.First.Length]) : Teams[t];   // from 10 on: the paint of a closed car
+        static readonly Color[] Own = { new Color(.1f, .8f, .75f), new Color(1, .5f, .05f), new Color(.92f, .1f, .1f), new Color(.1f, .68f, .36f), new Color(.85f, .62f, .2f) };
+        public static Color TeamColor(int t) => t >= RivalLook.Own ? Own[(t - RivalLook.Own) % Own.Length] : t >= 10 ? Coats.Seen(Coats.First[(t - 10) % Coats.First.Length]) : Teams[t];   // from 10 on: the paint of a closed car
 
         public void Say(string word, string more = null, float seconds = 1.5f, bool quiet = false, Color? tone = null)
         {

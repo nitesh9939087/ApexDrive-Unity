@@ -21,7 +21,7 @@ namespace ApexDrive
             if (k != null)
             {
                 side += (k.rightArrowKey.isPressed || k.dKey.isPressed ? 1 : 0) - (k.leftArrowKey.isPressed || k.aKey.isPressed ? 1 : 0); if (k.upArrowKey.isPressed || k.wKey.isPressed) gas01 = 1; if (k.downArrowKey.isPressed || k.sKey.isPressed) brake01 = 1; c.boost |= k.leftShiftKey.isPressed; c.lever |= k.spaceKey.isPressed; if (k.leftCtrlKey.wasPressedThisFrame || k.xKey.wasPressedThisFrame) DriftTap(); c.flap |= k.fKey.isPressed;
-                cameraTap |= k.cKey.wasPressedThisFrame; pauseTap |= k.escapeKey.wasPressedThisFrame || k.pKey.wasPressedThisFrame; resetTap |= k.rKey.wasPressedThisFrame; if (k.eKey.wasPressedThisFrame) shift = 1; if (k.qKey.wasPressedThisFrame) shift = -1;
+                cameraTap |= k.cKey.wasPressedThisFrame; pauseTap |= BackKey.Pressed || k.pKey.wasPressedThisFrame; resetTap |= k.rKey.wasPressedThisFrame; if (k.eKey.wasPressedThisFrame) shift = 1; if (k.qKey.wasPressedThisFrame) shift = -1;
             }
             if (g != null) { float x = g.leftStick.x.ReadValue(); if (Mathf.Abs(x) > .06f) { raw = Curve(x); stick = true; } gas01 = Mathf.Max(gas01, Mathf.Pow(g.rightTrigger.ReadValue(), 1 / gasFeel)); brake01 = Mathf.Max(brake01, Mathf.Pow(g.leftTrigger.ReadValue(), 1 / brakeFeel)); c.boost |= g.buttonSouth.isPressed; c.flap |= g.buttonNorth.isPressed; c.lever |= g.buttonEast.isPressed; if (g.buttonWest.wasPressedThisFrame) DriftTap(); cameraTap |= g.selectButton.wasPressedThisFrame; pauseTap |= g.startButton.wasPressedThisFrame; if (g.rightShoulder.wasPressedThisFrame) shift = 1; if (g.leftShoulder.wasPressedThisFrame) shift = -1; }
             side += (right ? 1 : 0) - (left ? 1 : 0); side = Mathf.Clamp(side, -1, 1);
@@ -79,8 +79,6 @@ namespace ApexDrive
     /// <summary>Brakes for the person where the bend ahead asks for it, if they want this help.</summary>
     public static class BrakeHelp
     {
-        /// <summary>So much too fast one may be before the little help brakes. Who brakes himself is quicker.</summary>
-        public const float Little = 1.16f;
         /// <summary>0 no need, above 0 how hard.</summary>
         public static float Need(CarSim sim, float pace = .96f)
         {

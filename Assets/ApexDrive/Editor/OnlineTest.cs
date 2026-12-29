@@ -24,7 +24,7 @@ namespace ApexDrive.Build
             if (n.race != null) { t.Append(" | race ").Append((n.RaceNow / 1000).ToString("0.0")).Append(" own ").Append((o.Now / 1000).ToString("0.0")).Append(" age"); foreach (var c in o.others.Values) t.Append(' ').Append((c.Age((float)o.Now) * 1000).ToString("0")); } return t.Append(" | stage ").Append(Game.I.stage).ToString();
         }
 
-        /// <summary>online on | quick | create LAPS SKY TRACK | drive | start | ready | say N | racing | room | away SECONDS | how | leave</summary>
+        /// <summary>online on | quick | create LAPS SKY TRACK | drive | start | ready | say N | racing | room | away SECONDS | login | loggedin | see NAME ROUND | how | leave</summary>
         static IEnumerator OnlineStep(Game g, string[] w)
         {
             var o = g.online; var n = o.net; int N(int i, int other) => i < w.Length ? int.Parse(w[i]) : other;
@@ -44,6 +44,17 @@ namespace ApexDrive.Build
                 case "board": g.menus.ShowBoard(N(2, Wire.ByPoints)); break;
                 case "pause": g.Pause(N(2, 1) == 1); break;
                 case "fine": g.menus.Open("Sensitivity"); break;
+                // The way of a login: the page, the code (nothing is opened here), and the yes that the make-believe bot says after a while.
+                case "login": g.menus.Open("Login"); o.LogIn(); { var p = Until(() => o.Asking, 20, "a code"); while (p.MoveNext()) yield return null; } Note("Login: " + (o.asked.Link == "https://t.me/ApexTestBot?start=" + o.asked.code ? "link right" : "LINK WRONG") + ", number " + o.asked.number); break;
+                case "loggedin": { var p = Until(() => o.LoggedInAs(out _), 200, "the login"); while (p.MoveNext()) yield return null; } Note("Logged in as " + n.login.who + ", name " + o.Name); break;
+                // see NAME ROUND: the car of somebody on the grid, from near
+                case "see": { var c = g.order.FirstOrDefault(x => x.driver == w[2]); if (!c) { Note("Nobody is called " + w[2]); break; } var eye = GameObject.Find("Eye").GetComponent<Camera>(); eye.transform.position = c.transform.TransformPoint(Quaternion.Euler(16, N(3, 215), 0) * Vector3.back * 6.4f) + Vector3.up * .3f; eye.transform.LookAt(c.transform.position + Vector3.up * .4f); eye.fieldOfView = 42; eye.nearClipPlane = .1f; g.view.All(eye.transform.position); yield return null; yield return null; Shoot(eye, "see-" + w[2] + "-" + N(3, 215), false); break; }
+                // cloud earn: something is reached and has to get to the server. cloud wipe: as after the game was installed again; then login, and cloud back: is it there again?
+                case "cloud":
+                    if (w[2] == "earn") { g.save.credits = 5430; g.save.bought[5] = true; g.save.Level(5, 0) = 3; g.save.wins = 4; g.save.races = 9; g.save.Best(1, 5, 0) = 71.5f; g.save.car = 5; g.save.music = .35f; g.save.Keep(); Goals.Stars = 23; g.Renew(); { var p = Until(() => o.cloud.Saved, 40, "the save on the server"); while (p.MoveNext()) yield return null; } }
+                    else if (w[2] == "wipe") { o.LogOut(); { var p = Until(() => !o.Known, 20, "logged out"); while (p.MoveNext()) yield return null; } var token = PlayerPrefs.GetString("apex-online-token", ""); PlayerPrefs.DeleteAll(); var none = new Save(); g.save.Take(none); g.save.Habits(none); g.Restored(); PlayerPrefs.DeleteKey("apex-season"); n.Close(); yield return null; o.Connect(); { var p = Until(() => n.link == Link.On, 40, "the server"); while (p.MoveNext()) yield return null; } Note($"CLOUD empty: {g.save.credits} coins, car {g.save.car}, stars {Goals.Stars}, fresh {g.save.Untouched_}, another phone {token != PlayerPrefs.GetString("apex-online-token", "")}"); }
+                    else { { var p = Until(() => o.cloud.Saved, 40, "the save from the server"); while (p.MoveNext()) yield return null; } var s = g.save; bool all = s.credits == 5430 && s.bought[5] && s.Level(5, 0) == 3 && s.wins == 4 && s.races == 9 && s.Best(1, 5, 0) == 71.5f && s.car == 5 && Goals.Stars == 23 && Mathf.Abs(s.music - .35f) < .01f; if (!all) failed = true; Note($"CLOUD {(all ? "ALL BACK" : "SOMETHING IS MISSING")}: {s.credits} coins, car {s.car} on the stage {g.Car}, engine {s.Level(5, 0)}, wins {s.wins}, races {s.races}, lap {s.Best(1, 5, 0)}, stars {Goals.Stars}, name {o.Name}, photo {o.Photo}, word: {o.cloud.Word}"); }
+                    break;
                 case "leave": o.Leave(); g.ToMenu(); break;
                 case "how": break;
                 default: Note("Online what? " + w[1]); break;
