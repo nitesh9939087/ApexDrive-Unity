@@ -18,6 +18,7 @@ tap 318 640; sleep 25; shot 4-grid
 # hold gas, pull the wheel a little
 P=$(( W * 720 / H )); adb shell input swipe $(( (P - 140) * H / 720 )) $(( 560 * H / 720 )) $(( (P - 140) * H / 720 )) $(( 555 * H / 720 )) 25000 & sleep 12; shot 5-race; sleep 16; shot 6-race; tap $(( P - 46 )) 44; sleep 6; shot 7-pause
 [ -f "$(dirname "$0")/phone-endless.sh" ] && . "$(dirname "$0")/phone-endless.sh"
+[ -f "$(dirname "$0")/phone-open.sh" ] && . "$(dirname "$0")/phone-open.sh"
 [ -f "$(dirname "$0")/phone-online.sh" ] && . "$(dirname "$0")/phone-online.sh"
 [ -f "$(dirname "$0")/phone-window.sh" ] && . "$(dirname "$0")/phone-window.sh"
 [ -f "$(dirname "$0")/phone-login.sh" ] && . "$(dirname "$0")/phone-login.sh"
