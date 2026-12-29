@@ -1,26 +1,174 @@
 name: Apex Drive APK
+
 on:
+  push:
+    branches: [ main, dev ]
   workflow_dispatch:
+
 permissions:
   contents: write
-  actions: read
+
+concurrency:
+  group: unity-${{ github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
-  sign:
-    name: Try the signing
+  build:
+    name: Build Apex Drive
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 90
+    outputs:
+      phone: ${{ steps.apk.outcome == 'success' && steps.todo.outputs.phone == 'yes' }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+
+      - name: What to do
+        id: todo
+        run: cat ci/steps.env >> "$GITHUB_OUTPUT"
+
+      - name: Library from the last build
+        uses: actions/cache@v4
         with:
-          name: ApexDrive-APK
-          run-id: 52472601801
-          github-token: ${{ github.token }}
-          path: old
-      - name: Sign twice
+          path: Library
+          key: library-${{ github.ref_name }}-${{ github.run_id }}
+          restore-keys: |
+            library-${{ github.ref_name }}-
+            library-
+
+      - name: Unity 6.3 LTS with Android
+        uses: RageAgainstThePixel/unity-setup@v3
+        with:
+          unity-version: 6000.3.31f1 (52445af23368)
+          build-targets: Android
+          cache-installation: true
+
+      - name: Personal license
+        uses: RageAgainstThePixel/activate-unity-license@v3
+        with:
+          license: 'Personal'
+          username: ${{ secrets.UNITY_USERNAME }}
+          password: ${{ secrets.UNITY_PASSWORD }}
+
+      - name: Software graphics for the pictures
+        if: steps.todo.outputs.pictures == 'yes'
+        run: sudo apt-get install -y -q xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers > /dev/null
+
+      - name: .NET for the race server
+        if: steps.todo.outputs.pictures == 'yes'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # The pictures also show a race against other people: a server with some make-believe phones, see Editor/OnlineTest.cs
+      - name: Race server beside the game
+        if: steps.todo.outputs.pictures == 'yes'
+        continue-on-error: true
+        run: |
+          mkdir -p ci-out
+          dotnet publish Server/ApexServer.csproj -c Release -o "$RUNNER_TEMP/stage" -v q
+          nohup "$RUNNER_TEMP/stage/apex-server" stage 7801 7802 7 > ci-out/server.log 2>&1 &
+
+      - name: Pictures and test drives
+        if: steps.todo.outputs.pictures == 'yes'
+        continue-on-error: true
+        timeout-minutes: 30
+        run: |
+          mkdir -p ci-out
+          printf 'pcm.!default { type null }\nctl.!default { type null }\n' > ~/.asoundrc
+          xvfb-run -a -s "-screen 0 1280x720x24" "$UNITY_EDITOR_PATH" -batchmode -projectPath . -buildTarget Android \
+            -force-glcore -executeMethod ApexDrive.Build.CI.Pictures -logFile ci-out/pictures.log || echo "exit $?" >> ci-out/pictures.log
+          tail -n 60 ci-out/pictures.log
+
+      - name: Send the pictures back
+        if: always() && steps.todo.outputs.report == 'yes' && steps.todo.outputs.pictures == 'yes'
+        continue-on-error: true
+        env:
+          TOKEN: ${{ github.token }}
+        run: bash ci/report.sh
+
+      - name: APK
+        id: apk
+        if: steps.todo.outputs.apk == 'yes'
+        env:
+          PHONE: ${{ steps.todo.outputs.phone }}
+        run: |
+          mkdir -p ci-out
+          "$UNITY_EDITOR_PATH" -batchmode -nographics -quit -projectPath . -buildTarget Android \
+            -executeMethod ApexDrive.Build.CI.Apk -logFile ci-out/apk.log || { grep -n "error CS\|Exception\|Error building\|Shader error" ci-out/apk.log | head -40; exit 1; }
+          ls -l build/Android build/Phone
+
+      # With the release key, see ci/sign.sh. Unity itself signs with a test key only, because its folders are cached and its logs are public.
+      - name: Sign the APK
+        id: sign
+        if: steps.apk.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          bash ci/sign.sh old/ApexDrive.apk one.apk
-          bash ci/sign.sh old/ApexDrive.apk two.apk
-          T=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1); for f in old/ApexDrive.apk one.apk two.apk; do ls -l $f; "$T/apksigner" verify --verbose --print-certs $f | grep -i "verified using\|SHA-256 digest\|DN:"; done; "$T/aapt2" dump badging one.apk | grep -i "package:\|debuggable\|sdkVersion\|targetSdk"
+          mv build/Android/ApexDrive.apk build/Android/unsigned.apk
+          bash ci/sign.sh build/Android/unsigned.apk build/Android/ApexDrive.apk
+
+      - name: Keep the APK
+        if: steps.sign.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ApexDrive-APK
+          path: build/Android/ApexDrive.apk
+
+      - name: Keep the APK for the emulator
+        if: steps.apk.outcome == 'success' && steps.todo.outputs.phone == 'yes'
+        uses: actions/upload-artifact@v4
+        with:
+          name: only-for-the-emulator
+          path: build/Phone/ApexDrive.apk
+          retention-days: 1
+
+      - name: Send all logs back
+        if: always() && steps.todo.outputs.report == 'yes'
+        env:
+          TOKEN: ${{ github.token }}
+        run: bash ci/report.sh
+
+  # Starts the APK on a make-believe phone and takes pictures of its screen.
+  phone:
+    name: Try it on an emulator
+    needs: build
+    if: needs.build.outputs.phone == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: only-for-the-emulator
+      - name: Fast emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Race server for the make-believe phone
+        continue-on-error: true
+        run: dotnet publish src/Server/ApexServer.csproj -c Release -o "$RUNNER_TEMP/server" -v q
+      - name: Play
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          ram-size: 4096M
+          cores: 4
+          disk-size: 6G
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash src/ci/phone.sh
+      - name: Send the pictures back
+        if: always()
+        run: |
+          mkdir -p phone && cd phone
+          git init -q -b ci-phone . && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "Phone run ${{ github.run_id }}" || exit 0
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-phone
