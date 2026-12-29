@@ -174,7 +174,7 @@ namespace ApexDrive
             // Lift: the engine holds the rear wheels back, so they have less left for the bend and the nose tucks in; it fades as the rear steps out. Gas does the same in slow bends, in fast ones the air presses the rear down.
             float power = spec.arcPower * Mix(1, spec.arcPowerFast, Math.Clamp((v - 22) / 34, 0, 1));
             // A sliding car slides on where it was going, for its tyres hold less. With the wheel let go it straightens along its way, and its way does not bend after its nose.
-            float slips = Mix(1, (wild ? spec.arcHangGrip : spec.arcEaseGrip) * Mix(spec.arcFreeGrip, 1, Smooth(Math.Abs(steerWant) * 2.2f)) * Mix(.62f, .83f, Math.Clamp((v - 15) / 65, 0, 1)), Loose);   // the last: in a slide it is the heavy car, which holds less than one that drives
+            float slips = Mix(1, (wild ? spec.arcHangGrip : spec.arcEaseGrip) * Mix(spec.arcFreeGrip, 1, Smooth(Math.Abs(steerWant) * 2.2f)) * Mix(.55f, .64f, Math.Clamp((v - 15) / 65, 0, 1)), Loose);   // the last: in a slide it is the heavy car, which holds less than one that drives
             for (int i = 0; i < 4; i++)
             {
                 ref var w = ref wheels[i]; bool f = i < 2; w.steer = f ? Ackermann(steerAngle, i == 1) : 0; if (!w.grounded) { w.side = w.along = 0; w.use = 0; continue; }
