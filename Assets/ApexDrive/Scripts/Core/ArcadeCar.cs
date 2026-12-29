@@ -4,8 +4,8 @@ namespace ApexDrive
 {
     /// <summary>
     /// The driving of Arcade Car Physics by Sergey Makeev (github.com/SergeyMakeev/ArcadeCarPhysics, MIT licence), made for games like GTA, with the numbers of the car in his own scene:
-    /// how far and how quickly the front wheels turn at each speed, how they come back by themselves, and tyres that take away a fixed part of what the car goes to the side in every step.
-    /// So the car goes where its wheels point, a tap moves it a little and an arrow that is held turns it hard, and a bend takes no speed away.
+    /// how far the front wheels turn at each speed, how they come back by themselves, and tyres that take away a fixed part of what the car goes to the side in every step.
+    /// So the car goes where its wheels point, a tap moves it a little and an arrow that is held turns it hard, and a bend takes no speed away. How quickly an arrow turns the wheels is made for thumbs, see Hand.
     /// </summary>
     public static class ArcadeCar
     {
@@ -26,18 +26,20 @@ namespace ApexDrive
         public static float Limit(float v) => At(limit, Math.Abs(v) * 3.6f) * Degree;
         /// <summary>What his tyres take away of the speed to the side, share in a second: friction .6, half of it in each of 50 steps.</summary>
         public const float Hold = .6f * .5f * 50;
-        const float First = .3f, Press = 5, Quicker = 1.3f;   // his keys: 3 a second, and his turn as it is; a thumb on glass is later than a finger on a key, so here both are quicker
+        // For a thumb on a glass, which is later than a finger on a key and cannot press half: the first part of the way at once, so that the car answers a tap and a longer press turns it further in the same measure;
+        // the rest little by little, and home at once. Shares of the furthest turn at this speed, in a second.
+        const float First = .42f, Leap = 14, Grow = 2.4f, Home = 9;
 
         /// <summary>
         /// From an arrow that is pressed or not to the front wheels. button: how far the arrow counts as pressed, -1 to 1; wheel: share of the furthest turn at this speed, -1 to 1.
-        /// One thing is easier than in his car: the other arrow first brings the wheels back as fast as letting go does.
+        /// His keys turn the wheels by so many degrees in a second, which is slow at 50 to 130 km/h; here they never take longer than a thumb needs.
         /// </summary>
         public static float Hand(ref float button, ref float wheel, float side, float v, float dt)
         {
-            float kmh = Math.Abs(v) * 3.6f, most = At(limit, kmh), home = At(back, kmh) / most * Math.Clamp(kmh / 2, 0, 1) * dt;
-            if (side * button <= 0) button = 0; if (side == 0 || side * wheel < 0) wheel = Math.Sign(wheel) * Math.Max(0, Math.Abs(wheel) - home);
-            if (side == 0) return wheel; button = Math.Sign(side) * Math.Min(Math.Abs(side), Math.Max(Math.Abs(button), First) + Press * dt); float far = Math.Abs(side);
-            float to = wheel + button * At(turn, kmh) * 50 * Quicker / most * dt; return wheel = Math.Abs(wheel) > far ? Math.Sign(wheel) * Math.Max(far, Math.Abs(wheel) - home) : Math.Clamp(to, -far, far);
+            float kmh = Math.Abs(v) * 3.6f, most = At(limit, kmh), home = Math.Max(Home, At(back, kmh) / most) * Math.Clamp(kmh / 2, 0, 1) * dt, far = Math.Abs(side);
+            if (side == 0 || side * wheel < 0) { wheel = Math.Sign(wheel) * Math.Max(0, Math.Abs(wheel) - home); if (side == 0) { button = 0; return wheel; } }
+            button = side; if (Math.Abs(wheel) > far) return wheel = Math.Sign(wheel) * Math.Max(far, Math.Abs(wheel) - home);
+            float now = Math.Abs(wheel), first = First * far; if (now < first) now = Math.Min(first, now + Leap * dt); else now = Math.Min(far, now + Math.Max(Grow, At(turn, kmh) * 50 / most) * dt); return wheel = Math.Sign(side) * now;
         }
     }
 }

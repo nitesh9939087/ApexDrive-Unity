@@ -7,7 +7,7 @@ namespace ApexDrive
     /// <summary>What the driver does. steer -1 (left) to 1, pedals 0 to 1.</summary>
     public struct Controls
     {
-        public float steer, throttle, brake; public bool boost, flap, back, hand, lever, drift, ease; public int shift;   // back: roll backwards; hand: hold the rear out in a slide, now; lever: the hand brake, that throws the car round; drift: the DRIFT switch is on, the car slides whenever it turns; ease: the brake held in a fast bend lets the rear go little by little
+        public float steer, throttle, brake; public bool boost, flap, back, hand, lever, drift, ease, tap; public int shift;   // back: roll backwards; hand: hold the rear out in a slide, now; lever: the hand brake, that throws the car round; drift: the DRIFT switch is on, the car slides whenever it turns; ease: the brake held in a fast bend lets the rear go little by little; tap: steer comes from an arrow, which is pressed or not
     }
 
     /// <summary>Which helpers are on.</summary>

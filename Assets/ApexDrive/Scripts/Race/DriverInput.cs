@@ -10,7 +10,7 @@ namespace ApexDrive
         public bool horn, cameraTap, pauseTap, resetTap, startTap; public int shift;
         public float Steer { get; private set; } public bool Touched { get; private set; }
         public float feel { get; private set; } = 1; public float gasFeel { get; private set; } = 1; public float brakeFeel { get; private set; } = 1; public float lookFeel { get; private set; } = 1;   // sensitivity, from the settings
-        float tiltBase, still, boostAge; bool tiltOn, boostOn; float raw, button, smooth;
+        float tiltBase, still, boostAge; bool tiltOn, boostOn, tapped; float raw, button, smooth;
 
         /// <summary>The curve of the wheel: fine near the middle, full at the end.</summary>
         public static float Curve(float v) => v * (.55f + .45f * Mathf.Abs(v));
@@ -25,7 +25,7 @@ namespace ApexDrive
             }
             if (g != null) { float x = g.leftStick.x.ReadValue(); if (Mathf.Abs(x) > .06f) { raw = Curve(x); stick = true; } gas01 = Mathf.Max(gas01, Mathf.Pow(g.rightTrigger.ReadValue(), 1 / gasFeel)); brake01 = Mathf.Max(brake01, Mathf.Pow(g.leftTrigger.ReadValue(), 1 / brakeFeel)); c.boost |= g.buttonSouth.isPressed; c.flap |= g.buttonNorth.isPressed; c.lever |= g.buttonEast.isPressed; if (g.buttonWest.wasPressedThisFrame) DriftTap(); cameraTap |= g.selectButton.wasPressedThisFrame; pauseTap |= g.startButton.wasPressedThisFrame; if (g.rightShoulder.wasPressedThisFrame) shift = 1; if (g.leftShoulder.wasPressedThisFrame) shift = -1; }
             side += (right ? 1 : 0) - (left ? 1 : 0); side = Mathf.Clamp(side, -1, 1);
-            c.steer = Turn(s, side, stick, sim.forward, dt); Touched = wheelHeld || side != 0;
+            c.steer = Turn(s, side, stick, sim.forward, dt); c.tap = tapped; Touched = wheelHeld || side != 0;
             gas01 = Mathf.Max(gas01, gas); brake01 = Mathf.Max(brake01, brake); c.brake = brake01; c.throttle = s.autoGas && brake01 < .05f ? 1 : gas01; c.shift = shift; shift = 0; Boost(ref c, sim, dt); Drift(ref c, s, sim, dt);
             // The brake held in a standing car rolls it backwards.
             still = brake01 > .2f && gas01 < .05f && sim.forward < .8f ? still + dt : sim.reversing && brake01 > .2f ? still : 0; c.back = still > .3f; return c;
@@ -36,14 +36,14 @@ namespace ApexDrive
         // Buttons turn the wheel step by step, a thumb on the wheel turns it at once. side: a button to the left or right; hand: raw comes from a stick.
         float Turn(Save s, float side, bool hand, float speed, float dt)
         {
-            if (wheelHeld) { raw = Curve(wheel); hand = true; }
+            tapped = false; if (wheelHeld) { raw = Curve(wheel); hand = true; }
             else if (!hand)
             {
                 if (s.steering == 2) { raw = Tilt(); hand = true; }
                 else
                 {
                     // A button is pressed or not: less sensitive turns the wheel less far, more sensitive turns it sooner.
-                    float far = side * Mathf.Min(1, .4f + .6f * feel), quick = dt * Mathf.Max(1, feel);
+                    float far = side * Mathf.Min(1, .4f + .6f * feel), quick = dt * Mathf.Max(1, feel); tapped = true;
                     return Steer = raw = s.handling == 0 ? ArcadeCar.Hand(ref button, ref smooth, far, speed, quick) : Novice.Hand(ref button, ref smooth, far, speed, quick);
                 }
             }

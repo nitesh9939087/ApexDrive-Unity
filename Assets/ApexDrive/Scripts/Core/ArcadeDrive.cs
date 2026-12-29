@@ -91,14 +91,15 @@ namespace ApexDrive
 
         // How fast this car can be along the ideal line: what its own tyres hold in the bends, and before them what its own brakes can take away.
         // A weaker driver is slower in the bends, but he brakes as late as the others.
-        const float LineGrip = .66f;   // of the grip of the person, who also needs some of it to correct with a thumb
+        // Of the grip of the person, who also needs some of it to correct with a thumb: slow and fast.
+        const float LineSlow = .59f, LineFast = .51f;
         float[] line; float lineWet, lineOf; int lineAge; const float LineStep = 4; public float bendShare = 1, brakeShare = .8f;
         public float ArcadePace(float at)
         {
             if (line == null || lineWet != wet || lineOf != bendShare || lineAge != circuit.Age)
             {
                 int n = (int)(circuit.Length / LineStep); var q = line ?? new float[n]; lineAge = circuit.Age; lineWet = wet; lineOf = bendShare;
-                for (int i = 0; i < n; i++) { float k = Math.Max(1e-5f, Math.Abs(circuit.LineBend(i * LineStep))), v = 95; for (int j = 0; j < 12; j++) v = .5f * (v + Math.Min(200, MathF.Sqrt(ArcadeGrip(v) * LineGrip / k))); q[i] = Math.Min(95, v * bendShare); }
+                for (int i = 0; i < n; i++) { float k = Math.Max(1e-5f, Math.Abs(circuit.LineBend(i * LineStep))), v = 95; for (int j = 0; j < 12; j++) v = .5f * (v + Math.Min(200, MathF.Sqrt(ArcadeGrip(v) * Mix(LineSlow, LineFast, Math.Clamp((v - 15) / 65, 0, 1)) / k))); q[i] = Math.Min(95, v * bendShare); }
                 for (int i = 2 * n - 1; i >= 0; i--) { float next = q[(i + 1) % n]; q[i % n] = Math.Min(q[i % n], MathF.Sqrt(next * next + 2 * ArcadeStop(next) * brakeShare * LineStep)); }
                 line = q;
             }
@@ -117,9 +118,22 @@ namespace ApexDrive
         // How far the wheel is held to one side. Quick corrections to the left and right cost no speed, a wheel that stays at its end does.
         float held; float Held => held * steerWant > 0 ? Math.Min(Math.Abs(held), Math.Abs(steerWant)) : 0;
 
+        // One tap back puts the car straight. Somebody who turns with an arrow, sees the nose come round late and lets go late, so he goes a few degrees too far and has to tap back again, and the car goes from one side to the other.
+        // When the arrow has brought a nose that pointed aside back to the way of the road, up to arcLine, the wheel ends exactly there. That is all: it belongs to that one tap and is over a moment later.
+        // Who turns away from the road, or on past it with a second tap, goes where he wants, and without a tap nothing steers, in no bend.
+        int tapSide; float lineUp; bool lines;
+        float LineUp(ref Controls c, float dt)
+        {
+            if (!c.tap || helpers.guard <= 0 || !walls || forward < 8 || spun > 0 || eased > .02f || airborne || spec.arcLine <= 0) { tapSide = 0; lineUp = 0; return 0; }
+            var h = circuit.Heading(circuit.Wrap(s + forward * .12f)); float off = Turned(heading + slide - MathF.Atan2(h.X, h.Z)); int side = Math.Abs(c.steer) > .3f ? Math.Sign(c.steer) : 0;
+            if (side != 0) { if (side != tapSide) { tapSide = side; lines = off * side < -.6f * Degree; } lineUp = lines ? spec.arcLineTime : 0; return 0; }
+            tapSide = 0; if (lineUp <= 0) return 0; lineUp -= dt; float near = Smooth((spec.arcLine * Degree - Math.Abs(off)) / (.35f * spec.arcLine * Degree)); return MathF.Atan(spec.Wheelbase * Math.Clamp(-off * spec.arcLineFirm, -.6f, .6f) / Math.Max(forward, 8)) * near;
+        }
+
         void ArcadeSteer(Controls c, float dt)
         {
             float most = ArcadeLock(forward), want = Math.Clamp(c.steer, -1, 1); steerWant = want; held += (want - held) * Math.Min(1, dt / spec.arcHeld); hands = Math.Clamp(hands + (Math.Abs(want) > .15f ? 5 : -.8f) * dt, 0, 1); want *= Guard(want); want = Math.Sign(want) * ArcadeLock(forward, Math.Abs(want));
+            want += LineUp(ref c, dt) * helpers.guard;
             // The driver's hands steer against a slide, further the more it is meant. That needs a slide: on a straight road nothing steers.
             if (forward > 7) want += Math.Sign(slide) * Math.Clamp(Math.Abs(slide) - spec.arcCatchFrom, 0, .35f) * spec.arcCatch * (1 - Loose) + Math.Clamp(slide, -.65f, .65f) * spec.arcCounter * Loose;
             // The wheel takes its time: a heavy car is not thrown from one side to the other.
@@ -201,6 +215,8 @@ namespace ApexDrive
                 // The body does not swing: what it turns faster than the tyres can bend its way is taken out softly.
                 float can = Math.Min(grip * 1.12f / v, spec.arcRound * 1.1f), more = Math.Abs(yawRate) - can; if (more > 0) torque -= Vector3.UnitY * (spec.inertiaYaw * Math.Sign(yawRate) * Math.Min(more * 20, 40) * (1 - kicked) * still);
                 torque -= Vector3.UnitY * (spec.inertiaYaw * (yawRate * spec.arcSteady + (yawRate - Math.Clamp(accelSide * 9.81f / Math.Max(speed, 6), -2.5f, 2.5f)) * spec.arcCalm) * (1 - kicked) * still);
+                // The nose turns as the front wheels point, without waiting for the tyres to swing the body round.
+                { float ask = Math.Clamp(forward * MathF.Tan(steerAngle) / spec.Wheelbase, -can, can); torque += Vector3.UnitY * (spec.inertiaYaw * Math.Clamp((ask - yawRate) * spec.arcNose, -40, 40) * on * (1 - kicked) * still); }
                 if (kicked > .01f) { float turnWay = Math.Clamp(accelSide * 9.81f / Math.Max(speed, 6), -1.6f, 1.6f), rate = turnWay + (slide + kickSide * spec.arcTail * kicked) * 5; torque += Vector3.UnitY * (spec.inertiaYaw * Math.Clamp((rate - yawRate) * 7, -18, 18) * kicked); }
                 // The rear may step out, but the car does not turn round.
                 float over = Math.Abs(slide) - spec.arcLoose; if (over > 0) torque += Vector3.UnitY * (spec.inertiaYaw * (Math.Sign(slide) * Math.Min(over, .7f) * 20 - yawRate * 2.2f * Math.Min(1, over * 5)) * still);

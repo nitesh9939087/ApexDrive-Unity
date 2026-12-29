@@ -66,7 +66,7 @@ namespace ApexDrive
     public sealed class TryOut : MonoBehaviour
     {
         public Game g; public readonly RectTransform[] fronts = new RectTransform[2]; float turned;
-        void Update() { float dt = Mathf.Min(.033f, Time.unscaledDeltaTime), want = g.input.Try(g.save, dt); turned = Mathf.MoveTowards(turned, want, dt * 5.5f * g.save.quick); foreach (var f in fronts) f.localRotation = Quaternion.Euler(0, 0, -32 * turned); }
+        void Update() { float dt = Mathf.Min(.033f, Time.unscaledDeltaTime), want = g.input.Try(g.save, dt); turned = Mathf.MoveTowards(turned, want, dt * 12 * g.save.quick); foreach (var f in fronts) f.localRotation = Quaternion.Euler(0, 0, -32 * turned); }
         void OnDisable() { turned = 0; if (g != null && g.input != null) g.input.Free(); }
     }
 }
