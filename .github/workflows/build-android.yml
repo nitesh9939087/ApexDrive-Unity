@@ -35,6 +35,10 @@ jobs:
             library-${{ github.ref_name }}-
             library-
 
+      - name: How fast is the line
+        run: |
+          for u in https://download.unity3d.com/download_unity/52445af23368/LinuxEditorInstaller/Unity.tar.xz https://download.unity3d.com/download_unity/52445af23368/LinuxEditorTargetInstaller/UnitySetup-Android-Support-for-Editor-6000.3.31f1.tar.xz; do curl -sL -m 25 -r 0-300000000 -o /dev/null -w "%{http_code} %{size_download} %{speed_download} %{time_total} $u\n" $u; done; exit 0
+
       - name: Unity 6.3 LTS with Android
         uses: RageAgainstThePixel/unity-setup@v3
         with:
