@@ -79,6 +79,8 @@ namespace ApexDrive
         public Helpers Mine => Handling == 3 ? Helpers.Pro : Handling == 2 ? Helpers.Mine : Handling == 1 ? Helpers.Thumbs : Heavy;
         Helpers Heavy { get { var h = Helpers.Arcade; h.guard = HelpShare[Mathf.Clamp(save.steerHelp, 0, 2)]; h.room = mode == Mode.Endless ? 5.5f : 1; return h; } }
         public void Renew() { var p = me.transform.position; float s = me.Sim.s, x = me.Sim.x; MakeMine(); me.go = false; me.Place(s, x); rig.car = me; Look(me)?.Close(stage == Stage.Menu); order.Clear(); order.Add(me); if (stage == Stage.Menu) AudioDuck(.35f); }
+        /// <summary>The save has become another one, with the login: car, circuit and championship follow it.</summary>
+        public void Restored() { save.Keep(); season.Load(save); Renew(); Sky(save.weather); menus.Again(); Change(); }
         public static CarLook Look(F1Car c) => c.Look;
 
         public void Sky(int i) { save.weather = i; light_.Set(Weather.Order[Mathf.Clamp(i, 0, 4)]); float wet = light_.Look.wet > .5f ? 1 : light_.Look.wet * .4f; foreach (var c in F1Car.All) c.Sim.wet = wet; }

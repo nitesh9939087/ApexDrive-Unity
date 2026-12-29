@@ -66,7 +66,7 @@ public sealed class Room
     public void Tell() => changed = true;
     void TellNow()
     {
-        changed = false; nextRoom = Clock.Now + 2000; var o = new RoomInfo { code = code, open = open, phase = phase, host = host?.id ?? 0, rules = rules, startsAt = (long)startsAt }; foreach (var p in players) o.members.Add(p.Member); w.Reset(); w.Put((byte)FromServer.Room); o.Write(w); All();
+        changed = false; nextRoom = Clock.Now + 2000; var o = new RoomInfo { code = code, open = open, phase = phase, host = host?.id ?? 0, rules = rules, startsAt = (long)startsAt }; foreach (var p in players) o.members.Add(p.Member); w.Reset(); w.Put((byte)FromServer.Room); o.Write(w); All(); foreach (var p in players) lobby.Photos(p, players);
     }
     void All(DeliveryMethod how = DeliveryMethod.ReliableOrdered) { foreach (var p in players) p.Send(w, how); }
 

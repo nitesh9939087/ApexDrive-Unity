@@ -24,7 +24,7 @@ namespace ApexDrive
         {
             var o = new GameObject("Online").AddComponent<Online>(); o.g = g; o.mark = Wire.Mark(Array.ConvertAll(g.assets.tracks, t => t.circuit.bytes)); NameTags.Make(g); WaitSign.Make(g); var n = o.net;
             n.Changed += () => { if (o.racing && n.link == Link.Off) o.Broken(); else if (o.racing && n.link == Link.On && n.race == null) { o.Broken(); o.note = Why(Refusal.Away); } o.Fresh?.Invoke(); }; n.RoomChanged += r => { if (r == null && o.racing) o.Broken(); o.Fresh?.Invoke(); }; n.Refused += why => { o.note = Why(why); o.Fresh?.Invoke(); };
-            n.RaceStarts += r => { o.race = r; o.note = ""; o.reward = 0; o.rewarded = false; o.others.Clear(); o.called = true; o.Fresh?.Invoke(); g.BeginOnline(r); }; n.CarMoved += o.Moved; n.Resumed += o.PutWhere; n.CarFinished += o.Through; n.ResultReady += o.Results; n.Said += (who, p) => { o.words.RemoveAll(w => w.who == who); o.words.Add((who, p, Time.unscaledTime + 4)); g.sounds.Play("pop_0", .4f); o.Fresh?.Invoke(); }; n.LoginCame += o.LoggedIn; return o;
+            n.RaceStarts += r => { o.race = r; o.note = ""; o.reward = 0; o.rewarded = false; o.others.Clear(); o.called = true; o.Fresh?.Invoke(); g.BeginOnline(r); }; n.CarMoved += o.Moved; n.Resumed += o.PutWhere; n.CarFinished += o.Through; n.ResultReady += o.Results; n.Said += (who, p) => { o.words.RemoveAll(w => w.who == who); o.words.Add((who, p, Time.unscaledTime + 4)); g.sounds.Play("pop_0", .4f); o.Fresh?.Invoke(); }; n.LoginCame += o.LoggedIn; n.Changed += o.Look; o.cloud = new Cloud(o, g); Faces.Begin(o); return o;
         }
 
         // --- Who one is ------------------------------------------------------------------------------------------
@@ -49,17 +49,26 @@ namespace ApexDrive
         static string Why(Refusal r) => r switch { Refusal.OldGame => "PLEASE UPDATE THE GAME", Refusal.OldServer => "THE SERVER IS TOO OLD FOR THIS GAME", Refusal.OtherCircuit => "GAME AND SERVER ARE NOT THE SAME VERSION", Refusal.Full => "THE SERVER IS FULL", Refusal.NoSuchRoom => "NO ROOM WITH THIS CODE", Refusal.RoomFull => "THIS ROOM IS FULL", Refusal.TooFast => "WAIT A MOMENT, THEN TRY AGAIN", Refusal.ReplacedByOtherPhone => "PLAYING ON ANOTHER PHONE NOW", Refusal.Idle => "YOU DID NOT DRIVE, SO YOUR PLACE WENT TO SOMEBODY ELSE", Refusal.Closing => "THE SERVER IS CLOSING", Refusal.Away => "YOU WERE AWAY FOR TOO LONG", _ => "" };
 
         // --- Login with Telegram ---------------------------------------------------------------------------------
+        const string WhoKey = "apex-online-who", PhotoKey = "apex-online-photo"; public Cloud cloud { get; private set; }
+        /// <summary>The name in Telegram of who is logged in on this phone, also without a line to the server. Empty: nobody.</summary>
+        public string Who_ => PlayerPrefs.GetString(WhoKey, ""); public bool Known => Who_ != "";
+        /// <summary>The number of the own photo, 0: none.</summary>
+        public uint Photo => uint.TryParse(PlayerPrefs.GetString(PhotoKey, ""), out var n) ? n : 0;
+        void Remember(string who, uint photo) { if (Who_ == who && Photo == photo) return; PlayerPrefs.SetString(WhoKey, who); PlayerPrefs.SetString(PhotoKey, photo.ToString()); PlayerPrefs.Save(); if (photo == 0) Faces.Forget(); else Faces.Of(photo); }
+        // The server says in a message of its own whose photo is which.
+        void Look() { if (net.link == Link.On && net.login.state == LoginState.In && net.photos.ContainsKey(net.id)) Remember(net.login.who, net.PhotoOf(net.id)); }
         /// <summary>The last code that the server gave out, and when it gets too old. It stays good while the game sleeps behind Telegram.</summary>
         public LoginNews asked { get; private set; } float askedEnd, openAt; bool wantsCode; public bool Asking => asked.Link != null && Time.unscaledTime < askedEnd;
         public bool LoggedInAs(out string who) { who = net.login.who; return net.link == Link.On && net.login.state == LoginState.In; }
         /// <summary>Asks for a new code. As soon as it is here, the bot opens in Telegram.</summary>
         public void LogIn() { asked = default; wantsCode = true; net.Login(LoginWish.Begin); }
-        public void LogOut() { asked = default; net.Login(LoginWish.Out); }
+        public void LogOut() { asked = default; cloud.Last(); net.Login(LoginWish.Out); }
         public void OpenBot() { openAt = 0; if (!Asking) LogIn(); else if (Other == null) Application.OpenURL(asked.Link); }
         void LoggedIn(LoginNews n)
         {
             if (n.state == LoginState.Code) { asked = n; askedEnd = Time.unscaledTime + 290; if (wantsCode) openAt = Time.unscaledTime + 1.6f; wantsCode = false; }
             else if (n.state != LoginState.Out) { if (n.state == LoginState.In && Asking) g.sounds.Play("pop_0", .6f); asked = default; wantsCode = false; openAt = 0; }
+            if (n.state == LoginState.Out && Known) Remember("", 0); if (n.state == LoginState.In && !string.IsNullOrEmpty(n.who) && Who_ != n.who) { Remember(n.who, 0); cloud.Again(); }
             // The driver has a name already, from another phone or from Telegram.
             if (n.state == LoginState.In && !string.IsNullOrEmpty(n.name)) Name = n.name; Fresh?.Invoke();
         }
@@ -90,7 +99,7 @@ namespace ApexDrive
             // Two games in two windows of one phone, or a message that has slid over the picture: Android stops a game that is seen but not touched, and
             // the others would wait for it. While there is a line to the server it goes on; who drives alone still finds the game stopped.
             if (Application.isMobilePlatform && Application.runInBackground != (net.link != Link.Off)) Application.runInBackground = net.link != Link.Off;
-            net.Poll(); if (openAt > 0 && Time.unscaledTime > openAt) OpenBot(); if (!Waiting || net.room.startsAt > 0 || net.room.phase != Phase.Waiting) looking = -1; else if (looking < 0) looking = Time.unscaledTime; if (words.Count > 0 && words.RemoveAll(w => w.until < Time.unscaledTime) > 0) Fresh?.Invoke(); if (!racing || net.race == null) return;
+            net.Poll(); cloud.Step(Time.unscaledDeltaTime); if (openAt > 0 && Time.unscaledTime > openAt) OpenBot(); if (!Waiting || net.room.startsAt > 0 || net.room.phase != Phase.Waiting) looking = -1; else if (looking < 0) looking = Time.unscaledTime; if (words.Count > 0 && words.RemoveAll(w => w.until < Time.unscaledTime) > 0) Fresh?.Invoke(); if (!racing || net.race == null) return;
             double off = net.RaceNow - Now; if (!lagGood || Math.Abs(off) > 150) { lag += off; lagGood = true; } else lag += off * (1 - Math.Exp(-2 * Time.unscaledDeltaTime)); var me = g.me; if (g.stage == Stage.Racing && !me.finished) { float t = (float)(Now / 1000); me.lapTime += t - me.raceTime; me.raceTime = t; }
             Still(); if (askPlace && net.link == Link.On && net.ClockGood) { askPlace = false; net.Back(); } if (net.link != Link.On) { away += Time.unscaledDeltaTime; if (away > .5f && g.stage != Stage.Over) g.hud.Say("NO NETWORK", "Looking for the server", .4f, true, Ui.Red); } else away = 0;
         }

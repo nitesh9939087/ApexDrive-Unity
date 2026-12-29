@@ -38,6 +38,8 @@ namespace ApexDrive
 
         /// <summary>The page that is open.</summary>
         public string Here => now;
+        /// <summary>Shows everything as it is now.</summary>
+        public void Again() => Fresh();
 
         public void Open(string name)
         {

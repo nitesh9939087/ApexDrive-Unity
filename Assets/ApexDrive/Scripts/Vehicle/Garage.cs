@@ -64,7 +64,40 @@ namespace ApexDrive
             if (version < 10 && steering == 0) steering = 1;
             // Since version 11 the car brakes by itself only for those who switch it on.
             if (version < 11) autoBrake = false; version = Now; }
-        public static Save Load() { try { var j = PlayerPrefs.GetString(Key, ""); if (j != "") { var s = JsonUtility.FromJson<Save>(j); if (s != null && s.upgrades != null && s.upgrades.Length == 5 && s.owned != null && s.owned.Length == 5 && s.best != null && s.best.Length == 5) { s.Renew(); s.Mend(); return s; } } } catch (Exception e) { Debug.LogWarning("Save: " + e.Message); } return new Save(); }
-        public void Keep() { PlayerPrefs.SetString(Key, JsonUtility.ToJson(this)); PlayerPrefs.Save(); }
+        public static Save Load() => Read(PlayerPrefs.GetString(Key, ""), out _) ?? new Save();
+        /// <summary>A save from its text, made right for this game; null when it is none. newer: a later game has written it, and this one would lose a part of it.</summary>
+        public static Save Read(string text, out bool newer)
+        {
+            newer = false; if (string.IsNullOrEmpty(text)) return null; try { var s = JsonUtility.FromJson<Save>(text); if (s != null && s.upgrades != null && s.upgrades.Length == 5 && s.owned != null && s.owned.Length == 5 && s.best != null && s.best.Length == 5) { newer = s.version > Now; s.Renew(); s.Mend(); return s; } } catch (Exception e) { Debug.LogWarning("Save: " + e.Message); } return null;
+        }
+        public string Text => JsonUtility.ToJson(this);
+        /// <summary>Goes up whenever something was kept, so that the account of the login hears of it (Cloud.cs).</summary>
+        public static int Touched;
+
+        // --- Two saves of one driver ---------------------------------------------------------------------------------
+        /// <summary>Nothing has been reached with this one yet, as after the game was installed.</summary>
+        public bool Untouched_ { get { if (credits != 1000 || races > 0 || wins > 0 || rides > 0 || Array.IndexOf(bought, true) >= 0 || Array.Exists(upgrades, u => u > 0) || Array.Exists(tuned, u => u > 0)) return false; for (int i = 0; i < Tracks.All.Length; i++) if (!Untouched(i)) return false; return true; } }
+        /// <summary>What was reached becomes that of the other one.</summary>
+        public void Take(Save o)
+        {
+            credits = o.credits; livery = o.livery; car = o.car; bestRace = o.bestRace; wins = o.wins; races = o.races; rides = o.rides; hand = o.hand; seen = o.seen;
+            void Same<T>(T[] to, T[] from) => Array.Copy(from, to, Math.Min(to.Length, from.Length)); Same(upgrades, o.upgrades); Same(owned, o.owned); Same(bought, o.bought); Same(tuned, o.tuned); Same(coats, o.coats); Same(best, o.best); Same(times, o.times); Same(elsewhere, o.elsewhere); Same(far, o.far); Same(points, o.points); Mend();
+        }
+        /// <summary>What was chosen: handling, buttons, sounds, the last circuit. Not the quality of the picture, which belongs to the phone.</summary>
+        public void Habits(Save o)
+        {
+            weather = o.weather; laps = o.laps; level = o.level; cars = o.cars; view = o.view; track = o.track; autoGas = o.autoGas; autoBrake = o.autoBrake; leftHanded = o.leftHanded; racingLine = o.racingLine; blur = o.blur; km = o.km; steering = o.steering; steerHelp = o.steerHelp; handling = o.handling; music = o.music; engine = o.engine; world = o.world;
+            feel = o.feel; quick = o.quick; gasFeel = o.gasFeel; brakeFeel = o.brakeFeel; lookFeel = o.lookFeel; dense = o.dense; rideSky = o.rideSky; rideFrom = o.rideFrom; oneWay = o.oneWay; Mend();
+        }
+        /// <summary>Both have gone on: of each thing the better one. before: the coins that both had when they were last the same, below zero when they never were; what was earned and spent here since then counts on top of the other one.</summary>
+        public void Join(Save o, int before)
+        {
+            credits = before >= 0 ? Math.Max(0, o.credits + credits - before) : Math.Max(credits, o.credits); wins = Math.Max(wins, o.wins); races = Math.Max(races, o.races); rides = Math.Max(rides, o.rides); if (o.seen > seen) { seen = o.seen; hand = o.hand; } bestRace = Quicker(bestRace, o.bestRace);
+            for (int i = 0; i < 5; i++) { upgrades[i] = Math.Max(upgrades[i], o.upgrades[i]); owned[i] |= o.owned[i]; } for (int i = 0; i < Room; i++) { bought[i] |= o.bought[i]; if (coats[i] == 0) coats[i] = o.coats[i]; } for (int i = 0; i < tuned.Length; i++) tuned[i] = Math.Max(tuned[i], o.tuned[i]);
+            void Laps(float[] a, float[] b) { for (int i = 0; i < a.Length && i < b.Length; i++) a[i] = Quicker(a[i], b[i]); } Laps(best, o.best); Laps(times, o.times); Laps(elsewhere, o.elsewhere); for (int i = 0; i < 2; i++) { far[i] = Math.Max(far[i], o.far[i]); points[i] = Math.Max(points[i], o.points[i]); } Mend();
+        }
+        static float Quicker(float a, float b) => a <= 0 ? b : b <= 0 ? a : Math.Min(a, b);
+
+        public void Keep() { Touched++; PlayerPrefs.SetString(Key, JsonUtility.ToJson(this)); PlayerPrefs.Save(); }
     }
 }

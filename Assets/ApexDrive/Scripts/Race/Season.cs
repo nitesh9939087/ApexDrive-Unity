@@ -25,12 +25,18 @@ namespace ApexDrive
         public int[] Table() { var all = new int[Cars]; for (int i = 0; i < Cars; i++) all[i] = i; Array.Sort(all, (a, b) => d.points[a] != d.points[b] ? d.points[b].CompareTo(d.points[a]) : d.wins[a] != d.wins[b] ? d.wins[b].CompareTo(d.wins[a]) : a.CompareTo(b)); return all; }
         public int Rank => Array.IndexOf(Table(), 0) + 1;
 
+        /// <summary>The whole championship as a text, for the account of the login (Cloud.cs). Load has to follow when it was changed.</summary>
+        public static string Kept { get => PlayerPrefs.GetString(Key, ""); set { PlayerPrefs.SetString(Key, value ?? ""); PlayerPrefs.Save(); } }
+        /// <summary>Of two phones: the one that is running goes on, that of the first before that of the second. All titles stay.</summary>
+        public static string Join(string a, string b) { Data x = Read(a), y = Read(b); if (x == null || y == null) return x == null ? b : a; var d = x.running || !y.running && x.titles >= y.titles ? x : y; d.titles = Math.Max(x.titles, y.titles); return JsonUtility.ToJson(d); }
+        static Data Read(string text) { try { var s = string.IsNullOrEmpty(text) ? null : JsonUtility.FromJson<Data>(text); if (s != null && s.points?.Length == Cars && s.got?.Length == Cars && s.wins?.Length == Cars && s.team?.Length == Cars && s.places?.Length == Races) return s; } catch (Exception e) { Debug.LogWarning("Season: " + e.Message); } return null; }
+
         public void Load(Save own)
         {
-            try { var s = JsonUtility.FromJson<Data>(PlayerPrefs.GetString(Key, "")); if (s != null && s.points?.Length == Cars && s.got?.Length == Cars && s.wins?.Length == Cars && s.team?.Length == Cars && s.places?.Length == Races) d = s; } catch (Exception e) { Debug.LogWarning("Season: " + e.Message); }
+            d = Read(Kept) ?? new Data();
             if (d.race == 0) Teams(); Back(own);   // the app was closed in the middle of a race
         }
-        void Keep() { PlayerPrefs.SetString(Key, JsonUtility.ToJson(d)); PlayerPrefs.Save(); }
+        void Keep() { Save.Touched++; PlayerPrefs.SetString(Key, JsonUtility.ToJson(d)); PlayerPrefs.Save(); }
         bool Back(Save own) { if (!d.away) return false; own.weather = d.ownSky; own.laps = d.ownLaps; own.cars = d.ownCars; own.level = d.ownLevel; own.track = d.ownTrack; d.away = false; Keep(); own.Keep(); return true; }
 
         /// <summary>Forgets the points. The titles stay.</summary>
