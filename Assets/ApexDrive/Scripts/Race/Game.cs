@@ -168,6 +168,8 @@ namespace ApexDrive
             paused = on; Time.timeScale = on && !OnlineRace ? 0 : 1; AudioListener.pause = on && !OnlineRace; if (hudCanvas) { if (on) { menuCanvas.gameObject.SetActive(true); menus.Open(OnlineRace ? "OnlinePause" : "Pause"); input.Free(); } else if (stage != Stage.Menu && stage != Stage.Over) menuCanvas.gameObject.SetActive(false); }
         }
         void OnApplicationPause(bool away) { if (away && (stage == Stage.Racing || stage == Stage.Lights) && !paused && !OnlineRace) Pause(true); if (away) { KeepFar(); save?.Keep(); } }
+        // With a line to the server Android does not stop the game when another window is touched (see Online.Update). A race alone stops by itself then.
+        void OnApplicationFocus(bool has) { if (!has && Application.isMobilePlatform && Application.runInBackground) OnApplicationPause(true); }
 
         // --- Every picture ---------------------------------------------------------------------------------------
         void Update()
