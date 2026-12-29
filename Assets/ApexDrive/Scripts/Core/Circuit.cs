@@ -29,11 +29,26 @@ namespace ApexDrive
             if (Encoding.ASCII.GetString(file, 0, 4) != "CIR1") throw new ArgumentException("not a circuit");
             rows = BitConverter.ToInt32(file, 4); cols = BitConverter.ToInt32(file, 8); step = BitConverter.ToSingle(file, 12); int names = BitConverter.ToInt32(file, 16);
             v = new float[rows * cols]; Buffer.BlockCopy(file, 20, v, 0, v.Length * 4); Length = rows * step;
+            foreach (var b in Before) if (b.rows == rows) Pile(b.right, b.from / 2, b.to / 2, b.deep);
             foreach (var line in Encoding.UTF8.GetString(file, 20 + v.Length * 4, names).Split('\n'))
             {
                 var p = line.Split(','); if (p.Length < 4) continue; var c = System.Globalization.CultureInfo.InvariantCulture;
                 Corners.Add(new Corner { at = float.Parse(p[0], c), degrees = float.Parse(p[1], c), radius = float.Parse(p[2], c), name = p[3] });
             }
+        }
+
+        // What stands in front of the line of the wall: piles of tyres, rails that stand out. A car ends there and not at the wall behind it.
+        // By the number of rows, because the file itself is what a game and its server compare. From, to: metres of the lap; deep: metres, 0 for the tyres of the valley, which are the deeper the wider the road is.
+        static readonly (int rows, bool right, int from, int to, float deep)[] Before =
+        {
+            (1680, false, 1072, 1136, 0), (1680, false, 1904, 2040, 0), (1680, false, 2904, 2960, 0), (1680, false, 3048, 3144, 0), (1680, false, 3240, 3304, 0), (1680, true, 2376, 2456, 0), (1680, true, 2544, 2648, 0), (1680, true, 2848, 2888, 0),
+            (2400, false, 2054, 2192, .13f), (2400, true, 3046, 3136, .13f), (2400, true, 4400, 4486, .13f), (2400, true, 1088, 1232, .14f), (2400, true, 2520, 2584, .14f), (2400, false, 3486, 3632, .15f),
+            (2400, false, 1922, 1956, .2f), (2400, true, 1442, 1476, .2f), (2400, true, 1788, 1820, .2f), (2400, true, 3770, 3812, .2f), (2400, true, 4488, 4520, .2f),
+        };
+        void Pile(bool right, int from, int to, float deep)
+        {
+            // It begins and ends over three rows, so that nobody runs into its end.
+            for (int r = from - 3; r <= to + 3; r++) { ref float w = ref v[(r + rows) % rows * cols + (right ? WALL_R : WALL_L)]; w -= Math.Max(deep > 0 ? deep : .142f * w - .93f, 0) * Math.Clamp(Math.Min(r - from, to - r) / 4f + 1, 0, 1); }
         }
 
         /// <summary>An empty ring for the endless road: its rows are written again and again ahead of the car, see EndlessRoad.cs.</summary>

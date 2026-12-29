@@ -41,8 +41,8 @@ namespace ApexDrive
                 else if (sea_) Strip(hand, u, x0, x1, 0, .98f, .3f, new Bit(0, 156, 1024, 90, 2048, 2048), s0, 8, One);
                 else if (tight) Strip(hand, u, x0, x1, 0, .82f, .35f, new Bit(0, 255, 1024, 92, 2048, 2048), s0, 8, One);
                 else { Rail(signs, hand, u, x0, x1, WBeam, Beam_, 0, 4, One); Vector3 a = Way(u); Box(signs, At(u + .3f, hand * (x0 + .20f), -.4f), Right(a) * .07f, a * .05f, new Vector3(0, 1.22f, 0), Zinc, Grey, false); }
-                // A kerb where the hard shoulder ends and the grass begins.
-                if (!city && !near && !sea_ && c != Country.Desert) Rail(signs, hand, u, x0 - .16f, x1 - .16f, Stones, Kerb, s0, 4, One);
+                // A kerb where the hard shoulder ends and the grass begins, right under the rail: a car that touches the rail does not stand in it.
+                if (!city && !near && !sea_ && c != Country.Desert) Rail(signs, hand, u, x0, x1, Stones, Kerb, s0, 4, One);
             }
         }
         // Cross sections: metres behind the face, height, place in the picture from below. The steel rail and the concrete barrier are those of Road Architect (MIT).

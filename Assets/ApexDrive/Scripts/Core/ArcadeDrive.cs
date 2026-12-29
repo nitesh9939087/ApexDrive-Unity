@@ -262,11 +262,10 @@ namespace ApexDrive
         // The walls of the circuit. A light touch costs a little, a hard one nearly everything; nothing turns the car along a wall for the driver.
         void ArcadeWalls(Vector3 com, Vector3 position, Vector3 right, Vector3 ahead, Vector3 velocity, float dt)
         {
-            wallHit = wallScrape = 0; touchRest -= dt; if (!walls || Math.Abs(x) < Math.Min(circuit.WallLeft(s), circuit.WallRight(s)) - 3.4f) return; float over = 0; bool r = false; float ws = s;
-            for (int i = 0; i < 4; i++) { var p = position + right * ((i & 1) == 0 ? -spec.halfWidth : spec.halfWidth) + ahead * (i < 2 ? spec.noseZ : spec.tailZ); float ps = s; circuit.Locate(p, ref ps, out float px); bool q = px > 0; float o = Math.Abs(px) - (q ? circuit.WallRight(ps) : circuit.WallLeft(ps)); if (o > over) { over = o; r = q; ws = ps; } }
-            if (over <= 0) return; touched = 0; var h = circuit.Heading(ws); var inward = new Vector3(h.Z, 0, -h.X) * (r ? -1 : 1); float into = -Vector3.Dot(velocity, inward), along = Vector3.Dot(velocity, h);
-            // The rail takes the way into it and gives nothing back: the car slides on along it. What has sunk in comes out slowly.
-            float push = Math.Max(0, into + Math.Min(.7f, over * 5)); force += inward * (spec.mass * Math.Min(push / dt * .5f, 900)); Jolt(inward, Math.Min(push, 900 * dt) * .5f, right, ahead, dt);
+            wallHit = wallScrape = 0; touchRest -= dt; if (!Touches(position, com, right, ahead, velocity, dt)) return; ref var c = ref corners[first]; bool r = c.right;
+            touched = 0; var h = c.way; var inward = c.inward; float into = -Vector3.Dot(velocity, inward), along = Vector3.Dot(velocity, h);
+            // The rail takes the way into it and gives nothing back: the car slides on along it (Hold).
+            if (into > .3f) Jolt(inward, into, right, ahead, dt, 2.4f);
             if (touchRest <= 0 && into > 1) { float hard = Math.Max(0, into - spec.arcTouch), lost = Math.Min(spec.arcCrashMost, spec.arcCrash * hard * MathF.Sqrt(hard)); force -= h * (along * lost * spec.mass / dt); Jolt(-h, along * lost, right, ahead, dt); if (into > spec.arcStunFrom) stunned = Math.Max(stunned, Math.Min(Mix(1.4f, spec.arcStun, hands), (into - spec.arcStunFrom) * .06f)); touchRest = .35f; }
             // It rubs, and much less for him who steers away from it.
             bool off = steerWant * (r ? -1 : 1) > .15f; if (Math.Abs(along) > .5f) force -= h * (Math.Sign(along) * spec.mass * Math.Min(Math.Abs(along) * 2, Mix(8, spec.arcRub, hands)) * (off ? .25f : 1));
@@ -277,10 +276,10 @@ namespace ApexDrive
         }
 
         // A push at the height of the bumper rocks the body on its springs: way: where it goes, by: metres per second that it takes or gives. It leans towards what it has hit.
-        void Jolt(Vector3 way, float by, Vector3 right, Vector3 ahead, float dt)
+        void Jolt(Vector3 way, float by, Vector3 right, Vector3 ahead, float dt, float most = .9f)
         {
             float side = Vector3.Dot(way, right) * by, along = Vector3.Dot(way, ahead) * by;
-            torque += ahead * (spec.inertiaRoll * spec.arcJolt * Math.Clamp(side * .35f, -.9f, .9f) / dt) - right * (spec.inertiaPitch * spec.arcJolt * Math.Clamp(along * .05f, -.6f, .6f) / dt);
+            torque += ahead * (spec.inertiaRoll * spec.arcJolt * Math.Clamp(side * .35f, -most, most) / dt) - right * (spec.inertiaPitch * spec.arcJolt * Math.Clamp(along * .05f, -.6f, .6f) / dt);
         }
 
         // The nose against a wall, the foot on the gas and the wheel turned: the car backs out and turns to where the road goes. Gas alone does nothing.

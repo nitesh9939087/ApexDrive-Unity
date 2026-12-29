@@ -73,6 +73,8 @@ namespace ApexDrive
         // With the wheel at its end: share of the gas that the engine keeps back, and what the scrubbing tyres take, m/s², seconds until a turned wheel counts as held there. Walls: most that one takes, metres per second into the wall that cost nothing, from where the engine is away for a moment and for how long, how quickly the car comes to lie along the wall, 1/s.
         // Boost: push, m/s², seconds that a full store lasts, highest speed, m/s. Guard: how far ahead it looks, seconds, and how hard the car can be stopped on its way to the side, m/s², also in a slide.
         public float arcSpare = .1f, arcHeld = .12f, arcBite = 14f, arcCrashMost = .8f, arcBoost = 8f, arcBoostTime = 4.5f, arcBoostTop = 101f, arcSee = .18f, arcGuard = .75f, arcRoom = 1.4f, arcRoomLoose = 3f, arcTouch = 2f, arcStunFrom = 17f, arcStun = .7f, arcAlign = 4.5f;
+        // A corner on a wall: how much harder than in truth the body is turned by it, and the fastest that it turns it, radians a second.
+        public float wallTurn = 4f, wallSpin = 1.6f;
 
         // How firmly the nose turns as the front wheels point, 1/s: it answers an arrow at once and stops turning at once. One tap back that ends up to so many degrees beside the way of the road ends on it: degrees, seconds, 1/s; see LineUp in ArcadeDrive.cs.
         public float arcNose = 16f, arcLine = 5f, arcLineTime = .5f, arcLineFirm = 7f, arcLineShare = 1f;
