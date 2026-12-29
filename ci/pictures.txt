@@ -1,26 +1,273 @@
-bodies
+# What GitHub looks at, see Editor/CI.cs. The endless road by day and by night, a mission, slides, gears, the camera; then the circuits
+menu Settings
+sky 0
+car 17
+# As in the filmed drive: off from standing; taps and long arrows with gas; long arrows off the gas; the hand brake with an arrow, then out of it on the gas
+ride go 7 2 1 0 0
+ride put 0 1
+keys .3 0 0 1 0 0 0
+film 4.5 30
+ride put 0 120
+keys .1 0 0 1 0 0 0
+keys .5 0 1 1 0 0 0
+keys .22 0 0 1 0 0 0
+keys .5 1 0 1 0 0 0
+keys .5 0 1 1 0 0 0
+keys .4 0 0 1 0 0 0
+film 4 30
+keyend
+ride put -6 140
+keys .1 0 0 1 0 0 0
+keys .4 0 1 0 0 0 0
+keys .8 1 0 0 0 0 0
+keys .8 0 0 1 0 0 0
+film 4 30
+keyend
+ride put 6 125
+keys .1 0 0 1 0 0 0
+keys .4 1 0 1 0 0 0
+keys .15 1 0 0 0 0 1
+keys .75 1 0 1 0 0 0
+keys 1.2 0 0 1 0 0 0
+film 5 30
+keyend
+car 2
+ride go 7 1 1 0 0
+ride put -6 125
+keys .1 0 0 1 0 0 0
+keys .4 0 1 1 0 0 0
+keys .15 0 1 0 0 0 1
+keys .75 0 1 1 0 0 0
+keys 1.2 0 0 1 0 0 0
+film 5 30
+keyend
+ride end
 car 5
-track 0
-attack
-auto 1
-person 9 .2
-wait 40
+# Fingers on the pedals and arrows: the whole way from the glass to the car
+ride go 7 1 1 0 0
+finger 1 down GAS .6
+must gas .9 1
+wait 4
+must kmh 40 400
+finger 1 move LEVER .5
+must lever 1 1
+must gas 0 .05
+finger 1 move GAS .6
+must lever 0 0
+must gas .9 1
+finger 1 move BRAKE .6
+must brake .9 1
+must gas 0 .05
+finger 1 move GAS .6
+must gas .9 1
+finger 2 down LEFT .5
+must left 1 1
+must wheel -1 -.3
+must gas .9 1
 shot
-wait 40
+finger 2 move RIGHT .5
+must right 1 1
+must left 0 0
+must wheel .1 1
+finger 2 up
+must right 0 0
+must gas .9 1
+finger 2 down RIGHT .5 1.15
+must right 1 1
+finger 2 up
+finger 2 down DRIFT .5
+finger 2 up
+must drift 1 1
+finger 2 down DRIFT .5
+finger 2 up
+must drift 0 0
+finger 2 down BOOST .5
+must boost 1 1
+finger 2 up
+must gas .9 1
+finger 2 down Horn .5
+must horn 1 1
+finger 2 up
+must horn 0 0
+finger 1 up
+must gas 0 .05
+must brake 0 .05
+finger 1 down BRAKE .6
+must brake .9 1
+finger 1 up
+finger 1 down LEVER .5
+must lever 1 1
+finger 1 up
+must lever 0 0
+# Pause while a finger holds the gas, and back
+finger 1 down GAS .6
+must gas .9 1
+finger 2 down II .5
+finger 2 up
+must paused 1 1
+finger 2 down GO_ON .5
+finger 2 up
+must paused 0 0
+finger 1 move GAS .7
+must gas .9 1
+finger 1 up
+must gas 0 .05
+# The same through a touchscreen, two fingers at once
+glass 11 down GAS .6
+must gas .9 1
+glass 12 down LEFT .5
+must left 1 1
+must gas .9 1
+glass 12 up
+must left 0 0
+glass 11 move LEVER .5
+must lever 1 1
+glass 11 move BRAKE .6
+must brake .9 1
+glass 11 up
+must brake 0 .05
+must lever 0 0
+glass 12 down RIGHT .5
+must right 1 1
+glass 12 up
+must right 0 0
+ride end
+# The pages that changed
+menu Online
+wait 8
+menu Online
+menu Sensitivity
+menu Home
+online on
+menu Online
+online create 2 0 0
+wait 1
+menu Lobby
+online leave
+# Steering at speed, as it feels with the arrows: taps, a longer press, from side to side
+ride go 7 1 1 0 0
+ride put 0 150
+keys .5 0 0 1 0 0 0
+keys .1 0 1 1 0 0 0
+keys 1 0 0 1 0 0 0
+keys .3 1 0 1 0 0 0
+keys 1 0 0 1 0 0 0
+keys .5 0 1 1 0 0 0
+keys .5 1 0 1 0 0 0
+keys 1.2 0 0 1 0 0 0
+film 6 30
+keyend
+ride end
+# Night: the city with its neon, a gate, a board from close; fields and coast
+ride go 7 5 0 1 3
+ride drive 150
+ride metres 225 40
 shot
-attack
-auto 0
-person 9 .2
-wait 40
+ride metres 418 40
+shot
+film 7 30
+ride metres 900 60
+around 200 14 14 50
+ride go 7 1 0 1 3
+ride drive 160
+ride metres 235 60
+shot
+ride metres 1100 60
+shot
+ride go 7 2 0 1 3
+ride drive 160
+ride metres 899 60
+shot
+# Day: the same places, right-hand traffic
+ride go 7 2 0 1 0
+ride drive 160
+ride metres 899 60
+shot
+ride metres 918 20
+shot
+ride who
+around 0 24 34 60
+ride go 7 5 0 1 0
+ride drive 150
+ride metres 700 60
+shot
+ride go 7 1 0 0 0
+ride drive 160
+ride metres 700 60
+shot
+ride go 7 4 0 0 0
+ride drive 160
+ride metres 900 60
+shot
+# A mission done: five close passes, its neon words; then the page at the end
+ride go 7 2 1 2 0
+ride close 175
+ride near 5 150
+shot
+ride metres 4000 90
+shot
+ride end
+shot
+# Drifts on the highway at 170 km/h and more, by day and by night
+car 9
+ride go 7 2 1 0 0
+ride drive 175
+ride metres 330 60
+ride weave 175
+film 11 30
+ride off
+car 8
+ride go 7 5 1 0 3
+ride drive 175
+ride metres 330 60
+ride weave 175
+film 11 30
+ride off
+car 18
+# His own drive: DRIFT on with gas, the arrows left and right, along the rail, the hand brake at speed
+ride go 7 1 0 0 0
+keys 0 0 0 1 0 1 0
+keys 3 1 0 1 0 1 0
+keys .5 0 0 1 0 1 0
+keys .3 0 1 1 0 1 0
+keys .7 0 0 1 0 1 0
+keys .3 1 0 1 0 1 0
+keys .5 0 0 1 0 1 0
+keys 1 0 1 0 0 1 1
+keys 1 0 0 1 0 1 0
+keys 1 1 0 0 0 1 1
+keys 2.5 0 0 0 0 1 0
+keys 1 0 0 0 1 1 0
+keys 3 0 0 1 0 0 0
+film 16
+keyend
+# The camera after a finger has pulled it up, and how it comes back
+thumb Look .85 down .5
+thumb Look .5 drag .5
+thumb Look .1 drag .5
+wait .4
+shot
+thumb Look .1 up .5
+wait 4
+shot
+# Gears from standing to the top and back; a circuit by night and by day
 track 1
 attack
-auto 1
-person 9 .2
-wait 40
-auto 0
-person 0
-car 17
+slide 1412 2 190 -1 0.3 2.0 0.7 1
+track 0
 attack
-crash 1900 0 200 40 1
-film 1.6 30
-crash end
+roll 0 0
+keys 0 0 0 1 0 0 0
+keys 9 0 0 0 .7 0 0
+keys 2.5 0 0 .6 0 0 0
+film 14
+sky 3
+attack
+wait 2
+shot
+sky 0
+# What a picture costs on the endless road by night
+ride go 7 5 0 2 3
+ride drive 150
+smooth 10
+garbage
