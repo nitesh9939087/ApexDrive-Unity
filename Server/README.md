@@ -2,7 +2,7 @@
 
 Runs the online races: rooms, QUICK RACE, laps, places and points. Only people race, there are no computer cars. It is one small
 program for Linux. A free machine of Oracle (Ampere A1, 2 cores, 12 GB) carries far more people than it will meet at first:
-a race of ten takes 1 to 2 % of one core of that kind, and a person in it about 9 KB a second.
+a race of ten takes 1 to 2 % of one core of that kind, and a person in it about 13 KB a second.
 
 ## Put it on an Oracle machine
 
@@ -43,6 +43,25 @@ sudo journalctl -u apex-server -f                  # what it is doing
 The first answers and the second does not: step 3 is missing. To try a race with only one phone,
 `apex-server robots 3 THE.PUBLIC.IP` lets three make-believe phones drive in QUICK RACE until Ctrl+C.
 
+### Login with Telegram
+
+Players can log in with Telegram: name, points, wins and best laps are then kept on any phone. For that the server needs a bot.
+Get its token from [@BotFather](https://t.me/BotFather) and run this on the machine:
+
+```
+sudo /opt/apex-server/apex-server telegram
+```
+
+It asks for the token, tries it, and starts the server again. The token stays in `/var/lib/apex-server/telegram.txt`, which only the
+server can read. Never put it into the game, the repository or a chat: who has it, has the bot. If it got out, BotFather makes a new one.
+
+* A bot can only work for one program. If a program of yours already uses it, stop that one or take another bot.
+* No door has to be opened: the server asks Telegram by itself (HTTPS, outgoing).
+* What happens: the game shows a number and opens `t.me/BOT?start=CODE`. The code is good once and for five minutes. The bot asks
+  "Log in to Apex Drive?" with that number, and only YES of the person who opened it logs the phone in.
+* The server keeps the first name (twelve letters) and a fingerprint of the number that Telegram has for a person, not the number itself.
+* Without a bot everything else works as before.
+
 ### Good to know
 
 * Oracle may take back free machines that stand idle for a week (processor, network and memory all below 20 %,
@@ -55,14 +74,15 @@ The first answers and the second does not: step 3 is missing. To try a race with
 
 | | |
 |---|---|
-| Own car | driven on the phone, so that it answers at once; 20 times a second the phone tells where it is |
+| Own car | driven on the phone, so that it answers at once; 30 times a second the phone tells where it is |
 | Cars of the others | shown where they are *now*, guessed from the last news (`Net/CarState.cs`, `Follower`) |
 | Server | hands on all cars, takes laps and places from the times that the phones send, and throws out what a car cannot do |
 | Hole in the network | after 2.5 s a computer takes the wheel; when the phone is back, it gets its car where the computer has brought it. After 30 s it is out of the race |
+| Not driving | who has not moved 90 s after GO in a quick race makes room for others; from 60 s on the phone says so |
 | Giving up | the car goes off the road, and a quick race counts as lost; the last one left has won |
 | QUICK RACE | an open room: starts by itself 15 s after the second person has come, sooner when all are ready; counts for points. People who wait in two rooms are brought together in one, also after a race |
 | ROOM | five digits for friends; the host chooses track, laps and sky and starts |
-| Who is who | each phone makes up a secret once; the server keeps only its fingerprint, the name, points and best laps |
+| Who is who | each phone makes up a secret once; the server keeps only its fingerprint, the name, points and best laps. Who logs in with Telegram has them on each phone |
 
 `Net/` and `Core/` are the same files in the game and in the server. When `Wire.cs` changes what is sent, raise `Wire.Version`:
 old games are then told to update. When a `circuit.bytes` changes, the server refuses old games by itself. A new circuit

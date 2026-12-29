@@ -12,7 +12,9 @@ namespace ApexDrive.Net
         public const string Hello = "apex-drive";
         public const int Port = 7777, MostCars = 12, MostPlayers = 12, NameMost = 12, Skies = 5, ByPoints = Skies;
         /// <summary>So often a second a phone sends its car, and the server sends all cars.</summary>
-        public const int Beat = 20;
+        public const int Beat = 30;
+        /// <summary>Who does not drive in a quick race makes room for others so many ms after GO. From IdleWarn on the phone says so.</summary>
+        public const int IdleMost = 90000, IdleWarn = 60000;
         public static readonly int[] Laps = { 1, 2, 3, 5, 8 };
         public static readonly string[] Phrases = { "HELLO!", "GOOD LUCK", "NICE RACE", "SORRY!", "ONE MORE?", "WELL DRIVEN" };
 
@@ -37,11 +39,27 @@ namespace ApexDrive.Net
         public static uint Mark(params byte[][] files) { uint h = 2166136261; foreach (var file in files) foreach (byte b in file) h = (h ^ b) * 16777619; return h; }
     }
 
-    public enum FromPhone : byte { Time = 1, State, Profile, Quick, Create, Join, Leave, Ready, Rules, Start, Back, Say, Board }
-    public enum FromServer : byte { Time = 1, Cars, Welcome, Room, NoRoom, Race, Resume, Finished, Result, Say, Board, Refused, Crowd, Around, Score }      // phones that do not know the last ones pass over them
+    public enum FromPhone : byte { Time = 1, State, Profile, Quick, Create, Join, Leave, Ready, Rules, Start, Back, Say, Board, Login }
+    public enum FromServer : byte { Time = 1, Cars, Welcome, Room, NoRoom, Race, Resume, Finished, Result, Say, Board, Refused, Crowd, Around, Score, Login }      // phones that do not know the last ones pass over them
 
     /// <summary>Why something did not work.</summary>
     public enum Refusal : byte { None, OldGame, OldServer, OtherCircuit, Full, NoSuchRoom, RoomFull, RaceRunning, TooFast, ReplacedByOtherPhone, Idle, Closing, Away }
+
+    /// <summary>What a phone wants of its login, and how it stands. Code: Telegram has to be opened with it. Stopped: refused there, or too old.</summary>
+    public enum LoginWish : byte { Tell, Begin, Out }
+    public enum LoginState : byte { Out, Code, In, NoBot, Stopped }
+
+    /// <summary>The login with Telegram: the phone opens the bot with a code that is good once, and there its owner says yes.</summary>
+    public struct LoginNews
+    {
+        /// <summary>who: the name in Telegram. name: what the driver is called from now on, empty when nothing changes.</summary>
+        public LoginState state; public string bot, code, who, name; public byte number;
+        public void Write(NetDataWriter w) { w.Put((byte)state); w.Put(bot ?? "", 40); w.Put(code ?? "", 64); w.Put(number); w.Put(who ?? "", Wire.NameMost); w.Put(name ?? "", Wire.NameMost); }
+        public static LoginNews Read(NetDataReader r) => new LoginNews { state = (LoginState)r.GetByte(), bot = r.GetString(40), code = r.GetString(64), number = r.GetByte(), who = r.GetString(Wire.NameMost), name = r.GetString(Wire.NameMost) };
+        static bool Plain(string t, int most) { if (string.IsNullOrEmpty(t) || t.Length > most) return false; foreach (char c in t) if (!(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '-')) return false; return true; }
+        /// <summary>The address that opens the bot in Telegram, null when something is wrong with it.</summary>
+        public string Link => state == LoginState.Code && Plain(bot, 40) && Plain(code, 64) ? "https://t.me/" + bot + "?start=" + code : null;
+    }
 
     public enum Phase : byte { Waiting, Racing, Over }
 

@@ -97,7 +97,14 @@ public class LeavingTests(ITestOutputHelper say)
     [Fact] public void Who_does_not_drive_makes_room()
     {
         using var w = new World(); var a = w.Phone("ANNA"); var b = w.Phone("BEN"); a.net.Quick(); w.Until(() => a.net.room != null, 3, "room"); b.net.Quick(); Refusal why = default; b.net.Refused += r => why = r; w.Until(() => b.net.race != null, 6, "race"); b.silent = true; float s = b.Car.sim.s;
-        w.Until(() => { if (b.net.race != null && b.net.RaceNow > 0) b.net.Send(new CarState { time = (int)b.net.RaceNow, s = s, x = b.Car.sim.x, gear = 1 }); return why == Refusal.Idle; }, 12, "it has to go"); w.Until(() => a.net.resultFinal, 4, "the other one has won"); Assert.Equal(a.net.race.mine, a.net.result[0].car);
+        w.Until(() => { if (b.net.race != null && b.net.RaceNow > 0) b.net.Send(new CarState { time = (int)b.net.RaceNow, s = s, x = b.Car.sim.x, gear = 1 }); return why == Refusal.Idle; }, 20, "it has to go"); Assert.InRange(a.net.RaceNow, Wire.IdleMost - 100, Wire.IdleMost + 3000); w.Until(() => a.net.resultFinal, 4, "the other one has won"); Assert.Equal(a.net.race.mine, a.net.result[0].car);
+    }
+
+    [Fact] public void Who_drives_slowly_may_stay()
+    {
+        // Walking pace, 7 metres each second: that is driving, too.
+        using var w = new World(); var a = w.Phone("ANNA"); var b = w.Phone("BEN"); a.net.Quick(); w.Until(() => a.net.room != null, 3, "room"); b.net.Quick(); bool gone = false; b.net.Refused += r => gone = true; w.Until(() => b.net.race != null, 6, "race"); b.silent = true; float s = b.Car.sim.s, x = b.Car.sim.x;
+        w.Until(() => { double t = b.net.RaceNow; if (t > 0) b.net.Send(new CarState { time = (int)t, s = World.Circuit.Wrap(s + (float)(Math.Min(t, 20000) * .007)), x = x, along = t < 20000 ? 7 : 0, gear = 1 }); return gone || t > Wire.IdleMost + 4000; }, 20, "time goes by"); Assert.False(gone);
     }
 }
 

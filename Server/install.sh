@@ -103,6 +103,7 @@ One thing is left, and only in the Oracle console: the network of the cloud has 
   Networking > Virtual cloud networks > (your network) > Security lists > Default Security List > Add Ingress Rules
   Source CIDR 0.0.0.0/0, IP Protocol UDP, Destination Port Range $PORT
 
+Login with Telegram:   sudo $HOME_DIR/apex-server telegram$([ -s /var/lib/apex-server/telegram.txt ] && echo "   (this server has a bot already)")
 What it is doing:      sudo journalctl -u apex-server -f
 Newest version:        the same command as before, once more
 END

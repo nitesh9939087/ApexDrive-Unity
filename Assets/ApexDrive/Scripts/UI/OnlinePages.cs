@@ -17,13 +17,13 @@ namespace ApexDrive
         void OnlinePages()
         {
             var home = pages["Home"].transform; Ui.Button(home, "ONLINE", BL, BL, 390, 262, 214, 88, () => { on.wanted = true; wish = null; trouble = ""; on.Connect(); Open("Online"); }, false, 40).word.font = Ui.assets.title;
-            OnlineHome(); LobbyPage(); BoardPage(); OnlinePausePage(); OnlineResultPage(); on.Fresh += OnlineFresh; line.BoardCame += (which, rows) => { if (which == boardShown) { board = rows; OnlineFresh(); } }; area.gameObject.AddComponent<Every>().call = OnlineTick;
+            OnlineHome(); LoginPage(); LobbyPage(); BoardPage(); OnlinePausePage(); OnlineResultPage(); on.Fresh += OnlineFresh; line.BoardCame += (which, rows) => { if (which == boardShown) { board = rows; OnlineFresh(); } }; area.gameObject.AddComponent<Every>().call = OnlineTick;
         }
 
         /// <summary>The back key on the pages of this file. False: it is another page.</summary>
         bool OnlineBack()
         {
-            switch (now) { case "OnlinePause": g.Pause(false); return true; case "OnlineResult": g.ToMenu(); return true; case "Lobby": on.Leave(); Open("Online"); return true; case "Board": Open("Online"); return true; case "Cars": if (!on.wanted) return false; g.save.Keep(); Open("Online"); return true; case "Online": on.wanted = false; wish = null; line.Close(); on.note = ""; Open("Home"); return true; default: return false; }
+            switch (now) { case "OnlinePause": g.Pause(false); return true; case "OnlineResult": g.ToMenu(); return true; case "Lobby": on.Leave(); Open("Online"); return true; case "Board": case "Login": Open("Online"); return true; case "Cars": if (!on.wanted) return false; g.save.Keep(); Open("Online"); return true; case "Online": on.wanted = false; wish = null; line.Close(); on.note = ""; Open("Home"); return true; default: return false; }
         }
         // Settings may have moved the wheel and the pedals.
         void OnlineOpens(string name)
@@ -33,10 +33,10 @@ namespace ApexDrive
 
         void OnlineFresh()
         {
-            if (!menuCanvasOn || g.stage == Stage.Racing && !g.paused) return; if (now == "Online" && line.room != null && !g.OnlineRace) { Open("Lobby"); return; } if (now == "Lobby" && line.room == null) { Open("Online"); return; } if (now == "Online" || now == "Lobby" || now == "Board" || now == "OnlineResult" || now == "OnlinePause") Fresh();
+            if (!menuCanvasOn || g.stage == Stage.Racing && !g.paused) return; if (now == "Online" && line.room != null && !g.OnlineRace) { Open("Lobby"); return; } if (now == "Lobby" && line.room == null) { Open("Online"); return; } if (now == "Online" || now == "Login" || now == "Lobby" || now == "Board" || now == "OnlineResult" || now == "OnlinePause") Fresh();
         }
         bool menuCanvasOn => gameObject.activeInHierarchy;
-        void OnlineTick() { if (now == "Online") { Wishes(); Status(); } else if (now == "Lobby") Room(); else if (now == "OnlineResult") ResultState(); }
+        void OnlineTick() { if (now == "Online") { Wishes(); Status(); } else if (now == "Login") { Wishes(); LoginState_(); } else if (now == "Lobby") Room(); else if (now == "OnlineResult") ResultState(); }
 
         /// <summary>A line to type into.</summary>
         InputField Field(Transform to, string name, string hint, float x, float y, float w, float h, int most, InputField.ContentType kind, Func<string> get, Action<string> set, int size = 28)
@@ -53,7 +53,7 @@ namespace ApexDrive
             Ui.Button(p, "QUICK RACE", TL, TL, 48, -254, 560, 92, () => Wish("LOOKING FOR A RACE", () => line.Quick()), true, 46); Ui.Label(p, "Real people only, up to 12. It starts when two are there.", 19, Ui.Muted, TL, 51, -352, 560, 26, TextAnchor.UpperLeft, Ui.Face.Text, TL);
             Ui.Button(p, "MAKE A ROOM", TL, TL, 48, -392, 276, 68, () => Wish("MAKING YOUR ROOM", () => line.Create(MyRules())), false, 28); codeField = Field(p, "Code", "ROOM CODE", 332, -392, 168, 68, 5, InputField.ContentType.IntegerNumber, () => codeField ? codeField.text : "", v => { }, 28); Ui.Button(p, "JOIN", TL, TL, 508, -392, 100, 68, () => { if (codeField.text.Length < 5) { wish = null; on.note = "THE CODE OF A ROOM HAS 5 NUMBERS"; Status(); return; } string code = codeField.text; Wish("GOING TO ROOM " + code, () => line.Join(code)); }, false, 26);
             Ui.Label(p, "Make a room and send its code to your friends, or type the code that you were sent.", 17, Ui.Muted, TL, 51, -467, 560, 24, TextAnchor.UpperLeft, Ui.Face.Text, TL);
-            Ui.Button(p, "LEADERBOARD", TL, TL, 48, -502, 560, 54, () => Wish("GETTING THE LEADERBOARD", () => Open("Board")), false, 25);
+            Ui.Button(p, "LEADERBOARD", TL, TL, 48, -502, 276, 54, () => Wish("GETTING THE LEADERBOARD", () => Open("Board")), false, 24); loginButton = Ui.Button(p, "TELEGRAM LOGIN", TL, TL, 332, -502, 276, 54, () => Wish("ASKING THE SERVER", () => { Open("Login"); if (!on.LoggedInAs(out _) && !on.Asking) on.LogIn(); }), false, 24);
             Ui.Button(p, "BACK", BL, BL, 48, 34, 150, 62, () => OnlineBack(), false, 26); var mine = Ui.Button(p, "", BL, BL, 210, 34, 398, 62, () => Open("Cars"), false, 26); refresh.Add(() => mine.Say("CAR:  " + Cars.Of(g.save.car).name)); refresh.Add(Status);
         }
         // What was pressed while the server had not answered yet is done as soon as it does.
@@ -72,8 +72,28 @@ namespace ApexDrive
             else if (line.link == Link.On) t = "<color=#40e673>ONLINE</color>   " + line.ping + " MS   " + (line.crowd == 1 ? "ONLY YOU ARE HERE" : line.crowd + " PEOPLE HERE");
             else if (trouble != "") { t = trouble.ToUpperInvariant() + ".  TRYING AGAIN" + dots; c = Ui.Red; }
             else { t = (wish != null ? wishWord : "CONNECTING") + dots; c = wish != null ? Ui.Accent : Ui.Muted; }
-            if (status.text != t) status.text = t; status.color = c; var r = line.link == Link.On ? "<color=#ffd21e>" + Rank.Name(line.rating) + "</color>  " + line.rating + " POINTS\n<size=18><color=#adb8bf>" + line.races + " races   " + line.wins + " wins</color></size>" : ""; if (rankLine.text != r) rankLine.text = r;
+            if (status.text != t) status.text = t; status.color = c; var l = on.LoggedInAs(out _) ? "MY ACCOUNT" : "TELEGRAM LOGIN"; if (loginButton.word.text != l) loginButton.Say(l); var r = line.link == Link.On ? "<color=#ffd21e>" + Rank.Name(line.rating) + "</color>  " + line.rating + " POINTS\n<size=18><color=#adb8bf>" + line.races + " races   " + line.wins + " wins</color></size>" : ""; if (rankLine.text != r) rankLine.text = r;
         }
+        // --- Login with Telegram -------------------------------------------------------------------------------------
+        Tap loginButton, loginGo; Text loginHead, loginLines, loginNumber, loginSmall;
+        void LoginPage()
+        {
+            var p = Page("Login"); Side(p, 820); Ui.Panel(Ui.Box(p, "Plate", TL, TL, 26, -20, 606, 550), new Color(.03f, .035f, .045f, .78f), 14, 0); Title(p, "ACCOUNT", null); loginHead = Ui.Label(p, "", 30, Ui.Text, TL, 48, -122, 560, 40, TextAnchor.UpperLeft, Ui.Face.Bold, TL);
+            loginLines = Ui.Label(p, "", 23, Ui.Muted, TL, 48, -172, 556, 130, TextAnchor.UpperLeft, Ui.Face.Text, TL); loginLines.lineSpacing = 1.1f; loginSmall = Ui.Label(p, "THE NUMBER IN TELEGRAM HAS TO BE", 19, Ui.Muted, TL, 51, -318, 400, 26, TextAnchor.UpperLeft, Ui.Face.Bold, TL); loginNumber = Ui.Label(p, "", 84, Ui.Accent, TL, 48, -336, 300, 96, TextAnchor.UpperLeft, Ui.Face.Title, TL);
+            loginGo = Ui.Button(p, "OPEN TELEGRAM", TL, TL, 48, -446, 560, 84, () => { if (on.LoggedInAs(out _)) on.LogOut(); else Wish("ASKING THE SERVER", on.OpenBot); LoginState_(); }, true, 40); Ui.Button(p, "BACK", BL, BL, 48, 34, 150, 62, () => OnlineBack(), false, 26); refresh.Add(LoginState_);
+        }
+        void LoginState_()
+        {
+            string head, lines, go = "OPEN TELEGRAM"; var tone = Ui.Text; bool can = true, number = false, inside = on.LoggedInAs(out string who); var n = line.login;
+            if (line.link != Link.On && !on.Asking) { head = "CONNECTING" + new string('.', 1 + (int)(Time.unscaledTime * 3) % 3); lines = "The server is being looked for."; can = false; }
+            else if (inside) { head = "YOU ARE LOGGED IN"; tone = Ui.Green; lines = "Telegram: " + who + "\nYour name, points, wins and best laps are kept, on a new phone too. Log in there with the same Telegram account."; go = "LOG OUT"; }
+            else if (on.Asking) { head = "SAY YES TO THE BOT"; lines = "1.  Telegram opens @" + on.asked.bot + "\n2.  Press START there, then YES, LOG IN\n3.  Come back to the game"; number = true; }
+            else if (n.state == LoginState.Stopped) { head = "NOT LOGGED IN"; lines = "The login was refused in Telegram. You can try it again."; go = "TRY AGAIN"; }
+            else if (n.state == LoginState.NoBot || n.bot == null) { head = "NOT READY YET"; lines = "This server has no Telegram bot yet. You can race without a login all the same."; can = false; }
+            else { head = "LOG IN WITH TELEGRAM"; lines = "Keeps your name, points, wins and best laps for you, on a new phone too."; }
+            if (loginHead.text != head) loginHead.text = head; loginHead.color = tone; if (loginLines.text != lines) loginLines.text = lines; string b = number ? on.asked.number.ToString() : ""; if (loginNumber.text != b) loginNumber.text = b; if (loginSmall.enabled != number) loginSmall.enabled = number; if (loginGo.word.text != go) loginGo.Say(go); if (loginGo.gameObject.activeSelf != can) loginGo.gameObject.SetActive(can);
+        }
+
         Rules MyRules() => new Rules { laps = (byte)g.save.laps, sky = (byte)g.save.weather, track = (byte)g.save.track }.Checked();
 
         // --- The room -----------------------------------------------------------------------------------------------
