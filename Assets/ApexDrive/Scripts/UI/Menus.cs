@@ -51,7 +51,7 @@ namespace ApexDrive
             Fresh();
         }
         void Fresh() { foreach (var f in refresh) f(); credits.text = g.save.credits.ToString("N0", System.Globalization.CultureInfo.InvariantCulture); }
-        void Update() { shown = Mathf.MoveTowards(shown, 1, Time.unscaledDeltaTime * 5); group.alpha = shown; Moving(Time.unscaledDeltaTime); var k = UnityEngine.InputSystem.Keyboard.current; if (shown > .5f && k != null && k.escapeKey.wasPressedThisFrame) { if (now == "Sensitivity") FineDone(); else Back(); } }
+        void Update() { shown = Mathf.MoveTowards(shown, 1, Time.unscaledDeltaTime * 5); group.alpha = shown; Moving(Time.unscaledDeltaTime); if (shown > .5f && BackKey.Pressed) { if (now == "Sensitivity") FineDone(); else Back(); } }
         // The back key of the phone.
         void Back() { if (OnlineBack()) return; if (now == "Pause") g.Pause(false); else if (now == "Settings") { g.save.Keep(); if (back == "Pause") g.hud.Fresh(); Open(back); } else if (now == "Result" || now == "Ride") g.ToMenu(); else if (now == "Home") { if (Time.unscaledTime - asked < 2.5f) Application.Quit(); asked = Time.unscaledTime; leave.gameObject.SetActive(true); } else { g.save.Keep(); Open("Home"); } }
         float asked = -9; Text leave;
