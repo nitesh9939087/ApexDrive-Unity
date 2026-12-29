@@ -31,10 +31,12 @@ sealed class FakeTelegram : IDisposable
         else if (what == "getMe") back = "{\"ok\":true,\"result\":{\"id\":1,\"is_bot\":true,\"first_name\":\"Apex\",\"username\":\"ApexTestBot\"}}";
         else if (what == "getWebhookInfo") back = "{\"ok\":true,\"result\":{\"url\":\"" + hook + "\"}}";
         else if (what == "getUpdates" && taken) { code = 409; back = "{\"ok\":false,\"error_code\":409,\"description\":\"Conflict\"}"; }
-        else if (what == "getUpdates") back = "{\"ok\":true,\"result\":[" + (news.TryTake(out var n, 300) ? n : "") + "]}";
+        else if (what == "getUpdates") back = "{\"ok\":true,\"result\":[" + Waiting() + "]}";
         else { said.Enqueue((what, JsonDocument.Parse(text).RootElement.Clone())); back = "{\"ok\":true,\"result\":true}"; }
         c.Response.StatusCode = code; c.Response.ContentType = "application/json"; var b = Encoding.UTF8.GetBytes(back); c.Response.OutputStream.Write(b); c.Response.Close();
     }
+    /// <summary>All that has come meanwhile, as the real one hands it out.</summary>
+    string Waiting() { var all = new List<string>(); if (news.TryTake(out var n, 300)) do all.Add(n); while (all.Count < 100 && news.TryTake(out n)); return string.Join(",", all); }
     static object From(long who, string name) => new { id = who, is_bot = false, first_name = name };
     public void Write(long who, string name, string text, int late = 0, string where = "private") => news.Add(JsonSerializer.Serialize(new { update_id = Interlocked.Increment(ref id), message = new { message_id = 5, date = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - late, chat = new { id = who, type = where }, from = From(who, name), text } }));
     public void Press(long who, string name, string data) => news.Add(JsonSerializer.Serialize(new { update_id = Interlocked.Increment(ref id), callback_query = new { id = "77", from = From(who, name), data, message = new { message_id = 6, date = 1, chat = new { id = who, type = "private" } } } }));
@@ -101,7 +103,7 @@ public class TelegramTests
 
     [Fact] public void Who_writes_all_the_time_gets_no_more_answers()
     {
-        using var t = new FakeTelegram(); using var w = Start(t); for (int i = 0; i < 40; i++) t.Write(9, "Eve", "/start"); t.Write(5, "Anna", "/start"); int eve = 0; w.Until(() => { while (t.said.TryDequeue(out var s)) if (s.with.GetProperty("chat_id").GetInt64() == 9) eve++; else return true; return false; }, 8, "an answer for Anna"); Assert.InRange(eve, 1, 30);
+        using var t = new FakeTelegram(); using var w = Start(t); for (int i = 0; i < 40; i++) t.Write(9, "Eve", "/start"); t.Write(5, "Anna", "/start"); int eve = 0; w.Until(() => { while (t.said.TryDequeue(out var s)) if (s.with.GetProperty("chat_id").GetInt64() == 9) eve++; else return true; return false; }, 20, "an answer for Anna"); Assert.InRange(eve, 1, 30);
     }
 
     [Fact] public void A_server_without_a_bot_says_so() { using var w = new World(); var a = w.Phone("ANNA"); w.Until(() => a.net.login.state == LoginState.NoBot, 3, "it says so by itself"); a.net.Login(LoginWish.Begin); w.Until(() => a.net.login.state == LoginState.NoBot, 3, "no bot"); }

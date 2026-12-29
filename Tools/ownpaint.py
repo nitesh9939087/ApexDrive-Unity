@@ -45,6 +45,15 @@ def letters(tile, k):
         one = one.rotate(turn if not mirror else 180 - turn, Image.BICUBIC, expand=True) if not mirror else one.rotate(180 - turn, Image.BICUBIC, expand=True).transpose(Image.FLIP_TOP_BOTTOM); im.paste(Image.new('RGB', one.size, ink), (int(x * big - one.width / 2), int(y * big - one.height / 2)), one)
     return np.asarray(im.resize((512, 512), Image.LANCZOS)).astype(np.float32)
 
+def calm(tile, soft=2.6, big=3, many=7):
+    """The edges between two colours come over frayed, since each spot takes its colour alone. Drawn smooth again: each spot goes to the colour that most of its neighbours have. soft: how far it looks round; the thin lines of BLACK GOLD bear little of it."""
+    from scipy.cluster.vq import kmeans2
+    im = np.asarray(Image.fromarray(np.clip(tile, 0, 255).astype(np.uint8)).resize((512 * big,) * 2, Image.BILINEAR)).astype(np.float32); flat = tile.reshape(-1, 3).astype(float); colours, _ = kmeans2(flat[::7], many, seed=3, minit='++', iter=30)
+    kind = np.argmin(((im[:, :, None] - colours[None, None]) ** 2).sum(3), 2); best = np.full(kind.shape, -1.); out = im.copy()
+    for k in range(many):
+        mask = (kind == k).astype(np.float32); near = ndimage.gaussian_filter(mask, soft * big); more = near > best; mean = np.stack([ndimage.gaussian_filter(im[:, :, c] * mask, soft * big) for c in range(3)], 2) / np.maximum(near, 1e-5)[:, :, None]; out[more] = mean[more]; best[more] = near[more]
+    return np.asarray(Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).resize((512, 512), Image.LANCZOS)).astype(np.float32)
+
 def shapes(name):
     b = open(f'{HOME}/World/{name}.apx', 'rb').read(); n = struct.unpack('<i', b[4:8])[0]; out = {}
     for m in json.loads(b[8:8 + n])['meshes']:
@@ -91,7 +100,7 @@ def main():
     where, way, uv, sheet = spots(shapes('CarFine')['body']); tree = cKDTree(np.hstack([where, way * FIRM])); have, p, up = spread(rivals['near'], 'near', 2); p = bend(tree, where, p + [0, 0, AHEAD], up, FIRM); far, near = tree.query(np.hstack([p, up * FIRM]), k=5, workers=-1); print(len(where), 'spots, middle distance', np.median(far[:, 0]).round(3)); parts = look(pic('car_parts'), uv)
     # How dark corners are, read from the teams that are white there: the brightest of all.
     shade = np.clip(ndimage.gaussian_filter(np.max([old[place('near', k)].max(2) for k in range(11)], 0), 3) / 250, .25, 1)[:, :, None]; done = []
-    for k in range(5): c = look(wiped(pic(f'car_skin_{k + 1}'), k), uv); c[sheet > 0] = parts[sheet > 0]; out[place('near', k)] = t = letters(full(have, np.median(c[near], axis=1), 512, 2), k) * shade; done.append(t)
+    for k in range(5): c = look(wiped(pic(f'car_skin_{k + 1}'), k), uv); c[sheet > 0] = parts[sheet > 0]; out[place('near', k)] = t = letters(calm(full(have, np.median(c[near], axis=1), 512, 2), .9 if k == 4 else 2.6), k) * shade; done.append(t)
     # The coarser ones from the finest: they are the same car.
     m = rivals['near']; slide = np.round(m['Color'][:, 1] * 4).astype(int); m = dict(m, TexCoord1=np.zeros((len(slide), 4)), index=m['index'][slide[m['index'][:, 0]] == 1]); where, way, uv, _ = spots(m, .005); tree = cKDTree(np.hstack([where, way * FIRM])); uv = np.stack([uv[:, 0] * 4, (uv[:, 1] - .75) * 4], 1)
     for step in ('mid', 'far'):
