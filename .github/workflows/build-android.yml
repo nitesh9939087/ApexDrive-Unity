@@ -134,7 +134,7 @@ jobs:
     needs: build
     if: needs.build.outputs.phone == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     continue-on-error: true
     steps:
       - uses: actions/download-artifact@v4
