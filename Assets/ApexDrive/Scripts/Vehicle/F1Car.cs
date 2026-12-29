@@ -13,7 +13,7 @@ namespace ApexDrive
         public Rigidbody Body { get; private set; }
         public Pilot pilot;                         // null: a person drives
         public NetCar net;                          // the car of somebody else in an online race
-        public Controls controls;
+        public Controls controls; public CarShow show;    // show: doors, lamps, light under the car
         public bool go = true;                      // false: the brakes hold the car
         public string driver = "You"; public int number, team, model;   // model: which car, see Cars.cs
         public float thud, hit, scrape, rub; public int hitSide; public Vector3 hitAt, rubAt;  // read and cleared by sound, camera and effects; rub: how fast it slides along another car, metres per second, and where

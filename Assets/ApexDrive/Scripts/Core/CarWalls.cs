@@ -8,14 +8,14 @@ namespace ApexDrive
     public sealed partial class CarSim
     {
         struct Corner { public Vector3 arm, inward, way; public float gap, s, tilt; public bool right; }
-        readonly Corner[] corners = new Corner[4]; bool nearWall; int first;
+        readonly Corner[] corners = new Corner[8]; bool nearWall; int first, edges = 4;      // edges: so many of them count, more in the open world where a tree fits between two
         /// <summary>What the wall has added to force and torque in this step. It holds for this one step only.</summary>
         public Vector3 wallForce, wallTorque;
 
         /// <summary>Where the four corners are, as seen from the walls. True when one of them touches now or within this step; "first" is the one that gets there first.</summary>
         bool Touches(Vector3 position, Vector3 com, Vector3 right, Vector3 ahead, Vector3 velocity, float dt)
         {
-            nearWall = false; if (!walls || Math.Abs(x) < Math.Min(circuit.WallLeft(s), circuit.WallRight(s)) - 3.4f - speed * dt * 2) return false; nearWall = true; float least = 1e9f;
+            if (circuit.open != null) return TouchesOpen(position, com, right, ahead, velocity, dt); nearWall = false; if (!walls || Math.Abs(x) < Math.Min(circuit.WallLeft(s), circuit.WallRight(s)) - 3.4f - speed * dt * 2) return false; nearWall = true; float least = 1e9f;
             for (int i = 0; i < 4; i++)
             {
                 // The wall is met as it stands where this corner will be after the step: in a bend, or where the road gets narrower, that is another place than here.
@@ -38,15 +38,15 @@ namespace ApexDrive
             // A corner may come as near as it has room. One that another car has pushed behind the wall comes out again, quickly but not with a jump.
             float May(in Corner c) => c.gap > 0 ? c.gap / dt : Math.Max(-6, c.gap / dt * .2f);
             // The body also leans on its springs, and takes its corners along.
-            var lean = ahead * (Vector3.Dot(spin, ahead) + Vector3.Dot(torque, ahead) * dt / spec.inertiaRoll) + right * (Vector3.Dot(spin, right) + Vector3.Dot(torque, right) * dt / spec.inertiaPitch); for (int i = 0; i < 4; i++) { ref var c = ref corners[i]; c.tilt = -Vector3.Dot(Vector3.Cross(lean, c.arm), c.inward); }
+            var lean = ahead * (Vector3.Dot(spin, ahead) + Vector3.Dot(torque, ahead) * dt / spec.inertiaRoll) + right * (Vector3.Dot(spin, right) + Vector3.Dot(torque, right) * dt / spec.inertiaPitch); for (int i = 0; i < edges; i++) { ref var c = ref corners[i]; c.tilt = -Vector3.Dot(Vector3.Cross(lean, c.arm), c.inward); }
             // First as a body does it: a knock on a corner stops it and turns the car a little, never so fast that it snaps round.
-            for (int k = 0; k < 6; k++) for (int i = 0; i < 4; i++)
+            for (int k = 0; k < 6; k++) for (int i = 0; i < edges; i++)
             {
                 ref var c = ref corners[i]; float over = Closing(c, v, turn) + c.tilt - May(c); if (over <= 0) continue; float lever = c.arm.Z * c.inward.X - c.arm.X * c.inward.Z, knock = over / (1 / spec.mass + lever * lever / heavy);
                 v += c.inward * (knock / spec.mass); turn += knock * lever / heavy; float most = Math.Max(spec.wallSpin, Math.Abs(turn0)); turn = Math.Clamp(turn, -most, most);
             }
             // Then to the side alone, until nothing is left of it.
-            for (int k = 0; k < 4; k++) for (int i = 0; i < 4; i++) { ref var c = ref corners[i]; float over = Closing(c, v, turn) + c.tilt - May(c); if (over > 0) v += c.inward * over; }
+            for (int k = 0; k < 4; k++) for (int i = 0; i < edges; i++) { ref var c = ref corners[i]; float over = Closing(c, v, turn) + c.tilt - May(c); if (over > 0) v += c.inward * over; }
             wallForce = (v - v0) * (spec.mass / dt); wallTorque = new Vector3(0, (turn - turn0) * spec.inertiaYaw / dt, 0); force += wallForce; torque += wallTorque;
         }
     }

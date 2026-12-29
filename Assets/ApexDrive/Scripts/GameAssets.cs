@@ -17,7 +17,7 @@ namespace ApexDrive
 
         [Header("Player's car")]
         public Mesh body; public Mesh glass, shadow, wheelFront, wheelRear, fineBody, fineWheelFront, fineWheelRear;
-        public Material carBody, carWheel, carBodyClose, carWheelClose, carGlass, shade;
+        public Material carBody, carWheel, carBodyClose, carWheelClose, carGlass, window, under, shade;
         public Texture2D[] skins;
 
         [Header("The others")]

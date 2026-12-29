@@ -1,0 +1,95 @@
+using System;
+using System.Numerics;
+
+namespace ApexDrive
+{
+    // Driving where there is no road: how much each kind of ground holds and what it takes, four driven wheels, water, a body that touches the ground, and whatever stands in the way.
+    public sealed partial class CarSim
+    {
+        Vector3 at_, pointing; float deepest, stuckFor;
+        /// <summary>Metres of water at the deepest wheel; how fast the belly rubs on the ground, metres per second, and how hard it hit it (whoever has heard it sets it back).</summary>
+        public float Water => deepest; public float bellyRub, bellyHit; public readonly float[] wade = new float[4];
+        /// <summary>Does it stand in the mud or in the water and get nowhere although the driver wants to?</summary>
+        public bool Stuck => stuckFor > 2.2f;
+
+        /// <summary>What a kind of ground does: share of the grip to the side, how hard a wheel can push on it (share of the load on it), what rolling costs, m/s², and the same for each m/s.</summary>
+        public static void Kind(Surface s, out float hold, out float push, out float drag, out float dragFast)
+        {
+            switch (s)
+            {
+                case Surface.Dirt: hold = .80f; push = .92f; drag = .30f; dragFast = .008f; break;
+                case Surface.Gravel: hold = .74f; push = .86f; drag = .45f; dragFast = .010f; break;
+                case Surface.Grass: hold = .76f; push = .80f; drag = .55f; dragFast = .013f; break;
+                case Surface.Sand: hold = .66f; push = .66f; drag = 1.35f; dragFast = .030f; break;
+                case Surface.Mud: hold = .50f; push = .52f; drag = 1.70f; dragFast = .045f; break;
+                case Surface.Rock: hold = .86f; push = 1.05f; drag = .35f; dragFast = .010f; break;
+                default: hold = 1; push = 1.35f; drag = 0; dragFast = 0; break;
+            }
+        }
+        // Grip of one wheel to the side, as a share; most: newtons that it can push along.
+        float Bite(ref Wheel w, out float most)
+        {
+            Kind(w.surface, out float hold, out float push, out _, out _); float r = spec.rough; if (w.surface != Surface.Road) { hold += (1 - hold) * .45f * r; push += (1.15f - push) * .62f * r; } float wet_ = w.surface == Surface.Road ? 0 : Math.Min(1, wade[Array.IndexOf(Order, w.mount)] * 2); hold *= 1 - .2f * wet_;
+            // On the road the engine pushes as it does on the circuits: there the numbers of the car decide, not the ground.
+            most = w.surface == Surface.Road ? spec.mass * ArcadeGrip(Math.Abs(forward)) * .25f * 1.25f * 1.4f : Math.Max(w.press, 0) * push * (1 - .15f * wet) * 1.12f; return hold;
+        }
+        Vector3[] order; Vector3[] Order => order ??= new[] { wheels[0].mount, wheels[1].mount, wheels[2].mount, wheels[3].mount };
+
+        /// <summary>The way of the road here, as this car drives along it. Zero: there is none.</summary>
+        Vector3 RoadWay() { var p = at_ + pointing * (forward * .12f); if (!circuit.open.Along(p.X, p.Z, p.Y, out var h, out _, 1.5f)) return Vector3.Zero; return Vector3.Dot(h, pointing) < 0 ? -h : h; }
+
+        // Water and soft ground hold the wheels back, and the body stands on the ground where the wheels do not keep it up.
+        void OpenGround(Vector3 position, Vector3 com, Vector3 right, Vector3 up, Vector3 ahead, Vector3 velocity, Vector3 spin, float dt)
+        {
+            var map = circuit.open; deepest = 0; float held = 0; for (int i = 0; i < 4; i++)
+            {
+                ref var w = ref wheels[i]; var at = position + right * w.mount.X + ahead * w.mount.Z; float y = at.Y - .05f, water = map.Water(at.X, at.Z), deep = water > y ? Math.Min(1.4f, water - y) : 0; wade[i] = deep; deepest = Math.Max(deepest, deep); if (!w.grounded) continue;
+                Kind(w.surface, out _, out _, out float drag, out float fast); float less = 1 - .55f * spec.rough; held += .25f * (drag * less + fast * less * speed + (deep > .02f ? deep * (1.2f + .22f * speed) * (1 - .35f * spec.rough) : 0));
+            }
+            if (held > 0 && speed > .3f) force -= velocity / speed * (spec.mass * held * Math.Min(1, speed / 2));
+            // So deep that the engine drowns.
+            if (deepest > .95f + .35f * spec.rough) { stunned = Math.Max(stunned, .2f); force -= velocity * (spec.mass * 1.4f); }
+
+            // Belly, bumpers and roof: a soft spring with friction under each.
+            bellyRub *= MathF.Exp(-dt * 9); float h = spec.clear, len = Math.Max(1.6f, spec.noseZ); bool airy = position.Y - map.Height(position.X, position.Z, position.Y + .6f) > 2.2f && up.Y > .5f; if (!airy) for (int i = 0; i < 12; i++)
+            {
+                float sx = (i & 1) == 0 ? -1 : 1, px, py, pz; switch (i >> 1) { case 0: px = .55f; py = h; pz = spec.frontAxle * .45f; break; case 1: px = .55f; py = h; pz = spec.rearAxle * .45f; break; case 2: px = spec.halfWidth * .72f; py = h + .07f; pz = len * .97f; break; case 3: px = spec.halfWidth * .72f; py = h + .09f; pz = spec.tailZ * .97f; break; case 4: px = .55f; py = spec.roof; pz = .3f; break; default: px = .55f; py = spec.roof; pz = -.9f; break; }
+                if (i >= 8 && up.Y > .55f) break; var p = position + right * (sx * px) + up * py + ahead * pz; float g = map.Height(p.X, p.Z, position.Y + .6f), pen = g - p.Y; if (pen <= 0 || pen > 1.2f) continue; var v = velocity + Vector3.Cross(spin, p - com); map.Ground(p.X, p.Z, position.Y + .6f, out _, out var n);
+                float into = -Vector3.Dot(v, n), push = Math.Clamp(Math.Min(pen, .30f) * 95000 + into * 5200, 0, 42000); if (push <= 0) continue; var slip = v + n * into; float fast = slip.Length(); AddAt(n * push, p, com); if (fast > .1f) AddAt(slip / fast * (-push * (i >= 8 ? .45f : .22f) * Math.Min(1, fast)), p, com); bellyRub = Math.Max(bellyRub, fast * Math.Min(1, push / 4000)); if (into > 1.2f) bellyHit = Math.Max(bellyHit, into);
+            }
+            // Nobody flies away: a hill hit at full speed throws a car up as far as a ramp does, and no further.
+            if (velocity.Y > 10.5f) force -= Vector3.UnitY * (spec.mass * (velocity.Y - 10.5f) * 12);
+            bool wants = throttle > .5f || reversing; stuckFor = speed < .7f && wants && !handbrake ? stuckFor + dt : Math.Max(0, stuckFor - dt * 3); if (up.Y < .35f && speed < 1.5f) stuckFor += dt * 2;
+        }
+
+        // With no foot on anything the car stands where it is, also on a slope.
+        void OpenIdle(float gas, int down, Vector3 up, Vector3 ahead, Vector3 right, Vector3 velocity)
+        {
+            if (gas > .05f || reversing || down < 2) return; float still = Math.Clamp(1.6f - speed, 0, 1); if (brake > .1f) still = Math.Clamp(3 - speed, 0, 1); if (still <= 0) return; var slope = Vector3.UnitY * 9.81f; slope -= up * Vector3.Dot(slope, up); force += (slope - velocity * 6) * (spec.mass * still * down * .25f);
+        }
+
+        /// <summary>Puts the car on the ground of the open world. way: radians from north.</summary>
+        public void PlaceOpen(float px, float pz, float py, float way, out Vector3 position, out Quaternion rotation, float speed_ = 0)
+        {
+            circuit.eye = py + 1; s = pz + OpenMap.Half; x = px; float y = circuit.open.Height(px, pz, py + 1); var h = new Vector3(MathF.Sin(way), 0, MathF.Cos(way)); var r = new Vector3(h.Z, 0, -h.X); float Y(float a, float b) { var q = new Vector3(px, 0, pz) + r * a + h * b; return circuit.open.Height(q.X, q.Z, y + 1.4f); }
+            float fl = Y(-spec.frontTrack, spec.frontAxle), fr = Y(spec.frontTrack, spec.frontAxle), rl = Y(-spec.rearTrack, spec.rearAxle), rr = Y(spec.rearTrack, spec.rearAxle), front_ = (fl + fr) / 2, rear_ = (rl + rr) / 2; var f = Vector3.Normalize(h * spec.Wheelbase + Vector3.UnitY * (front_ - rear_)); var side = Vector3.Normalize(r * (2 * spec.rearTrack) + Vector3.UnitY * ((fr - fl + rr - rl) / 2)); var up = Vector3.Normalize(Vector3.Cross(f, side)); side = Vector3.Cross(up, f); rotation = Look(side, up, f);
+            position = new Vector3(px, rear_ + (front_ - rear_) * (-spec.rearAxle / spec.Wheelbase) + .03f, pz); soft = Arcade ? 1 : 0; heading = way; for (int i = 0; i < 4; i++) { ref var w = ref wheels[i]; w.tyre = ParozuDev.PacejkaPhysics.Core.TireState.Rolling(speed_, w.radius); w.spring = new ParozuDev.PacejkaPhysics.Core.SuspensionState { compression = Sag(i) }; w.s = s; w.x = x; w.load = w.press = spec.mass * 2.375f; }
+            drive = new ParozuDev.PacejkaPhysics.Core.DrivetrainState { gear = 1, engineRpm = spec.engine.idleRpm }; lastVelocity = f * speed_; steerAngle = 0; throttle = brake = 0; boosting = flapOpen = false; wallHit = wallScrape = 0; stunned = wounded = calmYaw = partTime = partRest = 0; stuckFor = deepest = bellyRub = bellyHit = 0; EasyFresh(); ArcadeFresh();
+            if (speed_ > 5) { drive.gear = spec.gearbox.gears.Length; while (drive.gear > 1 && Rpm(speed_, drive.gear) < spec.downshift * 1.14f) drive.gear--; drive.clutch = ParozuDev.PacejkaPhysics.Core.ClutchState.Locked; drive.engineRpm = Rpm(speed_, drive.gear); }
+        }
+
+        // --- What stands in the way: rails, trunks, houses. The same rules as for the walls of a circuit (CarWalls.cs, ArcadeWalls), but each corner finds its own.
+        readonly OpenMap.Solid[] near = new OpenMap.Solid[24]; int solids; Vector3 asked = new Vector3(1e9f);
+        bool TouchesOpen(Vector3 position, Vector3 com, Vector3 right, Vector3 ahead, Vector3 velocity, float dt)
+        {
+            nearWall = false; edges = 8; var map = circuit.open; if ((position - asked).LengthSquared() > 4 || solids < 0) { asked = position; solids = map.Around(position.X, position.Z, 6.5f + speed * .06f, near); } if (solids == 0) return false; float least = 1e9f, low = position.Y + .32f, top = position.Y + spec.roof * .8f;
+            for (int i = 0; i < 8; i++)
+            {
+                float a = i < 4 ? (i & 1) == 0 ? -1 : 1 : i < 6 ? 0 : i == 6 ? -1 : 1, b = i < 4 ? i < 2 ? spec.noseZ : spec.tailZ : i == 4 ? spec.noseZ : i == 5 ? spec.tailZ : 0; var p = position + right * (a * spec.halfWidth) + ahead * b; ref var c = ref corners[i]; c.arm = p - com; c.s = s; c.gap = 50; c.right = a > 0; c.inward = -(right * a + ahead * Math.Sign(b)); c.inward.Y = 0; c.inward = c.inward.LengthSquared() > 1e-6f ? Vector3.Normalize(c.inward) : Vector3.UnitX; c.way = new Vector3(-c.inward.Z, 0, c.inward.X);
+                p.X += (velocity.X + yawRate * c.arm.Z) * dt; p.Z += (velocity.Z - yawRate * c.arm.X) * dt; var mid = position; for (int k = 0; k < solids; k++) { ref var o = ref near[k]; if (low > o.high || top < o.low) continue; if (o.Away(p.X, p.Z, mid.X, mid.Z, out float d, out float nx, out float nz) && d < c.gap) { c.gap = d; c.inward = new Vector3(nx, 0, nz); c.way = new Vector3(-nz, 0, nx); c.right = Vector3.Dot(c.inward, right) < 0; } }
+                if (c.gap > 4) { c.gap = 50; continue; } nearWall = true; c.gap += Closing(c, velocity, yawRate) * dt; float after = c.gap - Math.Max(0, Closing(c, velocity, yawRate)) * dt; if (after < least) { least = after; first = i; }
+            }
+            if (nearWall && first < 0) nearWall = false; return nearWall && least < .015f;
+        }
+    }
+}

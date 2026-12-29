@@ -72,7 +72,7 @@ namespace ApexDrive
             }
         }
         /// <summary>Does the tarmac reach the wall on this side? Elsewhere grass or gravel begins behind the edge of the road.</summary>
-        bool Paved(int row, int hand) => r.ring.Beside(I(row) * EndlessRoad.Step + .5f, hand > 0) == 0;
+        bool Paved(int row, int hand) => map != null || r.ring.Beside(I(row) * EndlessRoad.Step + .5f, hand > 0) == 0;
 
         void Marks()
         {
@@ -209,6 +209,7 @@ namespace ApexDrive
         /// <summary>A place on the ground that was made: u metres along, c columns out (3.5 is between the third and the fourth).</summary>
         Vector3 On(int hand, float u, float c)
         {
+            if (map != null) { int k = Math.Clamp((int)c, 0, Cols - 2); float d = Out[k] + (Out[k + 1] - Out[k]) * (c - k); var p = At(u, hand * (Wall(u, hand) + d), 0); p.Y = map.Height(p.X, p.Z, p.Y + 1); return p; }
             float l = Math.Clamp(u / 4 + 1, 1, Lines - 2.001f); int a = (int)l, b = Math.Clamp((int)c, 0, Cols - 2); float f = l - a, g = c - b; int h = hand > 0 ? 1 : 0; int row = first + (a - 1) * 2; var q = Math.Abs(r.den[I(row)]) < 150 && Math.Abs(r.den[I(row + 2)]) < 151 ? B : A;
             return (q[G(h, a, b)] * (1 - g) + q[G(h, a, b + 1)] * g) * (1 - f) + (q[G(h, a + 1, b)] * (1 - g) + q[G(h, a + 1, b + 1)] * g) * f;
         }

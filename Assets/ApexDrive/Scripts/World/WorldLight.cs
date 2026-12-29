@@ -106,9 +106,9 @@ namespace ApexDrive
         public static void CarLamps(float rear, float heat, float blur, float hall) { Shader.SetGlobalVector(CarNow, new Vector4(rear, heat, blur, hall)); Shader.SetGlobalFloat(Beams, 0); }
 
         /// <summary>The front lamps of the player's car on the road: in the dark, in the rain and in the tunnel. A formula car has none.</summary>
-        public static void Beam(Transform car, bool lamps)
+        public static void Beam(Transform car, bool lamps, int switch_ = 0)
         {
-            float power = lamps ? Mathf.Max(gloom, under * .8f) : 0; Shader.SetGlobalFloat(Beams, power * 7.5f); if (power <= 0) return; var p = car.position; var way = car.forward; way.y = 0; way.Normalize(); Shader.SetGlobalVector(BeamAt, new Vector4(p.x, p.z, way.x, way.z));
+            float power = lamps && switch_ != 1 ? Mathf.Max(gloom, under * .8f) * (switch_ == 3 ? 1.9f : 1) : 0; Shader.SetGlobalFloat(Beams, power * 7.5f); if (power <= 0) return; var p = car.position; var way = car.forward; way.y = 0; way.Normalize(); Shader.SetGlobalVector(BeamAt, new Vector4(p.x, p.z, way.x, way.z));
         }
         static float gloom, under;   // how dark it is, and 1 in the tunnel
         /// <summary>How much lamps are needed here, 0 to 1.</summary>
