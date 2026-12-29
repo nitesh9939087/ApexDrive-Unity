@@ -28,11 +28,12 @@ namespace ApexDrive.Build
         {
             for (int k = 0; k < Cars.All.Length; k++)
             {
-                g.pick = k; g.Renew(); yield return null; yield return null; var t = g.me.transform; var spec = g.me.Sim.spec; float left = 0, right = 0, nose = 0, tail = 0, low = 9; foreach (var f in g.me.GetComponentsInChildren<MeshFilter>())
+                g.pick = k; g.Renew(); yield return null; yield return null; var t = g.me.transform; var spec = g.me.Sim.spec; float wide = 0, nose = 0, tail = 0; string widest = "", first = "", last = ""; foreach (var f in g.me.GetComponentsInChildren<MeshFilter>())
                 {
-                    var r = f.GetComponent<MeshRenderer>(); if (!r || !r.enabled || !f.sharedMesh || !f.sharedMesh.isReadable && f.sharedMesh.vertexCount == 0) continue; var b = f.sharedMesh.bounds; for (int i = 0; i < 8; i++) { var p = t.InverseTransformPoint(f.transform.TransformPoint(b.center + Vector3.Scale(b.extents, new Vector3((i & 1) * 2 - 1, (i >> 1 & 1) * 2 - 1, (i >> 2) * 2 - 1)))); if (r.name.Contains("hadow") || r.name.Contains("lame")) continue; left = Mathf.Min(left, p.x); right = Mathf.Max(right, p.x); nose = Mathf.Max(nose, p.z); tail = Mathf.Min(tail, p.z); low = Mathf.Min(low, p.y); }
+                    var r = f.GetComponent<MeshRenderer>(); if (!r || !r.enabled || !f.sharedMesh || !r.sharedMaterial || r.sharedMaterial.renderQueue > 2600) continue; using var data = UnityEditor.MeshUtility.AcquireReadOnlyMeshData(f.sharedMesh); using var v = new Unity.Collections.NativeArray<Vector3>(data[0].vertexCount, Unity.Collections.Allocator.Temp); data[0].GetVertices(v);
+                    foreach (var q in v) { var a = t.InverseTransformPoint(f.transform.TransformPoint(q)); if (Mathf.Abs(a.x) > wide) { wide = Mathf.Abs(a.x); widest = $"{f.name} at {a.y:0.0} high, {a.z:0.0}"; } if (a.z > nose) { nose = a.z; first = f.name; } if (a.z < tail) { tail = a.z; last = f.name; } }
                 }
-                Note($"BODY {Cars.Of(k).id}: seen {left:0.00} to {right:0.00} wide, {tail:0.00} to {nose:0.00} long; box {spec.halfWidth:0.00} and {spec.tailZ:0.00} to {spec.noseZ:0.00}");
+                Note($"BODY {Cars.Of(k).id}: wide {(wide - spec.halfWidth) * 100:+0;-0} cm ({widest}), nose {(nose - spec.noseZ) * 100:+0;-0} cm ({first}), tail {(spec.tailZ - tail) * 100:+0;-0} cm ({last})");
             }
             g.pick = -1; g.Renew(); yield return null;
         }
