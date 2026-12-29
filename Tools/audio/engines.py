@@ -14,6 +14,9 @@ KINDS = dict(
     v10=dict(revs=9800, fire=order('LRLRLRLRLR', 72), banks=(1, .8), pipe=(1.5, 1.62), soft=5200, body=((310, .7, 3), (900, .6, 4), (2300, .5, 3)), noise=.16, rough=.05, bite=2.2),
     v12=dict(revs=8900, fire=order('LRLRLRLRLRLR', 60), banks=(1, .9), pipe=(1.7, 1.78), soft=4600, body=((260, .7, 3), (700, .6, 4), (1700, .5, 4)), noise=.13, rough=.035, bite=2.0),
     flat=dict(revs=9200, fire=order('LRLRLR', 120), banks=(1, .62), pipe=(1.35, 1.6), soft=4300, body=((210, .7, 4), (560, .5, 5), (1500, .5, 4)), noise=.22, rough=.07, bite=2.3),
+    # The two SUVs: big engines with two turbos each. The turbos swallow the sharp edge, what is left is deep, and they whistle a little.
+    v8turbo=dict(revs=6900, fire=order('LRLLRLRR', 90), banks=(1, .55), pipe=(3.0, 3.5), soft=2300, body=((88, .8, 8), (190, .8, 7), (520, .6, 5), (1500, .5, 2)), noise=.19, rough=.085, bite=2.3, whistle=.045),
+    v12turbo=dict(revs=6200, fire=order('LRLRLRLRLRLR', 60), banks=(1, .82), pipe=(2.7, 2.9), soft=2000, body=((105, .8, 7), (250, .8, 6), (640, .6, 4)), noise=.16, rough=.045, bite=2.1, whistle=.035),
     turbo=dict(revs=8200, fire=order('LLLL', 180), banks=(1, 0), pipe=(2.4, 2.4), soft=2100, body=((130, .8, 4), (430, .6, 5), (1200, .5, 2)), noise=.26, rough=.08, bite=2.1, whistle=.10),
     electric=dict(revs=10500))
 

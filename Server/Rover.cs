@@ -12,7 +12,7 @@ namespace ApexDrive.Server;
 public sealed class Rover
 {
     public sealed class Seen { public Roamer who; public RoverFollower car; public int news, dots; public Vector2 dot; public double firstAt, lastAt; }
-    public readonly NetClient net = new(); public readonly Dictionary<byte, Seen> others = new(); public byte slot; public int called = -1, calledBy = -1; public bool inside; public Profile who; public ushort show; readonly byte[] token; readonly OpenMap map; readonly Func<double, RoverState> way; double nextSend; public RoverState now; public long told;
+    public readonly NetClient net = new(); public readonly Dictionary<byte, Seen> others = new(); public byte slot; public int called = -1, calledBy = -1; public bool inside; public Profile who; public ushort show; readonly byte[] token; readonly OpenMap map; readonly Func<double, RoverState> way; double nextSend; public RoverState now; public long told; public double say = 6000;
 
     /// <summary>way: where the car is at a time of the server.</summary>
     public Rover(string name, int car, Func<double, RoverState> way, OpenMap map = null, byte[] token = null)
@@ -21,7 +21,7 @@ public sealed class Rover
         net.RoamersCame += (what, own, list) =>
         {
             slot = own; if (what == RoamersNews.All) { inside = true; foreach (var k in others.Keys.Where(k => list.All(o => o.slot != k)).ToArray()) others.Remove(k); }
-            foreach (var o in list) { if (what == RoamersNews.Gone) { others.Remove(o.slot); continue; } if (o.slot == own) continue; if (!others.TryGetValue(o.slot, out var s) || s.who.id != o.id) others[o.slot] = s = new Seen { car = new RoverFollower(map) }; s.who = o; }
+            foreach (var o in list) { if (what == RoamersNews.Gone) { others.Remove(o.slot); if (o.slot == own) inside = asked = false; continue; } if (o.slot == own) continue; if (!others.TryGetValue(o.slot, out var s) || s.who.id != o.id) others[o.slot] = s = new Seen { car = new RoverFollower(map) }; s.who = o; }
         };
         net.RoverMoved += (k, s) => { if (!others.TryGetValue(k, out var o)) return; o.car.Take(s, net.ServerNow); if (o.news++ == 0) o.firstAt = net.ServerNow; o.lastAt = net.ServerNow; }; net.DotMoved += (k, x, z) => { if (others.TryGetValue(k, out var o)) { o.dots++; o.dot = new Vector2(x, z); } }; net.CalledOut += (k, p) => { calledBy = k; called = p; };
         net.Changed += () => { if (net.link == Link.Lost) inside = false; };

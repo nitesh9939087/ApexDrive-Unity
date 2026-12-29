@@ -312,6 +312,15 @@ namespace ApexDrive
             if (Along(best.X, best.Z, best.Y, out var h_, out _, 0)) { var f = new Vector3(MathF.Sin(way), 0, MathF.Cos(way)); if (Vector3.Dot(f, h_) < 0) h_ = -h_; way = MathF.Atan2(h_.X, h_.Z); } return best;
         }
 
+        /// <summary>Is this place in the tunnel? 0 outside, 1 a few metres in.</summary>
+        public float Inside(float x, float z, float y) { Span<Spot> s = stackalloc Spot[6]; int k = Near(x, z, s); for (int i = 0; i < k; i++) if (Math.Abs(s[i].den) < 151 && s[i].away < 9.4f && Math.Abs(y - s[i].y) < 8) return Smooth(151, 141, Math.Abs(s[i].den)); return 0; }
+
+        /// <summary>Does something high stand between two places: a house, a hangar, the wall of the tunnel? Gives how far one can see, 0 to 1. For the camera.</summary>
+        public float Sight(Vector3 from, Vector3 to, Solid[] near)
+        {
+            var mid = (from + to) / 2; int n_ = Around(mid.X, mid.Z, (to - from).Length() / 2 + 1, near); if (n_ == 0) return 1; for (int i = 2; i <= 12; i++) { var p = Vector3.Lerp(from, to, i / 12f); for (int k = 0; k < n_; k++) { ref var o = ref near[k]; if (o.high - o.low < 5 && !o.box || !o.box && o.r < .1f || o.r < .5f && !o.box && o.ax == o.bx && o.az == o.bz) continue; if (p.Y > o.high || p.Y < o.low) continue; if (o.Away(p.X, p.Z, from.X, from.Z, out float d, out _, out _) && d < .35f) return (i - 1) / 12f; } } return 1;
+        }
+
         /// <summary>The road that somebody here most likely drives along: its way, and how far he is from its middle. False: there is none near.</summary>
         public bool Along(float x, float z, float y, out Vector3 ahead, out Spot spot, float reach = 4)
         {

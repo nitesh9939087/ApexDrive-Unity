@@ -18,8 +18,8 @@ namespace ApexDrive.Net
         public const int CloseEvery = 33, NearEvery = 45, MiddleEvery = 150, DotsEvery = 700, StillEvery = 200; public const float Close = 80;
         /// <summary>So many moving cars around somebody, and each of them is told a little less often.</summary>
         public const int Crowded = 20;
-        /// <summary>So many ms a car stays in the world whose phone is silent.</summary>
-        public const int Silent = 9000; public const int CarsInPacket = 14;
+        /// <summary>So many ms a car stays in the world whose phone has lost its line, and one whose phone still has it but says nothing more.</summary>
+        public const int Silent = 9000, Asleep = 120000; public const int CarsInPacket = 14;
         public static readonly string[] Phrases = { "FOLLOW ME!", "RACE?", "MEET AT AIRPORT", "NICE CAR!", "HELLO!", "THANK YOU!" };
         /// <summary>The sky is the same for all of one world and changes every few minutes, by the clock of the server: day, sunset, night, sunrise, day, rain.</summary>
         public const int SkyLasts = 300000; static readonly byte[] skies = { 0, 1, 3, 2, 0, 4 };

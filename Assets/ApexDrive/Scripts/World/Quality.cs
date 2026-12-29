@@ -8,7 +8,7 @@ namespace ApexDrive
     public sealed class Quality : MonoBehaviour
     {
         public static readonly string[] Names = { "LOW", "MEDIUM", "HIGH", "ULTRA" };
-        public WorldView view; public EndlessWorld road; public Effects effects; public bool measure; public int Now { get; private set; } = -1; public float Scale { get; private set; } = 1; public int Frames { get; private set; } = 60;
+        public WorldView view; public EndlessWorld road; public OpenWorld open; public Effects effects; public bool measure; public int Now { get; private set; } = -1; public float Scale { get; private set; } = 1; public int Frames { get; private set; } = 60;
         /// <summary>For the meter on the screen: pictures a second, milliseconds of the processor and of the graphics chip.</summary>
         public float Fps { get; private set; } public float Chip { get; private set; } public float Work { get; private set; }
         float top = 1, low = .6f, most = 1, sum, longest, calm, rest, raisedAt = -99, cut = 1, chipSum, workSum, was, wasMean, wasLate; int n, chipN, fails, late, weak; bool dots = true; UniversalRenderPipelineAsset urp; readonly FrameTiming[] timing = new FrameTiming[1]; static readonly int Sharp = Shader.PropertyToID("_ApexSharp"), Fine = Shader.PropertyToID("_ApexFine");
@@ -34,7 +34,7 @@ namespace ApexDrive
             FilmFeature.Glow = q > 0; Shader.SetGlobalFloat(Fine, q > 0 ? 1 : 0); Reach(); QualitySettings.globalTextureMipmapLimit = q == 0 && SystemInfo.systemMemorySize < 3500 ? 1 : 0; Again(1.5f);
         }
         /// <summary>Tells world and effects how much is drawn.</summary>
-        public void Reach() { float far = (Now == 0 ? .6f : Now == 1 ? .8f : Now == 2 ? 1 : 1.3f) * cut; if (view) view.reach = far; if (road) road.reach = far; if (effects) effects.amount = (Now == 0 ? .5f : Now == 1 ? .7f : 1) * (cut < .9f ? .6f : 1); WorldView.Grass = Now == 0 || cut < .9f ? 0 : Now == 1 ? 45 : 60; }
+        public void Reach() { float far = (Now == 0 ? .6f : Now == 1 ? .8f : Now == 2 ? 1 : 1.3f) * cut; if (view) view.reach = far; if (road) road.reach = far; if (open) open.reach = far; if (effects) effects.amount = (Now == 0 ? .5f : Now == 1 ? .7f : 1) * (cut < .9f ? .6f : 1); WorldView.Grass = Now == 0 || cut < .9f ? 0 : Now == 1 ? 45 : 60; }
         void Size(float s) { Scale = Mathf.Round(s * 100) / 100; if (urp) urp.renderScale = Scale; Shader.SetGlobalFloat(Sharp, Mathf.Clamp01((.95f - Scale) * 2.2f) * .55f); }
         void Again(float wait) { sum = longest = chipSum = workSum = 0; n = chipN = late = 0; rest = wait; }
         /// <summary>For the result page with the meter on: which phone, and how the whole race ran.</summary>

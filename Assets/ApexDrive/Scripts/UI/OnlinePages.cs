@@ -56,6 +56,8 @@ namespace ApexDrive
             Ui.Button(p, "LEADERBOARD", TL, TL, 48, -502, 276, 54, () => Wish("GETTING THE LEADERBOARD", () => Open("Board")), false, 24); loginButton = Ui.Button(p, "TELEGRAM LOGIN", TL, TL, 332, -502, 276, 54, () => ToLogin("Online"), false, 24);
             Ui.Button(p, "BACK", BL, BL, 48, 34, 150, 62, () => OnlineBack(), false, 26); var mine = Ui.Button(p, "", BL, BL, 210, 34, 398, 62, () => Open("Cars"), false, 26); refresh.Add(() => mine.Say("CAR:  " + Cars.Of(g.save.car).name)); refresh.Add(Status);
         }
+        /// <summary>From the open world: as if QUICK RACE had been pressed on this page.</summary>
+        public void QuickNow() => Wish("LOOKING FOR A RACE", () => line.Quick());
         // What was pressed while the server had not answered yet is done as soon as it does.
         Action wish; string wishWord, trouble = ""; float wishEnd, tryAt;
         void Wish(string word, Action what) { on.note = ""; if (line.link == Link.On) { wish = null; what(); return; } wish = what; wishWord = word; wishEnd = Time.unscaledTime + 20; on.Connect(); Status(); }

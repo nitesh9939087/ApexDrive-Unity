@@ -76,7 +76,8 @@ namespace ApexDrive
     /// <summary>A car of the others with a shape of Cars.apx: three steps of detail, one material and one piece for each car.</summary>
     public sealed class RacerRival : CarLook
     {
-        Material mine; Transform shade; MeshRenderer near, mid, far, cast; float turned, lamp; int level = -1; Vector4 rim; Sway sway; Lamps lamps; GameAssets a; CarParts parts; GameObject taken; readonly Transform[] wheels = new Transform[4];
+        /// <summary>In a crowd only the nearest cars show everything: 0 all of it, 1 at most the middle step, 2 only the simple one.</summary>
+        public int least; Material mine; Transform shade; MeshRenderer near, mid, far, cast; float turned, lamp; int level = -1; Vector4 rim; Sway sway; Lamps lamps; GameAssets a; CarParts parts; GameObject taken; readonly Transform[] wheels = new Transform[4];
 
         // Doors open: the car in one piece makes room for the one made of pieces.
         void Apart(bool on)
@@ -100,7 +101,7 @@ namespace ApexDrive
 
         void LateUpdate()
         {
-            if (car.Sim == null) return; var sim = car.Sim; float dt = Time.deltaTime; var cam = Camera.main; float d = cam ? (cam.transform.position - transform.position).magnitude * (cam.fieldOfView / 60) : 50; Level(d < 24 + (level == 0 ? 4 : 0) ? 0 : d < 95 + (level == 1 ? 8 : 0) ? 1 : 2);
+            if (car.Sim == null) return; var sim = car.Sim; float dt = Time.deltaTime; var cam = Camera.main; float d = cam ? (cam.transform.position - transform.position).magnitude * (cam.fieldOfView / 60) : 50; Level(Mathf.Max(least, d < 24 + (level == 0 ? 4 : 0) ? 0 : d < 95 + (level == 1 ? 8 : 0) ? 1 : 2));
             turned = Mathf.Repeat(turned + sim.forward / sim.spec.radiusRear * dt, Mathf.PI * 2); lamp = Mathf.Lerp(lamp, sim.brake > .1f || !car.go ? 1 : 0, 1 - Mathf.Exp(-26 * dt)); mine.SetVector(RacerLook.Motion, new Vector4(turned, sim.steerAngle, lamp * 2.4f, 0)); rim.w = Mathf.Clamp01((car.KmH - 40) / 60); mine.SetVector(RacerLook.Rim, rim); mine.SetVector(Sway.Id, sway.Step(sim, dt, car.model)); mine.SetVector(RacerLook.Signals, lamps.Step(car, dt));
             if (CarParts.Has(Cars.Of(car.model).id) && (car.show.Open || parts != null && parts.Moving) && level == 0) { Apart(true); parts.Step(car.show, sim.steerAngle, dt); for (int i = 0; i < 4; i++) wheels[i].localRotation = Quaternion.Euler(0, i < 2 ? sim.steerAngle * Mathf.Rad2Deg : 0, 0) * Quaternion.Euler(turned * Mathf.Rad2Deg, 0, 0) * Quaternion.Euler(0, (i & 1) == 1 ? 0 : 180, 0); } else if (taken && taken.activeSelf) Apart(false);
             PlayerLook.Ground(sim, shade, transform);

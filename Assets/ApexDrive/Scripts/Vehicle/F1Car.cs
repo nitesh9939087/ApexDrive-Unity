@@ -12,7 +12,7 @@ namespace ApexDrive
         public CarSim Sim { get; private set; }
         public Rigidbody Body { get; private set; }
         public Pilot pilot;                         // null: a person drives
-        public NetCar net;                          // the car of somebody else in an online race
+        public OtherCar net;                        // the car of somebody else, in an online race or in the open world
         public Controls controls; public CarShow show;    // show: doors, lamps, light under the car
         public bool go = true;                      // false: the brakes hold the car
         public string driver = "You"; public int number, team, model;   // model: which car, see Cars.cs
@@ -84,6 +84,12 @@ namespace ApexDrive
             Sim.Place(s, x, out var p, out var q, speed); var rot = new Quaternion(q.X, q.Y, q.Z, q.W); transform.SetPositionAndRotation(V(p), rot); Body.position = V(p); Body.rotation = rot; Velocity = rot * Vector3.forward * speed; Body.angularVelocity = Vector3.zero; lastS = Sim.s; hit = scrape = 0; pilot?.Free();
         }
 
+        /// <summary>Puts the car on the ground of the open world. way: radians from north; high: about how high it is there, for bridges.</summary>
+        public void PlaceOpen(Vector3 at, float way, float speed = 0)
+        {
+            Sim.PlaceOpen(at.x, at.z, at.y, way, out var p, out var q, speed); var rot = new Quaternion(q.X, q.Y, q.Z, q.W); transform.SetPositionAndRotation(V(p), rot); Body.position = V(p); Body.rotation = rot; Velocity = rot * Vector3.forward * speed; Body.angularVelocity = Vector3.zero; lastS = Sim.s; hit = scrape = thud = 0;
+        }
+
         public void StartRace() { lap = 0; lapTime = lastLap = bestLap = raceTime = 0; place = 0; finished = false; lastS = Sim.s; progress = Sim.circuit.Ahead(Line, Sim.s); wait = 0; }
         /// <summary>Metres from the beginning of the circuit to the painted start line.</summary>
         public const float Line = 196.5f;
@@ -91,7 +97,7 @@ namespace ApexDrive
         Vector3 before;
         void FixedUpdate()
         {
-            float dt = Time.fixedDeltaTime; if (Sim == null) return; if (net != null) { net.Step(Game.I.online.FixedNow, dt); return; } beat++; before = Velocity;
+            float dt = Time.fixedDeltaTime; if (Sim == null) return; if (net != null) { net.Step(dt); return; } beat++; before = Velocity;
             // Who is far away from the player gets new forces only every second step.
             bool far = pilot != null && Player && Mathf.Abs(Sim.circuit.Ahead(Player.Sim.s, Sim.s)) > 220 && (beat + number & 1) == 0;
             if (!far)

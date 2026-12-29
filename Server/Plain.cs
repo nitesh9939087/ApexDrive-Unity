@@ -61,7 +61,7 @@ public sealed class Plain
     public void Tick()
     {
         double now = Clock.Now; if (now < nextBeat) return; const double beat = 1000.0 / 60; nextBeat = Math.Max(nextBeat + beat, now - beat);
-        for (int i = 0; i < slots.Length; i++) { var r = slots[i]; if (r == null) continue; if (r.lostAt >= 0 && now - r.lostAt > Plains.Silent) { Leave(r.p); continue; } if (r.p.Online && now >= r.dueBeat) { r.dueBeat = Math.Max(r.dueBeat + Plains.CloseEvery, now - Plains.CloseEvery); Tell(r, now); } }
+        for (int i = 0; i < slots.Length; i++) { var r = slots[i]; if (r == null) continue; if (r.lostAt >= 0 && now - Math.Max(r.heard, r.lostAt - Plains.Silent + 1000) > Plains.Silent || r.has && now - r.heard > Plains.Asleep) { var p = r.p; Leave(p); w.Reset(); w.Put((byte)FromServer.Roamers); w.Put((byte)RoamersNews.Gone); w.Put(r.slot); w.Put((byte)1); Card(r).Write(w); p.Send(w); continue; } if (r.p.Online && now >= r.dueBeat) { r.dueBeat = Math.Max(r.dueBeat + Plains.CloseEvery, now - Plains.CloseEvery); Tell(r, now); } }
     }
 
     void Tell(Rover r, double now)
