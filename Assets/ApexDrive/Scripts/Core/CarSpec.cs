@@ -75,7 +75,7 @@ namespace ApexDrive
         public float arcSpare = .1f, arcHeld = .12f, arcBite = 14f, arcCrashMost = .8f, arcBoost = 8f, arcBoostTime = 4.5f, arcBoostTop = 101f, arcSee = .18f, arcGuard = .75f, arcRoom = 1.4f, arcRoomLoose = 3f, arcTouch = 2f, arcStunFrom = 17f, arcStun = .7f, arcAlign = 4.5f;
 
         // How firmly the nose turns as the front wheels point, 1/s: it answers an arrow at once and stops turning at once. One tap back that ends up to so many degrees beside the way of the road ends on it: degrees, seconds, 1/s; see LineUp in ArcadeDrive.cs.
-        public float arcNose = 16f, arcLine = 5f, arcLineTime = .5f, arcLineFirm = 7f;
+        public float arcNose = 16f, arcLine = 5f, arcLineTime = .5f, arcLineFirm = 7f, arcLineShare = 1f;
 
         // The pedals in a bend: how much of the rear tyres the engine takes when the driver lifts, so that the nose tucks in; what is left at speed of arcPower.
         public float arcLift = .65f, arcPowerFast = .7f;

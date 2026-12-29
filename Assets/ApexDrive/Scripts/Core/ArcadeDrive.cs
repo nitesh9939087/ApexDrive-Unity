@@ -118,16 +118,16 @@ namespace ApexDrive
         // How far the wheel is held to one side. Quick corrections to the left and right cost no speed, a wheel that stays at its end does.
         float held; float Held => held * steerWant > 0 ? Math.Min(Math.Abs(held), Math.Abs(steerWant)) : 0;
 
-        // One tap back puts the car straight. Somebody who turns with an arrow, sees the nose come round late and lets go late, so he goes a few degrees too far and has to tap back again, and the car goes from one side to the other.
-        // When the arrow has brought a nose that pointed aside back to the way of the road, up to arcLine, the wheel ends exactly there. That is all: it belongs to that one tap and is over a moment later.
-        // Who turns away from the road, or on past it with a second tap, goes where he wants, and without a tap nothing steers, in no bend.
-        int tapSide; float lineUp; bool lines;
+        // One tap back puts the car straight. Somebody who turns with an arrow sees the nose come round late and lets go late, so he goes a few degrees too far and has to tap back again, and the car goes from one side to the other.
+        // When an arrow brings a nose that pointed aside back to the way of the road, and it ends at most arcLine beside it and nearer to it than before, it ends exactly there. That is all: it belongs to that one tap and is over a moment later.
+        // Who turns away from the road, or past it further than he came from, goes where he wants, and without a tap nothing steers, in no bend.
+        int tapSide; float lineUp, lineMost;
         float LineUp(ref Controls c, float dt)
         {
-            if (!c.tap || helpers.guard <= 0 || !walls || forward < 8 || spun > 0 || eased > .02f || airborne || spec.arcLine <= 0) { tapSide = 0; lineUp = 0; return 0; }
+            if (!c.tap || helpers.guard <= 0 || !walls || forward < 8 || spun > 0 || eased > .02f || airborne) { tapSide = 0; lineUp = 0; return 0; }
             var h = circuit.Heading(circuit.Wrap(s + forward * .12f)); float off = Turned(heading + slide - MathF.Atan2(h.X, h.Z)); int side = Math.Abs(c.steer) > .3f ? Math.Sign(c.steer) : 0;
-            if (side != 0) { if (side != tapSide) { tapSide = side; lines = off * side < -.6f * Degree; } lineUp = lines ? spec.arcLineTime : 0; return 0; }
-            tapSide = 0; if (lineUp <= 0) return 0; lineUp -= dt; float near = Smooth((spec.arcLine * Degree - Math.Abs(off)) / (.35f * spec.arcLine * Degree)); return MathF.Atan(spec.Wheelbase * Math.Clamp(-off * spec.arcLineFirm, -.6f, .6f) / Math.Max(forward, 8)) * near;
+            if (side != 0) { if (side != tapSide) { tapSide = side; lineMost = Math.Min(spec.arcLine * Degree, -off * side * spec.arcLineShare); } lineUp = lineMost > .5f * Degree ? spec.arcLineTime : 0; return 0; }
+            tapSide = 0; if (lineUp <= 0) return 0; lineUp -= dt; float near = Smooth((lineMost - Math.Abs(off)) / (.35f * lineMost)); return MathF.Atan(spec.Wheelbase * Math.Clamp(-off * spec.arcLineFirm, -.6f, .6f) / Math.Max(forward, 8)) * near;
         }
 
         void ArcadeSteer(Controls c, float dt)
