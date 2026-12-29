@@ -209,7 +209,7 @@ namespace ApexDrive.Build
         public static void Apk()
         {
             if (!File.Exists(Builder.ScenePath) || Environment.GetEnvironmentVariable("KEEP_SCENE") != "yes") Builder.All(); Directory.CreateDirectory("build/Android"); Directory.CreateDirectory("build/Phone"); EditorUserBuildSettings.buildAppBundle = false; EditorUserBuildSettings.androidBuildSystem = AndroidBuildSystem.Gradle;
-            // The same test key each time: a new APK then installs over the old one and keeps the records. Take your own key for a store.
+            // Unity knows only the open test key. The release key comes afterwards, see ci/sign.sh.
             PlayerSettings.Android.useCustomKeystore = true; PlayerSettings.Android.keystoreName = Path.GetFullPath("ci/test.keystore"); PlayerSettings.Android.keystorePass = "android"; PlayerSettings.Android.keyaliasName = "androiddebugkey"; PlayerSettings.Android.keyaliasPass = "android";
             var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Builder.ScenePath }, locationPathName = "build/Android/ApexDrive.apk", target = BuildTarget.Android, options = BuildOptions.CompressWithLz4HC }); Debug.Log("CI build: " + r.summary.result + " " + r.summary.totalSize); if (r.summary.result != BuildResult.Succeeded) { EditorApplication.Exit(1); return; }
             // The emulator of GitHub is a PC: it needs its own kind of APK, only for the test.
