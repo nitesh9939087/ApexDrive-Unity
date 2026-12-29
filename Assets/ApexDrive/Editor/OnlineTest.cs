@@ -24,7 +24,7 @@ namespace ApexDrive.Build
             if (n.race != null) { t.Append(" | race ").Append((n.RaceNow / 1000).ToString("0.0")).Append(" own ").Append((o.Now / 1000).ToString("0.0")).Append(" age"); foreach (var c in o.others.Values) t.Append(' ').Append((c.Age((float)o.Now) * 1000).ToString("0")); } return t.Append(" | stage ").Append(Game.I.stage).ToString();
         }
 
-        /// <summary>online on | quick | create LAPS SKY TRACK | drive | start | ready | say N | racing | room | away SECONDS | how | leave</summary>
+        /// <summary>online on | quick | create LAPS SKY TRACK | drive | start | ready | say N | racing | room | away SECONDS | login | loggedin | how | leave</summary>
         static IEnumerator OnlineStep(Game g, string[] w)
         {
             var o = g.online; var n = o.net; int N(int i, int other) => i < w.Length ? int.Parse(w[i]) : other;
@@ -44,6 +44,9 @@ namespace ApexDrive.Build
                 case "board": g.menus.ShowBoard(N(2, Wire.ByPoints)); break;
                 case "pause": g.Pause(N(2, 1) == 1); break;
                 case "fine": g.menus.Open("Sensitivity"); break;
+                // The way of a login: the page, the code (nothing is opened here), and the yes that the make-believe bot says after a while.
+                case "login": g.menus.Open("Login"); o.LogIn(); { var p = Until(() => o.Asking, 20, "a code"); while (p.MoveNext()) yield return null; } Note("Login: " + (o.asked.Link == "https://t.me/ApexTestBot?start=" + o.asked.code ? "link right" : "LINK WRONG") + ", number " + o.asked.number); break;
+                case "loggedin": { var p = Until(() => o.LoggedInAs(out _), 200, "the login"); while (p.MoveNext()) yield return null; } Note("Logged in as " + n.login.who + ", name " + o.Name); break;
                 case "leave": o.Leave(); g.ToMenu(); break;
                 case "how": break;
                 default: Note("Online what? " + w[1]); break;

@@ -26,11 +26,13 @@ namespace ApexDrive.Net
         public ushort id { get; private set; } public ushort rating { get; private set; } public int races { get; private set; } public int wins { get; private set; } public int crowd { get; private set; }
         /// <summary>While one waits for a quick race: so many people are driving one just now.</summary>
         public int racing { get; private set; }
-        public RoomInfo room { get; private set; } public RaceInfo race { get; private set; } public int ping { get; private set; }
+        public RoomInfo room { get; private set; } public RaceInfo race { get; private set; }
+        /// <summary>How the login with Telegram stands. Old servers never say anything about it.</summary>
+        public LoginNews login { get; private set; }
         public readonly Dictionary<byte, CarNews> cars = new Dictionary<byte, CarNews>();
         public readonly List<ResultRow> result = new List<ResultRow>(); public bool resultFinal { get; private set; }
 
-        public event Action<RoomInfo> RoomChanged; public event Action<Refusal> Refused; public event Action<RaceInfo> RaceStarts; public event Action<CarNews> CarMoved; public event Action<CarState, int> Resumed; public event Action<byte, int, int> CarFinished; public event Action ResultReady; public event Action<ushort, byte> Said; public event Action<byte, List<BoardRow>> BoardCame; public event Action Changed;
+        public event Action<RoomInfo> RoomChanged; public event Action<Refusal> Refused; public event Action<RaceInfo> RaceStarts; public event Action<CarNews> CarMoved; public event Action<CarState, int> Resumed; public event Action<byte, int, int> CarFinished; public event Action ResultReady; public event Action<ushort, byte> Said; public event Action<byte, List<BoardRow>> BoardCame; public event Action<LoginNews> LoginCame; public event Action Changed;
 
         NetManager net; NetPeer peer; EventBasedNetListener ears; readonly NetDataWriter w = new NetDataWriter(); string host; int port; byte[] token; Profile who; uint circuit; bool wanted; double nextTry, lostAt, nextTime, offset, bestTrip = 1e9; int samples; Task<IPAddress[]> asking; bool wasOn;
 
@@ -72,7 +74,7 @@ namespace ApexDrive.Net
 
         public void Close()
         {
-            wanted = false; if (net != null) { peer?.Disconnect(); net.Stop(true); } net = null; peer = null; asking = null; link = Link.Off; room = null; race = null; cars.Clear(); result.Clear(); resultFinal = false; nextTry = 0;
+            wanted = false; if (net != null) { peer?.Disconnect(); net.Stop(true); } net = null; peer = null; asking = null; link = Link.Off; room = null; race = null; login = default; cars.Clear(); result.Clear(); resultFinal = false; nextTry = 0;
         }
 
         public void Poll()
@@ -84,12 +86,14 @@ namespace ApexDrive.Net
                 if (to != null) Dial(to); else { var _ = a.Exception; trouble = "Nobody knows this address"; if (Now - lostAt > 12000 * Pace && !wasOn) { wanted = false; link = Link.Off; Changed?.Invoke(); } else nextTry = Now + 2000 * Pace; }
             }
             if (wanted && peer == null && asking == null && nextTry > 0 && Now > nextTry) { nextTry = 0; Ask(); }
-            if (link == Link.On && Now > nextTime) { nextTime = Now + (samples < 8 ? 120 : 1000) * Pace; w.Reset(); w.Put((byte)FromPhone.Time); w.Put(Now); peer.Send(w, DeliveryMethod.Unreliable); }
+            if (link == Link.On && Now > nextTime) { nextTime = Now + (samples < 8 ? 120 : 1000) * Pace; w.Reset(); w.Put((byte)FromPhone.Time); w.Put(Now); Go(DeliveryMethod.Unreliable); }
         }
 
         // --- What the phone says ---------------------------------------------------------------------------------
         bool Begin(FromPhone what) { if (link != Link.On || peer == null) return false; w.Reset(); w.Put((byte)what); return true; }
-        void Sure() => peer.Send(w, DeliveryMethod.ReliableOrdered);
+        // Sent at once, not with the next beat of the network thread.
+        void Go(DeliveryMethod how) { peer.Send(w, how); net.TriggerUpdate(); }
+        void Sure() => Go(DeliveryMethod.ReliableOrdered);
         public void SetProfile(Profile p) { who = p; if (!Begin(FromPhone.Profile)) return; p.Write(w); Sure(); }
         public void Quick() { if (Begin(FromPhone.Quick)) Sure(); }
         public void Create(Rules r) { if (!Begin(FromPhone.Create)) return; r.Write(w); Sure(); }
@@ -102,7 +106,8 @@ namespace ApexDrive.Net
         public void Back() { if (race == null || !Begin(FromPhone.Back)) return; w.Put(race.race); Sure(); }
         public void Say(byte phrase) { if (!Begin(FromPhone.Say)) return; w.Put(phrase); Sure(); }
         public void AskBoard(byte sky) { if (!Begin(FromPhone.Board)) return; w.Put(sky); Sure(); }
-        public void Send(CarState s) { if (race == null || !s.Sound || !Begin(FromPhone.State)) return; w.Put(race.race); s.Write(w); peer.Send(w, DeliveryMethod.Sequenced); }
+        public void Send(CarState s) { if (race == null || !s.Sound || !Begin(FromPhone.State)) return; w.Put(race.race); s.Write(w); Go(DeliveryMethod.Sequenced); }
+        public void Login(LoginWish wish) { if (!Begin(FromPhone.Login)) return; w.Put((byte)wish); Sure(); }
 
         // --- What the server says --------------------------------------------------------------------------------
         void Hear(NetPacketReader r)
@@ -130,6 +135,7 @@ namespace ApexDrive.Net
                 case FromServer.Refused: { Refused?.Invoke((Refusal)r.GetByte()); break; }
                 case FromServer.Crowd: { crowd = r.GetInt(); Changed?.Invoke(); break; }
                 case FromServer.Around: { racing = r.GetUShort(); Changed?.Invoke(); break; }
+                case FromServer.Login: { login = LoginNews.Read(r); LoginCame?.Invoke(login); Changed?.Invoke(); break; }
                 case FromServer.Score: { rating = r.GetUShort(); races = r.GetInt(); wins = r.GetInt(); Changed?.Invoke(); break; }
             }
         }
@@ -137,9 +143,11 @@ namespace ApexDrive.Net
         // The answer that was quickest tells the time best. The clock is turned softly, so that no car jumps.
         void Clock(double sent, double there)
         {
-            double now = Now, trip = now - sent; if (trip < 0 || trip > 5000 * Pace) return; ping = (int)Math.Round(ping == 0 ? trip / Pace : ping * .7 + trip / Pace * .3); double says = there + trip * .5 - now; bestTrip = Math.Min(bestTrip * 1.02 + .1, 1e9); samples++;
+            double now = Now, trip = now - sent; if (trip < 0 || trip > 5000 * Pace) return; double says = there + trip * .5 - now; bestTrip = Math.Min(bestTrip * 1.02 + .1, 1e9); samples++;
             if (samples == 1 || trip <= bestTrip) { bestTrip = Math.Min(bestTrip, trip); double off = says - offset; offset += samples <= 8 || Math.Abs(off) > 150 * Pace ? off : off * .35; } else if (trip < bestTrip * 1.5) offset += (says - offset) * .06;
         }
+        /// <summary>ms to the server and back, measured by the network thread itself: how long a picture takes to draw is not in it.</summary>
+        public int ping => peer == null ? 0 : peer.RoundTripTime;
         /// <summary>The clock of a phone stands still while it sleeps: asks the server for the time again.</summary>
         public void Resync() { samples = 0; bestTrip = 1e9; nextTime = 0; }
         public NetStatistics Traffic => net?.Statistics;

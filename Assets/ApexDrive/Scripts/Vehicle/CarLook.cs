@@ -115,18 +115,19 @@ namespace ApexDrive
         }
     }
 
-    /// <summary>A car of the others: three steps of detail, one material for each car.</summary>
+    /// <summary>A car of the others: three steps of detail, one material for each car. From team Own on it wears one of the paints that a player can choose.</summary>
     public sealed class RivalLook : CarLook
     {
         static readonly Color[] Helmets = { new Color(1, .32f, .05f), new Color(.95f, .95f, .95f), new Color(.98f, .80f, .10f), new Color(.10f, .12f, .16f), new Color(.90f, .92f, .95f), new Color(.95f, .45f, .08f), new Color(.95f, .95f, .90f), new Color(.12f, .22f, .60f), new Color(.95f, .85f, .10f), new Color(.85f, .62f, .20f), new Color(.16f, .17f, .20f) };
-        static readonly int SkinAt = Shader.PropertyToID("_SkinAt"), Motion = Shader.PropertyToID("_Motion"), Helmet = Shader.PropertyToID("_Helmet");
+        public const int Own = 20; static readonly Color[] OwnHelmets = { new Color(0, .67f, .63f), new Color(0, .41f, .79f), new Color(.96f, .95f, .92f), new Color(0, .46f, .30f), new Color(.79f, .60f, .23f) }; static readonly int[] OwnTyres = { 1, 0, 0, 1, 2 };   // as on the car of its owner
+        static readonly int Paint_ = Shader.PropertyToID("_Paint"), SkinAt = Shader.PropertyToID("_SkinAt"), Motion = Shader.PropertyToID("_Motion"), Helmet = Shader.PropertyToID("_Helmet");
         Material mine; Transform shade; MeshRenderer near, mid, far, cast; float turned, clock; int level = -1; GameAssets a; int team, tyres; bool fast; Sway sway;
 
         public override void Build(GameAssets assets, F1Car c, int t)
         {
             // SetPass: without it the first cars wear the grey that stands in the shader until they have been drawn once.
-            a = assets; car = c; team = t % 10; tyres = c.number % 3; a.rival.SetPass(0); mine = new Material(a.rival) { name = "Rival " + t }; hull = new GameObject("Hull").transform; hull.SetParent(transform, false); hull.localPosition = new Vector3(0, 0, .14f);
-            var off = UnityEngine.Rendering.ShadowCastingMode.Off; near = Part(hull, "Near", a.rivals[0], mine, off).GetComponent<MeshRenderer>(); mid = Part(hull, "Middle", a.rivals[1], mine, off).GetComponent<MeshRenderer>(); far = Part(hull, "Far", a.rivals[2], mine, off).GetComponent<MeshRenderer>(); cast = Part(hull, "Shadow", a.rivals[1], mine, UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly).GetComponent<MeshRenderer>(); mine.SetColor(Helmet, Helmets[team]); shade = Shade(transform, a.shade, 2.35f, 5.8f, .78f); Level(0);
+            a = assets; car = c; bool own = t >= Own; team = own ? (t - Own) % OwnTyres.Length : t % 10; tyres = own ? OwnTyres[team] : c.number % 3; a.rival.SetPass(0); mine = new Material(a.rival) { name = "Rival " + t }; if (own) mine.SetTexture(Paint_, a.rivalsOwn); hull = new GameObject("Hull").transform; hull.SetParent(transform, false); hull.localPosition = new Vector3(0, 0, .14f);
+            var off = UnityEngine.Rendering.ShadowCastingMode.Off; near = Part(hull, "Near", a.rivals[0], mine, off).GetComponent<MeshRenderer>(); mid = Part(hull, "Middle", a.rivals[1], mine, off).GetComponent<MeshRenderer>(); far = Part(hull, "Far", a.rivals[2], mine, off).GetComponent<MeshRenderer>(); cast = Part(hull, "Shadow", a.rivals[1], mine, UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly).GetComponent<MeshRenderer>(); mine.SetColor(Helmet, (own ? OwnHelmets : Helmets)[team]); shade = Shade(transform, a.shade, 2.35f, 5.8f, .78f); Level(0);
         }
         void OnDestroy() { if (mine) Destroy(mine); }
 

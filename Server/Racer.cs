@@ -77,7 +77,7 @@ public sealed class Racer
         if (!can) { bad++; if (bad < 30) return true; bad = 0; return false; }
         bad = Math.Max(0, bad - 1);
         if (driver != null && n.time >= 0) { driver = null; clean = false; state = human; progress = humanProgress; }
-        if (n.time > 0 && step > 1) moved = true;
+        if (n.time > 0 && n.along > 5) moved = true;
         Move(n, step); human = n; humanProgress = progress; hasHuman = true; heard = now; seen.Take(n, now); return true;
     }
 

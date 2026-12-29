@@ -16,8 +16,8 @@ public sealed class Room
     const int LastCall = 60000;
     /// <summary>So long the computer keeps the car of somebody going whose phone is silent. After that the car is out of the race.</summary>
     public const int AwayMost = 30000;
-    /// <summary>Who does not move so long after GO in a quick race makes room. And so long the last one drives on whom all others have left.</summary>
-    const int IdleMost = 25000, LastOneStay = 3500;
+    /// <summary>So long the last one drives on whom all others have left. (Who does not drive at all: Wire.IdleMost.)</summary>
+    const int LastOneStay = 3500;
 
     public readonly string code; public readonly bool open; public Phase phase { get; private set; } = Phase.Waiting; public Rules rules; public readonly List<Player> players = new(); public Player host;
     readonly Lobby lobby; Circuit circuit; readonly NetDataWriter w = new(); readonly Random dice = new();
@@ -121,7 +121,7 @@ public sealed class Room
                 // A hole in the network: the computer keeps the car going until its driver is back, but not for the whole race. Who is through already and gone back to the room needs no car.
                 if (r.finish > 0) r.TakeAway(t); else if (silent > AwayMost) { Log.Say($"{code}: {r.info.who.name} is away for too long"); Leave(r.player, Refusal.Away); } else if (r.driver == null) { TakeWheel(r); Log.Say($"{code}: the computer drives for {r.info.who.name}"); }
             }
-            if (open && phase == Phase.Racing && t > IdleMost) foreach (var r in racers) if (r.player != null && !r.moved && r.finish == 0) Leave(r.player, Refusal.Idle);
+            if (open && phase == Phase.Racing && t > Wire.IdleMost) foreach (var r in racers) if (r.player != null && !r.moved && r.finish == 0) Leave(r.player, Refusal.Idle);
             // The computer drives in steps of a hundredth of a second, like the game.
             if (t - simulated > 400) simulated = t - 400; if (t - simulated >= 10) { looks.Clear(); road.Clear(); foreach (var r in racers) { var look = r.Look(t); looks.Add(look); if (!r.gone) road.Add(look); } while (t - simulated >= 10) { simulated += 10; foreach (var r in racers) { if (r.driver == null) continue; r.Drive(road, .01f, simulated > 0, simulated); } Apart(); } }
             if (t >= nextNews) { nextNews = Math.Max(nextNews + 1000.0 / Wire.Beat, t); w.Reset(); w.Put((byte)FromServer.Cars); w.Put(number); w.Put((int)t); w.Put((byte)racers.Length); foreach (var r in racers) r.News(t).Write(w, (int)t); All(DeliveryMethod.Sequenced); }
@@ -153,7 +153,9 @@ public sealed class Room
         phase = Phase.Over; overAt = Clock.Now + ResultStay; startsAt = overAt; double t = RaceNow; foreach (var r in racers) if (r.player != null && !r.moved) r.player.idle = true;
         // Who gave up comes last, and pays for it like for a lost race.
         order = racers.OrderBy(r => r.finish > 0 ? 0 : r.left ? 2 : 1).ThenBy(r => r.finish).ThenByDescending(r => r.progress).ToArray(); change = Points(order); lastOrder = order.Select(r => r.info.id).ToList();
-        for (int i = 0; i < order.Length; i++) { var r = order[i]; var a = r.person.account; a.Races++; if (i == 0 && r.finish > 0 && order.Length > 1) a.Wins++; a.Rating = Math.Clamp(a.Rating + change[i], 100, 9000); }
+        // Somebody can be in it with two phones: nobody wins against themselves.
+        foreach (var a in order.Select(r => r.person.account).Distinct()) a.Races++;
+        for (int i = 0; i < order.Length; i++) { var r = order[i]; var a = r.person.account; if (i == 0 && r.finish > 0 && order.Any(o => o.person.account != a)) a.Wins++; a.Rating = Math.Clamp(a.Rating + change[i], 100, 9000); }
         lobby.store.Changed(); TellNow(); SendResult(true); foreach (var r in order) if (r.player == null) { w.Reset(); w.Put((byte)FromServer.Score); Score(r.person); r.person.Send(w); }
         Log.Say($"{code} race {number} over: " + string.Join(", ", order.Select((r, i) => $"{r.info.who.name} P{i + 1} {r.finish / 1000.0:0.000}")));
     }
@@ -164,7 +166,7 @@ public sealed class Room
     {
         var c = new int[o.Length]; int others = o.Length - 1; if (!open || others == 0) return c; for (int i = 0; i < o.Length; i++)
         {
-            double sum = 0; for (int j = 0; j < o.Length; j++) if (i != j) sum += (i < j ? 1 : 0) - 1 / (1 + Math.Pow(10, (o[j].info.rating - o[i].info.rating) / 400.0));
+            double sum = 0; for (int j = 0; j < o.Length; j++) if (o[i].person.account != o[j].person.account) sum += (i < j ? 1 : 0) - 1 / (1 + Math.Pow(10, (o[j].info.rating - o[i].info.rating) / 400.0));
             c[i] = (int)Math.Round(44 * sum / others * Math.Min(1, (others + 1) / 3.0));      // a duel says less than a full grid
         } return c;
     }

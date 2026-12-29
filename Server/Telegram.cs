@@ -1,0 +1,131 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using ApexDrive.Net;
+
+namespace ApexDrive.Server;
+
+/// <summary>
+/// The login with Telegram. The game opens the bot with a code that is good once and for five minutes; the bot asks its
+/// owner whether it was them; then the phone drives for that person. The server asks Telegram for news by itself (getUpdates),
+/// so no door has to be opened for it. The token of the bot stands in a file that only the server can read.
+/// </summary>
+public sealed class Telegram : IDisposable
+{
+    public sealed class Asked { public string code, phone, called; public byte number; public DateTime until; public long by; }
+    /// <summary>What the owner of a phone has said. account: the key for Store.In. who: the name in Telegram.</summary>
+    public record struct Answer(string phone, bool yes, string account, string who, string called);
+
+    public const string File = "telegram.txt"; const int Minutes = 5, MostOpen = 5000;
+    readonly HttpClient http; readonly string root; readonly CancellationTokenSource end = new(); readonly ConcurrentDictionary<string, Asked> open = new(); readonly ConcurrentQueue<Answer> answers = new(); long offset; string trouble = ""; readonly Task work;
+    /// <summary>The name of the bot, empty until Telegram has told it.</summary>
+    public string Bot { get; private set; } = "";
+    /// <summary>For the test of the game (Stage): a bot that says yes to everybody after some seconds, without Telegram.</summary>
+    public static Telegram Pretend(string bot) => new("", null, false) { Bot = bot };
+    public void SayYes(string who, double after) { foreach (var o in open.Values) if (o.until < DateTime.UtcNow.AddMinutes(Minutes).AddSeconds(-after) && open.TryRemove(o.code, out _)) answers.Enqueue(new Answer(o.phone, true, Store.KeyOf(1), who, o.called)); }
+
+    public Telegram(string token, string site = null, bool run = true)
+    {
+        root = (site ?? "https://api.telegram.org") + "/bot" + token + "/"; http = new HttpClient { Timeout = TimeSpan.FromSeconds(75) }; work = run ? Task.Run(Work) : Task.CompletedTask;
+    }
+    /// <summary>The bot of this server: null when nobody has given it one.</summary>
+    public static Telegram Find(string folder)
+    {
+        var file = Path.Combine(folder, File); string token = Environment.GetEnvironmentVariable("APEX_TELEGRAM_TOKEN"); if (string.IsNullOrWhiteSpace(token) && System.IO.File.Exists(file)) token = System.IO.File.ReadAllText(file); return string.IsNullOrWhiteSpace(token) ? null : new Telegram(token.Trim(), Environment.GetEnvironmentVariable("APEX_TELEGRAM_API"));
+    }
+    public void Dispose() { end.Cancel(); try { work.Wait(3000); } catch (AggregateException) { } http.Dispose(); }
+
+    // --- For the lobby ----------------------------------------------------------------------------------------
+    /// <summary>A phone wants to log in. An older code of it is no longer good.</summary>
+    public Asked Ask(string phone, string called)
+    {
+        foreach (var o in open.Values) if (o.phone == phone || o.until < DateTime.UtcNow || open.Count > MostOpen) open.TryRemove(o.code, out _);
+        var a = new Asked { code = Convert.ToBase64String(RandomNumberGenerator.GetBytes(18)).Replace('+', '-').Replace('/', '_'), phone = phone, called = called, number = (byte)RandomNumberGenerator.GetInt32(10, 100), until = DateTime.UtcNow.AddMinutes(Minutes) }; open[a.code] = a; return a;
+    }
+    public bool Said(out Answer a) => answers.TryDequeue(out a);
+
+    // --- The talk with Telegram -------------------------------------------------------------------------------
+    async Task<JsonElement> Call(string what, object with = null)
+    {
+        using var r = await http.PostAsJsonAsync(root + what, with ?? new { }, end.Token); using var d = JsonDocument.Parse(await r.Content.ReadAsStringAsync(end.Token));
+        if (!d.RootElement.TryGetProperty("ok", out var ok) || !ok.GetBoolean()) throw new Refused((int)r.StatusCode, d.RootElement.TryGetProperty("description", out var t) ? t.GetString() : ""); return d.RootElement.GetProperty("result").Clone();
+    }
+    sealed class Refused(int code, string text) : Exception(text) { public readonly int code = code; }
+
+    async Task Work()
+    {
+        while (!end.IsCancellationRequested)
+        {
+            int wait;
+            try
+            {
+                if (Bot == "") { var me = await Call("getMe"); Bot = me.GetProperty("username").GetString(); Log.Say($"Telegram: players log in with @{Bot}"); }
+                var news = await Call("getUpdates", new { offset, timeout = 50, allowed_updates = new[] { "message", "callback_query" } }); if (trouble != "") Log.Say("Telegram: it works again"); trouble = "";
+                foreach (var u in news.EnumerateArray()) { offset = Math.Max(offset, u.GetProperty("update_id").GetInt64() + 1); try { await Hear(u); } catch (Exception e) when (e is Refused or HttpRequestException or KeyNotFoundException or InvalidOperationException) { Log.Say("Telegram: an answer did not get through (" + e.GetType().Name + ")"); } } continue;
+            }
+            catch (OperationCanceledException) when (end.IsCancellationRequested) { return; }
+            // The address of a call holds the token: it never goes into the log.
+            catch (Refused e) { Trouble(e.code switch { 401 or 404 => "the token of the bot is not right, give it a new one with: sudo /opt/apex-server/apex-server telegram", 409 => "another program uses this bot. It can only work for one", _ => "refused, " + e.code }); wait = 30; }
+            catch (Exception e) { Trouble("no answer (" + e.GetType().Name + ")"); wait = 10; }
+            try { await Task.Delay(TimeSpan.FromSeconds(wait), end.Token); } catch (OperationCanceledException) { return; }
+        }
+    }
+    void Trouble(string t) { if (t != trouble) Log.Say("Telegram: " + t); trouble = t; }
+
+    static string Name(JsonElement from)
+    {
+        foreach (var k in new[] { "first_name", "username" }) if (from.TryGetProperty(k, out var t)) { var n = Wire.CleanName(t.GetString()); if (n != "RACER") return n; } return "DRIVER";
+    }
+
+    async Task Hear(JsonElement u)
+    {
+        if (u.TryGetProperty("message", out var m))
+        {
+            // Only alone with somebody, and nothing from the time when nobody listened.
+            if (m.GetProperty("chat").GetProperty("type").GetString() != "private" || !m.TryGetProperty("from", out var from) || !m.TryGetProperty("text", out var said) || DateTimeOffset.FromUnixTimeSeconds(m.GetProperty("date").GetInt64()) < DateTimeOffset.UtcNow.AddMinutes(-Minutes)) return;
+            long chat = m.GetProperty("chat").GetProperty("id").GetInt64(); var words = said.GetString().Split(' ', StringSplitOptions.RemoveEmptyEntries); if (words.Length == 0 || words[0] != "/start") return;
+            if (words.Length < 2) { await Call("sendMessage", new { chat_id = chat, text = "Hello! I log you in to the game Apex Drive.\n\nIn the game open ONLINE and press TELEGRAM LOGIN." }); return; }
+            if (!open.TryGetValue(words[1], out var a) || a.until < DateTime.UtcNow || a.by != 0 && a.by != from.GetProperty("id").GetInt64()) { await Call("sendMessage", new { chat_id = chat, text = Late }); return; }
+            // Somebody may have sent this link to somebody else: so the number is asked for, and nothing happens by /start alone.
+            a.by = from.GetProperty("id").GetInt64(); await Call("sendMessage", new { chat_id = chat, text = $"Log in to Apex Drive?\n\nDriver in the game: {a.called}\nNumber in the game: {a.number}\n\nPress YES only if you have just pressed TELEGRAM LOGIN yourself and the game shows the same number.", reply_markup = new { inline_keyboard = new[] { new[] { new { text = "YES, LOG IN", callback_data = "y" + a.code }, new { text = "NO", callback_data = "n" + a.code } } } } }); return;
+        }
+        if (!u.TryGetProperty("callback_query", out var q)) return; string data = q.TryGetProperty("data", out var t) ? t.GetString() : "", text = Late; var who = q.GetProperty("from"); long id = who.GetProperty("id").GetInt64();
+        if (data.Length > 1 && open.TryGetValue(data[1..], out var b) && b.by == id && open.TryRemove(b.code, out _) && b.until > DateTime.UtcNow)
+        {
+            bool yes = data[0] == 'y'; var name = Name(who); answers.Enqueue(new Answer(b.phone, yes, Store.KeyOf(id), name, b.called)); text = yes ? $"Done, {name}! You are logged in.\n\nGo back to the game now." : "All right, nobody was logged in.";
+        }
+        await Call("answerCallbackQuery", new { callback_query_id = q.GetProperty("id").GetString() });
+        if (q.TryGetProperty("message", out var old)) await Call("editMessageText", new { chat_id = old.GetProperty("chat").GetProperty("id").GetInt64(), message_id = old.GetProperty("message_id").GetInt64(), text });
+    }
+    const string Late = "This login is too old. In the game press TELEGRAM LOGIN once more.";
+
+    // --- Setting up -------------------------------------------------------------------------------------------
+    /// <summary>"apex-server telegram": asks for the token on the machine itself, tries it, and puts it where only the server reads it.</summary>
+    public static int SetUp(string folder, TextReader from = null)
+    {
+        Console.WriteLine("Paste the token of your bot here (from @BotFather) and press Enter. It is not shown. Give it to nobody else."); Console.Write("> "); var typed = new StringBuilder();
+        if (from != null || Console.IsInputRedirected) typed.Append((from ?? Console.In).ReadLine()); else while (true) { var k = Console.ReadKey(true); if (k.Key == ConsoleKey.Enter) break; if (k.Key == ConsoleKey.Backspace) { if (typed.Length > 0) typed.Length--; } else if (!char.IsControl(k.KeyChar)) typed.Append(k.KeyChar); }
+        Console.WriteLine(); var token = typed.ToString().Trim(); if (token.Length < 20 || !token.Contains(':') || token.Any(c => char.IsWhiteSpace(c) || c == '/')) { Console.WriteLine("This is not a token. It looks like 1234567890:letters and numbers."); return 1; }
+        var bot = new Telegram(token, Environment.GetEnvironmentVariable("APEX_TELEGRAM_API"), false); string name;
+        try
+        {
+            name = bot.Call("getMe").GetAwaiter().GetResult().GetProperty("username").GetString(); var hook = bot.Call("getWebhookInfo").GetAwaiter().GetResult(); if (hook.TryGetProperty("url", out var url) && url.GetString() != "") { Console.WriteLine($"@{name} already works for another program (it has a webhook), so the game cannot use it. Take another bot, or remove the webhook first."); return 1; }
+        }
+        catch (Refused e) { Console.WriteLine(e.code is 401 or 404 ? "Telegram does not know this token. Copy it once more from @BotFather." : "Telegram refused: " + e.code); return 1; }
+        catch (Exception e) { Console.WriteLine("Telegram does not answer (" + e.GetType().Name + "). Try again in a moment."); return 1; }
+        finally { bot.Dispose(); }
+        Directory.CreateDirectory(folder); var file = Path.Combine(folder, File); System.IO.File.Delete(file); using (var s = new FileStream(file, new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite })) s.Write(Encoding.ASCII.GetBytes(token + "\n"));
+        bool Do(string what, params string[] with) { try { using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(what, with) { RedirectStandardError = true }); p.WaitForExit(); return p.ExitCode == 0; } catch (System.ComponentModel.Win32Exception) { return false; } }
+        if (Environment.IsPrivilegedProcess && Do("id", "apex")) { Do("chown", "apex:", file); if (Do("systemctl", "restart", "apex-server")) { Console.WriteLine($"Done. Players log in with @{name} from now on."); return 0; } }
+        Console.WriteLine($"@{name} is written down. Start the server again, then players log in with it."); return 0;
+    }
+}

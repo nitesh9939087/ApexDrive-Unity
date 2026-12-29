@@ -60,6 +60,13 @@ jobs:
           sudo journalctl -u apex-server --no-pager | tail -30
           systemctl is-active apex-server
 
+      # A token that nobody has: does the finished program reach Telegram, and does it say so?
+      - name: The bot of the login
+        run: |
+          echo 1000000001:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA | sudo /opt/apex-server/apex-server telegram | tee said.txt || true
+          grep -q "does not know this token" said.txt
+          sudo test ! -e /var/lib/apex-server/telegram.txt
+
       # Only told, never a reason to fail: the machine may be switched off, or its door still closed.
       - name: Does the server that the game knows answer?
         if: matrix.kind == 'linux-x64'
