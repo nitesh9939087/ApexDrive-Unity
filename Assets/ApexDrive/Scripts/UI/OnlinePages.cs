@@ -86,11 +86,11 @@ namespace ApexDrive
         {
             string head, lines, go = "OPEN TELEGRAM"; var tone = Ui.Text; bool can = true, number = false, inside = on.LoggedInAs(out string who); var n = line.login;
             if (line.link != Link.On && !on.Asking) { head = "CONNECTING" + new string('.', 1 + (int)(Time.unscaledTime * 3) % 3); lines = "The server is being looked for."; can = false; }
-            else if (inside) { head = "YOU ARE LOGGED IN"; tone = Ui.Green; lines = "Telegram: " + who + "\nYour name, points, wins and best laps are kept, on a new phone too. Log in there with the same Telegram account."; go = "LOG OUT"; }
+            else if (inside) { head = "YOU ARE LOGGED IN"; tone = Ui.Green; lines = "Telegram: " + who + "\n\nYour name, points, wins and best laps are kept.\nOn a new phone log in with the same Telegram account\nand they are there again."; go = "LOG OUT"; }
             else if (on.Asking) { head = "SAY YES TO THE BOT"; lines = "1.  Telegram opens @" + on.asked.bot + "\n2.  Press START there, then YES, LOG IN\n3.  Come back to the game"; number = true; }
-            else if (n.state == LoginState.Stopped) { head = "NOT LOGGED IN"; lines = "The login was refused in Telegram. You can try it again."; go = "TRY AGAIN"; }
-            else if (n.state == LoginState.NoBot || n.bot == null) { head = "NOT READY YET"; lines = "This server has no Telegram bot yet. You can race without a login all the same."; can = false; }
-            else { head = "LOG IN WITH TELEGRAM"; lines = "Keeps your name, points, wins and best laps for you, on a new phone too."; }
+            else if (n.state == LoginState.Stopped) { head = "NOT LOGGED IN"; lines = "You said NO in Telegram. You can try it again."; go = "TRY AGAIN"; }
+            else if (n.state == LoginState.NoBot || n.bot == null) { head = "NOT READY YET"; lines = "This server has no Telegram bot yet.\nYou can race without a login all the same."; can = false; }
+            else { head = "LOG IN WITH TELEGRAM"; lines = "Keeps your name, points, wins and best laps for you,\non a new phone too."; }
             if (loginHead.text != head) loginHead.text = head; loginHead.color = tone; if (loginLines.text != lines) loginLines.text = lines; string b = number ? on.asked.number.ToString() : ""; if (loginNumber.text != b) loginNumber.text = b; if (loginSmall.enabled != number) loginSmall.enabled = number; if (loginGo.word.text != go) loginGo.Say(go); if (loginGo.gameObject.activeSelf != can) loginGo.gameObject.SetActive(can);
         }
 

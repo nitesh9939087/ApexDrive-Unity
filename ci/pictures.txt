@@ -4,22 +4,31 @@ livery 2
 online on
 menu Online
 online login
-shot
 online loggedin
 shot
-menu Online
 online create 1 4 0
 wait 1
 menu Lobby
 wait 12
 online start
+wait 11
+online see NITESH
+online see AISHA
+online see ZOYA
+online see NITESH 40
+online see AISHA 40
+online see ZOYA 40
 online racing
-wait 3
-online how
-shot
-view 1
-wait 4
-shot
-online how
-film 6 15
+online leave
+livery 0
+wait 6
+online create 1 4 1
+wait 14
+online start
+wait 11
+online see NITESH
+online see ZOYA
+online see NITESH 40
+online see ZOYA 40
+online racing
 online leave

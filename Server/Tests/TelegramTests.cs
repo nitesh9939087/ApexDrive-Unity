@@ -99,6 +99,11 @@ public class TelegramTests
         t.Write(3, "Mia", "/start " + code); Next(w, t, "sendMessage"); t.Press(3, "Mia", "y" + code); Next(w, t, "editMessageText"); w.Run(.2); var b = w.Phone("RACER 7", token: key); w.Until(() => b.net.login.state == LoginState.In, 3, "it hears it when it is back"); Assert.Equal("MIA", b.net.login.name);
     }
 
+    [Fact] public void Who_writes_all_the_time_gets_no_more_answers()
+    {
+        using var t = new FakeTelegram(); using var w = Start(t); for (int i = 0; i < 40; i++) t.Write(9, "Eve", "/start"); t.Write(5, "Anna", "/start"); int eve = 0; w.Until(() => { while (t.said.TryDequeue(out var s)) if (s.with.GetProperty("chat_id").GetInt64() == 9) eve++; else return true; return false; }, 8, "an answer for Anna"); Assert.InRange(eve, 1, 30);
+    }
+
     [Fact] public void A_server_without_a_bot_says_so() { using var w = new World(); var a = w.Phone("ANNA"); w.Until(() => a.net.login.state == LoginState.NoBot, 3, "it says so by itself"); a.net.Login(LoginWish.Begin); w.Until(() => a.net.login.state == LoginState.NoBot, 3, "no bot"); }
 
     [Fact] public void Setting_up()

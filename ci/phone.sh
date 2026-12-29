@@ -20,4 +20,5 @@ P=$(( W * 720 / H )); adb shell input swipe $(( (P - 140) * H / 720 )) $(( 560 *
 [ -f "$(dirname "$0")/phone-endless.sh" ] && . "$(dirname "$0")/phone-endless.sh"
 [ -f "$(dirname "$0")/phone-online.sh" ] && . "$(dirname "$0")/phone-online.sh"
 [ -f "$(dirname "$0")/phone-window.sh" ] && . "$(dirname "$0")/phone-window.sh"
+[ -f "$(dirname "$0")/phone-login.sh" ] && . "$(dirname "$0")/phone-login.sh"
 adb logcat -d > phone/all.txt; grep -i 'unity\|AndroidRuntime\|DEBUG  \|libc  \|apexdrive' phone/all.txt | head -400 > phone/log.txt; rm phone/all.txt; grep -n "Exception\|Error\|FATAL" phone/log.txt | head -20; adb shell dumpsys meminfo $A | head -40 > phone/memory.txt; adb shell dumpsys gfxinfo $A | head -30 > phone/frames.txt; true

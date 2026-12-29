@@ -86,19 +86,23 @@ public sealed class Telegram : IDisposable
         foreach (var k in new[] { "first_name", "username" }) if (from.TryGetProperty(k, out var t)) { var n = Wire.CleanName(t.GetString()); if (n != "RACER") return n; } return "DRIVER";
     }
 
+    // Somebody who writes all the time gets no more answers for the rest of the minute, so that the others get theirs.
+    const int MostWords = 15; readonly Dictionary<long, int> words = new(); DateTime wordsFrom;
+    bool Enough(long who) { if (DateTime.UtcNow > wordsFrom.AddMinutes(1)) { wordsFrom = DateTime.UtcNow; words.Clear(); } return (words[who] = words.GetValueOrDefault(who) + 1) > MostWords; }
+
     async Task Hear(JsonElement u)
     {
         if (u.TryGetProperty("message", out var m))
         {
             // Only alone with somebody, and nothing from the time when nobody listened.
             if (m.GetProperty("chat").GetProperty("type").GetString() != "private" || !m.TryGetProperty("from", out var from) || !m.TryGetProperty("text", out var said) || DateTimeOffset.FromUnixTimeSeconds(m.GetProperty("date").GetInt64()) < DateTimeOffset.UtcNow.AddMinutes(-Minutes)) return;
-            long chat = m.GetProperty("chat").GetProperty("id").GetInt64(); var words = said.GetString().Split(' ', StringSplitOptions.RemoveEmptyEntries); if (words.Length == 0 || words[0] != "/start") return;
-            if (words.Length < 2) { await Call("sendMessage", new { chat_id = chat, text = "Hello! I log you in to the game Apex Drive.\n\nIn the game open ONLINE and press TELEGRAM LOGIN." }); return; }
-            if (!open.TryGetValue(words[1], out var a) || a.until < DateTime.UtcNow || a.by != 0 && a.by != from.GetProperty("id").GetInt64()) { await Call("sendMessage", new { chat_id = chat, text = Late }); return; }
+            long chat = m.GetProperty("chat").GetProperty("id").GetInt64(); var parts = said.GetString().Split(' ', StringSplitOptions.RemoveEmptyEntries); if (parts.Length == 0 || parts[0] != "/start" || Enough(from.GetProperty("id").GetInt64())) return;
+            if (parts.Length < 2) { await Call("sendMessage", new { chat_id = chat, text = "Hello! I log you in to the game Apex Drive.\n\nIn the game open ONLINE and press TELEGRAM LOGIN." }); return; }
+            if (!open.TryGetValue(parts[1], out var a) || a.until < DateTime.UtcNow || a.by != 0 && a.by != from.GetProperty("id").GetInt64()) { await Call("sendMessage", new { chat_id = chat, text = Late }); return; }
             // Somebody may have sent this link to somebody else: so the number is asked for, and nothing happens by /start alone.
             a.by = from.GetProperty("id").GetInt64(); await Call("sendMessage", new { chat_id = chat, text = $"Log in to Apex Drive?\n\nDriver in the game: {a.called}\nNumber in the game: {a.number}\n\nPress YES only if you have just pressed TELEGRAM LOGIN yourself and the game shows the same number.", reply_markup = new { inline_keyboard = new[] { new[] { new { text = "YES, LOG IN", callback_data = "y" + a.code }, new { text = "NO", callback_data = "n" + a.code } } } } }); return;
         }
-        if (!u.TryGetProperty("callback_query", out var q)) return; string data = q.TryGetProperty("data", out var t) ? t.GetString() : "", text = Late; var who = q.GetProperty("from"); long id = who.GetProperty("id").GetInt64();
+        if (!u.TryGetProperty("callback_query", out var q)) return; string data = q.TryGetProperty("data", out var t) ? t.GetString() : "", text = Late; var who = q.GetProperty("from"); long id = who.GetProperty("id").GetInt64(); if (Enough(id)) return;
         if (data.Length > 1 && open.TryGetValue(data[1..], out var b) && b.by == id && open.TryRemove(b.code, out _) && b.until > DateTime.UtcNow)
         {
             bool yes = data[0] == 'y'; var name = Name(who); answers.Enqueue(new Answer(b.phone, yes, Store.KeyOf(id), name, b.called)); text = yes ? $"Done, {name}! You are logged in.\n\nGo back to the game now." : "All right, nobody was logged in.";
