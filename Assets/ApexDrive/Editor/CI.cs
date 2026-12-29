@@ -191,6 +191,8 @@ namespace ApexDrive.Build
                     // online WHAT: races against other people, see OnlineTest.cs
                     case "finger": case "glass": { var p = FingerStep(g, w); while (p.MoveNext()) yield return null; break; }
                     case "must": Must(g, w); break;
+                    // auto 1: AUTO BRAKE is on; with person 9 nobody else brakes
+                    case "auto": g.save.autoBrake = F(1) > 0; break;
                     case "crash": { var p = Crash(g, w); while (p.MoveNext()) yield return null; break; }
                     case "bodies": { var p = Bodies(g); while (p.MoveNext()) yield return null; break; }
                     case "online": { var p = OnlineStep(g, w); while (p.MoveNext()) yield return null; break; }
