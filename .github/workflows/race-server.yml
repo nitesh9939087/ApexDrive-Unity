@@ -1,16 +1,9 @@
 name: Race server
 
-# Tests the server for races against other people and puts it, ready to run, under "Releases" (tag "server").
-# Server/install.sh fetches it from there.
+# Only on the throwaway branch: asks the server that the game knows whether it answers, for up to 9 minutes.
 on:
   push:
-    paths:
-      - Server/**
-      - Assets/ApexDrive/Scripts/Core/**
-      - Assets/ApexDrive/Scripts/Net/**
-      - Assets/ApexDrive/World/**/circuit.bytes
-      - Assets/ApexDrive/Resources/server.txt
-      - .github/workflows/race-server.yml
+    branches: [claude/try-away-test]
   workflow_dispatch:
 
 permissions:
@@ -21,88 +14,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: ${{ matrix.kind }}
-    runs-on: ${{ matrix.on }}
-    timeout-minutes: 20
-    strategy:
-      matrix:
-        include:
-          - { kind: linux-x64, on: ubuntu-latest }
-          - { kind: linux-arm64, on: ubuntu-24.04-arm }   # what the free machines of Oracle are
+  ask:
+    name: ask
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-
-      - name: Tests
-        run: dotnet test Server/Tests/ApexServer.Tests.csproj -c Release
-
-      - name: One file that needs nothing else
+        with: { sparse-checkout: Assets/ApexDrive/Resources, sparse-checkout-cone-mode: false }
+      - name: Get the released server
         run: |
-          dotnet publish Server/ApexServer.csproj -c Release -r ${{ matrix.kind }} --self-contained -o out \
-            -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none
-          ls -l out
-          mkdir -p pack && tar czf pack/apex-server-${{ matrix.kind }}.tar.gz -C out apex-server -C .. Licences/LiteNetLib.txt
-          (cd pack && sha256sum *.tar.gz > SHA256SUMS && cat SHA256SUMS)
-
-      - name: Install it here the way it is done on Oracle, twice, and race
-        run: |
-          sudo iptables -A INPUT -p udp -m udp --dport 7000:7999 ! -i lo -j REJECT
-          sudo APEX_FROM="file://$PWD/pack" bash Server/install.sh
-          timeout 60 /opt/apex-server/apex-server robots 10 127.0.0.1 || true
-          sudo systemctl show apex-server -p MemoryCurrent -p CPUUsageNSec
-          sudo APEX_FROM="file://$PWD/pack" bash Server/install.sh
-          sudo ls -l /var/lib/apex-server
-          sudo iptables -S INPUT | head -5
-          sudo journalctl -u apex-server --no-pager | tail -30
-          systemctl is-active apex-server
-
-      # A token that nobody has: does the finished program reach Telegram, and does it say so?
-      - name: The bot of the login
-        run: |
-          echo 1000000001:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA | sudo /opt/apex-server/apex-server telegram | tee said.txt || true
-          grep -q "does not know this token" said.txt
-          sudo test ! -e /var/lib/apex-server/telegram.txt
-          # And with a pretend Telegram: how the line to it holds for a while.
-          python3 ci/fake-telegram.py 8099 none.txt > fake.txt 2>&1 &
-          APEX_TELEGRAM_TOKEN=1:only-for-this-test APEX_TELEGRAM_API=http://127.0.0.1:8099 timeout -s INT 50 out/apex-server --port 7790 --data held > held.txt || true
-          grep Telegram held.txt; cat fake.txt; kill %1
-
-      # Only told, never a reason to fail: the machine may be switched off, or its door still closed.
-      - name: Does the server that the game knows answer?
-        if: matrix.kind == 'linux-x64'
+          curl -fsSL --retry 3 https://github.com/${{ github.repository }}/releases/download/server/apex-server-linux-x64.tar.gz | tar xz
+          dig +short +time=3 +tries=2 @8.8.8.8 github.com > /dev/null && echo "UDP gets out of this machine"
+      - name: First ask
         continue-on-error: true
         run: |
-          at=$(grep -v '^#' Assets/ApexDrive/Resources/server.txt | tr -d '[:space:]')
-          [ -z "$at" ] && echo "No address in server.txt" || timeout 40 out/apex-server ping "$at"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: server-${{ matrix.kind }}
-          path: pack/apex-server-${{ matrix.kind }}.tar.gz
-
-  release:
-    name: Put it under Releases
-    needs: build
-    # The second branch is the one the server was written on; it can go once that is merged.
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude/project-thread-dtu4hm'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          path: pack
-          merge-multiple: true
-      - name: Release "server"
-        env:
-          GH_TOKEN: ${{ github.token }}
+          at=$(grep -v '^#' Assets/ApexDrive/Resources/server.txt | tr -d '[:space:]'); echo "::add-mask::$at"
+          timeout 25 ./apex-server ping "$at"
+      - name: Until it answers
         run: |
-          cp Server/install.sh pack/ && cd pack && sha256sum *.tar.gz > SHA256SUMS && cat SHA256SUMS
-          gh release view server > /dev/null 2>&1 || gh release create server --prerelease --target "$GITHUB_SHA" --title "Race server" \
-            --notes "The server for online races. How to put it on a machine: Server/README.md in the repository."
-          gh release upload server --clobber ./*
+          at=$(grep -v '^#' Assets/ApexDrive/Resources/server.txt | tr -d '[:space:]'); echo "::add-mask::$at"
+          for i in $(seq 1 30); do
+            if timeout 25 ./apex-server ping "$at"; then date -u; exit 0; fi
+            sleep 5
+          done
+          exit 1
