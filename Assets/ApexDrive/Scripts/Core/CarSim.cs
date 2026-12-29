@@ -7,18 +7,18 @@ namespace ApexDrive
     /// <summary>What the driver does. steer -1 (left) to 1, pedals 0 to 1.</summary>
     public struct Controls
     {
-        public float steer, throttle, brake; public bool boost, flap, back, hand; public int shift;   // back: roll backwards; hand: the handbrake, for a slide
+        public float steer, throttle, brake; public bool boost, flap, back, hand, lever, drift, ease, tap; public int shift;   // back: roll backwards; hand: hold the rear out in a slide, now; lever: the hand brake, that throws the car round; drift: the DRIFT switch is on, the car slides whenever it turns; ease: the brake held in a fast bend lets the rear go little by little; tap: steer comes from an arrow, which is pressed or not
     }
 
     /// <summary>Which helpers are on.</summary>
     [Serializable]
     public struct Helpers
     {
-        public bool traction, antiLock, automatic; public float stability, steering, keep, even, easy, arcade, guard;   // keep: with gas a bend takes no speed away; even: half the wheel gives half the bend; easy: see EasyDrive.cs; arcade: see ArcadeDrive.cs; guard: a turned wheel does not throw the heavy car into the wall on that side
+        public bool traction, antiLock, automatic; public float stability, steering, keep, even, easy, arcade, guard, room;   // keep: with gas a bend takes no speed away; even: half the wheel gives half the bend; easy: see EasyDrive.cs; arcade: see ArcadeDrive.cs; guard: a turned wheel does not throw the heavy car into the wall on that side; room: how late that begins, 1 between the walls of a circuit, more on the wide endless road
         public static Helpers Easy => new Helpers { traction = true, antiLock = true, automatic = true, stability = 1f, steering = 1f };
         public static Helpers Mine => new Helpers { traction = true, antiLock = true, automatic = true, stability = 1f, steering = 1f, keep = 1f, even = 1f };
         public static Helpers Thumbs => new Helpers { traction = true, antiLock = true, automatic = true, stability = 1f, steering = 1f, keep = 1f, even = 1f, easy = 1f };
-        public static Helpers Arcade => new Helpers { traction = true, antiLock = true, automatic = true, stability = 1f, arcade = 1f, guard = 1f };
+        public static Helpers Arcade => new Helpers { traction = true, antiLock = true, automatic = true, stability = 1f, arcade = 1f, guard = 1f, room = 1f };
         public static Helpers Pro => new Helpers { traction = false, antiLock = true, automatic = true, stability = .25f, steering = .5f };
     }
 
@@ -54,7 +54,7 @@ namespace ApexDrive
         public float wallHit, wallScrape; public int wallSide;    // of this step: metres per second into the wall, along it
         public float accelForward, accelSide;                     // felt by the driver, in g
         public float slipstream;                                  // 0 to 1, less air behind another car
-        public float gripScale = 1f, launch; public bool walls = true; public float quick = 1f;   // quick: how fast the front wheels follow the hand, share of what the car has
+        public float gripScale = 1f, launch, leap; public bool walls = true; public bool mine; public float quick = 1f;   // quick: how fast the front wheels follow the hand, share of what the car has; mine: a person drives, and the brakes hold left and right alike, so that they never turn the car out of a bend
         public float drift;                                       // 0 to 1: the driver asks the rear to step out
 
         // The answer of a step, for the Rigidbody.
@@ -126,7 +126,7 @@ namespace ApexDrive
             circuit.Locate(position, ref s, out x);
             speed = velocity.Length(); forward = Vector3.Dot(velocity, ahead); sideways = Vector3.Dot(velocity, right); yawRate = Vector3.Dot(spin, up);
             heading = MathF.Atan2(ahead.X, ahead.Z);
-            slide = Math.Abs(forward) > 3 ? MathF.Atan2(sideways, Math.Abs(forward)) : 0;
+            slide = spun > 0 && speed > 1.5f ? MathF.Atan2(sideways, forward) : Math.Abs(forward) > 3 ? MathF.Atan2(sideways, Math.Abs(forward)) : 0; Slides(ref c, dt);
             var a = (velocity - lastVelocity) / dt; lastVelocity = velocity; accelForward += (Vector3.Dot(a, ahead) / 9.81f - accelForward) * .2f; accelSide += (Vector3.Dot(a, right) / 9.81f - accelSide) * .2f;
 
             easy = helpers.easy <= 0 ? 0 : Math.Clamp((forward - 1.5f) / 3.5f, 0, 1); if (Arcade) { ArcadeSteer(c, dt); Pedals(c, dt); } else { Steer(c, dt); Pedals(c, dt); } reversing = c.back && forward < 1.5f; if (reversing) { brake = throttle = 0; }
@@ -169,13 +169,17 @@ namespace ApexDrive
             float omega = Math.Max(0, (wheels[2].tyre.omega + wheels[3].tyre.omega) * .5f); if (stunned > 0) stunned -= dt; else wounded = 0; float gas = stunned > 0 ? 0 : throttle * (1 - loose); var e = spec.engine; int before = drive.gear;
             if (c.shift != 0 && !helpers.automatic && drive.shiftTimer <= 0) { drive.gear = Math.Clamp(drive.gear + c.shift, 1, spec.gearbox.gears.Length); drive.shiftTimer = spec.gearbox.shiftTime; }
             if (shiftWait > 0) shiftWait -= dt;
-            // A knock can take most of the speed at once. The clutch then keeps the engine turning, and the gearbox alone would stay in a high gear without pull.
-            if (helpers.automatic) while (drive.gear > 1 && Rpm(Math.Max(forward, omega * spec.radiusRear), drive.gear) < spec.downshift * .62f) drive.gear--;
-            // Two gears down in one bend, but not at once.
-            float down = shiftWait > 0 ? 0 : spec.downshift * (1 + .1325f * brake);
-            // With DRIFT the rear wheels spin faster than the car goes, or stand still without gas. The gearbox stays in its gear and the engine sings near its top, it does not hunt up and down.
-            float shaft = omega; if (Arcade && c.hand && helpers.automatic && forward > 4) { float road = forward / spec.radiusRear; shaft = Math.Clamp(omega, road, Math.Max(spec.upshift * .94f / (Rpm(1, drive.gear) * spec.radiusRear), road)); }
-            var d2 = Drivetrain.Step(ref drive, e, spec.gearbox, gas, shaft, helpers.automatic, spec.upshift, down, false, dt); if (drive.gear != before) shiftWait = drive.gear < before ? .13f : .3f;
+            float shaft = omega, down;
+            // The heavy car shifts by the road speed and not by its rear wheels, which spin or stand still in a slide.
+            if (Arcade && helpers.automatic) { shaft = Gears(omega, dt); down = 0; }
+            else
+            {
+                // A knock can take most of the speed at once. The clutch then keeps the engine turning, and the gearbox alone would stay in a high gear without pull.
+                if (helpers.automatic) while (drive.gear > 1 && Rpm(Math.Max(forward, omega * spec.radiusRear), drive.gear) < spec.downshift * .62f) drive.gear--;
+                // Two gears down in one bend, but not at once.
+                down = shiftWait > 0 ? 0 : spec.downshift * (1 + .1325f * brake);
+            }
+            var d2 = Drivetrain.Step(ref drive, e, spec.gearbox, gas, shaft, helpers.automatic && !Arcade, spec.upshift, down, false, dt); if (!Arcade && drive.gear != before) shiftWait = drive.gear < before ? .13f : .3f;
             float engine = d2.wheelTorque * (d2.wheelTorque > 0 ? spec.power : 1); if (!Arcade) engine = Math.Min(engine, spec.launch * spec.power); engineLoad = d2.engineTorque > 0 ? gas : 0;
             boosting = c.boost && charge > .002f && forward > (Arcade ? 4 : 12) && gas > .5f; flapOpen = c.flap && brake < .05f;
             if (Arcade) ArcadeStore(dt);
@@ -233,7 +237,9 @@ namespace ApexDrive
                 if (net < 0) force -= way * (net * bent * helpers.keep * Math.Min(1, gas * 1.1f) * Math.Clamp(1.6f - Math.Abs(slide) * 2.2f, 0, 1));
             }
 
-            if (launch > 0 && gas > .5f && !Arcade) force += ahead * (spec.mass * launch * Math.Clamp((24 - forward) / 10, 0, 1));   // the others leave the grid like the heavy car
+            if (launch > 0 && gas > .5f && !Arcade) force += ahead * (spec.mass * launch * Math.Clamp((24 - forward) / 10, 0, 1));   // the others come out of slow bends like the heavy car
+            // And from the grid: what their tyres do not hold is added until they pull like the heavy car, or the person has passed half of the field before the first bend.
+            if (leap > 0 && gas > .5f && !Arcade && engine > 0) force += ahead * Math.Clamp(Math.Min(engine / spec.radiusRear * spec.arcPull, spec.mass * spec.arcStart) * leap * gas - Vector3.Dot(force, ahead), 0, spec.mass * 20);
 
             if (wounded > 0) force -= new Vector3(velocity.X, 0, velocity.Z) * (spec.mass * 2.2f * wounded);
             Parting(right, dt);

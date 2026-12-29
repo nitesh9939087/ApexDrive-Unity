@@ -1,6 +1,6 @@
 # The race server
 
-Runs the online races: rooms, QUICK RACE, computers for the empty places, laps, places and points. It is one small
+Runs the online races: rooms, QUICK RACE, laps, places and points. Only people race, there are no computer cars. It is one small
 program for Linux. A free machine of Oracle (Ampere A1, 2 cores, 12 GB) carries far more people than it will meet at first:
 a race of ten takes 1 to 2 % of one core of that kind, and a person in it about 9 KB a second.
 
@@ -30,7 +30,7 @@ The same command again brings a newer version. Drivers, points and best laps sta
 Not TCP: with TCP nothing arrives.
 
 **4. The address.** Write the public IP of the machine as one line into `Assets/ApexDrive/Resources/server.txt` and build the game.
-To try it without a new build, type it on the page ONLINE of the game, at SERVER.
+Players never see or type it: they press QUICK RACE or MAKE A ROOM, or type the code of a room.
 
 ### Does it answer?
 
@@ -40,8 +40,8 @@ apex-server ping THE.PUBLIC.IP                     # from another computer
 sudo journalctl -u apex-server -f                  # what it is doing
 ```
 
-The first answers and the second does not: step 3 is missing. An empty room feels lonely? `apex-server robots 5 THE.PUBLIC.IP`
-lets five make-believe phones drive in QUICK RACE.
+The first answers and the second does not: step 3 is missing. To try a race with only one phone,
+`apex-server robots 3 THE.PUBLIC.IP` lets three make-believe phones drive in QUICK RACE until Ctrl+C.
 
 ### Good to know
 
@@ -57,10 +57,11 @@ lets five make-believe phones drive in QUICK RACE.
 |---|---|
 | Own car | driven on the phone, so that it answers at once; 20 times a second the phone tells where it is |
 | Cars of the others | shown where they are *now*, guessed from the last news (`Net/CarState.cs`, `Follower`) |
-| Server | hands on all cars, drives the computers with the physics of the game, takes laps and places from the times that the phones send, and throws out what a car cannot do |
-| Hole in the network | after 2.5 s a computer takes the wheel; when the phone is back, it gets its car where the computer has brought it |
-| QUICK RACE | an open room: starts by itself after 20 s at most, filled up to 8 cars, counts for points |
-| ROOM | five digits for friends; the host chooses track, laps, sky, cars and computers and starts |
+| Server | hands on all cars, takes laps and places from the times that the phones send, and throws out what a car cannot do |
+| Hole in the network | after 2.5 s a computer takes the wheel; when the phone is back, it gets its car where the computer has brought it. After 30 s it is out of the race |
+| Giving up | the car goes off the road, and a quick race counts as lost; the last one left has won |
+| QUICK RACE | an open room: starts by itself 15 s after the second person has come, sooner when all are ready; counts for points. People who wait in two rooms are brought together in one, also after a race |
+| ROOM | five digits for friends; the host chooses track, laps and sky and starts |
 | Who is who | each phone makes up a secret once; the server keeps only its fingerprint, the name, points and best laps |
 
 `Net/` and `Core/` are the same files in the game and in the server. When `Wire.cs` changes what is sent, raise `Wire.Version`:
@@ -70,7 +71,7 @@ at the end of `Core/Tracks.cs` does not: games that do not know it yet race on t
 ## Working on it
 
 ```
-dotnet test Server/Tests          # half a minute: whole races, also over a bad line with lost packets
+dotnet test Server/Tests          # about a minute: whole races, also over a bad line with lost packets
 dotnet run --project Server       # a server on this computer
 dotnet run --project Server -- robots 3 127.0.0.1
 ```

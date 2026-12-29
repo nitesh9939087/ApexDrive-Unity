@@ -4,6 +4,7 @@ Good for work on materials and light, one picture takes seconds. What counts in 
     apt-get install glslang-tools spirv-tools spirv-cross libegl-mesa0 libgl1-mesa-dri; pip install moderngl numpy pillow
     python3 view.py OUT.jpg TRACK SKY S X HEIGHT TURN TILT FOV [car=ID] [coat=N] [ahead=M] [aside=M] [turned=DEGREES] [others=S:X:ID:COAT,...] [size=1280x720]
     python3 view.py check        compiles all shaders and tells what a pixel costs
+    HALF=1 python3 view.py ...   half numbers are really cut to half, as phones do it (Unity on a computer never shows that)
 """
 import json, os, re, struct, subprocess, sys, tempfile
 import numpy as np, moderngl
@@ -29,6 +30,20 @@ def included(text):
         return included(open(f'{ROOT}/Shaders/{n}').read())
     return re.sub(r'#include\s+"([^"]+)"', one, text)
 
+def halved(spv):
+    """Every number that is kept in a half one is rounded to one; what is worked out from a full number stays full."""
+    s = run(['spirv-dis', '--raw-id', spv], spv); f = lambda p: re.findall(p, s); marked = set(f(r'OpDecorate (%\S+) RelaxedPrecision')); soft_part = set(f(r'OpMemberDecorate (%\S+) (\d+) RelaxedPrecision')); number = dict(f(r'(%\S+) = OpConstant %\S+ (\d+)\s*\n'))
+    floats = set(f(r'(%\S+) = OpTypeFloat 32')); floats |= {a for a, b in f(r'(%\S+) = OpTypeVector (%\S+)') if b in floats}; at = {a: b for a, b in f(r'(%\S+) = OpTypePointer \w+ (%\S+)')}; kind = {a: at[b] for a, b in f(r'(%\S+) = Op(?:Variable|FunctionParameter) (%\S+)') if b in at}
+    soft = {v for v in kind if v in marked} | {r for r, v, i in f(r'(%\S+) = OpAccessChain %\S+ (%\S+) (%\S+)') if v in marked or (kind.get(v), number.get(i)) in soft_part}; full = set(); out = []; k = int(re.search(r'Bound: (\d+)', s).group(1)); late = []
+    for l in s.split('\n'):
+        m = re.match(r'\s*(%\S+) = Op(\w+) (%\S+)(.*)', l)
+        if late and not re.search(r'OpPhi|OpVariable', l): out += late; late = []
+        if not m or m.group(3) not in floats or m.group(2) in ('Variable', 'FunctionParameter', 'Function', 'Undef', 'Constant', 'ConstantComposite'): out.append(l); continue
+        name, op, type_, rest = m.groups(); half_ = rest.split()[0] in soft if op == 'Load' else name in marked and not full & set(rest.split())
+        if half_: k += 1; out.append(f'%{k} = Op{op} {type_}{rest}'); late.append(f'{name} = OpQuantizeToF16 {type_} %{k}')
+        else: full.add(name); out.append(l)
+    open(spv + '.txt', 'w').write('\n'.join(out)); run(['spirv-as', '--preserve-numeric-ids', '--target-env', 'vulkan1.1', spv + '.txt', '-o', spv], spv); os.remove(spv + '.txt')
+
 SIZES = {'float': 4, 'vec2': 8, 'vec3': 12, 'vec4': 16, 'mat4': 64, 'int': 4}
 class Program:
     made = {}
@@ -40,10 +55,12 @@ class Program:
         text, self.state = source(name, which); self.ok = text is not None
         if not self.ok: return
         text = re.sub(r'^\s*#pragma.*$', '', text, flags=re.M); text = ''.join(f'#define {d} 1\n' for d in defs) + '#define _MAIN_LIGHT_SHADOWS 1\n#define MAIN_LIGHT_CALCULATE_SHADOWS 1\n' + included(text)
+        if os.environ.get('HALF'): text = re.sub(r'#define half(\d?) float\d?', r'#define half\1 min16float\1', text)
         base = f'{TMP}/{os.getpid()}-{name}-{which}-{abs(hash(defs)) % 9999}'; open(base + '.hlsl', 'w').write(text); glsl = []; self.blocks = {}
         for stage in ('vert', 'frag'):
             entry = stage if re.search(rf'\b{stage}\s*\(', text) else 'Vert'
-            run(['glslangValidator', '-D', '-V', '--auto-map-bindings', '--auto-map-locations', '-e', entry, '-S', stage, base + '.hlsl', '-o', f'{base}.{stage}.spv'], name + ' ' + which)
+            run(['glslangValidator', '-D', '-V', *(['-Od'] if os.environ.get('HALF') else []), '--auto-map-bindings', '--auto-map-locations', '-e', entry, '-S', stage, base + '.hlsl', '-o', f'{base}.{stage}.spv'], name + ' ' + which)
+            if os.environ.get('HALF'): halved(f'{base}.{stage}.spv')
             glsl.append(run(['spirv-cross', '--version', '430', '--no-es', f'{base}.{stage}.spv'], name)); info = json.loads(run(['spirv-cross', f'{base}.{stage}.spv', '--reflect'], name))
             for u in info.get('ubos', []): self.blocks[stage + u['name'].replace('$', '_')] = [(m['name'], m['type'], m['offset'], m.get('array', [0])[0]) for m in info['types'][u['type']]['members']]
         # The same block may be packed differently in both stages: each gets its own.
@@ -148,8 +165,8 @@ class World:
         self.ctx = c = moderngl.create_standalone_context(backend='egl'); self.size = size; self.track = track; self.folder = 'Valley/' if track else ''; self.circuit = Circuit(f'{ROOT}/World/{self.folder}circuit.bytes'); P = lambda *a, **k: picture(c, *a, **k)
         self.T = {}; self.pics = P; builder = open(f'{ROOT}/Editor/Builder.cs').read(); self.mats = {}
         for name, shader, sets in re.findall(r'Mat\("([^"]+)", "(\w+)"((?:, \((?:[^()]|\([^()]*\))*\))*)\)', builder): self.mats[name] = (shader, dict(re.findall(r'\("(_\w+)", Pic\("([^"]+)"\)\)', sets)), dict(re.findall(r'\("(_\w+)", (-?[\d.]+)f?\)', sets)), re.findall(r'\("([A-Z]\w+|_KIND\w+)", true\)', sets))
-        self.cache = {}; self.world = []; mat = dict(road='Road', marks='Marks', sea='Sea', ground='Ground', net='Net', lace='Lace', coast_hi='Coast', plants='Plants', woods='Plants', town='Town')
-        for f in ('Road', 'Ground', 'Roadside', 'Stands', 'Town', 'Coast', 'Plants'):
+        self.cache = {}; self.world = []; mat = dict(road='Road', marks='Marks', sea='Sea', ground='Ground', net='Net', lace='Lace', coast_hi='Coast', plants='Plants', woods='Plants', blades='Blades', town='Town')
+        for f in ('Road', 'Ground', 'Roadside', 'Stands', 'Town', 'Coast', 'Plants', 'Grass'):
             if not os.path.exists(f'{ROOT}/World/{self.folder}{f}.apx'): continue
             for m in shapes(c, self.folder + f):
                 k = m.name.split(' ')[0]
@@ -159,8 +176,8 @@ class World:
     # Rules of Editor/ImportRules.cs, as far as they matter here.
     def tex(self, n):
         if n not in self.cache:
-            data = n == 'waves' or n.startswith('asphalt_') or n.endswith(('_info', '_n', '_pbr')) or n in ('plants', 'net', 'weave', 'far_edge'); tower = {'town_day': 16, 'town_night': 16, 'ground': 8, 'ground_n': 8, 'town_n': 16}.get(n, 0); hold = n.startswith(('sky_', 'far_')) or n in ('asphalt_marks', 'plants', 'fx')
-            self.cache[n] = self.pics(n, srgb=not data, layers=tower, wrap='cc' if hold else 'rr', mips=not n.startswith('sky_'), aniso=1 if n in ('fx', 'plants') or n.startswith('around_') else 8)
+            data = n == 'waves' or n.startswith('asphalt_') or n.endswith(('_info', '_n', '_pbr')) or n in ('plants', 'net', 'weave', 'far_edge', 'blades'); tower = {'town_day': 16, 'town_night': 16, 'ground': 10, 'ground_n': 10, 'town_n': 16}.get(n, 0); hold = n.startswith(('sky_', 'far_')) or n in ('asphalt_marks', 'plants', 'fx')
+            self.cache[n] = self.pics(n, srgb=not data, layers=tower, wrap='cc' if hold else 'rr', mips=not n.startswith('sky_'), aniso=1 if n in ('fx', 'plants', 'blades') or n.startswith('around_') else 8)
         return self.cache[n]
     def light(self, i, time=3., smear=0.):
         w = self.w = weather(i); c = self.ctx; b = open(f'{ROOT}/World/skies.bytes', 'rb').read(); n, size, steps = struct.unpack('<iii', b[4:16]); rounds = np.frombuffer(b, np.float32, n * 30, 16).reshape(n, 10, 3); at = 16 + n * 120; whole = sum(6 * (size >> m) ** 2 * 4 for m in range(steps)); at += whole * i
@@ -174,7 +191,7 @@ class World:
         p = json.load(open(f'{ROOT}/World/{self.folder}plants.json')); dark = np.clip((w['lamps'] - 1.3) / 3.2, 0, 1); G = w['grade']; haze = .55 if self.track else 1; up = .115 * (1 - .35 * w['wet']); flat = max(0, np.sin(e)) * w['power'] / np.pi; sun = linear(w['sun']); air = w['air']
         fill = lambda k, n: np.array([four(x) for x in (p[k] + [[0, 0, 0]] * n)[:n]]); night = 1 if w['floods'] >= .9 else 0
         self.V = dict(_ApexSun=L('sun', 'power'), _ApexSunWay=four(way), _ApexHemiHigh=L('high', 'soft'), _ApexHemiLow=L('low', 'soft'), _ApexRound=np.array([four(r) for r in rounds[i]]), _ApexAirs=np.array([four(air[k * 3:k * 3 + 3]) for k in range(4)] + [four([air[12], air[13]])]), _ApexWater=w['water'], _ApexMood=[w['haze'] * haze, w['floods'], w['wet'], w['lamps']], _ApexNight=[w['lit'], *w['stand'], w['coast']], _ApexBounce=four(w['bounce']),
-            _ApexLane=[x0, z0, 1 / sx, 1 / sz], _ApexDenLamps=w['denLamps'], _ApexDenSky=four(w['denSky']), _ApexDenSun=w['denSun'], _ApexTime=[time, 0, 0, 0], _ApexGrade=np.array([four(G, 0), four(w['tintLow']), four(w['tintHigh']), [w['exposure'], .22 + .2 * dark, smear, 0]]), _ApexLeaf=fill('leaf', 32), _ApexBark=fill('bark', 32), _ApexBloom=fill('blooms', 8), _ApexPalmFar=0., _ApexRoadLight=np.append(up * (w['level'] + w['floods'] * .75 + flat * sun), 1), _ApexRoadWay=[0, 1, 0, 0], _ApexCarNow=[0, 0, 0, 0], _ApexAroundAt=[0, 0, 0, 1], _ApexFine=float(os.environ.get('FINE', 1)), _ApexAroundLight=self.beside(w, flat, sun),
+            _ApexLane=[x0, z0, 1 / sx, 1 / sz], _ApexDenLamps=w['denLamps'], _ApexDenSky=four(w['denSky']), _ApexDenSun=w['denSun'], _ApexTime=[time, 0, 0, 0], _ApexGrade=np.array([four(G, 0), four(w['tintLow']), four(w['tintHigh']), [w['exposure'], .22 + .2 * dark, smear, 0]]), _ApexLeaf=fill('leaf', 32), _ApexBark=fill('bark', 32), _ApexBloom=fill('blooms', 8), _ApexPalmFar=0., _ApexGrass=60., _ApexRoadLight=np.append(up * (w['level'] + w['floods'] * .75 + flat * sun), 1), _ApexRoadWay=[0, 1, 0, 0], _ApexCarNow=[0, 0, 0, 0], _ApexAroundAt=[0, 0, 0, 1], _ApexBeam=[0, 0, 0, 1], _ApexBeams=0., _ApexFine=float(os.environ.get('FINE', 1)), _ApexAroundLight=self.beside(w, flat, sun),
             _Lit=[max(.1, dark * .4), .12 + (w['lamps'] * .34 - .12) * min(1, dark * 4), 1.5 - dark * .4, 0], _Flag=[.05, .95, .22, 1], _Street=four(np.array([1, .64, .34]) * w['street']), _Rooms=[w['rooms'], w['dull'], 0, 0], _FarHaze=[w['farHaze'], .3 if i == 2 else 1, w['farLamps'], 0], _ApexSharp=0.)
         self.T.update(_ApexSky=self.cube, _ApexLaneMap=t, _ApexAround=self.tex(f'around_{self.track}')); self.sky = 'sky_' + ('golden', 'night', 'rain', 'sunrise', 'day')[i]
     def beside(self, w, flat, sun):
@@ -195,7 +212,7 @@ class World:
                 for m in shapes(self.ctx, f): a, b = m.name.split(' ')[:2]; self.cars.setdefault(a, {})[b] = m
         cs = open(f'{ROOT}/Scripts/Core/Cars.cs').read(); line_ = next(l for l in cs.split('\n') if f'id = "{id}"' in l); g = lambda k: float(re.search(rf'\b{k} = (-?[\d.]+)f?', line_).group(1)); look_ = open(f'{ROOT}/Scripts/Vehicle/RacerLook.cs').read()
         rows = lambda k: [[float(q.replace('f', '')) for q in v.split(',')] for v in re.findall(r'new Vector4\(([^)]*)\)', re.search(rf'Vector4\[\] {k} = (.*?);', look_).group(1))]; first, second = rows('First')[coat], rows('Second')[coat]
-        p, h = self.circuit.at(s, x); long = self.circuit.n * self.circuit.step; self.V['_ApexAroundAt'] = [(s - p[0] * h[0] - p[2] * h[2]) / long, 1 / long, h[0], h[2]] if not near else self.V['_ApexAroundAt']; M = move(p) @ rot('y', np.degrees(np.arctan2(h[0], h[2])) + turned); front, rear = [g('frontX'), g('radiusFront'), g('frontZ'), g('radiusFront')], [g('rearX'), g('radiusRear'), g('rearZ'), g('radiusRear')]; rim = [g('rim')] * 3 + [0]; base = dict(_Paint=first, _Second=second, _Rim=rim, _Motion=[0, 0, 0, 0]); sh = self.cars[id]; defs = ('APEX_SKIN',) if id == 'w17' else (); pic = {'_Skin': 'w17_skin' if id == 'w17' else None}
+        p, h = self.circuit.at(s, x); long = self.circuit.n * self.circuit.step; self.V['_ApexAroundAt'] = [(s - p[0] * h[0] - p[2] * h[2]) / long, 1 / long, h[0], h[2]] if not near else self.V['_ApexAroundAt']; self.V.update({} if near or id == 'w17' else dict(_ApexBeam=[p[0], p[2], h[0], h[2]], _ApexBeams=7.5 * max(np.clip((self.w['lamps'] - 1.3) / 3.2, 0, 1), self.w['wet'] * .4))); M = move(p) @ rot('y', np.degrees(np.arctan2(h[0], h[2])) + turned); front, rear = [g('frontX'), g('radiusFront'), g('frontZ'), g('radiusFront')], [g('rearX'), g('radiusRear'), g('rearZ'), g('radiusRear')]; rim = [g('rim')] * 3 + [0]; base = dict(_Paint=first, _Second=second, _Rim=rim, _Motion=[0, 0, 0, 0]); sh = self.cars[id]; defs = ('APEX_SKIN',) if id == 'w17' else (); pic = {'_Skin': 'w17_skin' if id == 'w17' else None}
         out = []
         if near: out.append((sh['near'], M, dict(base, _Front=front, _Rear=rear, _Alone=0)))
         else:
@@ -209,13 +226,13 @@ class World:
     def items(self, eye, fwd):
         """What Unity would draw, in its order."""
         for n, m, k in self.world:
-            far = {'nearSide': 125, 'midSide': 220, 'net': 330, 'lace': 330, 'people': 700, 'plants': 520}.get(re.sub(r'\d+$', '', k), 9999); d = np.linalg.norm(np.maximum(0, np.abs(eye - m.center) - m.size / 2)); near = np.dot(m.center - eye, fwd) > -np.linalg.norm(m.size) / 2
+            far = {'nearSide': 125, 'midSide': 220, 'net': 330, 'lace': 330, 'people': 700, 'plants': 520, 'blades': 60}.get(re.sub(r'\d+$', '', k), 9999); d = np.linalg.norm(np.maximum(0, np.abs(eye - m.center) - m.size / 2)); near = np.dot(m.center - eye, fwd) > -np.linalg.norm(m.size) / 2
             if d < far: yield n, m, np.eye(4), {}, None, None, d, near
         for n, m, M, v, defs, pic in getattr(self, 'things', []): yield n, m, M, v, defs, pic, np.linalg.norm(M[:3, 3] - eye), True
     def setup(self, n, defs=None, pic=None, which='Forward'):
         shader, pics, nums, on = self.mats[n]; on = tuple(on) + tuple(defs or ()); p = Program(self.ctx, shader, which, on); t = dict(self.T); [t.__setitem__(k, self.tex(v)) for k, v in pics.items()]
         for k, v in (pic or {}).items(): t[k] = self.tex(v) if v else self.white
-        return p, {k: float(v) for k, v in nums.items()}, t
+        return p, {k: v if isinstance(v, list) else float(v) for k, v in nums.items()}, t
     def draw(self, eye, fwd, fov, name=None, up=(0, 1, 0), quality=92):
         c = self.ctx; W, H = self.size; c.enable(moderngl.DEPTH_TEST); fwd = np.asarray(fwd, float) / np.linalg.norm(fwd); V = look(eye, fwd, up); P = persp(fov, W / H, .12, 4200); self.white = getattr(self, 'white', None) or c.texture((1, 1), 4, b'\xff' * 4); ORDER = dict(Car=-20, Racer=-15, Side=0, Stands=0, Lawn=0, People=0, Coast=0, Town=10, Tunnel=10, Road=20, Marks=25, Ground=40, Sea=60)
         base = dict(self.V, _WorldSpaceCameraPos=eye, _ScreenParams=[W, H, 1 + 1 / W, 1 + 1 / H], _LightDirection=self.way, _KindNone=0)
@@ -224,7 +241,7 @@ class World:
         for f, r in zip(self.dark, (14., 76.)):
             mid = eye + fwd * r * .82 * np.array([1, 0, 1]); L = look(mid, -self.way); O = np.diag([1 / r, 1 / r, -1 / 260, 1.]); step = 2 * r / 2048; o = (L @ np.append([0, 0, 0], 1))[:2]; L[:2, 3] -= o % step; S = O @ L; maps.append(S); f.use(); f.clear(depth=1.); c.disable(moderngl.CULL_FACE)
             for n, m, M, v, defs, pic, d, near in things:
-                if n in ('Road', 'Marks', 'Ground', 'Sea', 'Net', 'Lace', 'People', 'Lawn') or np.linalg.norm((M @ np.append(m.center, 1))[:3] - mid) > r * 1.5 + np.linalg.norm(m.size) / 2: continue
+                if n in ('Road', 'Marks', 'Ground', 'Sea', 'Net', 'Lace', 'People', 'Lawn', 'Neon') or np.linalg.norm((M @ np.append(m.center, 1))[:3] - mid) > r * 1.5 + np.linalg.norm(m.size) / 2: continue
                 p, nums, t = self.setup(n, defs, pic, 'Shadow')
                 if not p.ok: continue
                 p.use({**base, **nums, **v, '_M': M, '_VP': S, '_V': L, '_P': O}, t); m.draw(p)
@@ -233,17 +250,20 @@ class World:
         if not hasattr(self, 'fine'): self.fine = c.framebuffer([c.renderbuffer((W, H), 4, samples=4, dtype='f2')], c.depth_renderbuffer((W, H), samples=4)); self.flat = c.framebuffer([c.texture((W, H), 4, dtype='f2')]); self.out = c.framebuffer([c.texture((W, H), 4)]); self.half = [c.framebuffer([c.texture((max(1, W >> (2 + i)), max(1, H >> (2 + i))), 4, dtype='f2')]) for i in range(5)]
         self.fine.use(); self.fine.clear(0, 0, 0, 1, depth=1.); VP = P @ V
         for n, m, M, v, defs, pic, d, near in things:
-            if not near or n in ('Net', 'Lace', 'Plants'): continue
+            if not near or n in ('Net', 'Lace', 'Plants', 'Neon'): continue
             self.one(n, m, M, v, defs, pic, base, VP, V, P)
         for M, w, l in getattr(self, 'shades', []): self.shade(M, w, l, base, VP)
-        for g in ('Plants', 'Lace', 'Net'):
+        for g in ("Plants", "Lace", "Net"):
             for n, m, M, v, defs, pic, d, near in sorted(things, key=lambda q: -q[6]):
                 if n == g and near: self.one(n, m, M, v, defs, pic, base, VP, V, P)
-        self.backdrop(base, eye, VP, V, P); c.copy_framebuffer(self.flat, self.fine); return self.film(name, quality)
+        self.backdrop(base, eye, VP, V, P)
+        for n, m, M, v, defs, pic, d, near in things:
+            if n == "Neon" and near: self.one(n, m, M, v, defs, pic, base, VP, V, P)
+        c.copy_framebuffer(self.flat, self.fine); return self.film(name, quality)
     def one(self, n, m, M, v, defs, pic, base, VP, V, P):
         c = self.ctx; p, nums, t = self.setup(n, defs, pic); s = p.state; c.front_face = 'cw'; c.cull_face = 'back'
         (c.disable if 'Cull Off' in s or n in ('Lawn', 'People') or self.mats[n][0] == 'Stands' and n != 'Stands' else c.enable)(moderngl.CULL_FACE); blend = n in ('Marks', 'Net', 'Lace', 'Far') or 'Blend' in s and '[_Src]' not in s
-        if blend: c.enable(moderngl.BLEND); c.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA; self.fine.depth_mask = False
+        if blend: c.enable(moderngl.BLEND); c.blend_func = (moderngl.ONE, moderngl.ONE) if 'Blend One One' in s else (moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA); self.fine.depth_mask = False
         if 'AlphaToMask On' in s: c.enable_direct(0x809E)
         p.use({**base, **nums, **v, '_M': M, '_VP': VP, '_V': V, '_P': P}, t); m.draw(p); c.disable(moderngl.BLEND); c.disable_direct(0x809E); self.fine.depth_mask = True
     def shade(self, M, wide, long, base, VP):

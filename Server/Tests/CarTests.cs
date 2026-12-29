@@ -31,10 +31,10 @@ public class CarTests
         say.WriteLine($"swings {most * 100:0.0} cm, told {told * 100:0.0} cm"); Assert.InRange(most, .01f, .1f); Assert.Equal(0, told);
     }
 
-    [Fact] public void Everybody_shows_the_own_car_and_computers_drive_what_people_drive()
+    [Fact] public void Everybody_shows_the_own_car_and_only_people_race()
     {
-        using var w = new World(); var a = w.Phone("ANNA", car: 3); var b = w.Phone("BEN"); a.net.Create(new Rules { laps = 1, cars = 12, level = 0, bots = true }); w.Until(() => a.net.room != null, 3, "room"); b.net.Join(a.net.room.code); w.Until(() => a.net.room.members.Count == 2, 3, "both"); a.net.Start(); w.Until(() => b.net.race != null, 4, "race"); var g = b.net.race.grid;
-        Assert.Equal(3, g.Single(x => x.who.name == "ANNA").who.car); Assert.Equal(0, g.Single(x => x.who.name == "BEN").who.car); var bots = g.Where(x => x.bot).Select(x => (int)x.who.car).ToArray(); Assert.Equal(10, bots.Length); Assert.Equal(5, bots.Count(k => k == 0)); Assert.All(bots, k => Assert.InRange(k, 0, Cars.All.Length - 1)); Assert.True(bots.Where(k => k > 0).Distinct().Count() > 3);
+        using var w = new World(); var a = w.Phone("ANNA", car: 3); var b = w.Phone("BEN"); a.net.Create(new Rules { laps = 1 }); w.Until(() => a.net.room != null, 3, "room"); b.net.Join(a.net.room.code); w.Until(() => a.net.room.members.Count == 2, 3, "both"); a.net.Start(); w.Until(() => b.net.race != null, 4, "race"); var g = b.net.race.grid;
+        Assert.Equal(3, g.Single(x => x.who.name == "ANNA").who.car); Assert.Equal(0, g.Single(x => x.who.name == "BEN").who.car); Assert.Equal(2, g.Count);
         // Later the same phone comes with another car.
         a.net.SetProfile(new Profile { name = "ANNA", car = 250, paint = 9 }); w.Until(() => b.net.room.members.Any(m => m.who.car == 250), 3, "the room hears of it"); w.Run(.5);
     }

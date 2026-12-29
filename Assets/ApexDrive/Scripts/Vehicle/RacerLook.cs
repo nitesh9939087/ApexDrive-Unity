@@ -64,6 +64,7 @@ namespace ApexDrive
             hull.localPosition = new Vector3(0, Low.Lift(car.model, sim.spec, sag), 0);
             if (helm) { helm.localRotation = Quaternion.Euler(0, 0, -sim.steerAngle * Mathf.Rad2Deg * 5.2f); if (inside && screen) screen.Show(car, Matrix4x4.TRS(Hub, helm.localRotation, Vector3.one)); }
             lamp = Mathf.Lerp(lamp, sim.brake > .05f || !car.go && Game.I && Game.I.stage != Stage.Menu ? 1 : 0, 1 - Mathf.Exp(-26 * dt)); coat.SetVector(Motion, new Vector4(0, 0, lamp * 2.4f, 0)); float blur = Mathf.Clamp01((v - 40) / 60); var rim = front.GetVector(Rim); rim.w = blur; front.SetVector(Rim, rim); rear.SetVector(Rim, rim); PlayerLook.Ground(sim, shade, transform);
+            WorldLight.Beam(transform, !model.open);
         }
 
         /// <summary>The driver sees his own hands and the display on his wheel, not his own helmet.</summary>

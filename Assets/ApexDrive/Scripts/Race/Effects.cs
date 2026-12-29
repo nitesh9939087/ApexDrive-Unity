@@ -75,13 +75,13 @@ namespace ApexDrive
         // Behind every car that is near: two flames with BOOST, a pop of orange fire when a gear goes in, and brake lamps that shine, also on the road.
         void Rears(float dt, Transform eye)
         {
-            lit = 0; eyeAt = eye.position; bool aboard = false; if (Game.I && Game.I.rig) aboard = Game.I.rig.view > View.Far && !Game.I.rig.show; One(car, dt, 0, aboard); foreach (var c in F1Car.All) if (c != car && c.Sim != null) { float d = (c.transform.position - eyeAt).sqrMagnitude; if (d < 85 * 85) One(c, dt, d, false); } Shown();
+            lit = 0; eyeAt = eye.position; bool aboard = false; if (Game.I && Game.I.rig) aboard = Game.I.rig.view > View.Far && !Game.I.rig.show && !Game.I.rig.Round; One(car, dt, 0, aboard); foreach (var c in F1Car.All) if (c != car && c.Sim != null) { float d = (c.transform.position - eyeAt).sqrMagnitude; if (d < 85 * 85) One(c, dt, d, false); } Shown();
         }
         void One(F1Car c, float dt, float d, bool aboard)
         {
             if (!rears.TryGetValue(c, out var r)) rears[c] = r = new Rear { gear = c.Sim.drive.gear }; var s = c.Sim; var t = c.transform; bool burns = s.spec.motor != Motor.Electric; int gear = s.drive.gear; r.wait -= dt;
             if (gear != r.gear) { if (burns && s.forward > 9 && r.wait <= 0 && (gear > r.gear && s.throttle > .45f || gear < r.gear && s.brake > .2f && Random.value < .5f)) { r.pop = 1; r.popped = Random.value; r.wait = .16f; if (c == car && !aboard) for (int i = 0; i < 4; i++) Ember(c, i & 1); } r.gear = gear; }
-            r.pop = Mathf.Max(0, r.pop - dt / .17f); r.boost = Mathf.MoveTowards(r.boost, s.boosting && s.Arcade ? 1 : 0, dt * (s.boosting ? 9 : 5)); r.lamp = Mathf.Lerp(r.lamp, s.brake > .06f || !c.go && racing ? 1 : 0, 1 - Mathf.Exp(-(s.brake > .06f ? 30 : 16) * dt)); if (aboard) return;
+            r.pop = Mathf.Max(0, r.pop - dt / .17f); r.boost = Mathf.MoveTowards(r.boost, s.boosting && s.Arcade ? 1 : 0, dt * (s.boosting ? 9 : 5)); r.lamp = Mathf.Lerp(r.lamp, s.brake > .06f || s.pulling || !c.go && racing ? 1 : 0, 1 - Mathf.Exp(-(s.brake > .06f || s.pulling ? 30 : 16) * dt)); if (aboard) return;
             var hull = c.Look && c.Look.hull ? c.Look.hull.localPosition.y : 0; var back = -t.forward; var up = t.up;
             if (r.boost > .02f || r.pop > .02f) for (int i = 0; i < 2; i++)
             {
@@ -89,12 +89,19 @@ namespace ApexDrive
                 if (r.boost > .02f) { float f = r.boost * (.86f + .28f * Mathf.PerlinNoise(Time.time * 34, i * 7.3f + c.number)); Light(at, back, .95f * f, .30f, Tone(.05f, .22f, 1, 1.5f * f)); Light(at, back, .62f * f, .19f, Tone(.16f, .55f, 1, 2.2f * f)); Light(at, back, .30f * f, .12f, Tone(.85f, .95f, 1, 2.8f * f)); if (d < 900) Light(at + back * .15f, back, .1f, 1.15f, Tone(.05f, .2f, 1, .20f * f)); }
                 if (r.pop > .02f) { float f = r.pop * r.pop * (i == 0 ? 1 - r.popped * .5f : .5f + r.popped * .5f), out_ = 1 - r.pop; Light(at + back * (.05f + out_ * .22f), back, .42f + .3f * out_, .20f + .16f * out_, Tone(1, .34f, .05f, 2.6f * f)); Light(at, back, .24f, .13f, Tone(1, .8f, .45f, 2.6f * f)); if (d < 900) Light(at + back * .2f, back, .1f, 1.0f, Tone(1, .32f, .05f, .22f * f)); }
             }
-            if (r.lamp > .03f)
+            // At night: neon under the player's own car, and rear lamps that always glow a little.
+            float night = Mathf.Clamp01((WorldLight.Gloom - .3f) / .5f); if (c == car && night > .01f) Under(s, t, Neons[(c.model + 4) % Neons.Length], night * .26f);
+            float shine = Mathf.Max(r.lamp, night * .34f); if (shine > .03f)
             {
-                int n = Tail.Lamps(c.model); float far = Mathf.Clamp01(1 - d / (85 * 85)), much = r.lamp * far; for (int i = 0; i < n; i++) { var at = t.TransformPoint(Tail.Lamp(c.model, i) + Vector3.up * hull) + back * .05f; Light(at, back, .02f, .66f, Tone(1, .035f, .02f, .34f * much)); Light(at, back, .02f, .24f, Tone(1, .16f, .10f, .62f * much)); }
+                int n = Tail.Lamps(c.model); float far = Mathf.Clamp01(1 - d / (85 * 85)), much = shine * far; for (int i = 0; i < n; i++) { var at = t.TransformPoint(Tail.Lamp(c.model, i) + Vector3.up * hull) + back * .05f; Light(at, back, .02f, .66f, Tone(1, .035f, .02f, .34f * much)); Light(at, back, .02f, .24f, Tone(1, .16f, .10f, .62f * much)); }
                 // Red light on the road behind the car, stronger where it is wet or dark.
                 if (d < 45 * 45) { s.circuit.Ground(s.s, s.x, out float y, out var u); var g = F1Car.V(u); var p = t.position; p.y = y + .03f; var ahead = Vector3.ProjectOnPlane(t.forward, g).normalized; var right = Vector3.Cross(g, ahead) * 1.75f; var a = p + ahead * (s.spec.tailZ + .5f); var z = p + ahead * (s.spec.tailZ - 3.0f); Piece(z - right, z + right, a - right, a + right, Tone(1, .03f, .015f, (s.wet > .5f ? .34f : .17f) * much)); }
             }
+        }
+        static readonly Vector3[] Neons = { new Vector3(.05f, .65f, 1), new Vector3(1, .08f, .5f), new Vector3(.35f, .12f, 1), new Vector3(.08f, 1, .42f), new Vector3(1, .42f, .06f) };
+        void Under(CarSim s, Transform t, Vector3 hue, float much)
+        {
+            s.circuit.Ground(s.s, s.x, out float y, out var u); var g = F1Car.V(u); var p = t.position; if (p.y - y > .6f) return; p.y = y + .025f; var ahead = Vector3.ProjectOnPlane(t.forward, g).normalized; var right = Vector3.Cross(g, ahead) * (s.spec.halfWidth + .85f); var a = ahead * (s.spec.noseZ + .55f); var z = ahead * (s.spec.tailZ - .75f); Piece(p + z - right, p + z + right, p + a - right, p + a + right, Tone(hue.x, hue.y, hue.z, much));
         }
         void Ember(F1Car c, int pipe) { var e = none; e.position = c.transform.TransformPoint(Tail.Pipe(c.model, pipe)); e.velocity = c.Velocity * .93f - c.transform.forward * Random.Range(2f, 6f) + Random.insideUnitSphere * 1.4f + Vector3.up * .6f; e.startLifetime = Random.Range(.12f, .3f); e.startSize = Random.Range(.02f, .04f); e.startColor = new Color(1, .6f, .2f); sparks.Emit(e, 1); }
 
@@ -105,7 +112,7 @@ namespace ApexDrive
 
         void Tyres(F1Car c, float dt, bool mine)
         {
-            var s = c.Sim; var t = c.transform; float v = s.speed; bool wet = s.wet > .5f, heavy = car.Sim.Arcade; var up = Vector3.up;
+            var s = c.Sim; var t = c.transform; float v = s.speed, smokes = s.Drifts ? Mathf.Clamp01((Mathf.Abs(s.slide) * Mathf.Rad2Deg - 12) / 16) * Mathf.Max(s.Whirls ? 1 : 0, Mathf.Clamp01((v * 3.6f - 60) / 15)) : 0; bool burns = s.Whirls && s.throttle > .3f && !s.pulling, wet = s.wet > .5f; var up = Vector3.up;
             for (int i = 0; i < 4; i++)
             {
                 ref var w = ref s.wheels[i]; float slip = Mathf.Max((Mathf.Abs(w.slipAngle) - .13f) * 5, (Mathf.Abs(w.slipRatio) - .17f) * 3.2f); slip = w.grounded && v > 4 ? Mathf.Clamp01(slip) : 0; var at = t.TransformPoint(new Vector3(w.mount.X, 0, w.mount.Z)); s.circuit.Ground(w.s, w.x, out float y, out _); at.y = y + .014f; var right = t.right * (i < 2 ? .17f : .2f);
@@ -115,8 +122,9 @@ namespace ApexDrive
                 }
                 // Wheels beside the road throw up dust, bits of grass or, in the rain, mud.
                 bool sand = w.surface == Surface.Gravel; if (w.grounded && (sand || w.surface == Surface.Grass)) { if (v > 5 && Random.value < dt * Mathf.Min(sand ? 34 : 15, v * (sand ? 1.3f : .5f)) * amount) { var e = none; e.position = at + up * .15f + Random.insideUnitSphere * .2f; e.velocity = c.Velocity * Random.Range(.25f, .5f) + up * Random.Range(.6f, sand ? 3.2f : 1.8f) + Random.insideUnitSphere * .9f; e.startLifetime = Random.Range(.5f, sand ? 1.3f : .8f); e.startSize = Random.Range(.8f, sand ? 2.4f : 1.4f) * (.6f + v / 80); e.rotation = Random.value * 360; float lit = wet ? .55f : 1; e.startColor = sand ? new Color(.76f * lit, .66f * lit, .48f * lit, .34f) : new Color(.42f * lit, .44f * lit, .26f * lit, .24f); smoke.Emit(e, 1); } continue; }
-                if (slip > (heavy ? .45f : .3f) && !wet) { float much = heavy ? 44 * (slip - .3f) : 34 * slip; for (float n = dt * much * amount + Random.value; n >= 1; n--) { var e = none; float big = Random.Range(1f, 2.2f); e.position = at + up * (.1f + .16f * big) + Random.insideUnitSphere * .12f - c.Velocity * (Random.value * dt); e.velocity = c.Velocity * Random.Range(.2f, .42f) + up * (big * Random.Range(.5f, .95f)) + Vector3.ProjectOnPlane(Random.insideUnitSphere, up) * .8f; e.startLifetime = Random.Range(.6f, 1.3f); e.startSize = big; // A cloud rises as it grows, or the road cuts it off in a straight line.
-                    e.rotation = Random.value * 360; e.startColor = new Color(.84f, .84f, .86f, (heavy ? .44f : .32f) * slip); smoke.Emit(e, 1); } }
+                // Smoke only in a real slide: more than 12 degrees across the way, and faster than 60 km/h or thrown round with the hand brake. Thin veils from the rear tyres that stay low behind the car, and clouds where the rear wheels spin on the spot.
+                if (i > 1 && smokes > 0 && !wet && w.grounded) { float much = 20 + (burns ? 34 : 16) * smokes; for (float n = dt * much * amount + Random.value; n >= 1; n--) { var e = none; float big = Random.Range(.65f, 1.25f) * (burns ? 1.35f : 1); e.position = at + up * (.06f + .2f * big) + Random.insideUnitSphere * .08f - c.Velocity * (Random.value * dt); e.velocity = c.Velocity * Random.Range(.3f, .5f) + up * (big * Random.Range(.35f, .7f)) + Vector3.ProjectOnPlane(Random.insideUnitSphere, up) * .5f; e.startLifetime = Random.Range(.45f, .95f); e.startSize = big; // A cloud rises as it grows, or the road cuts it off in a straight line.
+                    e.rotation = Random.value * 360; e.startColor = new Color(.80f, .82f, .86f, Mathf.Lerp(.07f, burns ? .24f : .17f, smokes)); smoke.Emit(e, 1); } }
                 if (wet && w.grounded && v > 14 && i > 1 && Random.value < dt * Mathf.Min(44, v * .8f) * amount * (mine ? 1 : .6f)) { var e = none; e.position = at + up * .2f - t.forward * .4f + Random.insideUnitSphere * .2f; e.velocity = c.Velocity * Random.Range(.35f, .6f) + up * Random.Range(1.2f, 3.4f) + t.right * Random.Range(-1f, 1f); e.startLifetime = Random.Range(.5f, 1.15f); e.startSize = Random.Range(1.2f, 3f) * (.6f + v / 90); e.rotation = Random.value * 360; e.startColor = new Color(.82f, .87f, .92f, .13f); spray.Emit(e, 1); }
             }
         }
@@ -128,7 +136,7 @@ namespace ApexDrive
 
         void Guide()
         {
-            bool on = line && racing && car.pilot == null; if (guideAt.gameObject.activeSelf != on) guideAt.gameObject.SetActive(on); if (!on) return; var s = car.Sim; var c = s.circuit; float v = s.forward, first = Mathf.Ceil((s.s + 9) / 5) * 5;
+            bool on = line && racing && car.pilot == null && !(Game.I && Game.I.OnRoad); if (guideAt.gameObject.activeSelf != on) guideAt.gameObject.SetActive(on); if (!on) return; var s = car.Sim; var c = s.circuit; float v = s.forward, first = Mathf.Ceil((s.s + 9) / 5) * 5;
             for (int i = 0; i < Dashes; i++)
             {
                 float a = first + i * 5, z = a + 2.6f, gap = a - s.s; float x0 = c.Line(c.Wrap(a)), x1 = c.Line(c.Wrap(z)); var p = V(c.Point(c.Wrap(a), x0)); var q = V(c.Point(c.Wrap(z), x1)); p.y = c.Height(c.Wrap(a), x0) + .035f; q.y = c.Height(c.Wrap(z), x1) + .035f; var r = Vector3.Cross(Vector3.up, (q - p).normalized) * .3f; int k = i * 4; gv[k] = p - r; gv[k + 1] = p + r; gv[k + 2] = q - r; gv[k + 3] = q + r;

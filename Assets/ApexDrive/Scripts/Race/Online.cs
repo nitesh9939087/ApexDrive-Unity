@@ -18,31 +18,45 @@ namespace ApexDrive
         public bool racing;
         /// <summary>A race has been called and the picture is just going dark for it.</summary>
         public bool called; public RaceInfo race { get; private set; } public string note = ""; public Action Fresh; public readonly List<(ushort who, byte phrase, float until)> words = new List<(ushort, byte, float)>();
-        double lag; bool lagGood, askPlace; float nextSend, away; int homeSky = -1; DateTime left; uint mark; bool rewarded; public int reward { get; private set; }
+        double lag; bool lagGood, askPlace; float nextSend, away; int homeSky = -1, leftEarly; DateTime left; uint mark; bool rewarded; public int reward { get; private set; }
 
         public static Online Make(Game g)
         {
-            var o = new GameObject("Online").AddComponent<Online>(); o.g = g; o.mark = Wire.Mark(Array.ConvertAll(g.assets.tracks, t => t.circuit.bytes)); NameTags.Make(g); var n = o.net;
-            n.Changed += () => { if (n.link == Link.Off && o.racing) o.Broken(); o.Fresh?.Invoke(); }; n.RoomChanged += r => { if (r == null && o.racing) o.Broken(); o.Fresh?.Invoke(); }; n.Refused += why => { o.note = Why(why); o.Fresh?.Invoke(); };
+            var o = new GameObject("Online").AddComponent<Online>(); o.g = g; o.mark = Wire.Mark(Array.ConvertAll(g.assets.tracks, t => t.circuit.bytes)); NameTags.Make(g); WaitSign.Make(g); var n = o.net;
+            n.Changed += () => { if (o.racing && n.link == Link.Off) o.Broken(); else if (o.racing && n.link == Link.On && n.race == null) { o.Broken(); o.note = Why(Refusal.Away); } o.Fresh?.Invoke(); }; n.RoomChanged += r => { if (r == null && o.racing) o.Broken(); o.Fresh?.Invoke(); }; n.Refused += why => { o.note = Why(why); o.Fresh?.Invoke(); };
             n.RaceStarts += r => { o.race = r; o.note = ""; o.reward = 0; o.rewarded = false; o.others.Clear(); o.called = true; o.Fresh?.Invoke(); g.BeginOnline(r); }; n.CarMoved += o.Moved; n.Resumed += o.PutWhere; n.CarFinished += o.Through; n.ResultReady += o.Results; n.Said += (who, p) => { o.words.RemoveAll(w => w.who == who); o.words.Add((who, p, Time.unscaledTime + 4)); g.sounds.Play("pop_0", .4f); o.Fresh?.Invoke(); }; return o;
         }
 
         // --- Who one is ------------------------------------------------------------------------------------------
-        const string TokenKey = "apex-online-token", NameKey = "apex-online-name", PlaceKey = "apex-online-server";
+        const string TokenKey = "apex-online-token", NameKey = "apex-online-name";
         /// <summary>A secret that this phone makes up once. The server knows its driver by it.</summary>
         static byte[] Token() { try { var t = Convert.FromBase64String(PlayerPrefs.GetString(TokenKey, "")); if (t.Length == 16) return t; } catch (FormatException) { } var n = new byte[16]; using (var r = System.Security.Cryptography.RandomNumberGenerator.Create()) r.GetBytes(n); PlayerPrefs.SetString(TokenKey, Convert.ToBase64String(n)); PlayerPrefs.Save(); return n; }
         public string Name { get { var s = PlayerPrefs.GetString(NameKey, ""); return s != "" ? Wire.CleanName(s) : "RACER " + (100 + Wire.Mark(Token()) % 900); } set { PlayerPrefs.SetString(NameKey, Wire.CleanName(value)); PlayerPrefs.Save(); net.SetProfile(Who); Fresh?.Invoke(); } }
         Profile Who => new Profile { name = Name, car = (byte)g.save.car, paint = (byte)g.save.Coat(g.save.car) };
         /// <summary>Somebody may have come back from the show room with another car.</summary>
         public void Tell() => net.SetProfile(Who);
-        /// <summary>The server that comes with the game (Resources/server.txt), or the one that was typed in.</summary>
-        public string Address { get { var s = PlayerPrefs.GetString(PlaceKey, ""); return s != "" ? s : Built(); } set { value = (value ?? "").Trim(); PlayerPrefs.SetString(PlaceKey, value == Built() ? "" : value); PlayerPrefs.Save(); net.Close(); note = ""; Connect(); } }
-        static string Built() { var t = Resources.Load<TextAsset>("server"); if (t) foreach (var l in t.text.Split('\n')) { var s = l.Trim(); if (s != "" && s[0] != '#') return s; } return ""; }
-        static string Why(Refusal r) => r switch { Refusal.OldGame => "PLEASE UPDATE THE GAME", Refusal.OldServer => "THE SERVER IS TOO OLD FOR THIS GAME", Refusal.OtherCircuit => "GAME AND SERVER ARE NOT THE SAME VERSION", Refusal.Full => "THE SERVER IS FULL", Refusal.NoSuchRoom => "NO ROOM WITH THIS CODE", Refusal.RoomFull => "THIS ROOM IS FULL", Refusal.TooFast => "WAIT A MOMENT, THEN TRY AGAIN", Refusal.ReplacedByOtherPhone => "PLAYING ON ANOTHER PHONE NOW", Refusal.Idle => "YOU DID NOT DRIVE", Refusal.Closing => "THE SERVER IS CLOSING", _ => "" };
+        /// <summary>The server that everybody meets on. It comes with the game (Resources/server.txt); nobody has to type it.</summary>
+        public string Address => Other ?? (address ??= Built()); string address;
+        /// <summary>Only for the tests: the server that runs beside them.</summary>
+        public static string Other;
+        static string Built() {
+#if APEX_PHONE_TEST
+            return "10.0.2.2";   // the computer that the emulator runs on
+#else
+            var t = Resources.Load<TextAsset>("server"); if (t) foreach (var l in t.text.Split('\n')) { var s = l.Trim(); if (s != "" && s[0] != '#') return s; } return "";
+#endif
+        }
+        static string Why(Refusal r) => r switch { Refusal.OldGame => "PLEASE UPDATE THE GAME", Refusal.OldServer => "THE SERVER IS TOO OLD FOR THIS GAME", Refusal.OtherCircuit => "GAME AND SERVER ARE NOT THE SAME VERSION", Refusal.Full => "THE SERVER IS FULL", Refusal.NoSuchRoom => "NO ROOM WITH THIS CODE", Refusal.RoomFull => "THIS ROOM IS FULL", Refusal.TooFast => "WAIT A MOMENT, THEN TRY AGAIN", Refusal.ReplacedByOtherPhone => "PLAYING ON ANOTHER PHONE NOW", Refusal.Idle => "YOU DID NOT DRIVE", Refusal.Closing => "THE SERVER IS CLOSING", Refusal.Away => "YOU WERE AWAY FOR TOO LONG", _ => "" };
 
         public void Connect() { if (net.link != Link.Off || Address == "") return; note = ""; net.Connect(Address, Token(), Who, mark); }
         /// <summary>Which page the menu opens with when a race is left.</summary>
         public string Page => net.room != null ? "Lobby" : wanted ? "Online" : "Home"; public bool wanted;
+        /// <summary>A quick race is being looked for, or its clock already runs. Meanwhile one may drive alone.</summary>
+        public bool Waiting => !racing && net.room != null && net.room.open;
+        /// <summary>How long one has been looking for others, as a clock.</summary>
+        public string Since { get { int s = looking < 0 ? 0 : (int)(Time.unscaledTime - looking); return s / 60 + ":" + (s % 60).ToString("00"); } } float looking = -1;
+        /// <summary>Everybody else has given up this race.</summary>
+        public bool Alone => race != null && race.grid.Count > 1 && leftEarly == race.grid.Count - 1;
         public void Leave() { net.Leave(); racing = called = false; }
         /// <summary>The race is no longer on the screen. Who has not driven it to the end leaves the room; the others wait there for the next one.</summary>
         public void Off() { if (!racing) return; racing = false; others.Clear(); Home(); if (net.room != null && net.room.phase == Phase.Racing && !g.me.finished) net.Leave(); }
@@ -57,7 +71,7 @@ namespace ApexDrive
 
         void Update()
         {
-            net.Poll(); if (words.Count > 0 && words.RemoveAll(w => w.until < Time.unscaledTime) > 0) Fresh?.Invoke(); if (!racing || net.race == null) return;
+            net.Poll(); if (!Waiting || net.room.startsAt > 0 || net.room.phase != Phase.Waiting) looking = -1; else if (looking < 0) looking = Time.unscaledTime; if (words.Count > 0 && words.RemoveAll(w => w.until < Time.unscaledTime) > 0) Fresh?.Invoke(); if (!racing || net.race == null) return;
             double off = net.RaceNow - Now; if (!lagGood || Math.Abs(off) > 150) { lag += off; lagGood = true; } else lag += off * (1 - Math.Exp(-2 * Time.unscaledDeltaTime)); var me = g.me; if (g.stage == Stage.Racing && !me.finished) { float t = (float)(Now / 1000); me.lapTime += t - me.raceTime; me.raceTime = t; }
             if (askPlace && net.link == Link.On && net.ClockGood) { askPlace = false; net.Back(); } if (net.link != Link.On) { away += Time.unscaledDeltaTime; if (away > .5f && g.stage != Stage.Over) g.hud.Say("NO NETWORK", "Looking for the server", .4f, true, Ui.Red); } else away = 0;
         }
@@ -68,9 +82,12 @@ namespace ApexDrive
         }
 
         // --- News ------------------------------------------------------------------------------------------------
-        public void Begin() { racing = true; called = false; lagGood = false; nextSend = 0; away = 0; askPlace = false; if (homeSky < 0) homeSky = g.save.weather; others.Clear(); }
+        public void Begin() { racing = true; called = false; lagGood = false; nextSend = 0; away = 0; askPlace = false; if (homeSky < 0) homeSky = g.save.weather; others.Clear(); leftEarly = 0; }
         public void AskPlace() => askPlace = true;
-        void Moved(CarNews n) { if (racing && others.TryGetValue(n.car, out var c)) c.News(n, Now); }
+        void Moved(CarNews n)
+        {
+            if (!racing || !others.TryGetValue(n.car, out var c)) return; if ((n.marks & CarMarks.Gone) == 0) { c.News(n, Now); return; } others.Remove(n.car); if (!c.car.finished) leftEarly++; g.HasLeft(c.car);
+        }
         void PutWhere(CarState s, int laps)
         {
             if (!racing || g.me.finished) return; var me = g.me; me.Place(s.s, Mathf.Clamp(s.x, -6, 6), Mathf.Clamp(s.along, 0, 90)); me.progress = laps * g.circuit.Length + g.circuit.Wrap(s.s - F1Car.Line); me.lap = laps + 1; g.rig.Fresh();
@@ -83,7 +100,7 @@ namespace ApexDrive
         {
             if (net.resultFinal && !rewarded && race != null)
             {
-                rewarded = true; int at = net.result.FindIndex(r => r.car == race.mine); if (at >= 0 && net.result[at].time > 0) { reward = Mathf.RoundToInt((at < 10 ? new[] { 900, 700, 580, 480, 400, 330, 270, 220, 180, 150 }[at] : 100) * (.6f + .25f * race.rules.laps) * 1.3f / 10) * 10; g.save.credits += reward; g.save.races++; if (at == 0) g.save.wins++; g.save.Keep(); }
+                rewarded = true; int at = net.result.FindIndex(r => r.car == race.mine); if (at >= 0 && net.result[at].time > 0) { bool alone = race.grid.Count < 2; reward = Mathf.RoundToInt((at < 10 && !alone ? new[] { 900, 700, 580, 480, 400, 330, 270, 220, 180, 150 }[at] : 100) * (.6f + .25f * race.rules.laps) * 1.3f / 10) * 10; g.save.credits += reward; g.save.races++; if (at == 0 && !alone) g.save.wins++; g.save.Keep(); }
             }
             if (racing && net.resultFinal && g.stage == Stage.Racing) g.OverOnline(); Fresh?.Invoke();
         }
@@ -104,13 +121,13 @@ namespace ApexDrive
         /// <summary>Online everybody drives ARCADE, so that the race is fair.</summary>
         public int Handling => OnlineRace ? 0 : save.handling;
 
-        public void BeginOnline(RaceInfo r) { StopAllCoroutines(); StartCoroutine(StartingOnline(r)); }
+        public void BeginOnline(RaceInfo r) { StopAllCoroutines(); Brought(); StartCoroutine(StartingOnline(r)); }
         IEnumerator StartingOnline(RaceInfo r)
         {
-            fadeTo = 1; while (fade < 1) yield return null; if (online.race != r) yield break; var b = Bring(r.rules.track); while (b.MoveNext()) yield return b.Current; if (online.race != r) yield break; online.Begin();
+            fadeTo = 1; while (fade < 1) yield return null; if (online.race != r) yield break; LeaveRoad(); var b = Bring(r.rules.track); while (b.MoveNext()) yield return b.Current; if (online.race != r) yield break; online.Begin();
             SetOnline(r); fadeTo = 0; yield return null; yield return null;
             bool late = online.Now > 400; if (late) { online.AskPlace(); hud.Say("YOU ARE BACK", "The race is running", 2); }
-            else { var scene = OpeningOnline(r); while (scene.MoveNext()) yield return scene.Current; hud.Say(r.rules.laps == 1 ? "1 LAP" : r.rules.laps + " LAPS", "Place " + me.place + " of " + order.Count + " on the grid", 2.4f); while (online.Now < 0) { int l = r.Lights(online.Now); if (l != lights) { lights = light_.startLights = l; if (l > 0) sounds.Play("light_0", .8f); } yield return null; } }
+            else { var scene = OpeningOnline(r); while (scene.MoveNext()) yield return scene.Current; hud.Say(r.rules.laps == 1 ? "1 LAP" : r.rules.laps + " LAPS", r.grid.Count < 2 ? "You are alone on the road" : "Place " + me.place + " of " + order.Count + " on the grid", 2.4f); while (online.Now < 0) { int l = r.Lights(online.Now); if (l != lights) { lights = light_.startLights = l; if (l > 0) sounds.Play("light_0", .8f); } yield return null; } }
             Go();
         }
 
@@ -123,15 +140,15 @@ namespace ApexDrive
         RectTransform CardOnline(RaceInfo r)
         {
             Vector2 bl = Vector2.zero, left = new Vector2(0, 1); var o = new GameObject("Opening", typeof(RectTransform), typeof(CanvasGroup)); var all = (RectTransform)o.transform; all.SetParent(coverCanvas.transform, false); all.SetAsFirstSibling(); all.anchorMin = Vector2.zero; all.anchorMax = Vector2.one; all.offsetMin = all.offsetMax = Vector2.zero;
-            var people = new List<Starter>(); for (int i = 0; i < r.grid.Count; i++) if (!r.grid[i].bot && i != r.mine) people.Add(r.grid[i]); int rows = Mathf.Min(4, people.Count); var box = Ui.Box(all, "Box", bl, bl, 48, 44, 560, 104 + rows * 32); Ui.Panel(box, new Color(.03f, .035f, .045f, .8f), 12, 16); Ui.Panel(Ui.Box(box, "Bar", left, left, 22, -24, 6, 62), Ui.Accent, 2, 4);
-            Ui.Label(box, "ONLINE RACE  " + Tracks.Of(r.rules.track).short_, 40, Ui.Text, left, 44, -38, 480, 44, TextAnchor.MiddleLeft, Ui.Face.Title, new Vector2(0, .5f)); Ui.Label(box, r.rules.laps + (r.rules.laps == 1 ? " LAP" : " LAPS") + "     " + r.grid.Count + " CARS     START FROM " + Ui.Place(me.place), 20, Ui.Muted, left, 44, -72, 480, 26, TextAnchor.MiddleLeft, Ui.Face.Bold, new Vector2(0, .5f));
+            var people = new List<Starter>(); for (int i = 0; i < r.grid.Count; i++) if (i != r.mine) people.Add(r.grid[i]); int rows = Mathf.Min(4, people.Count); var box = Ui.Box(all, "Box", bl, bl, 48, 44, 560, 104 + rows * 32); Ui.Panel(box, new Color(.03f, .035f, .045f, .8f), 12, 16); Ui.Panel(Ui.Box(box, "Bar", left, left, 22, -24, 6, 62), Ui.Accent, 2, 4);
+            Ui.Label(box, "ONLINE RACE  " + Tracks.Of(r.rules.track).short_, 40, Ui.Text, left, 44, -38, 480, 44, TextAnchor.MiddleLeft, Ui.Face.Title, new Vector2(0, .5f)); Ui.Label(box, r.rules.laps + (r.rules.laps == 1 ? " LAP" : " LAPS") + "     " + r.grid.Count + (r.grid.Count == 1 ? " DRIVER" : " DRIVERS") + "     START FROM " + Ui.Place(me.place), 20, Ui.Muted, left, 44, -72, 480, 26, TextAnchor.MiddleLeft, Ui.Face.Bold, new Vector2(0, .5f));
             for (int i = 0; i < rows; i++) { bool more = i == 3 && people.Count > 4; Ui.Label(box, more ? "AND " + (people.Count - 3) + " MORE" : people[i].who.name, 22, more ? Ui.Muted : Ui.Text, left, 44, -112 - i * 32, 204, 30, TextAnchor.MiddleLeft, Ui.Face.Bold, new Vector2(0, .5f)); if (!more) Ui.Label(box, Cars.Of(people[i].who.car < Cars.All.Length ? people[i].who.car : 0).name, 18, Ui.Muted, left, 252, -112 - i * 32, 180, 30, TextAnchor.MiddleLeft, Ui.Face.Text, new Vector2(0, .5f)); if (!more) Ui.Label(box, Rank.Name(people[i].rating) + "  " + people[i].rating, 20, Ui.Muted, new Vector2(1, 1), -30, -112 - i * 32, 200, 30, TextAnchor.MiddleRight, Ui.Face.Text, new Vector2(1, .5f)); }
             return all;
         }
 
         // Seen from outside, the Formula cars of the others wear the paint of a team: the one that is most like their own, as long as nobody else has it.
         static readonly int[] Teams = { 5, 1, 3, 6, 4 };
-        static int Team(Starter o, HashSet<int> worn) { if (!o.bot && o.who.paint < Teams.Length && worn.Add(Teams[o.who.paint])) return Teams[o.who.paint]; for (int t = 0; t < 10; t++) if (worn.Add(t)) return t; return o.who.paint % 10; }
+        static int Team(Starter o, HashSet<int> worn) { if (o.who.paint < Teams.Length && worn.Add(Teams[o.who.paint])) return Teams[o.who.paint]; for (int t = 0; t < 10; t++) if (worn.Add(t)) return t; return o.who.paint % 10; }
         /// <summary>Puts everybody on the grid that the server has drawn up.</summary>
         void SetOnline(RaceInfo r)
         {
@@ -141,15 +158,21 @@ namespace ApexDrive
                 Wire.GridPlace(Tracks.Of(r.rules.track), i, out float s, out float x); var who = r.grid[i].who; int kind = who.car < Cars.All.Length ? who.car : 0, coat = who.paint % Coats.Names.Length; if (i == r.mine) { me.driver = r.grid[i].who.name; me.go = false; me.Place(s, x); me.StartRace(); order.Add(me); continue; }
                 var c = F1Car.Make(assets, circuit, Cars.Online(kind), kind > 0 ? 10 + coat : Team(r.grid[i], worn), who.name, false, coat, kind); c.go = false; c.Place(s, x); c.StartRace(); order.Add(c); online.others[(byte)i] = new NetCar(c, (byte)i, circuit); if (online.net.cars.TryGetValue((byte)i, out var news)) online.others[(byte)i].News(news, online.net.RaceNow);
             }
-            for (int i = 0; i < order.Count; i++) order[i].place = i + 1; Sky(r.rules.sky); rig.show = false; rig.view = (View)Mathf.Clamp(save.view, 0, 4); rig.turning = false; rig.Fresh(); ViewSet(); effects.Clear(); effects.line = save.racingLine; effects.racing = true; sounds.racing = true; input.Free(); input.Level(); brakeHint = 0; ghost.Stop(); menuCanvas.gameObject.SetActive(false); hudCanvas.gameObject.SetActive(true); hud.Fresh(); rewards.Fresh(); quality.measure = true; quality.Fresh(); AudioDuck(1); driven = 0;
+            for (int i = 0; i < order.Count; i++) order[i].place = i + 1; Sky(r.rules.sky); input.drift = false; rig.show = false; rig.view = (View)Mathf.Clamp(save.view, 0, 4); rig.turning = false; rig.Fresh(); ViewSet(); effects.Clear(); effects.line = save.racingLine; effects.racing = true; sounds.racing = true; input.Free(); input.Level(); brakeHint = 0; ghost.Stop(); menuCanvas.gameObject.SetActive(false); hudCanvas.gameObject.SetActive(true); hud.Fresh(); rewards.Fresh(); quality.measure = true; quality.Fresh(); AudioDuck(1); driven = 0;
+        }
+
+        /// <summary>Somebody has left the race, and their car the road. Who was through already keeps the place.</summary>
+        public void HasLeft(F1Car c)
+        {
+            if (!c.finished) { order.Remove(c); for (int i = 0; i < order.Count; i++) order[i].place = i + 1; hud.Fewer(); if (stage == Stage.Racing) hud.Toast(c.driver + " HAS LEFT", Ui.Text, false); } c.gameObject.SetActive(false); Destroy(c.gameObject);
         }
 
         /// <summary>Through the line, or the server has closed the race: the computer drives on, the result stands in front.</summary>
         public void OverOnline() { if (stage == Stage.Over) return; StartCoroutine(FinishOnline()); }
         IEnumerator FinishOnline()
         {
-            Pause(false); Racing(0); int p = me.place; bool done = me.finished, won = done && p == 1; me.finished = true; me.pilot = new Pilot(99) { skill = .8f }; me.Sim.helpers = Helpers.Easy; stage = Stage.Over; Look(me)?.Inside(false);
-            hud.Say(won ? "WINNER" : done ? Ui.Place(p) : "TIME IS UP", won ? "What a race" : null, 3, false, won ? Ui.Accent : Ui.Text); sounds.Play(won ? "win_0" : "over_0", .9f); sounds.crowd = won ? 1 : .6f; if (won) sounds.Play("cheer_0", .8f); Buzz(80); input.Free(); Look(me)?.Close(true); rig.Finish(); yield return new WaitForSeconds(3.4f); if (!OnlineRace) yield break;
+            Pause(false); Racing(0); int p = me.place; bool done = me.finished || online.Alone, won = done && p == 1 && online.race.grid.Count > 1; me.finished = true; me.pilot = new Pilot(99) { skill = .8f }; me.Sim.helpers = Helpers.Easy; stage = Stage.Over; Look(me)?.Inside(false);
+            hud.Say(won ? "WINNER" : !done ? "TIME IS UP" : online.race.grid.Count < 2 ? "FINISH" : Ui.Place(p), online.Alone ? "The others have left" : won ? "What a race" : null, 3, false, won ? Ui.Accent : Ui.Text); sounds.Play(won ? "win_0" : "over_0", .9f); sounds.crowd = won ? 1 : .6f; if (won) sounds.Play("cheer_0", .8f); input.Free(); Look(me)?.Close(true); rig.Finish(); yield return new WaitForSeconds(3.4f); if (!OnlineRace) yield break;
             hudCanvas.gameObject.SetActive(false); rig.show = true; rig.turning = false; rig.sway = 16; rig.turn = 186; rig.high = 15; rig.away = 9; rig.showFov = 42; rig.side = 0; rig.look = new Vector3(0, .5f, 0); effects.racing = false; menuCanvas.gameObject.SetActive(true); menus.Open("OnlineResult"); AudioDuck(.5f);
         }
     }

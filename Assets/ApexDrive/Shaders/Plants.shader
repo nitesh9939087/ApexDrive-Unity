@@ -65,7 +65,7 @@ Shader "Apex/Plants"
             #pragma shader_feature_local APEX_PALM
             #pragma multi_compile_instancing
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
-            struct Mid { float4 clip : SV_POSITION; float2 uv : TEXCOORD0; float3 sky : TEXCOORD1; float3 sun : TEXCOORD2; float3 leaf : TEXCOORD3; float3 bark : TEXCOORD4; float3 bloom : TEXCOORD5; float3 world : TEXCOORD6; float4 air : TEXCOORD7; };
+            struct Mid { float4 clip : SV_POSITION; float2 uv : TEXCOORD0; half3 sky : TEXCOORD1; half3 sun : TEXCOORD2; half3 leaf : TEXCOORD3; half3 bark : TEXCOORD4; half3 bloom : TEXCOORD5; float3 world : TEXCOORD6; float4 air : TEXCOORD7; };
             Mid vert(In v)
             {
                 Mid o; o.uv = v.uv;
@@ -82,14 +82,9 @@ Shader "Apex/Plants"
             }
             half4 frag(Mid i) : SV_Target
             {
-                float4 t = SAMPLE_TEXTURE2D(_Main, sampler_Main, i.uv); float cut = Edge(t.a, i.uv, float2(2048, 1024)); float edge = clamp((cut - 0.5) / max(fwidth(cut), 0.08) + 0.5, 0.0, 1.0); clip(edge - 0.05);
-                float3 k = t.rgb; float sky = k.r * k.r * 0.95 + 0.13, sun = k.g * (0.35 + 0.72 * k.g); float3 c = lerp(i.bark, i.leaf * float3(1.04, 0.93, 0.95), smoothstep(0.2, 0.4, k.b)); c *= 1.0 + clamp((k.b - 0.5) * 4.0, 0.0, 0.6) * float3(1.0, 0.72, -0.3) * step(k.b, 0.68); c = lerp(c, i.bloom, smoothstep(0.68, 0.86, k.b));
-                #if defined(APEX_PALM)
-                float shadow = 1.0;
-                #else
-                float shadow = 1.0;
-                #endif
-                return half4(ApexThrough(c * (i.sky * sky + i.sun * sun * shadow), i.air), edge);
+                half4 t = SAMPLE_TEXTURE2D(_Main, sampler_Main, i.uv); half cut = Edge(t.a, i.uv, float2(2048, 1024)), edge = clamp((cut - 0.5h) / max(fwidth(cut), 0.08h) + 0.5h, 0.0h, 1.0h); clip(edge - 0.05h);
+                half3 k = t.rgb; half sky = k.r * k.r * 0.95h + 0.13h, sun = k.g * (0.35h + 0.72h * k.g); half3 c = lerp(i.bark, i.leaf * half3(1.04, 0.93, 0.95), smoothstep(0.2h, 0.4h, k.b)); c *= 1.0h + (clamp((k.b - 0.5h) * 4.0h, 0.0h, 0.6h) * step(k.b, 0.68h)) * half3(1.0, 0.72, -0.3); c = lerp(c, i.bloom, smoothstep(0.68h, 0.86h, k.b));
+                return half4(ApexThrough(c * (i.sky * sky + i.sun * sun), i.air), edge);
             }
             ENDHLSL
         }
