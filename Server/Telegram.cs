@@ -63,19 +63,20 @@ public sealed class Telegram : IDisposable
 
     async Task Work()
     {
+        int failed = 0;   // in a row: a hiccup of the network costs a second, a long hole is asked about less and less often
         while (!end.IsCancellationRequested)
         {
             int wait;
             try
             {
                 if (Bot == "") { var me = await Call("getMe"); Bot = me.GetProperty("username").GetString(); Log.Say($"Telegram: players log in with @{Bot}"); }
-                var news = await Call("getUpdates", new { offset, timeout = 50, allowed_updates = new[] { "message", "callback_query" } }); if (trouble != "") Log.Say("Telegram: it works again"); trouble = "";
+                var news = await Call("getUpdates", new { offset, timeout = 50, allowed_updates = new[] { "message", "callback_query" } }); if (trouble != "") Log.Say("Telegram: it works again"); trouble = ""; failed = 0;
                 foreach (var u in news.EnumerateArray()) { offset = Math.Max(offset, u.GetProperty("update_id").GetInt64() + 1); try { await Hear(u); } catch (Exception e) when (e is Refused or HttpRequestException or KeyNotFoundException or InvalidOperationException) { Log.Say("Telegram: an answer did not get through (" + e.GetType().Name + ")"); } } continue;
             }
             catch (OperationCanceledException) when (end.IsCancellationRequested) { return; }
             // The address of a call holds the token: it never goes into the log.
-            catch (Refused e) { Trouble(e.code switch { 401 or 404 => "the token of the bot is not right, give it a new one with: sudo /opt/apex-server/apex-server telegram", 409 => "another program uses this bot. It can only work for one", _ => "refused, " + e.code }); wait = 30; }
-            catch (Exception e) { Trouble("no answer (" + e.GetType().Name + ")"); wait = 10; }
+            catch (Refused e) { Trouble(e.code switch { 401 or 404 => "the token of the bot is not right, give it a new one with: sudo /opt/apex-server/apex-server telegram", 409 => "another program uses this bot. It can only work for one", _ => "refused, " + e.code }); wait = e.code == 409 ? 5 : 30; }
+            catch (Exception e) { Trouble("no answer (" + ((e as HttpRequestException)?.HttpRequestError.ToString() ?? e.GetType().Name) + (e.InnerException is { } why ? ", " + why.GetType().Name : "") + ")"); wait = Math.Min(30, 1 << Math.Min(5, failed++)); }
             try { await Task.Delay(TimeSpan.FromSeconds(wait), end.Token); } catch (OperationCanceledException) { return; }
         }
     }
