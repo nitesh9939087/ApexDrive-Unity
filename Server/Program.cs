@@ -31,7 +31,7 @@ public static class Program
         lobby.telegram = Telegram.Find(data); if (lobby.telegram == null) Log.Say("No login with Telegram: nobody has given this server a bot (apex-server telegram)");
         using var stop = new ManualResetEventSlim(); using var gone = new ManualResetEventSlim(); using var t = PosixSignalRegistration.Create(PosixSignal.SIGTERM, c => { c.Cancel = true; stop.Set(); }); using var i = PosixSignalRegistration.Create(PosixSignal.SIGINT, c => { c.Cancel = true; stop.Set(); });
         Log.Say($"Apex Drive server, protocol {Wire.Version}, UDP port {port}, data in {Path.GetFullPath(data)}");
-        while (!stop.Wait(1)) { try { lobby.Tick(); } catch (Exception e) { Log.Say("Trouble: " + e); Thread.Sleep(50); } }
-        Log.Say("Closing"); lobby.telegram?.Dispose(); lobby.Close(); return 0;
+        while (!stop.Wait(lobby.Rest)) { try { lobby.Tick(); } catch (Exception e) { Log.Say("Trouble: " + e); Thread.Sleep(50); } }
+        Log.Say($"Closing. Sent {lobby.Traffic.BytesSent / 1024} KB in {lobby.Traffic.PacketsSent} packets, heard {lobby.Traffic.BytesReceived / 1024} KB in {lobby.Traffic.PacketsReceived}"); lobby.telegram?.Dispose(); lobby.Close(); return 0;
     }
 }

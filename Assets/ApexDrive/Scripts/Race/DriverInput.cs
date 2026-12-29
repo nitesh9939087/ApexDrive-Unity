@@ -79,8 +79,6 @@ namespace ApexDrive
     /// <summary>Brakes for the person where the bend ahead asks for it, if they want this help.</summary>
     public static class BrakeHelp
     {
-        /// <summary>So much too fast one may be before the little help brakes. Who brakes himself is quicker.</summary>
-        public const float Little = 1.16f;
         /// <summary>0 no need, above 0 how hard.</summary>
         public static float Need(CarSim sim, float pace = .96f)
         {

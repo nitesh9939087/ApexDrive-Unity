@@ -66,7 +66,7 @@ public sealed class Room
     public void Tell() => changed = true;
     void TellNow()
     {
-        changed = false; nextRoom = Clock.Now + 2000; var o = new RoomInfo { code = code, open = open, phase = phase, host = host?.id ?? 0, rules = rules, startsAt = (long)startsAt }; foreach (var p in players) o.members.Add(p.Member); w.Reset(); w.Put((byte)FromServer.Room); o.Write(w); All();
+        changed = false; nextRoom = Clock.Now + 2000; var o = new RoomInfo { code = code, open = open, phase = phase, host = host?.id ?? 0, rules = rules, startsAt = (long)startsAt }; foreach (var p in players) o.members.Add(p.Member); w.Reset(); w.Put((byte)FromServer.Room); o.Write(w); All(); foreach (var p in players) lobby.Photos(p, players);
     }
     void All(DeliveryMethod how = DeliveryMethod.ReliableOrdered) { foreach (var p in players) p.Send(w, how); }
 
@@ -124,7 +124,7 @@ public sealed class Room
             if (open && phase == Phase.Racing && t > Wire.IdleMost) foreach (var r in racers) if (r.player != null && !r.moved && r.finish == 0) Leave(r.player, Refusal.Idle);
             // The computer drives in steps of a hundredth of a second, like the game.
             if (t - simulated > 400) simulated = t - 400; if (t - simulated >= 10) { looks.Clear(); road.Clear(); foreach (var r in racers) { var look = r.Look(t); looks.Add(look); if (!r.gone) road.Add(look); } while (t - simulated >= 10) { simulated += 10; foreach (var r in racers) { if (r.driver == null) continue; r.Drive(road, .01f, simulated > 0, simulated); } Apart(); } }
-            if (t >= nextNews) { nextNews = Math.Max(nextNews + 1000.0 / Wire.Beat, t); w.Reset(); w.Put((byte)FromServer.Cars); w.Put(number); w.Put((int)t); w.Put((byte)racers.Length); foreach (var r in racers) r.News(t).Write(w, (int)t); All(DeliveryMethod.Sequenced); }
+            if (t >= nextNews) { nextNews = Math.Max(nextNews + 1000.0 / Wire.Beat, t); News(t); }
         }
         if (phase == Phase.Racing)
         {
@@ -134,6 +134,19 @@ public sealed class Room
             if (!waits || lastCall > 0 && t > lastCall || t > rules.laps * 260000.0 + 60000) End();
         }
         else if (now >= overAt) { foreach (var p in players.ToArray()) if (open && p.idle) Leave(p, Refusal.Idle); racers = Array.Empty<Racer>(); phase = Phase.Waiting; race = null; startsAt = 0; Hurry(); Tell(); }
+    }
+
+    // Every phone hears of the cars near it with each beat, of those far away less often, and never of its own.
+    int beat; CarNews[] news = Array.Empty<CarNews>();
+    void News(double t)
+    {
+        beat++; if (news.Length != racers.Length) news = new CarNews[racers.Length]; for (int i = 0; i < racers.Length; i++) news[i] = racers[i].News(t);
+        foreach (var to in racers)
+        {
+            if (to.player == null || !to.player.Online) continue; int n = 0; w.Reset(); w.Put((byte)FromServer.Cars); w.Put(number); w.Put((int)t); int at = w.Length; w.Put((byte)0);
+            for (int i = 0; i < racers.Length; i++) { if (racers[i] == to) continue; int every = (news[i].marks & CarMarks.Gone) != 0 ? 15 : Wire.Every(circuit.Ahead(news[to.car].state.s, news[i].state.s)); if ((beat + i) % every != 0) continue; news[i].Write(w, (int)t); n++; }
+            if (n == 0) continue; w.Data[at] = (byte)n; to.player.Send(w, DeliveryMethod.Sequenced);
+        }
     }
 
     // Cars that would stand in each other: a computer gives way to the side, and who drives into the back of another loses speed.

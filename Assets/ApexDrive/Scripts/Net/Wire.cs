@@ -13,6 +13,8 @@ namespace ApexDrive.Net
         public const int Port = 7777, MostCars = 12, MostPlayers = 12, NameMost = 12, Skies = 5, ByPoints = Skies;
         /// <summary>So often a second a phone sends its car, and the server sends all cars.</summary>
         public const int Beat = 30;
+        /// <summary>News of a car that far away along the road, in metres, are told with each beat, or only with each second, third or sixth: nobody sees the difference, and server and phones have less to do.</summary>
+        public static int Every(float metres) { metres = Math.Abs(metres); return metres < 80 ? 1 : metres < 200 ? 2 : metres < 500 ? 3 : 6; }
         /// <summary>Who does not drive in a quick race makes room for others so many ms after GO. From IdleWarn on the phone says so.</summary>
         public const int IdleMost = 90000, IdleWarn = 60000;
         public static readonly int[] Laps = { 1, 2, 3, 5, 8 };
@@ -39,8 +41,39 @@ namespace ApexDrive.Net
         public static uint Mark(params byte[][] files) { uint h = 2166136261; foreach (var file in files) foreach (byte b in file) h = (h ^ b) * 16777619; return h; }
     }
 
-    public enum FromPhone : byte { Time = 1, State, Profile, Quick, Create, Join, Leave, Ready, Rules, Start, Back, Say, Board, Login }
-    public enum FromServer : byte { Time = 1, Cars, Welcome, Room, NoRoom, Race, Resume, Finished, Result, Say, Board, Refused, Crowd, Around, Score, Login }      // phones that do not know the last ones pass over them
+    public enum FromPhone : byte { Time = 1, State, Profile, Quick, Create, Join, Leave, Ready, Rules, Start, Back, Say, Board, Login, Face, Keep }
+    public enum FromServer : byte { Time = 1, Cars, Welcome, Room, NoRoom, Race, Resume, Finished, Result, Say, Board, Refused, Crowd, Around, Score, Login, Faces, BoardFaces, Face, Kept }      // phones that do not know the last ones pass over them
+
+    /// <summary>
+    /// The small photo of a driver who has logged in with Telegram: a JPEG that travels as it is. Its number is made from its bytes, so a phone
+    /// asks only for photos that it has never seen. 0: none.
+    /// </summary>
+    public static class Photo
+    {
+        public const int MostBytes = 40000, MostSide = 640;
+        public static uint Number(byte[] jpg) => jpg == null || jpg.Length == 0 ? 0 : Math.Max(1, Wire.Mark(jpg));
+        /// <summary>Looks at the head of the file only: a JPEG, not too large, and its picture not either. Everything else is thrown away before anybody unpacks it.</summary>
+        public static bool Good(byte[] b)
+        {
+            if (b == null || b.Length < 100 || b.Length > MostBytes || b[0] != 0xFF || b[1] != 0xD8) return false;
+            for (int i = 2; i + 9 < b.Length;)
+            {
+                if (b[i] != 0xFF) return false; int kind = b[i + 1]; if (kind == 0xFF) { i++; continue; } if (kind == 0xD9 || kind == 0xDA || kind >= 0xD0 && kind <= 0xD7 || kind == 1) return false;
+                if (kind >= 0xC0 && kind <= 0xCF && kind != 0xC4 && kind != 0xC8 && kind != 0xCC) { int h = b[i + 5] << 8 | b[i + 6], w = b[i + 7] << 8 | b[i + 8]; return w >= 16 && h >= 16 && w <= MostSide && h <= MostSide; } i += 2 + (b[i + 2] << 8 | b[i + 3]);
+            }
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// What somebody has reached in the game: coins, cars, upgrades, records. For who has logged in the server keeps it, a text that only the game
+    /// understands, with a number that goes up each time. A phone that comes with an older number gets the newer text back and puts both together.
+    /// </summary>
+    public static class Progress
+    {
+        public const int MostBytes = 60000;
+        public static bool Good(byte[] b) => b != null && b.Length > 1 && b.Length <= MostBytes && b[0] == '{' && b[b.Length - 1] == '}';
+    }
 
     /// <summary>Why something did not work.</summary>
     public enum Refusal : byte { None, OldGame, OldServer, OtherCircuit, Full, NoSuchRoom, RoomFull, RaceRunning, TooFast, ReplacedByOtherPhone, Idle, Closing, Away }
@@ -149,7 +182,7 @@ namespace ApexDrive.Net
     /// <summary>One line of a board. By laps, ms is the lap; by points, the number of won races.</summary>
     public sealed class BoardRow
     {
-        public string name; public int ms; public ushort rating; public bool mine; public ushort place;
+        public string name; public int ms; public ushort rating; public bool mine; public ushort place; public uint photo;      // photo: comes in a message of its own (BoardFaces), older phones do not know it
         public void Write(NetDataWriter w) { w.Put(name, Wire.NameMost); w.Put(ms); w.Put(rating); w.Put(mine); w.Put(place); }
         public static BoardRow Read(NetDataReader r) => new BoardRow { name = r.GetString(Wire.NameMost), ms = r.GetInt(), rating = r.GetUShort(), mine = r.GetBool(), place = r.GetUShort() };
     }

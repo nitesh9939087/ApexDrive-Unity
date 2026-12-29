@@ -237,6 +237,9 @@ namespace ApexDrive
             }
             // Out of each other: the lighter one gives way more.
             float share = om / (im + om); var out_ = n * Math.Min(deep, .5f); me.place -= new Vector3(out_.X, 0, out_.Y) * (1 - share); va -= n * (deep * 2 * (1 - share)); m.x += Vector2.Dot(out_, beside) * share; m.at += Vector2.Dot(out_, road_) * share; me.speed = new Vector3(va.X, me.speed.Y, va.Y);
+            // Between it and a wall there is no room left to give way: then the other one has to.
+            float side_ = 0, over_ = 0, s0 = road.ring.Wrap((float)(here % EndlessRoad.Lap)), sw = s0; for (int e = 0; e < 4; e++) { var p = ra * (((e & 1) * 2 - 1) * me.wide) + fa * ((e >> 1) * 2 - 1) * me.half; float s = s0; road.ring.Locate(me.place + new Vector3(p.X, 0, p.Y), ref s, out float x); float o = Math.Abs(x) - (x > 0 ? road.ring.WallRight(s) : road.ring.WallLeft(s)); if (o > over_) { over_ = o; side_ = Math.Sign(x); sw = s; } }
+            if (over_ > 0) { var h = road.ring.Heading(sw); over_ = Math.Min(over_, .5f); me.place -= new Vector3(h.Z, 0, -h.X) * (side_ * over_); m.x -= side_ * over_; }
             float lost = press * im; if (lost > .6f) news.Add(new Happened { what = lost > 6.5f ? Feat.Crash : Feat.Knock, who = m, power = lost, oncoming = m.way < 0, at = new Vector3(at.X, me.place.Y + .5f, at.Y), side = Math.Sign(Vector2.Dot(la, ra)) }); m.passed = true;
         }
     }

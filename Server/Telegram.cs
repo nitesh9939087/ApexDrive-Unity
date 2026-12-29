@@ -26,16 +26,16 @@ public sealed class Telegram : IDisposable
     public record struct Answer(string phone, bool yes, string account, string who, string called);
 
     public const string File = "telegram.txt"; const int Minutes = 5, MostOpen = 5000;
-    readonly HttpClient http; readonly string root; readonly CancellationTokenSource end = new(); readonly ConcurrentDictionary<string, Asked> open = new(); readonly ConcurrentQueue<Answer> answers = new(); long offset; string trouble = ""; readonly Task work;
+    readonly HttpClient http; readonly string root, files; readonly CancellationTokenSource end = new(); readonly ConcurrentDictionary<string, Asked> open = new(); readonly ConcurrentQueue<Answer> answers = new(); readonly ConcurrentQueue<(string account, byte[] jpg)> photos = new(); long offset; string trouble = ""; readonly Task work;
     /// <summary>The name of the bot, empty until Telegram has told it.</summary>
     public string Bot { get; private set; } = "";
     /// <summary>For the test of the game (Stage): a bot that says yes to everybody after some seconds, without Telegram.</summary>
     public static Telegram Pretend(string bot) => new("", null, false) { Bot = bot };
-    public void SayYes(string who, double after) { foreach (var o in open.Values) if (o.until < DateTime.UtcNow.AddMinutes(Minutes).AddSeconds(-after) && open.TryRemove(o.code, out _)) answers.Enqueue(new Answer(o.phone, true, Store.KeyOf(1), who, o.called)); }
+    public void SayYes(string who, double after, byte[] photo = null) { foreach (var o in open.Values) if (o.until < DateTime.UtcNow.AddMinutes(Minutes).AddSeconds(-after) && open.TryRemove(o.code, out _)) { answers.Enqueue(new Answer(o.phone, true, Store.KeyOf(1), who, o.called)); if (photo != null) photos.Enqueue((Store.KeyOf(1), photo)); } }
 
     public Telegram(string token, string site = null, bool run = true)
     {
-        root = (site ?? "https://api.telegram.org") + "/bot" + token + "/"; http = new HttpClient { Timeout = TimeSpan.FromSeconds(75) }; work = run ? Task.Run(Work) : Task.CompletedTask;
+        root = (site ?? "https://api.telegram.org") + "/bot" + token + "/"; files = (site ?? "https://api.telegram.org") + "/file/bot" + token + "/"; http = new HttpClient { Timeout = TimeSpan.FromSeconds(75) }; work = run ? Task.Run(Work) : Task.CompletedTask;
     }
     /// <summary>The bot of this server: null when nobody has given it one.</summary>
     public static Telegram Find(string folder)
@@ -52,6 +52,8 @@ public sealed class Telegram : IDisposable
         var a = new Asked { code = Convert.ToBase64String(RandomNumberGenerator.GetBytes(18)).Replace('+', '-').Replace('/', '_'), phone = phone, called = called, number = (byte)RandomNumberGenerator.GetInt32(10, 100), until = DateTime.UtcNow.AddMinutes(Minutes) }; open[a.code] = a; return a;
     }
     public bool Said(out Answer a) => answers.TryDequeue(out a);
+    /// <summary>The photo of somebody who has just logged in, null when there is none to be seen.</summary>
+    public bool Seen(out (string account, byte[] jpg) p) => photos.TryDequeue(out p);
 
     // --- The talk with Telegram -------------------------------------------------------------------------------
     async Task<JsonElement> Call(string what, object with = null)
@@ -63,19 +65,20 @@ public sealed class Telegram : IDisposable
 
     async Task Work()
     {
+        int failed = 0;   // in a row: a hiccup of the network costs a second, a long hole is asked about less and less often
         while (!end.IsCancellationRequested)
         {
             int wait;
             try
             {
                 if (Bot == "") { var me = await Call("getMe"); Bot = me.GetProperty("username").GetString(); Log.Say($"Telegram: players log in with @{Bot}"); }
-                var news = await Call("getUpdates", new { offset, timeout = 50, allowed_updates = new[] { "message", "callback_query" } }); if (trouble != "") Log.Say("Telegram: it works again"); trouble = "";
+                var news = await Call("getUpdates", new { offset, timeout = 50, allowed_updates = new[] { "message", "callback_query" } }); if (trouble != "") Log.Say("Telegram: it works again"); trouble = ""; failed = 0;
                 foreach (var u in news.EnumerateArray()) { offset = Math.Max(offset, u.GetProperty("update_id").GetInt64() + 1); try { await Hear(u); } catch (Exception e) when (e is Refused or HttpRequestException or KeyNotFoundException or InvalidOperationException) { Log.Say("Telegram: an answer did not get through (" + e.GetType().Name + ")"); } } continue;
             }
             catch (OperationCanceledException) when (end.IsCancellationRequested) { return; }
             // The address of a call holds the token: it never goes into the log.
-            catch (Refused e) { Trouble(e.code switch { 401 or 404 => "the token of the bot is not right, give it a new one with: sudo /opt/apex-server/apex-server telegram", 409 => "another program uses this bot. It can only work for one", _ => "refused, " + e.code }); wait = 30; }
-            catch (Exception e) { Trouble("no answer (" + e.GetType().Name + ")"); wait = 10; }
+            catch (Refused e) { Trouble(e.code switch { 401 or 404 => "the token of the bot is not right, give it a new one with: sudo /opt/apex-server/apex-server telegram", 409 => "another program uses this bot. It can only work for one", _ => "refused, " + e.code }); wait = e.code == 409 ? 5 : 30; }
+            catch (Exception e) { Trouble("no answer (" + ((e as HttpRequestException)?.HttpRequestError.ToString() ?? e.GetType().Name) + (e.InnerException is { } why ? ", " + why.GetType().Name : "") + ")"); wait = Math.Min(30, 1 << Math.Min(5, failed++)); }
             try { await Task.Delay(TimeSpan.FromSeconds(wait), end.Token); } catch (OperationCanceledException) { return; }
         }
     }
@@ -83,7 +86,23 @@ public sealed class Telegram : IDisposable
 
     static string Name(JsonElement from)
     {
-        foreach (var k in new[] { "first_name", "username" }) if (from.TryGetProperty(k, out var t)) { var n = Wire.CleanName(t.GetString()); if (n != "RACER") return n; } return "DRIVER";
+        // First and last name when both fit, else the first that can be written with the letters that every phone has.
+        string Of(string k) { var n = from.TryGetProperty(k, out var t) ? Wire.CleanName(t.GetString()) : "RACER"; return n == "RACER" ? null : n; }
+        string first = Of("first_name"), last = Of("last_name"); if (first != null && last != null && first.Length + last.Length < Wire.NameMost) return first + " " + last; return first ?? last ?? Of("username") ?? "DRIVER";
+    }
+
+    /// <summary>The newest photo that this person shows to a bot, as small as Telegram has it. A photo that cannot be fetched leaves the old one where it is.</summary>
+    async Task Look(long id, string account)
+    {
+        try
+        {
+            var all = (await Call("getUserProfilePhotos", new { user_id = id, limit = 1 })).GetProperty("photos"); if (all.GetArrayLength() == 0) { photos.Enqueue((account, null)); return; }
+            var size = all[0].EnumerateArray().OrderBy(s => s.GetProperty("width").GetInt32()).ToList(); var take = size.Find(s => s.GetProperty("width").GetInt32() >= 100); if (take.ValueKind != JsonValueKind.Object) take = size[^1];
+            var path = (await Call("getFile", new { file_id = take.GetProperty("file_id").GetString() })).GetProperty("file_path").GetString(); using var time = CancellationTokenSource.CreateLinkedTokenSource(end.Token); time.CancelAfter(15000);
+            using var r = await http.GetAsync(files + path, HttpCompletionOption.ResponseHeadersRead, time.Token); if (!r.IsSuccessStatusCode || r.Content.Headers.ContentLength > Photo.MostBytes) return; using var from = await r.Content.ReadAsStreamAsync(time.Token); var b = new byte[Photo.MostBytes + 1]; int n = await from.ReadAtLeastAsync(b, b.Length, false, time.Token); var jpg = b[..n]; if (Photo.Good(jpg)) photos.Enqueue((account, jpg));
+        }
+        // The address of a photo holds the token as well: only the kind of the trouble goes into the log.
+        catch (Exception e) when (!end.IsCancellationRequested) { Log.Say("Telegram: a photo could not be fetched (" + e.GetType().Name + ")"); }
     }
 
     // Somebody who writes all the time gets no more answers for the rest of the minute, so that the others get theirs.
@@ -100,15 +119,16 @@ public sealed class Telegram : IDisposable
             if (parts.Length < 2) { await Call("sendMessage", new { chat_id = chat, text = "Hello! I log you in to the game Apex Drive.\n\nIn the game open ONLINE and press TELEGRAM LOGIN." }); return; }
             if (!open.TryGetValue(parts[1], out var a) || a.until < DateTime.UtcNow || a.by != 0 && a.by != from.GetProperty("id").GetInt64()) { await Call("sendMessage", new { chat_id = chat, text = Late }); return; }
             // Somebody may have sent this link to somebody else: so the number is asked for, and nothing happens by /start alone.
-            a.by = from.GetProperty("id").GetInt64(); await Call("sendMessage", new { chat_id = chat, text = $"Log in to Apex Drive?\n\nDriver in the game: {a.called}\nNumber in the game: {a.number}\n\nPress YES only if you have just pressed TELEGRAM LOGIN yourself and the game shows the same number.", reply_markup = new { inline_keyboard = new[] { new[] { new { text = "YES, LOG IN", callback_data = "y" + a.code }, new { text = "NO", callback_data = "n" + a.code } } } } }); return;
+            a.by = from.GetProperty("id").GetInt64(); await Call("sendMessage", new { chat_id = chat, text = $"Log in to Apex Drive?\n\nDriver in the game: {a.called}\nNumber in the game: {a.number}\n\nPress YES only if you have just pressed TELEGRAM LOGIN yourself and the game shows the same number. Other players then see your Telegram name and photo.", reply_markup = new { inline_keyboard = new[] { new[] { new { text = "YES, LOG IN", callback_data = "y" + a.code }, new { text = "NO", callback_data = "n" + a.code } } } } }); return;
         }
-        if (!u.TryGetProperty("callback_query", out var q)) return; string data = q.TryGetProperty("data", out var t) ? t.GetString() : "", text = Late; var who = q.GetProperty("from"); long id = who.GetProperty("id").GetInt64(); if (Enough(id)) return;
+        if (!u.TryGetProperty("callback_query", out var q)) return; bool fine = false; string data = q.TryGetProperty("data", out var t) ? t.GetString() : "", text = Late; var who = q.GetProperty("from"); long id = who.GetProperty("id").GetInt64(); if (Enough(id)) return;
         if (data.Length > 1 && open.TryGetValue(data[1..], out var b) && b.by == id && open.TryRemove(b.code, out _) && b.until > DateTime.UtcNow)
         {
-            bool yes = data[0] == 'y'; var name = Name(who); answers.Enqueue(new Answer(b.phone, yes, Store.KeyOf(id), name, b.called)); text = yes ? $"Done, {name}! You are logged in.\n\nGo back to the game now." : "All right, nobody was logged in.";
+            bool yes = fine = data[0] == 'y'; var name = Name(who); answers.Enqueue(new Answer(b.phone, yes, Store.KeyOf(id), name, b.called)); text = yes ? $"Done, {name}! You are logged in.\n\nYour coins, cars and records are kept in this account from now on. Go back to the game." : "All right, nobody was logged in.";
         }
         await Call("answerCallbackQuery", new { callback_query_id = q.GetProperty("id").GetString() });
         if (q.TryGetProperty("message", out var old)) await Call("editMessageText", new { chat_id = old.GetProperty("chat").GetProperty("id").GetInt64(), message_id = old.GetProperty("message_id").GetInt64(), text });
+        if (fine) await Look(id, Store.KeyOf(id));
     }
     const string Late = "This login is too old. In the game press TELEGRAM LOGIN once more.";
 

@@ -102,7 +102,8 @@ namespace ApexDrive
             }
             if (Sim.thud > 0) { thud = Mathf.Max(thud, Sim.thud); Sim.thud = 0; }
             if (!go && Velocity.sqrMagnitude < .3f) { var v = Velocity; Velocity = new Vector3(0, v.y, 0); Body.angularVelocity = Vector3.zero; }
-            Body.AddForce(V(Sim.force)); Body.AddTorque(V(Sim.torque)); Laps(dt); Rescue(dt);
+            // What a wall gives is meant for one step only.
+            if (far) { Body.AddForce(V(Sim.force - Sim.wallForce)); Body.AddTorque(V(Sim.torque - Sim.wallTorque)); } else { Body.AddForce(V(Sim.force)); Body.AddTorque(V(Sim.torque)); } Laps(dt); Rescue(dt);
         }
         static N.Quaternion Q(Quaternion q) => new N.Quaternion(q.x, q.y, q.z, q.w);
 

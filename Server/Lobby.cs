@@ -22,7 +22,9 @@ public sealed class Player
     public bool Online => peer != null;
     public Member Member => new() { id = id, who = who, rating = (ushort)Math.Clamp(account.Rating, 0, 65535), ping = (ushort)Math.Clamp(peer?.RoundTripTime ?? 999, 0, 999), ready = ready };
     /// <summary>Something is on its way to a phone: the lobby sends it off at the end of its round.</summary>
-    public Action Sent; public double loginAt;
+    public Action Sent; public double loginAt, photosFrom, keepAt; public int photos;
+    /// <summary>The photos of other drivers that this phone has been told of, by their ids.</summary>
+    public readonly Dictionary<ushort, uint> knows = new();
     public void Send(NetDataWriter w, DeliveryMethod how = DeliveryMethod.ReliableOrdered) { if (peer == null) return; peer.Send(w, how); Sent?.Invoke(); }
 }
 
@@ -33,7 +35,7 @@ sealed class Silent : INetLogger { public void WriteNet(NetLogLevel level, strin
 public sealed class Lobby
 {
     const int MostPeople = 600, MostFromOne = 60, MostNews = 160;    // a phone company often puts many people behind one number
-    public readonly Circuit[] circuits; public readonly Store store; readonly uint[] marks; readonly NetManager net; readonly EventBasedNetListener ears = new(); readonly NetDataWriter w = new(); readonly Dictionary<string, Player> players = new(); readonly Dictionary<string, Room> rooms = new(); ushort lastId; double nextCare, nextWords; int told = -1; bool sent;
+    public readonly Circuit[] circuits; public readonly Store store; readonly uint[] marks; readonly NetManager net; readonly EventBasedNetListener ears = new(); readonly NetDataWriter w = new(); readonly Dictionary<string, Player> players = new(); readonly Dictionary<string, Room> rooms = new(); ushort lastId; double nextCare, nextWords, nextCrowd; int told = -1; bool sent;
     /// <summary>The login with Telegram, null on a server without a bot.</summary>
     public Telegram telegram;
     public int Port => net.LocalPort; public int People => net.ConnectedPeersCount; public IEnumerable<Room> Rooms => rooms.Values; public NetStatistics Traffic => net.Statistics; public Account AccountOf(ushort id) => players.Values.First(p => p.id == id).account;
@@ -41,17 +43,19 @@ public sealed class Lobby
     public Lobby(byte[][] files, Store store)
     {
         circuits = Array.ConvertAll(files, f => new Circuit(f)); marks = files.Select((_, i) => Wire.Mark(files.Take(i + 1).ToArray())).ToArray(); this.store = store;
-        NetDebug.Logger = new Silent(); net = new NetManager(ears) { UpdateTime = 5, DisconnectTimeout = 8000, AllowPeerAddressChange = true, EnableStatistics = true, IPv6Enabled = true };
+        NetDebug.Logger = new Silent(); net = new NetManager(ears) { UpdateTime = 5, PingInterval = 2000, DisconnectTimeout = 8000, AllowPeerAddressChange = true, EnableStatistics = true, IPv6Enabled = true };
         ears.ConnectionRequestEvent += Knock; ears.PeerDisconnectedEvent += (p, i) => Gone(p); ears.NetworkReceiveEvent += (p, r, ch, m) => { try { Hear(p, r); } catch (Exception) { Strange(p); } finally { r.Recycle(); } };
     }
 
     public bool Open(int port) => net.Start(port);
     public void Close() { foreach (var p in players.Values) p.peer?.Disconnect(new[] { (byte)Refusal.Closing }); net.PollEvents(); System.Threading.Thread.Sleep(60); net.Stop(); store.Keep(true); }
 
+    /// <summary>So many ms the server may sleep until the next round: hardly at all while a race runs, long while nobody is there.</summary>
+    public int Rest { get { bool races = false; foreach (var r in rooms.Values) races |= r.phase != Phase.Waiting; net.UpdateTime = races ? 5 : 15; return races ? 2 : People > 0 ? 8 : 40; } }
     /// <summary>Called some hundred times a second.</summary>
     public void Tick()
     {
-        net.PollEvents(); double now = Clock.Now; foreach (var r in rooms.Values) r.Tick(); while (telegram != null && telegram.Said(out var a)) LoggedIn(a);
+        net.PollEvents(); double now = Clock.Now; foreach (var r in rooms.Values) r.Tick(); while (telegram != null && telegram.Said(out var a)) LoggedIn(a); while (telegram != null && telegram.Seen(out var s)) Pictured(s.account, s.jpg);
         if (now >= nextCare) { nextCare = now + 1000; Care(now); } if (sent) { sent = false; net.TriggerUpdate(); }
     }
     void Care(double now)
@@ -61,7 +65,7 @@ public sealed class Lobby
             // A hole in the network is forgiven: in a race until its end, else for some seconds.
             if (p.Online) continue; bool holds = p.room != null && p.room.Holds(p); if (!holds && now - p.goneAt > 15000) { p.room?.Leave(p); players.Remove(p.key); }
         }
-        Gather(); foreach (var r in rooms.Values.Where(r => r.Empty).ToArray()) rooms.Remove(r.code); Around(); store.Keep(); if (People != told) { told = People; w.Reset(); w.Put((byte)FromServer.Crowd); w.Put(People); net.SendToAll(w, DeliveryMethod.ReliableOrdered); }
+        Gather(); foreach (var r in rooms.Values.Where(r => r.Empty).ToArray()) rooms.Remove(r.code); Around(); store.Keep(); if (People != told && now > nextCrowd) { told = People; nextCrowd = now + 4000; w.Reset(); w.Put((byte)FromServer.Crowd); w.Put(People); net.SendToAll(w, DeliveryMethod.ReliableOrdered); }
         if (now > nextWords) { nextWords = now + 600000; Log.Say($"{People} people, {rooms.Count} rooms, {store.Count} drivers known, sent {Traffic.BytesSent / 1048576} MB, heard {Traffic.BytesReceived / 1048576} MB"); }
     }
 
@@ -94,7 +98,7 @@ public sealed class Lobby
     {
         if (players.TryGetValue(key, out var p)) { var old = p.peer; p.peer = null; if (old != null && old != peer) { old.Tag = null; old.Disconnect(new[] { (byte)Refusal.ReplacedByOtherPhone }); } }
         else { do lastId++; while (lastId == 0 || players.Values.Any(o => o.id == lastId)); players[key] = p = new Player { id = lastId, key = key, Sent = () => sent = true }; }
-        p.peer = peer; peer.Tag = p; p.toldRacing = 0; if (store.NameFor(key) is { } called) who.name = called; p.who = who; p.tracks = tracks; p.account = store.Get(key, who.name); bool still = p.room != null;
+        p.peer = peer; peer.Tag = p; p.toldRacing = 0; p.knows.Clear(); if (store.NameFor(key) is { } called) who.name = called; p.who = who; p.tracks = tracks; p.account = store.Get(key, who.name); bool still = p.room != null;
         w.Reset(); w.Put((byte)FromServer.Welcome); w.Put(p.id); w.Put((ushort)p.account.Rating); w.Put(p.account.Races); w.Put(p.account.Wins); w.Put(People); w.Put(Clock.Now); w.Put(still); p.Send(w); TellLogin(p); if (still) p.room.Return(p);
     }
 
@@ -124,7 +128,13 @@ public sealed class Lobby
             case FromPhone.Back: { byte which = r.GetByte(); p.room?.Back(p, which); break; }
             case FromPhone.Login: { Login(p, (LoginWish)r.GetByte()); break; }
             case FromPhone.Say: { byte phrase = r.GetByte(); p.room?.Say(p, phrase); break; }
-            case FromPhone.Board: { byte which = r.GetByte(); var rows = store.Board(which, p.account); w.Reset(); w.Put((byte)FromServer.Board); w.Put(which); w.Put((byte)rows.Count); foreach (var o in rows) o.Write(w); p.Send(w); break; }
+            case FromPhone.Keep: { string of = r.GetString(16); int number = r.GetInt(), n = r.GetUShort(); if (n > r.AvailableBytes) break; byte[] b = null; if (n > 0) { b = new byte[n]; r.GetBytes(b, n); } Keep(p, of, number, b); break; }
+            case FromPhone.Face:
+            {
+                // At most sixty photos in ten seconds: a room and a list of drivers.
+                uint number = r.GetUInt(); if (now - p.photosFrom > 10000) { p.photosFrom = now; p.photos = 0; } if (++p.photos > 60 || store.PhotoOf(number) is not { } b) break; w.Reset(); w.Put((byte)FromServer.Face); w.Put(number); w.Put((ushort)b.Length); w.Put(b); p.Send(w); break;
+            }
+            case FromPhone.Board: { byte which = r.GetByte(); var rows = store.Board(which, p.account); w.Reset(); w.Put((byte)FromServer.BoardFaces); w.Put(which); w.Put((byte)rows.Count); foreach (var o in rows) w.Put(o.photo); p.Send(w); w.Reset(); w.Put((byte)FromServer.Board); w.Put(which); w.Put((byte)rows.Count); foreach (var o in rows) o.Write(w); p.Send(w); break; }
         }
     }
     // --- Login ------------------------------------------------------------------------------------------------
@@ -136,7 +146,19 @@ public sealed class Lobby
         var a = telegram.Ask(p.key, p.who.name); Tell(p, new LoginNews { state = LoginState.Code, bot = telegram.Bot, code = a.code, number = a.number });
     }
     // Also without a bot: an old server says nothing at all, and so the phones know the one from the other.
-    void TellLogin(Player p) { bool on = p.account.Telegram != null; Tell(p, new LoginNews { state = on ? LoginState.In : telegram != null ? LoginState.Out : LoginState.NoBot, who = p.account.Telegram, name = store.NameFor(p.key) }); }
+    void TellLogin(Player p) { bool on = p.account.Telegram != null; Tell(p, new LoginNews { state = on ? LoginState.In : telegram != null ? LoginState.Out : LoginState.NoBot, who = p.account.Telegram, name = store.NameFor(p.key) }); Photos(p, new[] { p }); }
+    /// <summary>Tells a phone whose photo is which. Only what is new to it.</summary>
+    public void Photos(Player to, IEnumerable<Player> of)
+    {
+        var news = of.Where(o => to.knows.TryGetValue(o.id, out var k) ? k != o.account.Photo : o.account.Photo != 0 || o == to && o.account.Telegram != null).ToList(); if (news.Count == 0 || !to.Online) return; w.Reset(); w.Put((byte)FromServer.Faces); w.Put((byte)news.Count); foreach (var o in news) { w.Put(o.id); w.Put(o.account.Photo); to.knows[o.id] = o.account.Photo; } to.Send(w);
+    }
+    // What the driver has reached. It is taken when it was made from the newest one, or is the first. Else the phone gets the newest, and puts both together.
+    void Keep(Player p, string of, int number, byte[] b)
+    {
+        var a = p.account; if (a.Telegram == null || Clock.Now < p.keepAt) return; p.keepAt = Clock.Now + 700; string tag = Store.TagOf(a); var there = store.ProgressOf(a); bool newest = there == null || of == tag && number == a.Kept; if (newest && b != null) { if (!store.SetProgress(a, b)) return; }
+        w.Reset(); w.Put((byte)FromServer.Kept); w.Put(tag, 16); w.Put(a.Kept); w.Put((ushort)(newest ? 0 : there.Length)); if (!newest) w.Put(there); p.Send(w);
+    }
+    void Pictured(string account, byte[] jpg) { store.SetPhoto(account, jpg); foreach (var p in players.Values) if (p.account.Key == account) { Photos(p, new[] { p }); p.room?.Tell(); } }
     void Tell(Player p, LoginNews n) { w.Reset(); w.Put((byte)FromServer.Login); n.Write(w); p.Send(w); }
     void Score(Player p) { w.Reset(); w.Put((byte)FromServer.Score); w.Put((ushort)Math.Clamp(p.account.Rating, 0, 65535)); w.Put(p.account.Races); w.Put(p.account.Wins); p.Send(w); }
     // Somebody has said yes or no to the bot. The game may be asleep behind Telegram just then: it hears it when it comes back.

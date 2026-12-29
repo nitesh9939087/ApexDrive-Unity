@@ -75,10 +75,7 @@ namespace ApexDrive
         // Walls of the circuit: the car is turned along them, loses a little, and goes on.
         void EasyWalls(Vector3 position, Vector3 com, Vector3 right, Vector3 ahead, Vector3 velocity, float dt)
         {
-            wallHit = wallScrape = 0; touchRest -= dt; if (!walls || Math.Abs(x) < Math.Min(circuit.WallLeft(s), circuit.WallRight(s)) - 3.4f) return; float over = 0; bool r = false; float ws = s;
-            for (int i = 0; i < 4; i++) { var p = position + right * ((i & 1) == 0 ? -spec.halfWidth : spec.halfWidth) + ahead * (i < 2 ? spec.noseZ : spec.tailZ); float ps = s; circuit.Locate(p, ref ps, out float px); bool q = px > 0; float o = Math.Abs(px) - (q ? circuit.WallRight(ps) : circuit.WallLeft(ps)); if (o > over) { over = o; r = q; ws = ps; } }
-            if (over <= 0) return; var h = circuit.Heading(ws); var inward = new Vector3(h.Z, 0, -h.X) * (r ? -1 : 1); float into = -Vector3.Dot(velocity, inward), along = Vector3.Dot(velocity, h);
-            float push = Math.Max(0, into * 1.12f + Math.Min(3, over * 12)); force += inward * (spec.mass * Math.Min(push / dt * .5f, 900));
+            wallHit = wallScrape = 0; touchRest -= dt; if (!Touches(position, com, right, ahead, velocity, dt)) return; ref var c = ref corners[first]; bool r = c.right; var h = c.way; float into = -Vector3.Dot(velocity, c.inward), along = Vector3.Dot(velocity, h);
             if (touchRest <= 0 && into > 1.5f) { float lost = Math.Clamp(.014f * (into - 1.5f), 0, .36f); force -= h * (along * lost * spec.mass / dt); joltV += (r ? 1 : -1) * Math.Min(1.7f, into * .2f); touchRest = .45f; noseV = 0; nose *= .3f; }
             if (Math.Abs(along) > 8) force -= h * (Math.Sign(along) * spec.mass * Math.Clamp((Math.Abs(along) - 8) * .4f, 0, 11));
             if (into > .6f) { wallHit = into; wallSide = r ? 1 : -1; } wallScrape = Math.Abs(along);

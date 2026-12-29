@@ -18,6 +18,8 @@ namespace ApexDrive.Tests;
 sealed class FakeTelegram : IDisposable
 {
     public const string Token = "123456:FAKE-token_for_the_tests"; readonly HttpListener web = new(); readonly BlockingCollection<string> news = new(); public readonly ConcurrentQueue<(string what, JsonElement with)> said = new(); int id = 100; public volatile bool taken; public string hook = "";
+    /// <summary>The photos of people, smallest first. Nobody else has one. broken: they are listed, but cannot be fetched.</summary>
+    public readonly ConcurrentDictionary<long, byte[][]> photos = new(); public volatile bool broken;
     public string Site { get; }
     public FakeTelegram()
     {
@@ -32,12 +34,16 @@ sealed class FakeTelegram : IDisposable
         else if (what == "getWebhookInfo") back = "{\"ok\":true,\"result\":{\"url\":\"" + hook + "\"}}";
         else if (what == "getUpdates" && taken) { code = 409; back = "{\"ok\":false,\"error_code\":409,\"description\":\"Conflict\"}"; }
         else if (what == "getUpdates") back = "{\"ok\":true,\"result\":[" + Waiting() + "]}";
+        else if (what == "getUserProfilePhotos") { var e = JsonDocument.Parse(text).RootElement; long of = e.GetProperty("user_id").GetInt64(); var has = photos.GetValueOrDefault(of); back = "{\"ok\":true,\"result\":{\"total_count\":" + (has == null ? 0 : 1) + ",\"photos\":[" + (has == null ? "" : "[" + string.Join(",", has.Select((_, i) => $"{{\"file_id\":\"{of}_{i}\",\"width\":{160 << i},\"height\":{160 << i}}}").Reverse()) + "]") + "]}}"; }
+        else if (what == "getFile") back = "{\"ok\":true,\"result\":{\"file_path\":\"photos/" + JsonDocument.Parse(text).RootElement.GetProperty("file_id").GetString() + "\"}}";
         else { said.Enqueue((what, JsonDocument.Parse(text).RootElement.Clone())); back = "{\"ok\":true,\"result\":true}"; }
+        if (path.StartsWith("/file/bot" + Token + "/photos/") && !broken) { var p = what.Split('_'); var jpg = photos[long.Parse(p[0])][int.Parse(p[1])]; c.Response.StatusCode = 200; c.Response.ContentLength64 = jpg.Length; c.Response.OutputStream.Write(jpg); c.Response.Close(); return; }
         c.Response.StatusCode = code; c.Response.ContentType = "application/json"; var b = Encoding.UTF8.GetBytes(back); c.Response.OutputStream.Write(b); c.Response.Close();
     }
     /// <summary>All that has come meanwhile, as the real one hands it out.</summary>
     string Waiting() { var all = new List<string>(); if (news.TryTake(out var n, 300)) do all.Add(n); while (all.Count < 100 && news.TryTake(out n)); return string.Join(",", all); }
-    static object From(long who, string name) => new { id = who, is_bot = false, first_name = name };
+    /// <summary>name: first name, or "first|last|username".</summary>
+    static object From(long who, string name) { var n = (name + "||").Split('|'); return new { id = who, is_bot = false, first_name = n[0], last_name = n[1], username = n[2] }; }
     public void Write(long who, string name, string text, int late = 0, string where = "private") => news.Add(JsonSerializer.Serialize(new { update_id = Interlocked.Increment(ref id), message = new { message_id = 5, date = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - late, chat = new { id = who, type = where }, from = From(who, name), text } }));
     public void Press(long who, string name, string data) => news.Add(JsonSerializer.Serialize(new { update_id = Interlocked.Increment(ref id), callback_query = new { id = "77", from = From(who, name), data, message = new { message_id = 6, date = 1, chat = new { id = who, type = "private" } } } }));
     public void Dispose() => web.Close();
@@ -74,6 +80,63 @@ public class TelegramTests
             {
                 var b = w.Phone("FAST", token: two); w.Until(() => b.net.login.state == LoginState.In, 3, "still logged in after a new start"); Assert.Equal(1111, b.net.rating); b.net.Login(LoginWish.Out); w.Until(() => b.net.login.state == LoginState.Out, 3, "logged out"); Assert.Equal((1000, 0), (b.net.rating, b.net.races)); var a = w.Phone("NITESH", token: one); Assert.Equal((1111, 5), (a.net.rating, a.net.races));
             }
+        }
+        finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
+    }
+
+    /// <summary>The head of a JPEG and some bytes that make it another one.</summary>
+    static byte[] Jpeg(byte kind, int side = 160, int length = 3000) { var b = new byte[length]; new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 1, 2, 0xFF, 0xC0, 0, 17, 8, (byte)(side >> 8), (byte)side, (byte)(side >> 8), (byte)side, 3 }.CopyTo(b, 0); b[^1] = kind; return b; }
+
+    [Fact] public void Name_and_photo_come_from_Telegram()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "apex-" + Guid.NewGuid()); byte[] one = Guid.NewGuid().ToByteArray();
+        try
+        {
+            using var t = new FakeTelegram(); byte[] first = Jpeg(1), second = Jpeg(2); t.photos[42] = new[] { first, Jpeg(9, 320, 20000), Jpeg(9, 640, 39000) }; uint number = Photo.Number(first);
+            using (var w = Start(t, folder))
+            {
+                var a = w.Phone("SPEEDY", token: one); var b = w.Phone("BEA"); byte[] got = null; b.net.PhotoCame += (n, j) => { if (n == number) got = j; }; LogIn(w, t, a, 42, "Nitesh|Kumar Sharma Verma|nitesh_k"); Assert.Equal("NITESH", a.net.login.name); w.Until(() => a.net.PhotoOf(a.net.id) == number, 5, "the own photo");
+                // Who comes into the room hears whose photo is which, fetches it once, and finds it in the list of drivers.
+                a.net.Create(Rules.Default); w.Until(() => a.net.room != null, 3, "a room"); b.net.Join(a.net.room.code); w.Until(() => b.net.PhotoOf(a.net.id) == number, 5, "the photo of the other one"); Assert.Equal(0u, b.net.PhotoOf(b.net.id)); b.net.AskPhoto(number); w.Until(() => got != null, 3, "the photo itself"); Assert.Equal(first, got); b.net.AskPhoto(12345); b.net.AskPhoto(0);
+                w.lobby.AccountOf(a.net.id).Races = 1; w.store.Changed(); List<BoardRow> rows = null; b.net.BoardCame += (_, r) => rows = r; b.net.AskBoard(Wire.ByPoints); w.Until(() => rows != null, 3, "board"); Assert.Equal(("NITESH", number), (rows[0].name, rows[0].photo));
+                // Another photo at the next login, one that cannot be fetched, one that is none, and none at all.
+                t.photos[42] = new[] { second }; LogIn(w, t, a, 42, "Nitesh"); w.Until(() => b.net.PhotoOf(a.net.id) == Photo.Number(second), 5, "the new one"); t.broken = true; t.photos[42] = new[] { first }; LogIn(w, t, a, 42, "Nitesh"); t.broken = false; t.photos[42] = new[] { new byte[500] }; LogIn(w, t, a, 42, "Nitesh"); w.Run(.5); Assert.Equal(Photo.Number(second), a.net.PhotoOf(a.net.id)); lock (w.lobby) w.store.Keep(true);
+            }
+            using (var w = Start(t, folder))
+            {
+                var a = w.Phone("NITESH", token: one); w.Until(() => a.net.PhotoOf(a.net.id) == Photo.Number(second), 3, "still there after a new start"); byte[] got = null; a.net.PhotoCame += (_, j) => got = j; a.net.AskPhoto(Photo.Number(second)); w.Until(() => got != null, 3, "read from the disk"); Assert.Equal(second, got);
+                t.photos.TryRemove(42, out _); LogIn(w, t, a, 42, "Nitesh"); w.Until(() => a.net.PhotoOf(a.net.id) == 0, 5, "taken away in Telegram, taken away here"); Assert.Empty(Directory.GetFiles(Path.Combine(folder, "photos")));
+                t.photos[42] = new[] { first }; LogIn(w, t, a, 42, "Nitesh"); w.Until(() => a.net.PhotoOf(a.net.id) == number, 5, "there again"); a.net.Login(LoginWish.Out); w.Until(() => a.net.PhotoOf(a.net.id) == 0, 5, "gone with the login"); Assert.Empty(Directory.GetFiles(Path.Combine(folder, "photos")));
+                foreach (var (raw, name) in new[] { ("Asha|Rao|x", "ASHA RAO"), ("नितेश||nitesh_99", "NITESH_99"), ("नितेश|Rao|", "RAO"), ("नितेश||", "DRIVER"), ("Al 🔥||", "AL") }) { LogIn(w, t, a, 43, raw); Assert.Equal(name, a.net.login.who); }
+            }
+        }
+        finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
+    }
+
+    [Fact] public void What_is_a_photo()
+    {
+        Assert.True(Photo.Good(Jpeg(1))); Assert.True(Photo.Good(Jpeg(1, 640))); Assert.False(Photo.Good(Jpeg(1, 641))); Assert.False(Photo.Good(Jpeg(1, 8))); Assert.False(Photo.Good(Jpeg(1, 160, Photo.MostBytes + 1))); Assert.False(Photo.Good(null)); Assert.False(Photo.Good(new byte[2000])); var cut = Jpeg(1)[..150]; cut[4] = 200; Assert.False(Photo.Good(cut)); var d = new Random(3); for (int i = 0; i < 20000; i++) { var b = new byte[d.Next(100, 400)]; d.NextBytes(b); b[0] = 0xFF; b[1] = 0xD8; b[2] = 0xFF; Photo.Good(b); }
+        var own = Path.Combine(AppContext.BaseDirectory, "../../../../ci/face.jpg"); if (File.Exists(own)) Assert.True(Photo.Good(File.ReadAllBytes(own)));
+    }
+
+    [Fact] public void Progress_comes_back_with_the_login()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "apex-" + Guid.NewGuid()); byte[] B(string s) => Encoding.UTF8.GetBytes("{\"coins\":" + s + "}"); byte[] two = Guid.NewGuid().ToByteArray();
+        try
+        {
+            using var t = new FakeTelegram(); (string of, int number, byte[] b)? Ask(World w, Robot p, string of, int number, byte[] b, double wait = 4) { (string, int, byte[])? r = null; void Came(string o, int n, byte[] x) => r = (o, n, x); p.net.KeptCame += Came; Thread.Sleep(120); p.net.Keep(of, number, b); if (wait > 1) w.Until(() => r != null, wait, "an answer"); else w.Run(wait); p.net.KeptCame -= Came; return r; }
+            string tag; using (var w = Start(t, folder))
+            {
+                var a = w.Phone("ANNA"); Assert.Null(Ask(w, a, "", 0, B("5"), .5)); LogIn(w, t, a, 42, "Anna"); var r = Ask(w, a, "", 0, null); Assert.Equal(0, r.Value.number); Assert.Null(r.Value.b); tag = r.Value.of; Assert.Equal(10, tag.Length);
+                Assert.Equal(1, Ask(w, a, tag, 0, B("5")).Value.number); r = Ask(w, a, tag, 1, B("6")); Assert.Equal(2, r.Value.number); Assert.Null(r.Value.b); Assert.Null(Ask(w, a, tag, 2, Encoding.UTF8.GetBytes("rubbish"), .5));
+                // A new phone, or the game installed once more: it gets everything, and may go on from there.
+                var b = w.Phone("RACER 1", token: two); LogIn(w, t, b, 42, "Anna"); r = Ask(w, b, "", 0, B("1000")); Assert.Equal((tag, 2), (r.Value.of, r.Value.number)); Assert.Equal(B("6"), r.Value.b); Assert.Equal(3, Ask(w, b, tag, 2, B("7")).Value.number);
+                // The first one has not heard of it: its news are not taken before it has seen the newer ones.
+                r = Ask(w, a, tag, 2, B("8")); Assert.Equal(3, r.Value.number); Assert.Equal(B("7"), r.Value.b); Assert.Equal(4, Ask(w, a, tag, 3, B("9")).Value.number);
+                // Somebody else has progress of his own, also on the phone of the first one.
+                var c = w.Phone("CARL"); LogIn(w, t, c, 43, "Carl"); r = Ask(w, c, tag, 4, null); Assert.NotEqual(tag, r.Value.of); Assert.Equal(0, r.Value.number); Assert.Null(r.Value.b); a.net.Login(LoginWish.Out); w.Until(() => a.net.login.state == LoginState.Out, 3, "out"); Assert.Null(Ask(w, a, tag, 4, B("1"), .5)); lock (w.lobby) w.store.Keep(true);
+            }
+            using (var w = Start(t, folder)) { var b = w.Phone("ANNA", token: two); w.Until(() => b.net.login.state == LoginState.In, 3, "logged in"); var r = Ask(w, b, "", 0, null); Assert.Equal((tag, 4), (r.Value.of, r.Value.number)); Assert.Equal(B("9"), r.Value.b); }
         }
         finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
     }
