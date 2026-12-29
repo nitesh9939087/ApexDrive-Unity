@@ -97,8 +97,18 @@ jobs:
             -executeMethod ApexDrive.Build.CI.Apk -logFile ci-out/apk.log || { grep -n "error CS\|Exception\|Error building\|Shader error" ci-out/apk.log | head -40; exit 1; }
           ls -l build/Android build/Phone
 
-      - name: Keep the APK
+      # With the release key, see ci/sign.sh. Unity itself signs with a test key only, because its folders are cached and its logs are public.
+      - name: Sign the APK
+        id: sign
         if: steps.apk.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv build/Android/ApexDrive.apk build/Android/unsigned.apk
+          bash ci/sign.sh build/Android/unsigned.apk build/Android/ApexDrive.apk
+
+      - name: Keep the APK
+        if: steps.sign.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: ApexDrive-APK
