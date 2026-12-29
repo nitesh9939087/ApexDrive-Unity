@@ -101,6 +101,9 @@ namespace ApexDrive
         // How far it leans in the hardest bend, how far the nose goes down on the brakes and up on the gas, degrees. How much of the air's pressure goes into the springs. How much the swinging body counts for the tyres, and how much it counts that the whole car gets light over a crest. How far a hit rocks the body.
         public float arcFloat = 2f, arcDamp = .34f, arcTravel = .08f, arcRoll = 3.1f, arcNod = 1.7f, arcRise = 1.5f, arcSink = .15f, arcShift = .15f, arcLight = .8f, arcJolt = 1f;
 
+        // Where there is no road (OpenDrive.cs): how well it goes there, 0 to 1; share of the engine that the front wheels get; how high the body hangs above the ground, metres, and how high the roof is.
+        public float rough, awd, clear = .11f, roof = 1.3f;
+
         public float power = 1f, aero = 1f;         // upgrades of the garage
 
         public float Wheelbase => frontAxle - rearAxle;

@@ -7,7 +7,7 @@ namespace ApexDrive
     /// <summary>The player's engine: the Vehicle Noise Synthesizer blends recordings under load and without, by revs. Each kind of engine has its own: V8, V10, V12, flat six, turbo, electric.</summary>
     public sealed class EngineVoice : MonoBehaviour
     {
-        VehicleNoiseSynthesizer voice; F1Car car; Save save; int gear; float gas; public float duck = 1;
+        VehicleNoiseSynthesizer voice; F1Car car; Save save; int gear; float gas, runs = 1; bool off; public float duck = 1;
 
         /// <summary>The recordings are named after turns on the scale of the Formula car, 13200 at the limiter.</summary>
         public static float Turns(CarSpec c, float rpm) => c.motor == Motor.Race ? 4200 + Mathf.InverseLerp(c.voiceLow, c.voiceHigh, rpm) * 9000 : Mathf.Max(1500, rpm / c.voiceHigh * 13200);
@@ -22,7 +22,7 @@ namespace ApexDrive
             var v = o.AddComponent<VehicleNoiseSynthesizer>(); v.audioSourceTemplate = t; var kind = car.Sim.spec.motor; bool electric = kind == Motor.Electric; v.acceleratingSounds = Bank(Clips(a, kind, true)); v.deceleratingSounds = Bank(Clips(a, kind, false)); v.cylinderCount = 6; v.maximumTheoricalRPM = 13500; v.rpmdeviation = 1000; v.masterVolume = 1; v.maxVolumeAcc = 1f; v.maxVolumeDcc = .72f; v.idleVolume = .45f; v.loadCrossoverPoint = .22f; v.loadBlendWidth = .3f; v.loadVolumeChangerMinValue = .45f; v.loadEffectivenessOnPitch = 0; v.pitchCurve = AnimationCurve.Constant(0, 1, car.Sim.spec.voicePitch); v.volumeCurve = AnimationCurve.Linear(0, electric ? .12f : .62f, 1, 1);
             v.distortionIntensity = 0; v.mufflingIntensity = 0; v.lowPassIntensity = 0; v.autoBlip = false; v.rpmResponseTime = .018f; v.loadResponseTime = .05f; v.pairHysteresisRpm = 60; v.useSharedMixerReverb = false; v.debug = false;
             AudioClip[] Some(params string[] n) { var l = new List<AudioClip>(); foreach (var x in n) { var c = a.Sound(x); if (c) l.Add(c); } return l.ToArray(); }
-            v.enableExhaustBurble = !electric; v.burbleSounds = Some("pop_0", "pop_1", "pop_2", "pop_3", "crackle_0", "crackle_1"); v.burbleMinRPM = 8200; v.burbleVolume = .5f; v.burbleProbability = kind == Motor.V8 || kind == Motor.Turbo ? .65f : .4f; v.minBurbleDelay = .07f; v.maxBurbleDelay = .24f; v.enableDctShiftBurble = !electric; v.dctShiftBurbleSound = a.Sound("shift_0"); v.dctShiftBurbleVolume = .55f; v.dctShiftBurbleMinRPM = 6000; v.enableThrottleBody = !electric; v.intakeRoarSounds = new AudioClip[0]; v.throttleFlutterSounds = Some("flutter_0"); v.throttleFlutterVolume = kind == Motor.Turbo ? .7f : .22f;   // the turbo lets its air go
+            v.enableExhaustBurble = !electric; v.burbleSounds = Some("pop_0", "pop_1", "pop_2", "pop_3", "crackle_0", "crackle_1"); v.burbleMinRPM = 8200; v.burbleVolume = .5f; v.burbleProbability = kind == Motor.V8 || kind == Motor.Turbo || kind == Motor.V8Turbo ? .65f : .4f; v.minBurbleDelay = .07f; v.maxBurbleDelay = .24f; v.enableDctShiftBurble = !electric; v.dctShiftBurbleSound = a.Sound("shift_0"); v.dctShiftBurbleVolume = .55f; v.dctShiftBurbleMinRPM = 6000; v.enableThrottleBody = !electric; v.intakeRoarSounds = new AudioClip[0]; v.throttleFlutterSounds = Some("flutter_0"); v.throttleFlutterVolume = kind == Motor.Turbo ? .7f : kind == Motor.V8Turbo || kind == Motor.V12Turbo ? .45f : .22f;   // the turbo lets its air go
             v.enableRedlineEffect = false; v.redlineSounds = new AudioClip[0];
             var e = o.AddComponent<EngineVoice>(); e.voice = v; e.car = car; e.save = save; o.SetActive(true); return e;
         }
@@ -34,7 +34,10 @@ namespace ApexDrive
 
         void Update()
         {
-            if (!car || car.Sim == null) return; var s = car.Sim; float load = Mathf.Clamp01(s.throttle); voice.masterVolume = 1f * save.engine * duck * (Time.timeScale > 0 ? 1 : 0); float turns = Turns(s.spec, s.drive.engineRpm); voice.SetEngineState(turns, load, true);
+            if (!car || car.Sim == null) return; var s = car.Sim; float load = Mathf.Clamp01(s.throttle);
+            // Switched off it runs down; the starter brings it back.
+            if (car.show.EngineOff != off) { off = car.show.EngineOff; if (!off && Sounds.I && s.spec.motor != Motor.Electric) Sounds.I.Play("start_0", .8f * save.engine); } runs = Mathf.MoveTowards(runs, off ? 0 : 1, Time.deltaTime * (off ? 1.8f : 1.6f)); if (off) load = 0;
+            voice.masterVolume = save.engine * duck * (Time.timeScale > 0 ? 1 : 0) * Mathf.Clamp01(runs * 1.4f); float turns = Turns(s.spec, s.drive.engineRpm) * Mathf.Lerp(.45f, 1, runs); voice.SetEngineState(turns, load, true);
             if (s.drive.gear != gear) { if (gear > 0 && s.speed > 8) voice.OnGearShift(); gear = s.drive.gear; } if (gas > .6f && load < .2f) voice.OnThrottleTipOut(turns, load); gas = Mathf.Lerp(gas, load, 1 - Mathf.Exp(-14 * Time.deltaTime));
         }
     }
@@ -62,7 +65,7 @@ namespace ApexDrive
             }
             for (int i = 0; i < Voices; i++)
             {
-                var s = from[i]; var c = who[i]; if (!c || c.Sim == null || Time.timeScale == 0) { if (s.isPlaying) s.Stop(); continue; } s.transform.position = c.transform.position + Vector3.up * .5f; loud[i] = Mathf.Lerp(loud[i], .35f + .65f * c.Sim.throttle, 1 - Mathf.Exp(-6 * dt)); s.volume = loud[i] * save.engine * duck; { var q = c.Sim.spec; s.pitch = EngineVoice.Turns(q, c.Sim.drive.engineRpm) / made[i] * q.voicePitch * (1 + (c.number % 5 - 2) * .012f); } if (!s.isPlaying) { s.time = Random.value * s.clip.length * .9f; s.Play(); }
+                var s = from[i]; var c = who[i]; if (!c || c.Sim == null || Time.timeScale == 0) { if (s.isPlaying) s.Stop(); continue; } s.transform.position = c.transform.position + Vector3.up * .5f; loud[i] = Mathf.Lerp(loud[i], .35f + .65f * c.Sim.throttle, 1 - Mathf.Exp(-6 * dt)); s.volume = loud[i] * save.engine * duck * (c.show.EngineOff ? 0 : 1); { var q = c.Sim.spec; s.pitch = EngineVoice.Turns(q, c.Sim.drive.engineRpm) / made[i] * q.voicePitch * (1 + (c.number % 5 - 2) * .012f); } if (!s.isPlaying) { s.time = Random.value * s.clip.length * .9f; s.Play(); }
                 // A car that goes by close and much faster or slower.
                 pass[i] -= dt; float gap = player.Sim.circuit.Ahead(player.Sim.s, c.Sim.s), off = player.Sim.forward - c.Sim.forward; if (pass[i] < 0 && Mathf.Abs(gap) < 4 && Mathf.Abs(off) > 13) { pass[i] = 4; if (Sounds.I) Sounds.I.Play("pass_" + Random.Range(0, 3), Mathf.Clamp01(Mathf.Abs(off) / 40) * .7f, 1, c.Sim.x > player.Sim.x ? .6f : -.6f); }
             }

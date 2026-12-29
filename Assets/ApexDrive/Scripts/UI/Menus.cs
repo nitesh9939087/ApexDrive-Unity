@@ -33,6 +33,7 @@ namespace ApexDrive
             SeasonPage();
             FinePage();
             RidePages();
+            OpenCard();
         }
         RectTransform Page(string name) { var p = Ui.Fill(area, name); pages[name] = p.gameObject; p.gameObject.SetActive(false); return p; }
 
@@ -165,7 +166,7 @@ namespace ApexDrive
 
         void PausePage()
         {
-            var p = Page("Pause"); Ui.Label(p, "PAUSED", 84, Ui.Text, M, 0, 190, 500, 90, TextAnchor.MiddleCenter, Ui.Face.Title); Ui.Button(p, "GO ON", M, M, 0, 82, 360, 82, () => g.Pause(false), true, 40); Ui.Button(p, "START AGAIN", M, M, 0, 0, 360, 62, () => { g.Pause(false); g.Begin(g.mode); }, false, 27); Ui.Button(p, "SETTINGS", M, M, -92, -72, 176, 62, () => Open("Settings"), false, 25); Ui.Button(p, "SENSITIVITY", M, M, 92, -72, 176, 62, FineOpen, false, 25); var stop = Ui.Button(p, "END RACE", M, M, 0, -144, 360, 62, () => { g.Pause(false); if (g.OnRoad) g.EndRide(); else g.ToMenu(); }, false, 27); refresh.Add(() => stop.Say(g.mode == Mode.Race ? "END RACE" : g.OnRoad ? "END RIDE" : "MENU"));
+            var p = Page("Pause"); var stands = Ui.Label(p, "PAUSED", 84, Ui.Text, M, 0, 190, 700, 90, TextAnchor.MiddleCenter, Ui.Face.Title); Ui.Button(p, "GO ON", M, M, 0, 82, 360, 82, () => g.Pause(false), true, 40); var again_ = Ui.Button(p, "START AGAIN", M, M, 0, 0, 360, 62, () => { g.Pause(false); if (g.OnOpen) g.hud.roam.Open("Map"); else g.Begin(g.mode); }, false, 27); refresh.Add(() => { again_.Say(g.OnOpen ? "MAP, PLACES, MODES" : "START AGAIN"); stands.text = g.OpenRoom ? "THE WORLD GOES ON" : "PAUSED"; }); Ui.Button(p, "SETTINGS", M, M, -92, -72, 176, 62, () => Open("Settings"), false, 25); Ui.Button(p, "SENSITIVITY", M, M, 92, -72, 176, 62, FineOpen, false, 25); var stop = Ui.Button(p, "END RACE", M, M, 0, -144, 360, 62, () => { g.Pause(false); if (g.OnRoad) g.EndRide(); else g.ToMenu(); }, false, 27); refresh.Add(() => stop.Say(g.OnOpen ? "HOME MENU" : g.mode == Mode.Race ? "END RACE" : g.OnRoad ? "END RIDE" : "MENU"));
         }
 
         void ResultPage()

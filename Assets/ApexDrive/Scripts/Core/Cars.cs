@@ -23,13 +23,15 @@ namespace ApexDrive
         public float revs = 13200, voice = 1;
         // Seconds that a lap takes longer than with the Formula car (measured with the same driver).
         public float later;
+        // How well it goes where there is no road, 0 to 1: four driven wheels, long springs, high above the ground, tyres with deep lugs.
+        public float rough;
         /// <summary>Share of the speed at which the Formula car rolls into a time attack.</summary>
         public float Roll => Math.Min(1, top / Cars.Top);
         /// <summary>S to D: how quick it is, all in all.</summary>
         public string Class => later < 3 ? "S" : later < 8 ? "A" : later < 13.5f ? "B" : later < 20.5f ? "C" : "D";
     }
 
-    public enum Motor { Race, V8, V10, V12, Flat, Turbo, Electric }
+    public enum Motor { Race, V8, V10, V12, Flat, Turbo, Electric, V8Turbo, V12Turbo }
 
     /// <summary>All cars that one can drive. The number of a car is its place in this list and is kept in the save: new cars go to the end.</summary>
     public static class Cars
@@ -57,13 +59,17 @@ namespace ApexDrive
             // The licence of this model forbids to earn money with it.
             new CarModel { id = "aventador", name = "LAMBORGHINI AVENTADOR", note = "Roof off, V12 behind your ears, all four wheels push", by = "vecarz", licence = "CC BY-NC 4.0", wide = 1.137f, high = 1.12f, half = 2.385f, frontX = .861f, frontZ = 1.2548f, rearX = .854f, rearZ = -1.4477f, radiusFront = .3253f, radiusRear = .3459f, eyeY = 1.0f, eyeZ = 1.2f, roof = 1.12f, rim = .07f, slow = 0.87f, fast = 0.82f, stop = 0.92f, pull = 0.67f, start = 0.74f, top = 340, gears = 7, shift = 0.1f, motor = Motor.V12, engine = "V12, middle", turn = 1.0f, tail = 1.25f, lean = .85f, revs = 8700, later = 5.1f, sprint = 2.3f },
             new CarModel { id = "w17", name = "MERCEDES W17", note = "The silver arrow of 2026: light, sharp, brutal brakes", by = "Dave Love SketchFab", open = true, livery = "TEAM COLOURS", wide = .959f, high = .95f, half = 2.695f, frontX = .7789f, frontZ = 1.4464f, rearX = .7367f, rearZ = -1.9538f, radiusFront = .3544f, radiusRear = .3543f, eyeY = .847f, eyeZ = -.05f, roof = 1.12f, rim = .035f, pull = 1.02f, top = 356, later = 0.1f, sprint = 2.0f },
+            // The two four by fours for the open world (Tools/suv.py). The licence of the first one forbids to earn money with it.
+            new CarModel { id = "urus", name = "LAMBORGHINI URUS", note = "Super SUV: four driven wheels, long springs, V8 biturbo", by = "SDC PERFORMANCE", licence = "CC BY-NC 4.0", wide = 1.091f, high = 1.603f, half = 2.474f, frontX = .8194f, frontZ = 1.4426f, rearX = .8364f, rearZ = -1.4813f, radiusFront = .3694f, radiusRear = .3694f, eyeY = 1.44f, eyeZ = .80f, roof = 1.62f, rim = .10f, slow = 0.76f, fast = 0.66f, stop = 0.84f, pull = 0.60f, start = 0.72f, top = 305, gears = 8, shift = 0.09f, motor = Motor.V8Turbo, engine = "V8 biturbo, 4x4", turn = .93f, tail = .95f, lean = 1.5f, revs = 6900, later = 10.6f, sprint = 2.6f, rough = .9f },
+            new CarModel { id = "g65", name = "MERCEDES-AMG G 65", note = "The box that climbs everything: V12 biturbo, three locks", by = "Mona x Supercars", wide = 1.003f, high = 1.862f, half = 2.301f, frontX = .8403f, frontZ = 1.5306f, rearX = .8199f, rearZ = -1.2699f, radiusFront = .392f, radiusRear = .392f, eyeY = 1.60f, eyeZ = .62f, roof = 1.88f, rim = .08f, slow = 0.66f, fast = 0.50f, stop = 0.74f, pull = 0.50f, start = 0.62f, top = 235, gears = 7, shift = 0.14f, motor = Motor.V12Turbo, engine = "V12 biturbo, 4x4", turn = .84f, tail = .85f, lean = 1.85f, revs = 6200, later = 20.0f, sprint = 2.9f, rough = 1 },
         };
         /// <summary>The numbers of the cars in the order of the show room: from cheap to dear.</summary>
         public static readonly int[] Shelf = All.Select((c, i) => i).OrderBy(i => All[i].price).ThenBy(i => i).ToArray();
         public static CarModel Of(int i) => All[Math.Clamp(i, 0, All.Length - 1)];
 
         /// <summary>What car number i is made of, without the upgrades of the garage.</summary>
-        public static CarSpec Spec(int i) { var c = new CarSpec(); if (i <= 0 || i >= All.Length) return Front(c); var m = All[i]; Shape(c, m); Pace(c, m); Tyres(c, m); Body(c, m); return Front(c); }
+        public static CarSpec Spec(int i) { var c = new CarSpec(); if (i <= 0 || i >= All.Length) return Front(c); var m = All[i]; Shape(c, m); Pace(c, m); Tyres(c, m); Body(c, m); Rough(c, m); return Front(c); }
+        static void Rough(CarSpec c, CarModel m) { c.rough = m.rough; c.awd = m.rough > 0 ? .5f : m.id == "aventador" || m.motor == Motor.Electric ? .4f : 0; c.clear = m.rough > 0 ? .27f : .115f; c.roof = m.high; if (m.rough <= 0) return; c.arcTravel = .15f + .03f * m.rough; c.arcFloat = 1.42f; c.arcDamp = .36f; c.massY = .42f; }
         // The weight of the car that a person drives lies further in front than in the cars of the computers, which drive with the real tyre model.
         static CarSpec Front(CarSpec c) { c.massZ = c.rearAxle + CarSpec.FrontShare * c.Wheelbase; return c; }
 
@@ -118,9 +124,9 @@ namespace ApexDrive
         static float Holds(float share) => 1 - (1 - share) * .62f;
         static void Sound(CarSpec c, CarModel m) { c.motor = m.motor; c.voiceLow = c.engine.idleRpm; c.voiceHigh = c.engine.limiterRpm; c.voicePitch = m.motor == Motor.Race ? m.voice : m.revs / Loops(m.motor); }
         // Highest revs that the sounds of the kinds were made for (Tools/audio/engines.py).
-        static float Loops(Motor m) => m switch { Motor.V8 => 6800, Motor.V10 => 9800, Motor.V12 => 8900, Motor.Flat => 9200, Motor.Turbo => 8200, _ => 10500 };
+        static float Loops(Motor m) => m switch { Motor.V8 => 6800, Motor.V10 => 9800, Motor.V12 => 8900, Motor.Flat => 9200, Motor.Turbo => 8200, Motor.V8Turbo => 6900, Motor.V12Turbo => 6200, _ => 10500 };
         // Torque of the kinds of engines at the revs of CarSpec.curveRpm, 1 near the end of a gear: a V8 pulls from below, a turbo wakes up in the middle, an electric one gives everything at once.
-        static float[] Torque(Motor m) => m switch { Motor.V8 => new[] { 1.35f, 1.5f, 1.55f, 1.48f, 1.34f, 1.2f, 1, .7f }, Motor.Turbo => new[] { .55f, .92f, 1.45f, 1.42f, 1.3f, 1.18f, 1, .75f }, Motor.Electric => new[] { 2.6f, 2.5f, 1.79f, 1.39f, 1.19f, 1.09f, 1, .92f }, Motor.Race => null, _ => new[] { .75f, .92f, 1.05f, 1.12f, 1.13f, 1.08f, 1, .82f } };
+        static float[] Torque(Motor m) => m switch { Motor.V8 or Motor.V8Turbo => new[] { 1.35f, 1.5f, 1.55f, 1.48f, 1.34f, 1.2f, 1, .7f }, Motor.Turbo => new[] { .55f, .92f, 1.45f, 1.42f, 1.3f, 1.18f, 1, .75f }, Motor.Electric => new[] { 2.6f, 2.5f, 1.79f, 1.39f, 1.19f, 1.09f, 1, .92f }, Motor.Race => null, _ => new[] { .75f, .92f, 1.05f, 1.12f, 1.13f, 1.08f, 1, .82f } };
         // Another number of gears between the same last one and a first one that is long when there are few. The gearbox must not jump back after it went up, so it goes down later when the steps are wide.
         static void Gears(CarSpec c, int n)
         {

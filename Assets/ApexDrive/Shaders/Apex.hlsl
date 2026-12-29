@@ -28,6 +28,8 @@ float4 _ApexTime;           // seconds, metres driven, speed 0 to 1
 float4 _ApexAroundAt;       // place along the lap: laps at the origin, laps for each metre ahead; way of the road (x, z)
 float _ApexFine;            // 1: relief and mirrors on what stands beside the road, 0 for slow phones
 half4 _ApexAroundLight;    // light on what stands beside the road, beside the light of a clear day
+float4 _ApexBeam; half _ApexBeams;            // the player's car: place, way it looks (x, z); how strong its front lamps shine
+float _ApexOpen;            // 1: this is the open world
 
 TEXTURECUBE(_ApexSky);      SAMPLER(sampler_ApexSky);
 TEXTURE2D(_ApexLaneMap);    SAMPLER(sampler_ApexLaneMap);
@@ -167,5 +169,13 @@ half3 ApexThrough(half3 c, float4 air) { return lerp(c, (half3)air.rgb, (half)Ap
 // --- Depth and shadow pictures.
 float3 _LightDirection;
 float4 ApexShadowPlace(float3 world, float3 n) { return ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(world, n, _LightDirection))); }
+
+// The front lamps of the player's car on the ground: two bright strips that run together. beam: metres to the right of the car and ahead of it.
+float2 ApexBeamAt(float3 world) { float2 away = world.xz - _ApexBeam.xy; return float2(away.x * _ApexBeam.w - away.y * _ApexBeam.z, dot(away, _ApexBeam.zw)); }
+half ApexGlare(float2 beam)
+{
+    if (_ApexBeams <= 0.0h || beam.y < 1.8 || beam.y > 60.0) return 0.0h;
+    half z = beam.y, wide = 0.42h + z * 0.13h, x = (abs((half)beam.x) - 0.62h - z * 0.03h) / wide; return _ApexBeams * exp2(-x * x) * smoothstep(1.8h, 7.0h, z) / (1.0h + z * z * 0.0025h) * (1.0h - smoothstep(25.0h, 60.0h, z));
+}
 
 #endif

@@ -34,7 +34,9 @@ namespace ApexDrive.Net
         public readonly Dictionary<byte, CarNews> cars = new Dictionary<byte, CarNews>();
         public readonly List<ResultRow> result = new List<ResultRow>(); public bool resultFinal { get; private set; }
 
-        public event Action<RoomInfo> RoomChanged; public event Action<Refusal> Refused; public event Action<RaceInfo> RaceStarts; public event Action<CarNews> CarMoved; public event Action<CarState, int> Resumed; public event Action<byte, int, int> CarFinished; public event Action ResultReady; public event Action<ushort, byte> Said; public event Action<byte, List<BoardRow>> BoardCame; public event Action<LoginNews> LoginCame; public event Action<uint, byte[]> PhotoCame; public event Action<string, int, byte[]> KeptCame; public event Action Changed;
+        public event Action<RoomInfo> RoomChanged; public event Action<Refusal> Refused; public event Action<RaceInfo> RaceStarts; public event Action<CarNews> CarMoved; public event Action<CarState, int> Resumed; public event Action<byte, int, int> CarFinished; public event Action ResultReady; public event Action<ushort, byte> Said; public event Action<byte, List<BoardRow>> BoardCame; public event Action<LoginNews> LoginCame; public event Action<uint, byte[]> PhotoCame; public event Action<string, int, byte[]> KeptCame;
+        /// <summary>The open world: who is there (All: the list is whole, own: the number of the own car), a car that has moved, a dot on the map, a word.</summary>
+        public event Action<RoamersNews, byte, List<Roamer>> RoamersCame; public event Action<byte, RoverState> RoverMoved; public event Action<byte, float, float> DotMoved; public event Action<byte, byte> CalledOut; readonly List<Roamer> roamers = new List<Roamer>(); public event Action Changed;
 
         NetManager net; NetPeer peer; EventBasedNetListener ears; readonly NetDataWriter w = new NetDataWriter(); string host; int port; byte[] token; Profile who; uint circuit; bool wanted; double nextTry, lostAt, nextTime, offset, bestTrip = 1e9; int samples; Task<IPAddress[]> asking; bool wasOn;
 
@@ -111,6 +113,10 @@ namespace ApexDrive.Net
         public void Send(CarState s) { if (race == null || !s.Sound || !Begin(FromPhone.State)) return; w.Put(race.race); s.Write(w); Go(DeliveryMethod.Sequenced); }
         /// <summary>of, number: whose progress this phone has, and how new it was. saved: what it is now, null to ask only.</summary>
         public bool Keep(string of, int number, byte[] saved) { if (!Begin(FromPhone.Keep)) return false; w.Put(of ?? "", 16); w.Put(number); w.Put((ushort)(saved?.Length ?? 0)); if (saved != null) w.Put(saved); Sure(); return true; }
+        /// <summary>Into the open world with others, or out of it. What the own car does there, and a word to all.</summary>
+        public void Roam(bool on) { if (!Begin(FromPhone.Roam)) return; w.Put(on); Sure(); if (on) { room = null; race = null; cars.Clear(); } }
+        public void Rove(in RoverState s) { if (!s.Sound || !Begin(FromPhone.Rove)) return; s.Write(w); Go(DeliveryMethod.Sequenced); }
+        public void Call(byte phrase) { if (!Begin(FromPhone.Call)) return; w.Put(phrase); Sure(); }
         public void AskPhoto(uint number) { if (!Begin(FromPhone.Face)) return; w.Put(number); Sure(); }
         public void Login(LoginWish wish) { if (!Begin(FromPhone.Login)) return; w.Put((byte)wish); Sure(); }
 
@@ -145,6 +151,10 @@ namespace ApexDrive.Net
                 case FromServer.BoardFaces: { boardOf = r.GetByte(); boardPhotos = new uint[r.GetByte()]; for (int i = 0; i < boardPhotos.Length; i++) boardPhotos[i] = r.GetUInt(); break; }
                 case FromServer.Face: { uint number = r.GetUInt(); int n = r.GetUShort(); if (n > Photo.MostBytes || n > r.AvailableBytes) break; var b = new byte[n]; r.GetBytes(b, n); if (Photo.Number(b) == number && Photo.Good(b)) PhotoCame?.Invoke(number, b); break; }
                 case FromServer.Kept: { string of = r.GetString(16); int number = r.GetInt(), n = r.GetUShort(); if (n > r.AvailableBytes) break; byte[] b = null; if (n > 0) { b = new byte[n]; r.GetBytes(b, n); } KeptCame?.Invoke(of, number, b); break; }
+                case FromServer.Roamers: { var what = (RoamersNews)r.GetByte(); byte own = r.GetByte(); int n = r.GetByte(); roamers.Clear(); for (int i = 0; i < n; i++) roamers.Add(Roamer.Read(r)); RoamersCame?.Invoke(what, own, roamers); break; }
+                case FromServer.Rovers: { int now = r.GetInt(), n = r.GetByte(); for (int i = 0; i < n; i++) { byte slot = r.GetByte(); int age = r.GetUShort(); var s = RoverState.ReadBody(r); s.time = unchecked(now - age); RoverMoved?.Invoke(slot, s); } break; }
+                case FromServer.Dots: { int n = r.GetByte(); for (int i = 0; i < n; i++) { byte slot = r.GetByte(); float x = r.GetShort() / 16f, z = r.GetShort() / 16f; DotMoved?.Invoke(slot, x, z); } break; }
+                case FromServer.Called: { byte slot = r.GetByte(); CalledOut?.Invoke(slot, r.GetByte()); break; }
                 case FromServer.Score: { rating = r.GetUShort(); races = r.GetInt(); wins = r.GetInt(); Changed?.Invoke(); break; }
             }
         }

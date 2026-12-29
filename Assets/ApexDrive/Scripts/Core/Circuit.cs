@@ -5,7 +5,7 @@ using System.Text;
 
 namespace ApexDrive
 {
-    public enum Surface { Road, Kerb, Paint, Gutter, Grass, Gravel }
+    public enum Surface { Road, Kerb, Paint, Gutter, Grass, Gravel, Dirt, Mud, Sand, Rock }
 
     /// <summary>
     /// The circuit as numbers (World/circuit.bytes, made by Tools/road.py): its middle line, height, lean,
@@ -51,6 +51,10 @@ namespace ApexDrive
             for (int r = from - 3; r <= to + 3; r++) { ref float w = ref v[(r + rows) % rows * cols + (right ? WALL_R : WALL_L)]; w -= Math.Max(deep > 0 ? deep : .142f * w - .93f, 0) * Math.Clamp(Math.Min(r - from, to - r) / 4f + 1, 0, 1); }
         }
 
+        /// <summary>The open world, where nobody drives along anything: s counts metres from south to north, x metres to the east. eye: about how high whoever asked last is, for bridges and the tunnel.</summary>
+        public Circuit(OpenMap map) { open = map; rows = 4; cols = SOFT_R + 1; step = 512; v = new float[rows * cols]; Length = OpenMap.Half * 2; }
+        public readonly OpenMap open; public float eye = float.MaxValue;
+
         /// <summary>An empty ring for the endless road: its rows are written again and again ahead of the car, see EndlessRoad.cs.</summary>
         public Circuit(int rows) { this.rows = rows; cols = SOFT_R + 1; step = 2; v = new float[rows * cols]; Length = rows * step; ring = true; }
 
@@ -65,10 +69,10 @@ namespace ApexDrive
         // Bumps and waves go by the metres of the lap, which jump where a ring begins again: there the road is smooth.
         float Calm(float s) { if (!ring) return 1; s = Wrap(s); return Math.Clamp(Math.Min(s, Length - s) / 25, 0, 1); }
 
-        public float Wrap(float s) { s %= Length; return s < 0 ? s + Length : s; }
+        public float Wrap(float s) { if (open != null) return Math.Clamp(s, 0, Length); s %= Length; return s < 0 ? s + Length : s; }
 
         /// <summary>From a to b along the lap, the short way: -half a lap to half a lap.</summary>
-        public float Ahead(float a, float b) { float d = Wrap(b - a); return d > Length * .5f ? d - Length : d; }
+        public float Ahead(float a, float b) { if (open != null) return b - a; float d = Wrap(b - a); return d > Length * .5f ? d - Length : d; }
 
         float At(int col, float s)
         {
@@ -86,22 +90,23 @@ namespace ApexDrive
             return b + .5f * f * (k0 + f * (k1 + f * k2));
         }
 
-        public Vector3 Heading(float s) { var h = new Vector3(At(HX, s), 0, At(HZ, s)); return Vector3.Normalize(h); }
+        public Vector3 Heading(float s) { if (open != null) return Vector3.UnitZ; var h = new Vector3(At(HX, s), 0, At(HZ, s)); return Vector3.Normalize(h); }
 
         public Vector3 Point(float s, float x)
         {
+            if (open != null) return new Vector3(x, open.Height(x, s - OpenMap.Half, eye), s - OpenMap.Half);
             float cx = Soft(X, s, out _), cz = Soft(Z, s, out _); var h = Heading(s);
             return new Vector3(cx + h.Z * x, Height(s, x), cz - h.X * x);
         }
 
-        public float WallLeft(float s) => At(WALL_L, s);
-        public float WallRight(float s) => At(WALL_R, s);
+        public float WallLeft(float s) => open != null ? 1e5f : At(WALL_L, s);
+        public float WallRight(float s) => open != null ? 1e5f : At(WALL_R, s);
         public float Line(float s) => At(LINE, s);
         /// <summary>What lies between kerb and wall: 0 tarmac, 1 grass, 2 gravel.</summary>
         public int Beside(float s, bool right) { if (cols <= SOFT_L) return 0; int i = (int)(Wrap(s) / step); return (int)v[(i >= rows ? 0 : i) * cols + (right ? SOFT_R : SOFT_L)]; }
         /// <summary>How far a driver wants to go to this side: to the wall, or a little over the kerb where grass begins.</summary>
         public float Edge(float s, bool right) { float wall = right ? WallRight(s) : WallLeft(s); return Beside(s, right) > 0 ? Math.Min(wall, KerbTo + 1) : wall; }
-        public float LineSpeed(float s) => At(SPEED, s);
+        public float LineSpeed(float s) => open != null ? 95 : At(SPEED, s);
         public float LineBend(float s) => At(BEND, s);
         public float Kerb(float s, bool right) => At(right ? KERB_R : KERB_L, s);
         public float BrakeZone(float s) => At(BRAKE, s);
@@ -114,7 +119,7 @@ namespace ApexDrive
         /// <summary>Finds the place of a point. s is where it was a moment ago; far jumps need Search.</summary>
         public void Locate(Vector3 p, ref float s, out float x)
         {
-            x = 0;
+            x = 0; if (open != null) { s = p.Z + OpenMap.Half; x = p.X; eye = p.Y + .6f; return; }
             for (int k = 0; k < 4; k++)
             {
                 float cx = Soft(X, s, out _), cz = Soft(Z, s, out _); var h = Heading(s); float dx = p.X - cx, dz = p.Z - cz;
@@ -126,6 +131,7 @@ namespace ApexDrive
 
         public float Search(Vector3 p)
         {
+            if (open != null) return p.Z + OpenMap.Half;
             int best = 0; float least = float.MaxValue;
             for (int i = 0; i < rows; i++) { float dx = p.X - v[i * cols + X], dz = p.Z - v[i * cols + Z], d = dx * dx + dz * dz; if (d < least) { least = d; best = i; } }
             return best * step;
@@ -133,6 +139,7 @@ namespace ApexDrive
 
         public float Height(float s, float x)
         {
+            if (open != null) return open.Height(x, s - OpenMap.Half, eye);
             float y = Soft(UP, s, out _) - At(BANK, s) * Math.Clamp(x, -11, 11);
             return y + KerbLift(s, x);
         }
@@ -148,6 +155,7 @@ namespace ApexDrive
 
         public Surface On(float s, float x)
         {
+            if (open != null) return open.On(x, s - OpenMap.Half, eye);
             float ax = Math.Abs(x); float wall = x > 0 ? WallRight(s) : WallLeft(s);
             if (ax > KerbFrom && ax < KerbTo && Kerb(s, x > 0) > .3f) return Surface.Kerb;
             if (ax > KerbTo && wall > KerbTo + .4f) { int soft = Beside(s, x > 0); return soft == 0 ? Surface.Paint : soft > 1 && ax > KerbTo + 2.5f ? Surface.Gravel : Surface.Grass; }
@@ -167,6 +175,7 @@ namespace ApexDrive
         /// <summary>The ground under a wheel: height, direction, and the small bumps that a tyre feels.</summary>
         public void Ground(float s, float x, out float height, out Vector3 normal)
         {
+            if (open != null) { open.Ground(x, s - OpenMap.Half, eye, out height, out normal); return; }
             float up = Soft(UP, s, out float slope), bank = At(BANK, s); var h = Heading(s);
             float bumps = Rough * Calm(s) * (.0022f * MathF.Sin(s * .83f + x * .9f) + .0016f * MathF.Sin(s * 1.91f - x * 1.7f + 1) + .003f * MathF.Sin(s * .237f + x * .31f + 2)) + Waves(s, x);
             height = up - bank * Math.Clamp(x, -11, 11) + bumps + KerbLift(s, x);

@@ -61,6 +61,9 @@ namespace ApexDrive
             NewLeg(first ?? Country.Coast); segFrom = 0; segTo = 110; segBend = 0; segEase = 1; level = 6; levelTo = 150;
         }
 
+        /// <summary>Rows that somebody else fills in: a road of the open world (OpenShapes.cs).</summary>
+        internal EndlessRoad() { seed = 7; turn = 1; }
+
         public Leg LegAt(int row) { foreach (var l in legs) if (row >= l.from && row < l.to) return l; return legs[legs.Count - 1]; }
 
         void NewLeg(Country? c = null)

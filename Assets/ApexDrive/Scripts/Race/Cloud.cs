@@ -42,7 +42,7 @@ namespace ApexDrive
             if (n.link != Link.Off || on.wanted) return; if (dialled) { dialled = quiet = false; nextTry = Now + 120; return; } dialled = quiet = true; on.Connect();
         }
         /// <summary>Ends the line that was opened only for this.</summary>
-        void Hang() { if (!quiet) return; quiet = false; if (!on.wanted && !on.racing && on.net.room == null) on.net.Close(); }
+        void Hang() { if (!quiet) return; quiet = false; if (!on.wanted && !on.racing && on.net.room == null && !(on.g.openOnline && on.g.openOnline.wanted)) on.net.Close(); }
         /// <summary>The page that needed the line is closed: it stays open only as long as there is something to be kept.</summary>
         public void Leave() => quiet = true;
 
