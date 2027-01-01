@@ -17,7 +17,7 @@ namespace ApexDrive
         // Pace of a lap by skill in the bends, .7 is 1. It is the same for all cars and tracks.
         static readonly float[] Paces = { .72f, .821f, .917f, 1, 1.071f, 1.136f, 1.196f, 1.25f }; const float From = .4f, Step = .1f;
         // For each car: the lap of the others with a skill of .7 against the ideal lap of the person's car.
-        static readonly float[] Usual = { .742f, .688f, .667f, .685f, .698f, .709f, .702f, .726f, .664f, .678f, .696f, .673f, .714f, .711f, .696f, .702f, .75f, .699f, .742f };
+        static readonly float[] Usual = { .720f, .689f, .681f, .696f, .694f, .708f, .696f, .702f, .677f, .688f, .704f, .683f, .707f, .685f, .697f, .697f, .721f, .704f, .720f };
 
         static float Pace(float skill) { float f = Math.Clamp((skill - From) / Step, 0, Paces.Length - 1.001f); int i = (int)f; return Paces[i] + (Paces[i + 1] - Paces[i]) * (f - i); }
         static float Skill(float pace) { int i = 0; while (i < Paces.Length - 2 && Paces[i + 1] < pace) i++; return From + Step * Math.Clamp(i + (pace - Paces[i]) / (Paces[i + 1] - Paces[i]), 0, Paces.Length - 1); }

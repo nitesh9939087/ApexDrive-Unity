@@ -34,7 +34,7 @@ namespace ApexDrive
 
         void Update()
         {
-            if (!car || car.Sim == null) return; var s = car.Sim; float load = Mathf.Clamp01(s.throttle); voice.masterVolume = 1f * save.engine * duck * (Time.timeScale > 0 ? 1 : 0); float turns = Turns(s.spec, s.drive.engineRpm); voice.SetEngineState(turns, load, true);
+            if (!car || car.Sim == null) return; var s = car.Sim; float load = Mathf.Clamp01(s.throttle); voice.masterVolume = (s.Arcade ? .68f + .32f * gas : 1) * save.engine * duck * (Time.timeScale > 0 ? 1 : 0); float turns = Turns(s.spec, s.drive.engineRpm); voice.SetEngineState(turns, load, true);
             if (s.drive.gear != gear) { if (gear > 0 && s.speed > 8) voice.OnGearShift(); gear = s.drive.gear; } if (gas > .6f && load < .2f) voice.OnThrottleTipOut(turns, load); gas = Mathf.Lerp(gas, load, 1 - Mathf.Exp(-14 * Time.deltaTime));
         }
     }

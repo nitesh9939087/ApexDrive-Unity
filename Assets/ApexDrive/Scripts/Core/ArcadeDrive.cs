@@ -251,7 +251,7 @@ namespace ApexDrive
             {
                 float top = spec.upshift, now = Rpm(road, drive.gear), lower = drive.gear > 1 ? Rpm(road, drive.gear - 1) : 0, end = top * Mix(.86f, .985f, foot) * (drive.gear == 1 && most > 3 ? .84f : 1);
                 float fits = drive.gear == 2 ? most > 3 ? .5f : .6f : Mix(.70f, .80f, Math.Max(brake, Math.Clamp((foot - .85f) * 7, 0, 1)));
-                if (drive.gear < most && now > end && (foot > .1f || now > top)) { drive.gear++; drive.shiftTimer = spec.gearbox.shiftTime; shiftWait = ShiftPause * 1.4f; }
+                if (drive.gear < most && now > end && (foot > .1f || now > top)) { drive.gear++; drive.shiftTimer = spec.gearbox.shiftTime + spec.arcChange; shiftWait = ShiftPause * 1.4f; }
                 else if (drive.gear > 1 && lower < top * fits) { drive.gear--; drive.shiftTimer = spec.gearbox.shiftTime * .6f; shiftWait = ShiftPause * (lower < top * .45f ? .55f : 1); }
             }
             // In a slide the engine sings a little higher than the road asks for, and never at its limit.

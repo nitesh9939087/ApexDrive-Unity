@@ -180,7 +180,7 @@ namespace ApexDrive
                 down = shiftWait > 0 ? 0 : spec.downshift * (1 + .1325f * brake);
             }
             var d2 = Drivetrain.Step(ref drive, e, spec.gearbox, gas, shaft, helpers.automatic && !Arcade, spec.upshift, down, false, dt); if (!Arcade && drive.gear != before) shiftWait = drive.gear < before ? .13f : .3f;
-            float engine = d2.wheelTorque * (d2.wheelTorque > 0 ? spec.power : 1); if (!Arcade) engine = Math.Min(engine, spec.launch * spec.power); engineLoad = d2.engineTorque > 0 ? gas : 0;
+            bool laden = Arcade || launch > 0; float engine = d2.wheelTorque * (d2.wheelTorque > 0 ? spec.power * (laden ? spec.arcWork : 1) : 1); if (!Arcade) engine = Math.Min(engine, spec.launch * spec.power); engineLoad = d2.engineTorque > 0 ? gas : 0;
             boosting = c.boost && charge > .002f && forward > (Arcade ? 4 : 12) && gas > .5f; flapOpen = c.flap && brake < .05f;
             if (Arcade) ArcadeStore(dt);
             else if (boosting) { engine += Math.Min(spec.boostPower * spec.power / Math.Max(Math.Abs(omega), 60f), spec.boostPush); charge = Math.Max(0, charge - spec.boostPower / spec.boostStore * dt); }
@@ -225,7 +225,7 @@ namespace ApexDrive
             air:
             // Grass and gravel hold the wheels back: who leaves the road loses speed before he meets the wall.
             float mud = 0; for (int i = 0; i < 4; i++) if (wheels[i].grounded) mud += wheels[i].surface == Surface.Gravel ? .25f * (4.5f + .07f * speed) : wheels[i].surface == Surface.Grass ? .25f * (1.2f + .035f * speed) : 0; if (mud > 0 && speed > .5f) force -= velocity / speed * (spec.mass * mud * Math.Min(1, speed / 4));
-            float v2 = forward * Math.Abs(forward), air = 1 - .28f * slipstream; float dn = spec.down * spec.aero * v2 * (flapOpen ? spec.downFlap : 1) * (1 - .12f * slipstream) * Mix(1, spec.arcSink, soft), dr = spec.drag * v2 * (flapOpen ? spec.dragFlap : 1) * air;
+            float v2 = forward * Math.Abs(forward), air = 1 - .28f * slipstream; float dn = spec.down * spec.aero * v2 * (flapOpen ? spec.downFlap : 1) * (1 - .12f * slipstream) * Mix(1, spec.arcSink, soft), dr = spec.drag * (laden ? spec.arcWork : 1) * v2 * (flapOpen ? spec.dragFlap : 1) * air;
             float bal = Arcade ? .5f : flapOpen ? spec.balance + .05f : spec.balance; bal += Math.Clamp(-slide * slide * .3f, -.05f, 0);
             AddAt(up * -(dn * bal), position + ahead * spec.frontAxle, com); AddAt(up * -(dn * (1 - bal)), position + ahead * spec.rearAxle, com);
             AddAt(ahead * -dr, com + up * .1f, com); force += right * -(sideways * Math.Abs(sideways) * 1.6f);

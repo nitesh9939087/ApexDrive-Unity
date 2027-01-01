@@ -65,7 +65,7 @@ namespace ApexDrive
 
         // The heavy car that the person drives alone (ArcadeDrive.cs). Pull of the tyres to the side and of the brakes, m/s², slow and fast; most push of the engine, m/s², and how much better the wheels bring it to the road than those of the others; radians at which front and rear tyres hold best;
         // what is left of the grip in a slide; how much further a full wheel turns the front than they need, radians, and how fast the car turns round itself at the most, radians a second; share of the front tyres; how much brakes and gas take from the side; full turns of the wheel in a second, in and back.
-        public float arcSlow = 50f, arcFast = 62f, arcBrakeSlow = 18f, arcBrakeFast = 31f, arcStart = 15f, arcPull = 1.3f, arcPeakFront = .15f, arcPeakRear = .11f, arcFall = .86f, arcReach = 1.02f, arcRound = 1.95f, arcFront = .98f, arcTrail = .4f, arcPower = 1f, arcTurn = 12f, arcBack = 16f;
+        public float arcSlow = 50f, arcFast = 62f, arcBrakeSlow = 16f, arcBrakeFast = 26.5f, arcStart = 10.5f, arcPull = 1.3f, arcPeakFront = .15f, arcPeakRear = .11f, arcFall = .86f, arcReach = 1.02f, arcRound = 1.95f, arcFront = .98f, arcTrail = .4f, arcPower = 1f, arcTurn = 12f, arcBack = 16f;
         // How softly the body stops turning, 1/s; the slide that the driver has to catch himself, radians. DRIFT switched on: how far the rear hangs out with a full wheel, slow and fast, radians, how fast it goes there, radians a second, what is left meanwhile of the side of all tyres, so that a heavy car slides on where it was going instead of being thrown to the other rail, and what the slide keeps of its pace with full gas. What a hit takes for each m/s into the wall
         // and what rubbing along it takes, m/s²; how far full gas throws the rear out in a slow bend, radians, and the speed from which it does not any more, m/s.
         public float arcSteady = 3f, arcLoose = .2f, arcHangSlow = .62f, arcHangFast = .46f, arcHangTurn = .95f, arcHangGrip = .62f, arcGlide = .9f, arcCrash = .003f, arcRub = 3.5f, arcTail = .14f, arcTailFast = 80f;
@@ -104,7 +104,10 @@ namespace ApexDrive
 
         // The body of the heavy car on its springs. How often it swings in a second when somebody pushes it down and lets go, and how soon that ends (1: it does not swing at all); how far the wheels can still go up from where they stand, metres.
         // How far it leans in the hardest bend, how far the nose goes down on the brakes and up on the gas, degrees. How much of the air's pressure goes into the springs. How much the swinging body counts for the tyres, and how much it counts that the whole car gets light over a crest. How far a hit rocks the body.
-        public float arcFloat = 2f, arcDamp = .34f, arcTravel = .08f, arcRoll = 3.1f, arcNod = 1.7f, arcRise = 1.5f, arcSink = .15f, arcShift = .15f, arcLight = .8f, arcJolt = 1f;
+        public float arcFloat = 1.8f, arcDamp = .34f, arcTravel = .08f, arcRoll = 3.1f, arcNod = 1.9f, arcRise = 1.6f, arcSink = .15f, arcShift = .15f, arcLight = .8f, arcJolt = 1f;
+
+        // The weight that is felt in the speed: what the heavy car and those who race against it get of their engine, and of the air that holds them, so the top speed stays and only takes longer. And how long a gear takes, seconds more than the gearbox needs: for a moment nobody pushes, then the next gear does.
+        public float arcWork = .66f, arcChange = .07f;
 
         public float power = 1f, aero = 1f;         // upgrades of the garage
 
