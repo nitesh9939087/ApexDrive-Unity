@@ -28,7 +28,7 @@ namespace ApexDrive
         public const float Hold = .6f * .5f * 50;
         // For a thumb on a glass, which is later than a finger on a key and cannot press half: the first part of the way at once, so that the car answers a tap and a longer press turns it further in the same measure;
         // the rest little by little, and home at once. Shares of the furthest turn at this speed, in a second.
-        const float First = .42f, Leap = 14, Grow = 2.4f, Home = 9;
+        const float First = .4f, Leap = 14, Grow = 1.6f, Home = 10;
 
         /// <summary>
         /// From an arrow that is pressed or not to the front wheels. button: how far the arrow counts as pressed, -1 to 1; wheel: share of the furthest turn at this speed, -1 to 1.

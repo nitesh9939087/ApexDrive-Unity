@@ -80,19 +80,19 @@ namespace ApexDrive
             bool behind = view <= View.Far; cam.fieldOfView = Mathf.Clamp(fov + thrust * (behind ? 5 : sim.Arcade ? 5 : 3) + punch * (behind ? 1 : .5f), 20, 100); fresh = false;
         }
 
-        // Behind the heavy car the eye is tied to it, close behind its tail and a little above its roof. It looks where the car goes and comes round right after it, without swinging over, so that a turned wheel is seen at once.
-        // It does not lean, nod, sway or tremble: in the picture only the car moves. In a slide it goes on looking where the car slides to, and one sees the car from the side.
+        // Behind the heavy car the eye is tied to it, close behind its tail and a little above its roof. It looks where the car goes and comes round a moment after it, without swinging over, so that one sees the car turn first.
+        // It does not nod or sway. In a slide it goes on looking where the car slides to, and one sees the car from the side.
+        // Speed is seen: the faster, the wider the lens opens, and the eye comes closer and lower, so that the car stays as large while the road rushes past. It leans a degree or two into a hard bend, and from 150 km/h on it trembles a little.
         void Tied(CarSim sim, Transform t, float push, float dt, out float want)
         {
             var shot = Rest(sim); var c = sim.circuit; var vel = car.Velocity; vel.y = 0; float v = vel.magnitude, head = Mathf.Atan2(t.forward.x, t.forward.z) * Mathf.Rad2Deg, goal = head, whirl = sim.Spun;
             if (sim.forward > -1 || whirl > 0) goal += Mathf.DeltaAngle(head, Mathf.Atan2(vel.x, vel.z) * Mathf.Rad2Deg) * Mathf.Clamp01((v - 2) / 4);
-            if (fresh) { yaw = goal; yawV = back = 0; follow.Fresh(); carS = camS = sim.s; } else { yaw = Mathf.Repeat(yaw + Spring(Mathf.DeltaAngle(yaw, goal), ref yawV, Mathf.Lerp(15, 7, whirl), 1, dt), 360); back = Ease(back, Mathf.Clamp(sim.accelForward * .2f, -.35f, .28f) * (1 - whirl), 3.5f, dt); }
-            // The faster, the further behind.
-            float far = shot.y + 1.2f * (1 - Mathf.Exp(-v / 16)) + back + thrust * .3f, high = shot.x, up = Rise(sim, 9); slope = fresh ? up : Ease(slope, up, 5, dt); Peek(dt);
+            if (fresh) { yaw = goal; yawV = back = 0; follow.Fresh(); carS = camS = sim.s; } else { yaw = Mathf.Repeat(yaw + Spring(Mathf.DeltaAngle(yaw, goal), ref yawV, Mathf.Lerp(11, 7, whirl), 1, dt), 360); back = Ease(back, Mathf.Clamp(sim.accelForward * .3f, -.5f, .45f) * (1 - whirl), 3.5f, dt); }
+            float open = Opened(v), far = shot.y + 1.2f * (1 - Mathf.Exp(-v / 16)) - 1.1f * open + back + thrust * .45f, high = shot.x - .22f * open, up = Rise(sim, 9), shiver = .1f * Mathf.Clamp01((v * 3.6f - 150) / 130); lean = fresh ? 0 : Ease(lean, Mathf.Clamp(-sim.accelSide * .45f, -1.8f, 1.8f) * (1 - whirl), 4, dt); slope = fresh ? up : Ease(slope, up, 5, dt); Peek(dt);
             // It follows the road and not the body, which moves on its springs.
             var from = t.position; c.Locate(new System.Numerics.Vector3(from.x, from.y, from.z), ref carS, out float beside); float road = c.Height(carS, Mathf.Clamp(beside, -7.2f, 7.2f)); from.y = road + (from.y - road) * .35f; seenY = fresh ? from.y : Ease(seenY, from.y, 16, dt); from.y = seenY;
-            var at = from + Quaternion.Euler(-slope + peeked.y, yaw + peeked.x, 0) * new Vector3(push * .1f, high + push * .08f + Quiver(8, 17) * kerb * .008f, -far); at = Kept(c, at);
-            cam.nearClipPlane = .3f; cam.transform.SetPositionAndRotation(at, Quaternion.Euler(shot.z - slope + peeked.y, yaw + peeked.x, push * .5f)); LookRound(sim, from, high, far, at); want = shot.w + 7 * Opened(v);
+            var at = from + Quaternion.Euler(-slope + peeked.y, yaw + peeked.x, 0) * new Vector3(push * .1f, high + push * .08f + Quiver(8, 17) * kerb * .02f, -far); at = Kept(c, at);
+            cam.nearClipPlane = .3f; cam.transform.SetPositionAndRotation(at, Quaternion.Euler(shot.z - slope + peeked.y + Quiver(21, 43) * shiver, yaw + peeked.x + Quiver(17, 31) * shiver, lean + push * .5f)); LookRound(sim, from, high, far, at); want = shot.w + 13 * open;
         }
         // Never inside a wall, never below the road.
         Vector3 Kept(Circuit c, Vector3 at)
@@ -135,8 +135,8 @@ namespace ApexDrive
             rot = Quaternion.LookRotation(mid + Vector3.up * .15f - at);
         }
 
-        /// <summary>How far speed opens the lens, 0 to 1: all of it at 270 km/h.</summary>
-        static float Opened(float v) => Mathf.Pow(Mathf.Clamp01((v * 3.6f - 60) / 210), 1.3f);
+        /// <summary>How far speed opens the lens, 0 to 1: all of it at 240 km/h.</summary>
+        static float Opened(float v) => Mathf.Pow(Mathf.Clamp01((v * 3.6f - 50) / 190), 1.2f);
         /// <summary>Above 230 km/h the picture trembles a little, degrees: a pixel or two on a phone.</summary>
         static float Tremble(CarSim sim, float v) => sim.Arcade ? .075f * Mathf.Clamp01((v * 3.6f - 230) / 50) : 0;
 
