@@ -10,7 +10,7 @@ using Xunit.Abstractions;
 namespace ApexDrive.Tests;
 
 /// <summary>All work of the open world and the days round it: a bot drives the bus, the truck and the ambulance for a quarter of an hour each and is paid as the plan says.</summary>
-public class WorkTests(ITestOutputHelper say)
+public class JobTests(ITestOutputHelper say)
 {
     static readonly Lazy<OpenMap> land = new(() =>
     {
