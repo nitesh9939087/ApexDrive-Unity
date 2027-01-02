@@ -12,9 +12,11 @@ namespace ApexDrive
     public sealed class LifeSave
     {
         public const int Room = 16; public int who, xp, trips, parcels, fixes, paydays; public bool licence, met; public float fuel = 1, worked; public bool[] owned = new bool[Room];
-        public void Mend() { if (owned == null || owned.Length != Room) owned = new bool[Room]; if (float.IsNaN(fuel)) fuel = 1; fuel = Math.Clamp(fuel, 0, 1); who = Math.Clamp(who, 0, 15); xp = Math.Max(0, xp); if (float.IsNaN(worked) || worked < 0) worked = 0; }
+        /// <summary>Police (Core/Law.cs): a fine that could not be paid yet, how often he got away and was caught, people he has stopped as an officer; calm: no police at all.</summary>
+        public int debt, escapes, arrests, caught; public bool calm;
+        public void Mend() { debt = Math.Clamp(debt, 0, 5000); escapes = Math.Max(0, escapes); arrests = Math.Max(0, arrests); caught = Math.Max(0, caught); if (owned == null || owned.Length != Room) owned = new bool[Room]; if (float.IsNaN(fuel)) fuel = 1; fuel = Math.Clamp(fuel, 0, 1); who = Math.Clamp(who, 0, 15); xp = Math.Max(0, xp); if (float.IsNaN(worked) || worked < 0) worked = 0; }
         /// <summary>Of two lives of the same person the better one in everything.</summary>
-        public void Join(LifeSave o) { if (o == null) return; o.Mend(); xp = Math.Max(xp, o.xp); trips = Math.Max(trips, o.trips); parcels = Math.Max(parcels, o.parcels); fixes = Math.Max(fixes, o.fixes); paydays = Math.Max(paydays, o.paydays); licence |= o.licence; met |= o.met; for (int i = 0; i < Room; i++) owned[i] |= o.owned[i]; }
+        public void Join(LifeSave o) { if (o == null) return; o.Mend(); xp = Math.Max(xp, o.xp); trips = Math.Max(trips, o.trips); parcels = Math.Max(parcels, o.parcels); fixes = Math.Max(fixes, o.fixes); paydays = Math.Max(paydays, o.paydays); debt = Math.Min(debt, o.debt); escapes = Math.Max(escapes, o.escapes); arrests = Math.Max(arrests, o.arrests); caught = Math.Max(caught, o.caught); calm |= o.calm; licence |= o.licence; met |= o.met; for (int i = 0; i < Room; i++) owned[i] |= o.owned[i]; }
         public LifeSave Copy() { var c = (LifeSave)MemberwiseClone(); c.owned = (bool[])owned.Clone(); return c; }
     }
 
