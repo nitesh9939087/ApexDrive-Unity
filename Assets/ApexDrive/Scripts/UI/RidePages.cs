@@ -29,7 +29,7 @@ namespace ApexDrive
         {
             var home = pages["Home"].transform; var card = Ui.Box(home, "Open world", TL, TL, 390, -34, 330, 204); var photo = card.gameObject.AddComponent<Photo>(); photo.picture = Ui.assets.openCard; photo.raycastTarget = true; card.gameObject.AddComponent<Tap>().click = () => g.BeginOpen(g.save.openWith); Ui.Panel(Ui.Fill(card, "Edge", -1.5f, -1.5f, -1.5f, -1.5f), Ui.Accent, 13, 0, 3);
             var head = Ui.Box(card, "Head", TL, TL, 0, 0, 330, 58); Ui.Panel(head, new Color(.02f, .025f, .035f, .66f), 12); Ui.Label(head, "OPEN WORLD", 36, Ui.Accent, L, 14, 7, 240, 40, TextAnchor.MiddleLeft, Ui.Face.Title, L); var say = Ui.Label(head, "", 16, Ui.Text, L, 15, -17, 290, 22, TextAnchor.MiddleLeft, Ui.Face.Bold, L); var fresh = Ui.Box(head, "New", R, R, -10, 6, 54, 26); Ui.Panel(fresh, Ui.Red, 7, 5); Ui.Label(Ui.Fill(fresh, "Word"), "NEW", 17, Color.white, TextAnchor.MiddleCenter, Ui.Face.Title);
-            Ui.Button(card, "DRIVE", BL, BL, 10, 10, 142, 56, () => g.BeginOpen(false), true, 30); Ui.Button(card, "ONLINE  50", BR, BR, -10, 10, 160, 56, () => g.BeginOpen(true), false, 26); refresh.Add(() => { say.text = g.save.openVisits > 0 ? "Go on where you left it" : "Highway, hills, mud, river, airport"; fresh.gameObject.SetActive(g.save.openVisits == 0); });
+            Ui.Button(card, "DRIVE", BL, BL, 10, 10, 142, 56, () => g.BeginOpen(false), true, 30); Ui.Button(card, "ONLINE  50", BR, BR, -10, 10, 160, 56, () => g.BeginOpen(true), false, 26); refresh.Add(() => { say.text = g.save.openVisits > 0 ? "Go on where you left it" : "Town, jobs, houses, on foot"; fresh.gameObject.SetActive(g.save.openVisits == 0); });
         }
 
         /// <summary>After a ride.</summary>
