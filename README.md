@@ -57,6 +57,18 @@ OPEN WORLD on the first page is 2 by 2 km of land where you drive wherever you l
 
 Where things are: `Tools/open/world.py` lays roads and land and writes `World/open.bytes`; `Core/OpenMap.cs` reads it, `Core/OpenShapes.cs` and `World/OpenWorld.cs` draw it in pieces round the player, `Core/OpenDrive.cs` holds what the ground does to the car, `Race/Open.cs` puts it together, `Race/Roam.cs` counts traps, jumps and drifts. `python3 Tools/open/see.py` shows it without Unity.
 
+### A life in it
+
+In the middle of the map is a town: three avenues, three streets, 178 houses in the whole world, pavements, crossings, and four yards where work begins. Cars of the computer keep their lane there, wait where somebody else turns, brake for you and hoot when you stand in their way; people walk round the blocks, talk, cross at the bars and jump aside when a car comes at them. Nobody can be hurt. With other people in the same world there are no computer cars, because each phone would have its own.
+
+- **On foot**: stop and tap GET OUT. The left thumb walks (all the way out: jogs), the right one turns the eye; RUN, JUMP, DANCE. GET IN beside the car. Who is far from it takes any car in CARS, and it stands beside him.
+- **LIFE** opens jobs, the own person (nine of them) and houses. The first thing is the DRIVING TEST in the SCHOOL yard: six corners, not over 60 km/h, three faults and it is over. It opens TAXI (smooth driving brings tips) and ROAD SERVICE (repair cars that broke down); COURIER needs no licence, its last steps are on foot.
+- Work brings coins and experience, each level pays 4 % more. Every ten minutes is PAY DAY; three houses and three shops can be bought at their doors and pay more on it.
+- A line on the road maps leads to the goal. On the large map SHOW THE WAY draws it to any place. Jobs may also be taken by walking or driving into their yard.
+- Fuel lasts about 50 km and is filled at the pumps beside the plaza; without any the car still crawls there.
+
+`Core/Streets.cs` moves cars and people, `Core/Life.cs` holds jobs and money, `Core/Route.cs` finds the way, `Core/Walker.cs` walks, `Core/Folk.cs` reads and moves the people: all plain C#, and `Server/Tests/StreetTests.cs` and `LifeTests.cs` let a bot work for hours in them. `Race/Foot.cs`, `World/TownView.cs`, `World/Human.cs` and `UI/LifeHud.cs` put them on the screen. The people are made by `Tools/people/people.py`, the town by `Tools/open/world.py`.
+
 ## Online
 
 ONLINE on the first page races against other people, and against nobody else: as many cars start as there are people, up to twelve. **QUICK RACE** joins whoever is there and starts by itself, 15 seconds after the second one has come or as soon as all are ready; track and sky change from race to race. Who is alone sees whether others are driving just now, and can drive laps until the race calls. Who gives up a quick race loses its points, and the car goes off the road; when all others have given up, the last one has won. **MAKE A ROOM** gives five digits for friends, who type them at **JOIN A ROOM**; the host chooses track, laps and sky. Everybody comes in the own car and paint; online all cars go equally well, without the upgrades of the garage and with ARCADE handling, so that only the driver counts. Quick races count for points and a rank, and the LEADERBOARD shows who has the most of them and the best laps on every track under each sky. When the network breaks off, a computer keeps the car going until its driver is back, for half a minute at most.
@@ -164,6 +176,7 @@ These have to be named wherever the game is published:
 - The engine is sent through exhaust recordings from [engine-sim](https://github.com/ange-yaghi/engine-sim), copyright 2022 AngeTheGreat (Ange Yaghi), MIT licence.
 - The engines of the closed cars (V8, V10, V12, flat six, turbo, the V8 and V12 with two turbos, electric) and the sounds of mud, stones, water and doors (`Tools/audio/world.py`): made for this game, worked out from the firing order and the pipes by `Tools/audio/engines.py`. No samples of anybody.
 - Music: made for this game, worked out note by note by `Tools/audio/music.py`. No samples of anybody.
+- The people of the town: bodies, clothes and hair from [MakeHuman / MPFB2](https://static.makehumancommunity.org/about/license.html), CC0; their movements: [Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) by Quaternius, CC0
 - Letters: Barlow Condensed by Jeremy Tribby, SIL Open Font License 1.1 (`Assets/ApexDrive/Fonts/OFL.txt`). The Hindi words on the trucks: Noto Sans Devanagari by the Noto Project, SIL Open Font License 1.1; the font itself is not in the game.
 
 Free to use without a credit (CC0), with thanks: photo textures (the asphalt `asphalt_02` among them) and sky colours by [Poly Haven](https://polyhaven.com), [ambientCG](https://ambientcg.com) and rubberduck (OpenGameArt), height maps by ambientCG and Chris J. Mitchell, sounds by authors of Freesound and OpenGameArt and by [Kenney](https://kenney.nl).

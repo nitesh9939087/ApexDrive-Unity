@@ -37,6 +37,8 @@ namespace ApexDrive
         Shape toastPanel;
         /// <summary>For a picture: every button and number goes away, only a small way back stays.</summary>
         public void Photo(bool on) { area.gameObject.SetActive(!on); roam.Photo(on); }
+        /// <summary>The person walks: wheel, pedals and the speed go away, the stick for the feet comes.</summary>
+        public void Walk(bool on) { afoot = on; if (!drive) return; wheelSide.gameObject.SetActive(!on); pedalSide.gameObject.SetActive(!on); drive.gameObject.SetActive(!on); roam.Walk(on); } bool afoot;
         public void CarChanged() { shownGear = -9; shownErs = -1; shownLit = -1; roam.CarChanged(); }
         /// <summary>A small word under the clock: what was done well and fills the boost.</summary>
         public void Toast(string word, Color tone, bool fills = true)
@@ -124,7 +126,7 @@ namespace ApexDrive
 
         public void Fresh()
         {
-            Hands(); shownSpeed = shownPlace = shownLap = shownLit = -1; shownGear = -9; shownErs = -1; shownTenth = -1; shownDelta = -1; rowTurn = -1; for (int i = 0; i < 5; i++) rowCar[i] = null; messageEnd = 0; unit.text = g.save.km ? "KM/H" : "MPH"; message.gameObject.SetActive(false); toastBox.gameObject.SetActive(false); bool race = g.mode == Mode.Race, road = g.OnRoad || g.OnOpen; ride.Fresh(g.OnRoad); roam.Fresh(g.OnOpen); area.gameObject.SetActive(true); clock.gameObject.SetActive(!road); map.gameObject.SetActive(!road); meter.rectTransform.anchoredPosition = new Vector2(road ? 210 : 126, 0); placeBar.gameObject.SetActive(race); rows.SetActive(race && g.order.Count > 1); foreach (var d in dots) Destroy(d.gameObject); dots.Clear(); dotCars.Clear(); dotCars.AddRange(g.order);
+            if (!g.walks) afoot = false; drive.gameObject.SetActive(!afoot); Hands(); shownSpeed = shownPlace = shownLap = shownLit = -1; shownGear = -9; shownErs = -1; shownTenth = -1; shownDelta = -1; rowTurn = -1; for (int i = 0; i < 5; i++) rowCar[i] = null; messageEnd = 0; unit.text = g.save.km ? "KM/H" : "MPH"; message.gameObject.SetActive(false); toastBox.gameObject.SetActive(false); bool race = g.mode == Mode.Race, road = g.OnRoad || g.OnOpen; ride.Fresh(g.OnRoad); roam.Fresh(g.OnOpen); area.gameObject.SetActive(true); clock.gameObject.SetActive(!road); map.gameObject.SetActive(!road); meter.rectTransform.anchoredPosition = new Vector2(road ? 210 : 126, 0); placeBar.gameObject.SetActive(race); rows.SetActive(race && g.order.Count > 1); foreach (var d in dots) Destroy(d.gameObject); dots.Clear(); dotCars.Clear(); dotCars.AddRange(g.order);
             foreach (var c in g.order) { bool mine = c == g.me; var r = Ui.Box(dotBox, "Car", M, M, 0, 0, mine ? 24 : 13, mine ? 24 : 13); if (mine) { Maps.Draw(r, "Edge", Nose, 9, new Color(0, 0, 0, .9f)); Maps.Draw(r, "Tone", Nose, 5.5f, Ui.Accent); own = r; } else { Ui.Ring(r, new Color(0, 0, 0, .8f), 20); Ui.Ring(Ui.Fill(r, "Tone", 2, 2, 2, 2), TeamColor(c.team), 20); } dots.Add(r); } if (own) own.SetAsLastSibling(); placeOf.text = "/" + g.order.Count;
         }
         /// <summary>A car has left the race: one place less, and no dot on the map.</summary>
@@ -153,7 +155,7 @@ namespace ApexDrive
             if (!g.OnRoad && !g.OnOpen) Dots(); bool lights = g.stage == Stage.Lights; if (lampBox.gameObject.activeSelf != lights) lampBox.gameObject.SetActive(lights); if (lights) for (int i = 0; i < 5; i++) lamps[i].Tone(i < g.lights ? new Color(1, .1f, .06f) : Dark);
             if (message.gameObject.activeSelf) { float left = messageEnd - Time.unscaledTime, age = Time.unscaledTime - messageShown; if (left <= 0) message.gameObject.SetActive(false); else { float a = Mathf.Clamp01(left * 6), z = 1 + .22f * Mathf.Exp(-age * 16); message.transform.localScale = Vector3.one * (z * Mathf.Lerp(.94f, 1, a)); } }
             if (hintBox && hintBox.gameObject.activeSelf) { float age = Time.unscaledTime - hintAt; if (age > HintLasts) hintBox.gameObject.SetActive(false); else hintVeil.alpha = Mathf.Clamp01(age * 6) * Mathf.Clamp01((HintLasts - age) * 2.5f); }
-            bool hold = g.stage != Stage.Over && !(g.OnOpen && g.busyHands); if (wheelSide.gameObject.activeSelf != hold) { wheelSide.gameObject.SetActive(hold); pedalSide.gameObject.SetActive(hold); reset.gameObject.SetActive(hold); } if (boost)
+            bool hold = g.stage != Stage.Over && !(g.OnOpen && g.busyHands) && !afoot; if (wheelSide.gameObject.activeSelf != hold) { wheelSide.gameObject.SetActive(hold); pedalSide.gameObject.SetActive(hold); reset.gameObject.SetActive(hold); } if (boost)
             {
                 // Full: the button glows until it is used.
                 bool full = s.charge > .5f && !s.boosting && g.stage == Stage.Racing; float beat = full ? Mathf.Round((.5f + .5f * Mathf.Sin(Time.unscaledTime * 6)) * 8) / 8 : 0; boostRing.Set(0, Mathf.Max(.002f, Mathf.Round(s.charge * 72) / 72)); boostRing.Tone(s.boosting ? new Color(1, .55f, .15f) : s.charge < .12f ? Ui.Red : Ui.Accent); boost.face.Tone(s.boosting ? new Color(.62f, .3f, .04f, .85f) : Color.Lerp(new Color(.05f, .06f, .07f, .6f), new Color(.5f, .4f, .05f, .8f), beat)); boost.word.transform.localScale = Vector3.one * (1 + .06f * beat);

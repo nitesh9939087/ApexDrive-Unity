@@ -44,7 +44,7 @@ namespace ApexDrive
             }
             // Places to drift: what is won in one stay counts.
             int zone = -1; for (int i = 0; i < map.drifts.Count; i++) if (InDrift(map, map.drifts[i], p, sim)) zone = i; if (zone >= 0) { if (Slide != zone && away <= 0) { Slide = zone; Slid = 0; } away = 1.5f; } else if (Slide >= 0 && (away -= dt) <= 0 && g.rewards.score < 40) { Leave(g); Slide = -1; }
-            look -= dt; if (look <= 0) { look = .4f; Where = Name(map, p); } was = p;
+            look -= dt; if (look <= 0) { look = .4f; Where = Name(map, g.Here); } was = p;
         }
 
         /// <summary>Where is this?</summary>
@@ -63,8 +63,8 @@ namespace ApexDrive
 
         static string Name(OpenMap map, Vector3 p)
         {
-            string near = null; float least = 95 * 95; foreach (var z in map.zones) { float d = (z.x - p.x) * (z.x - p.x) + (z.z - p.z) * (z.z - p.z); if (d < least) { least = d; near = z.name; } } if (near != null) return near; foreach (var a in map.pads) if (Mathf.Abs(p.x - a.x) < a.a && Mathf.Abs(p.z - a.z) < a.b) { if (a.name == "runway" || a.name == "apron") return "AIRPORT"; if (a.name == "drift") return "DRIFT PAD"; if (a.name == "plaza") return "MEET PLAZA"; }
-            if (map.Inside(p.x, p.z, p.y) > 0) return "NEON TUNNEL"; if (map.Along(p.x, p.z, p.y, out _, out var s, 6)) switch (map.roads[s.road].name) { case "ring": return "HIGHWAY RING"; case "main": return "MAIN STREET"; case "port": return "PORT ROAD"; case "air": return "AIRPORT ROAD"; case "hill": return "HILL PASS"; case "woods": return "FOREST TRAIL"; case "mud": return "MUD TRAIL"; case "ford": return "RIVER TRAIL"; case "top": return "SUMMIT TRAIL"; case "quarry": return "QUARRY ROAD"; case "beach": return "BEACH ROAD"; case "back": return "BACK TRAIL"; }
+            string near = null; float least = 95 * 95; foreach (var z in map.zones) { float d = (z.x - p.x) * (z.x - p.x) + (z.z - p.z) * (z.z - p.z); if (d < least) { least = d; near = z.name; } } if (near != null) return near; foreach (var a in map.pads) if (Mathf.Abs(p.x - a.x) < a.a && Mathf.Abs(p.z - a.z) < a.b) { if (a.name == "runway" || a.name == "apron") return "AIRPORT"; if (a.name == "drift") return "DRIFT PAD"; if (a.name == "plaza") return "MEET PLAZA"; if (OpenMap.Yards.TryGetValue(a.name, out var yard)) return yard + " YARD"; }
+            if (map.Inside(p.x, p.z, p.y) > 0) return "NEON TUNNEL"; if (map.Along(p.x, p.z, p.y, out _, out var s, 6)) return OpenMap.Street(map.roads[s.road].name);
             switch (map.At(p.x, p.z)) { case OpenMap.Cover.Mud: return "MUD PARK"; case OpenMap.Cover.Sand: return p.x < -600 ? "BEACH" : "QUARRY"; case OpenMap.Cover.Leaves: return "FOREST"; case OpenMap.Cover.Rock: return "ROCKY HILLS"; default: return "OPEN COUNTRY"; }
         }
     }

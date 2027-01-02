@@ -36,7 +36,9 @@ namespace ApexDrive
             for (int i = 0; i < map.joints.Count; i++) { var j = map.joints[i]; if (!map.roads[j.a].Paved || !map.roads[j.b].Paved) continue; corners[j.a].Add(new Corner { joint = i, other = j.b, row = j.rowA, rowThere = j.rowB }); corners[j.b].Add(new Corner { joint = i, other = j.a, row = j.rowB, rowThere = j.rowA }); } foreach (var l in corners) l.Sort((a, b) => a.row.CompareTo(b.row)); claims = new Claim[map.joints.Count]; for (int i = 0; i < claims.Length; i++) claims[i] = new Claim(); foreach (var r in map.roads) if (r.Paved) { paved.Add(r); rows += r.n; }
         }
 
-        public void Clear() { foreach (var c in cars) c.on = false; for (int i = 0; i < MostSouls; i++) souls[i].on = false; foreach (var c in claims) { c.by = c.road = -1; c.many = 0; } things.Clear(); hoot = null; fresh = true; } bool fresh = true;
+        /// <summary>A car that has broken down and stands at the side of a road, for the road service.</summary>
+        public Mover broken; public Mover Park(Vector3 at, Vector3 ahead) { var all = Array.FindAll(Rides.All, r => r.painted && !r.heavy); return broken = new Mover { number = MostCars, on = true, born = ++born, ride = all[dice.Of(all.Length)], coat = dice.Of(Rides.Paints.Length), place = at, ahead = ahead, loose = true }; }
+        public void Clear() { broken = null; for (int i = MostSouls; i < souls.Length; i++) souls[i].on = false; foreach (var c in cars) c.on = false; for (int i = 0; i < MostSouls; i++) souls[i].on = false; foreach (var c in claims) { c.by = c.road = -1; c.many = 0; } things.Clear(); hoot = null; fresh = true; } bool fresh = true;
         public void Begin() => things.Clear(); public void Add(in Thing t) => things.Add(t);
 
         static float LaneAt(OpenMap.Road r, int lane) => r.kind == RoadKind.Highway ? lane == 0 ? 5.55f : 1.95f : 2.05f;
@@ -89,7 +91,7 @@ namespace ApexDrive
             {
                 float dx = x - m.place.X, dz = z - m.place.Z, f = dx * h.X + dz * h.Z; if (f < 0 || f > reach + half) return; float s = Math.Abs(dx * right.X + dz * right.Z), v = vx * h.X + vz * h.Z; if (s > m.ride.wide + wide + .25f || !who && v < -2) return; float gap = f - m.ride.half - half - 1.9f; v = Math.Max(0, v); gap += v * v / 9; if (gap < stop) { stop = Math.Max(0, gap); person = who; }
             }
-            for (int k = 0; k < cars.Length; k++) { var o = cars[k]; if (k != i && o.on && Math.Abs(o.place.Y - m.place.Y) < 4) See(o.place.X, o.place.Z, o.ahead.X * o.speed, o.ahead.Z * o.speed, o.ride.half, o.ride.wide, false); } foreach (var t in things) See(t.x, t.z, t.speedX, t.speedZ, t.half, t.wide, true); foreach (var s in souls) if (s.on && (s.crossing || s.scared > 0)) See(s.place.X, s.place.Z, 0, 0, .4f, .5f, false);
+            if (broken != null) See(broken.place.X, broken.place.Z, 0, 0, broken.ride.half, broken.ride.wide - .3f, false); for (int k = 0; k < cars.Length; k++) { var o = cars[k]; if (k != i && o.on && Math.Abs(o.place.Y - m.place.Y) < 4) See(o.place.X, o.place.Z, o.ahead.X * o.speed, o.ahead.Z * o.speed, o.ride.half, o.ride.wide, false); } foreach (var t in things) See(t.x, t.z, t.speedX, t.speedZ, t.half, t.wide, true); foreach (var s in souls) if (s.on && (s.crossing || s.scared > 0)) See(s.place.X, s.place.Z, 0, 0, .4f, .5f, false);
             if (stop < 1e8f) want = Math.Min(want, MathF.Sqrt(2 * 3.4f * stop)); float d = want - m.speed, gain = Math.Clamp(d * 2.4f, -8.5f, m.ride.heavy ? 1.2f : 2.3f); m.speed = Math.Max(0, m.speed + gain * dt); m.brake = gain < -1.2f || m.speed < .3f ? 1 : 0; p.still = m.speed < .4f ? p.still + dt : 0; p.patience = m.speed < .4f ? p.patience + dt : Math.Max(0, p.patience - dt * 3); if (person && p.still > 2.5f && p.still % 5 < dt) hoot = m;
             float go = m.speed * dt; m.roll += go / m.ride.radius; var was = m.ahead; if (p.turns)
             {
@@ -118,7 +120,7 @@ namespace ApexDrive
             p.nextLane = 0; float row = c.rowThere + p.nextDir * (r.half + 3.4f) / 2; p.a = m.place; p.d = On(o, row, p.nextDir * LaneAt(o, 0), out var h); h *= p.nextDir; var gap = p.d - p.a; float l = gap.Length(); p.b = p.a + m.ahead * (l * .42f); p.c = p.d - h * (l * .42f); p.b.Y = p.a.Y + gap.Y / 3; p.c.Y = p.d.Y - gap.Y / 3; p.curveLong = l * 1.12f; p.curve = 0; p.turns = true; p.road = o.number; p.dir = p.nextDir; p.row = o.closed ? (row % o.n + o.n) % o.n : row; p.lane = 0; p.next = -1;
         }
         // Somebody has run into it: the body (World/StreetView.cs) goes where the knock sends it, then it finds its lane again.
-        void Loose(Mover m, Plan p, float dt) { m.looseFor -= dt; m.brake = 1; m.speed = 0; if (m.looseFor > 0) return; m.loose = false; p.patience = 6; if (!Back(m, p)) Gone(m.number); }
+        void Loose(Mover m, Plan p, float dt) { m.looseFor -= dt; m.brake = 1; m.speed = 0; if (m.looseFor > 0) return; if (Back(m, p)) { m.loose = false; p.patience = 0; } else { m.looseFor = 3; p.patience += 6; } }
         bool Back(Mover m, Plan p)
         {
             if (p.turns) { p.turns = false; } var r = map.roads[p.road]; float best = 1e9f, row = p.row; for (int k = -14; k < 15; k++) { int q = r.Wrap((int)p.row + k); var a = r.At(q, p.dir * LaneAt(r, p.lane)); float dx = a.X - m.place.X, dz = a.Z - m.place.Z, d = dx * dx + dz * dz; if (d < best) { best = d; row = q; } } if (best > 7 * 7) return false; p.row = row; Free(m.number); p.corner = -1; p.next = -1; var to = On(r, p.row, p.dir * LaneAt(r, p.lane), out var h); h *= p.dir; if (Vector3.Dot(h, m.ahead) < .2f) return false; var gap = to + h * 9 - m.place; p.a = m.place; p.d = m.place + gap; p.b = p.a + m.ahead * 3; p.c = p.d - h * 3; p.curveLong = Math.Max(6, gap.Length()); p.curve = 0; p.turns = true; p.row = r.Wrap((int)(p.row + p.dir * 4.5f)); return true;

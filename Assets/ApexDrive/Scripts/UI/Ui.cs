@@ -131,7 +131,7 @@ namespace ApexDrive
     {
         public DriverInput input; int finger = int.MinValue; float rest; Vector2 begun; bool turns, tilts;
         public void OnPointerDown(PointerEventData e) { if (finger != int.MinValue) return; finger = e.pointerId; begun = e.position; turns = tilts = false; }
-        public void OnDrag(PointerEventData e) { if (e.pointerId != finger) return; float k = 1f / Mathf.Max(1, Screen.height); var way = (e.position - begun) * k; if (!turns && way.magnitude < .025f) return; turns = true; tilts |= Mathf.Abs(way.y) > .09f; input.looking = input.lookHeld = true; rest = 1.1f; k *= input.lookFeel; input.look = new Vector2(Mathf.DeltaAngle(0, input.look.x + e.delta.x * k * 300), Mathf.Clamp(input.look.y - (tilts ? e.delta.y * k * 80 : 0), OrbitLook.Low, OrbitLook.High)); }
+        public void OnDrag(PointerEventData e) { if (e.pointerId != finger) return; float k = 1f / Mathf.Max(1, Screen.height); input.turned += e.delta * (k * input.lookFeel); var way = (e.position - begun) * k; if (!turns && way.magnitude < .025f) return; turns = true; tilts |= Mathf.Abs(way.y) > .09f; input.looking = input.lookHeld = true; rest = 1.1f; k *= input.lookFeel; input.look = new Vector2(Mathf.DeltaAngle(0, input.look.x + e.delta.x * k * 300), Mathf.Clamp(input.look.y - (tilts ? e.delta.y * k * 80 : 0), OrbitLook.Low, OrbitLook.High)); }
         public void OnPointerUp(PointerEventData e) { if (e.pointerId == finger) { finger = int.MinValue; if (input != null) input.lookHeld = false; } }
         void OnDisable() { finger = int.MinValue; if (input != null) { input.look = Vector2.zero; input.looking = input.lookHeld = false; } }
         void OnApplicationFocus(bool on) { if (!on) OnDisable(); }

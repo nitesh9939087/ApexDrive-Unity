@@ -162,7 +162,7 @@ namespace ApexDrive
             stage = Stage.Racing; lights = light_.startLights = 0; foreach (var c in F1Car.All) c.go = true; sounds.Play("go_0", .9f); sounds.crowd = .6f; hud.Say("GO!", null, 1.1f);
         }
 
-        void ViewSet() { var look = Look(me); if (!look) return; seenIn = rig.Inside; seenRound = rig.Round; look.Close(rig.view >= View.Cockpit || seenRound); look.Inside(seenIn); } bool seenIn, seenRound;
+        void ViewSet() { var look = Look(me); if (!look) return; seenIn = rig.Inside; seenRound = rig.Round; look.Close(rig.view >= View.Cockpit || seenRound || walks); look.Inside(seenIn && !walks); } bool seenIn, seenRound;
         public void NextView() { rig.view = (View)(((int)rig.view + 1) % 5); save.view = (int)rig.view; input.look = Vector2.zero; rig.Fresh(); ViewSet(); hud.Say(CameraRig.Names[(int)rig.view], null, .9f); }
 
         public void Pause(bool on)
@@ -181,7 +181,7 @@ namespace ApexDrive
             {
                 if (input.pauseTap) { input.pauseTap = false; if (!OnOpen || paused || !hud.roam.Back()) Pause(!paused); } if (!paused)
                 {
-                    if (input.cameraTap) { input.cameraTap = false; NextView(); } if (input.resetTap) { input.resetTap = false; PutBack(); }
+                    if (input.cameraTap) { input.cameraTap = false; if (!walks) NextView(); } if (input.resetTap) { input.resetTap = false; PutBack(); }
                     if (me.pilot == null) { var c = input.Read(save, me.Sim, dt); if (thumb != null) { var h = circuit.Heading(me.Sim.s); var q = me.Velocity; c = thumb.Drive(me.Sim, q.x * h.Z - q.z * h.X, dt); } if (stage != Stage.Racing) c.back = false; else if (Handling == 2) c.steer = help.Steer(me.Sim, c.steer, HelpShare[Mathf.Clamp(save.steerHelp, 0, 2)]); if (OnOpen) c = Hands(c); float need = stage == Stage.Racing && !OnOpen ? BrakeHelp.Need(me.Sim, 1) : 0; brakeHint = c.brake > .05f ? 0 : Mathf.Clamp01(need * 6); if (save.autoBrake && stage == Stage.Racing && !OnOpen) { need = BrakeHelp.Need(me.Sim); if (need > .02f) { if (need > .3f) input.BoostOff(); c.brake = Mathf.Max(c.brake, need); c.throttle *= 1 - Mathf.Clamp01(need * 5); } } Flap(ref c); me.controls = c; if (stage == Stage.Lights) rewards.Lights(c.throttle > .3f); }
                 }
             }
@@ -196,8 +196,8 @@ namespace ApexDrive
             var s = me.Sim; int g = s.drive.gear; if (g != feltGear) { if (g > feltGear && feltGear > 0 && s.forward > 10) rig.Nod(.55f); feltGear = g; }
         }
         int feltGear; float thudRest; Ghost ghost;
-        void LateUpdate() { showNew = true; }
-        void FixedUpdate() { if (showNew) { showNew = false; foreach (var c in F1Car.All) c.hit = c.thud = c.rub = 0; } if (OnRoad) RoadStep(Time.fixedDeltaTime); if (stage == Stage.Racing || stage == Stage.Over) Air(); }
+        void LateUpdate() { showNew = true; if (OnOpen) FootEye(Mathf.Min(Time.deltaTime, .05f)); }
+        void FixedUpdate() { if (showNew) { showNew = false; foreach (var c in F1Car.All) c.hit = c.thud = c.rub = 0; } if (OnRoad) RoadStep(Time.fixedDeltaTime); if (OnOpen) StreetStep(); if (stage == Stage.Racing || stage == Stage.Over) Air(); }
 
         float Tunnel(CarSim s) { if (OnOpen) { var q = me.transform.position; return tunnel = Mathf.MoveTowards(tunnel, map.Inside(q.x, q.z, q.y), Time.deltaTime * 5); } float a = circuit.InTunnel(circuit.Wrap(s.s - 14)) ? 1 : 0, b = circuit.InTunnel(circuit.Wrap(s.s + 14)) ? 1 : 0; tunnel = Mathf.MoveTowards(tunnel, (a + b) * .5f, Time.deltaTime * 5); return tunnel; } float tunnel;
 

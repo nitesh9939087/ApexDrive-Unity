@@ -71,6 +71,9 @@ namespace ApexDrive
         public struct Joint { public int a, b, rowA, rowB; public float x, z; }
         /// <summary>The yards of the town and what stands on their signs.</summary>
         public static readonly Dictionary<string, string> Yards = new Dictionary<string, string> { { "taxi", "TAXI" }, { "school", "SCHOOL" }, { "post", "POST" }, { "works", "GARAGE" } };
+        static readonly Dictionary<string, string> streets = new Dictionary<string, string> { { "ring", "HIGHWAY RING" }, { "main", "MAIN STREET" }, { "port", "PORT ROAD" }, { "air", "AIRPORT ROAD" }, { "hill", "HILL PASS" }, { "woods", "FOREST TRAIL" }, { "mud", "MUD TRAIL" }, { "ford", "RIVER TRAIL" }, { "top", "SUMMIT TRAIL" }, { "quarry", "QUARRY ROAD" }, { "beach", "BEACH ROAD" }, { "back", "BACK TRAIL" }, { "oak", "OAK AVENUE" }, { "lime", "LIME AVENUE" }, { "rose", "ROSE AVENUE" }, { "elm", "ELM STREET" }, { "king", "KING STREET" }, { "park", "PARK STREET" } };
+        /// <summary>What a road is called on signs and on the screen.</summary>
+        public static string Street(string road) => streets.TryGetValue(road, out var s) ? s : road.ToUpperInvariant();
         public readonly List<Joint> joints = new List<Joint>();
         void Join()
         {

@@ -79,3 +79,52 @@ world reset
 shot
 menuend
 menu Home
+
+# The town and the life in it: traffic, people, on foot, jobs.
+world sky 0
+world at 8 -150 180 0
+wait 3
+world life
+shot town-drive
+world at -41 -270 90 0
+wait 2
+shot town-cross
+world foot out
+wait 1
+shot foot-out
+world walk 0 1 2 0
+shot foot-walk
+world walk 0 1 2 1 1
+shot foot-run
+world walk 0 0 1
+world body Dance 1.5
+shot foot-dance
+world who 7
+world body Talk 1
+shot foot-who
+world job Courier
+world to 4 1
+world life
+shot job-post
+world to 14 1
+world foot out
+wait 1
+world life
+shot job-door
+world job Taxi
+world to 3 1.5
+world to 25 1
+shot job-taxi-wait
+world to 3 9
+world life
+shot job-taxi-ride
+world page Life
+shot page-life
+world page Map 0
+shot page-map-way
+world page None
+world sky 3
+world at -90 -230 0 0
+wait 2
+shot town-night
+world life

@@ -30,13 +30,18 @@ namespace ApexDrive
                 float quick = swims ? 2.5f : ground ? 11 : 1.6f, k = 1 - MathF.Exp(-quick * h); speed.X += (x * most - speed.X) * k; speed.Z += (z * most - speed.Z) * k; var was = place; place.X += speed.X * h; place.Z += speed.Z * h; Out(blocks, h);
                 float y = map.Height(place.X, place.Z, place.Y + .9f), deep = map.Deep(place.X, place.Z, y); swims = deep > 1.25f && place.Y < y + deep + .1f;
                 // Too steep or too high: he stays below and slides along it.
-                if (!swims && ground && y > was.Y + Step_ + .0f) { place = was; speed.X *= .2f; speed.Z *= .2f; y = map.Height(was.X, was.Z, was.Y + .9f); }
+                if (!swims && ground && (y > was.Y + Step_ || Steep(was, y))) { place = was; speed.X *= .2f; speed.Z *= .2f; y = map.Height(was.X, was.Z, was.Y + .9f); }
                 if (swims) { float top = y + deep - 1.30f; place.Y += (top - place.Y) * (1 - MathF.Exp(-5 * h)); speed.Y = 0; ground = true; }
-                else if (ground) { if (y < place.Y - .55f) { ground = false; air = 0; speed.Y = 0; } else place.Y += (y - place.Y) * (1 - MathF.Exp(-26 * h)); }
+                else if (ground) { if (y < place.Y - .55f) { ground = false; air = 0; speed.Y = 0; } else place.Y = Math.Max(place.Y + (y - place.Y) * (1 - MathF.Exp(-26 * h)), y - .3f); }
                 else { air += h; speed.Y -= 11.5f * h; place.Y += speed.Y * h; if (place.Y <= y && speed.Y <= 0) { landed = Math.Max(landed, -speed.Y); place.Y = y; speed.Y = 0; ground = true; } }
             }
             if (much > .05f) { float to = MathF.Atan2(x, z), d = Turn(to - way); way = Turn(way + d * (1 - MathF.Exp(-(ground ? 11 : 4) * dt))); }
             const float End = OpenMap.Half - 17; place.X = Math.Clamp(place.X, -End, End); place.Z = Math.Clamp(place.Z, -End, End);
+        }
+        // A slope that nobody walks up: more than half a metre higher within half a metre, and it goes on behind that. A kerb or a step is not one.
+        bool Steep(Vector3 was, float y)
+        {
+            float dx = place.X - was.X, dz = place.Z - was.Z, l = MathF.Sqrt(dx * dx + dz * dz); if (l < 1e-4f || y <= was.Y) return false; dx /= l; dz /= l; float a = map.Height(was.X + dx * .5f, was.Z + dz * .5f, was.Y + 1.2f) - was.Y; if (a < .55f) return false; return map.Height(was.X + dx, was.Z + dz, was.Y + 2) - was.Y > 1.1f;
         }
         public static float Turn(float a) { a %= 6.2831853f; return a > 3.1415927f ? a - 6.2831853f : a < -3.1415927f ? a + 6.2831853f : a; }
 

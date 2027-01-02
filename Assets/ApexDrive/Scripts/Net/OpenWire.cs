@@ -70,6 +70,9 @@ namespace ApexDrive.Net
         public void Write(NetDataWriter w) { w.Put(time); WriteBody(w); }
         public static RoverState Read(NetDataReader r) { int t = r.GetInt(); var o = ReadBody(r); o.time = t; return o; }
         public bool Sound { get { float a = place.X + place.Y + place.Z + speed.X + speed.Y + speed.Z + spin; return !float.IsNaN(a) && !float.IsInfinity(a); } }
+        /// <summary>A gear that no car has: this is not the car but its driver on his feet. Then show holds who he is and what his body does.</summary>
+        public const byte OnFoot = 15; public bool Walks => gear == OnFoot; public int Who => show & 15; public Act Does => (Act)Math.Min(show >> 4 & 31, (int)Act.Float);
+        public static RoverState Foot(Walker w, int who, Act act, int time) => new RoverState { time = time, place = w.place, speed = w.speed, turned = Quaternion.CreateFromAxisAngle(Vector3.UnitY, w.way), gear = OnFoot, show = (ushort)(who & 15 | (int)act << 4), flags = w.ground ? 0 : CarFlags.Air };
         public bool Still => speed.LengthSquared() < .04f && Math.Abs(spin) < .03f;
         public bool OnGround => (flags & CarFlags.Air) == 0;
 

@@ -10,21 +10,21 @@ namespace ApexDrive
     // What opens from the buttons of the open world: CARS, SHOW and CHAT come in from the right and leave the car to be seen; the map covers the picture.
     public sealed partial class RoamHud
     {
-        enum Page { None, Cars, Show, Chat, Map }
-        Page open; RectTransform drawer, carsPage, showPage, chatPage, mapPage; Text drawerTitle, drawerNote; float drawn; const float DrawerWide = 540;
+        enum Page { None, Cars, Show, Chat, Map, Life }
+        Page open; RectTransform drawer, carsPage, showPage, chatPage, mapPage, lifePage; Text drawerTitle, drawerNote; float drawn; const float DrawerWide = 540;
 
         void Pages(Transform canvas)
         {
             var room = Ui.Fill(canvas, "Open world pages"); room.gameObject.AddComponent<SafeArea>(); drawer = Ui.Box(room, "Drawer", TR, TR, 0, 0, DrawerWide, 0); drawer.anchorMin = new Vector2(1, 0); drawer.offsetMin = new Vector2(-DrawerWide, 0); drawer.offsetMax = Vector2.zero; Ui.Alone(drawer, true); var face = Ui.Panel(Ui.Fill(drawer, "Face", 0, 0, -400, 0), new Color(.028f, .034f, .044f, .93f), 0, 0, 0, true); face.round = 0; Ui.Panel(Ui.Box(drawer, "Edge", L, L, 0, 0, 4, 720), Ui.Accent, 0);
             drawerTitle = Ui.Label(drawer, "", 46, Ui.Text, TL, 28, -18, 300, 56, TextAnchor.MiddleLeft, Ui.Face.Title, TL); drawerNote = Ui.Label(drawer, "", 19, Ui.Accent, TR, -96, -34, 260, 26, TextAnchor.MiddleRight, Ui.Face.Bold, TR); Shut(drawer);
-            carsPage = Ui.Fill(drawer, "Cars", 16, 0, 12, 84); showPage = Ui.Fill(drawer, "Show", 28, 16, 24, 88); chatPage = Ui.Fill(drawer, "Chat", 28, 16, 24, 88); CarsBuild(); ShowBuild(); ChatBuild(); MapBuild(room); drawer.gameObject.SetActive(false);
+            carsPage = Ui.Fill(drawer, "Cars", 16, 0, 12, 84); showPage = Ui.Fill(drawer, "Show", 28, 16, 24, 88); chatPage = Ui.Fill(drawer, "Chat", 28, 16, 24, 88); lifePage = Ui.Fill(drawer, "Life", 28, 16, 24, 88); LifeBuild(); CarsBuild(); ShowBuild(); ChatBuild(); MapBuild(room); drawer.gameObject.SetActive(false);
         }
         void Shut(Transform on) { var b = Ui.Box(on, "Close", TR, M, -46, -46, 64, 64); var s = Ui.Ring(b, Ui.Raised, 64); s.raycastTarget = true; Ui.Ring(Ui.Fill(b, "Edge"), new Color(1, 1, 1, .3f), 2); Cross(b, 12, Ui.Text); var t = b.gameObject.AddComponent<Tap>(); t.sound = "back_0"; t.click = () => Close(true); }
 
         void Drawer(Page p)
         {
-            if (g.stage != Stage.Racing || g.Moving) return; if (open == p) { Close(true); return; } open = p; g.busyHands = true; g.input.Free(); bool map = p == Page.Map; drawer.gameObject.SetActive(!map); mapPage.gameObject.SetActive(map); carsPage.gameObject.SetActive(p == Page.Cars); showPage.gameObject.SetActive(p == Page.Show); chatPage.gameObject.SetActive(p == Page.Chat); drawerTitle.text = p == Page.Cars ? "CARS" : p == Page.Show ? "MY CAR" : "SAY"; drawerNote.text = "";
-            if (p == Page.Cars) CarsFresh(); else if (p == Page.Show) ShowFresh(); else if (map) { MapFresh(); g.Hold(true); }
+            if (g.stage != Stage.Racing || g.Moving) return; if (open == p) { Close(true); return; } open = p; g.busyHands = true; g.input.Free(); bool map = p == Page.Map; drawer.gameObject.SetActive(!map); mapPage.gameObject.SetActive(map); carsPage.gameObject.SetActive(p == Page.Cars); showPage.gameObject.SetActive(p == Page.Show); chatPage.gameObject.SetActive(p == Page.Chat); lifePage.gameObject.SetActive(p == Page.Life); drawerTitle.text = p == Page.Life ? "MY LIFE" : p == Page.Cars ? "CARS" : p == Page.Show ? "MY CAR" : "SAY"; drawerNote.text = "";
+            if (p == Page.Life) LifeFresh(); else if (p == Page.Cars) CarsFresh(); else if (p == Page.Show) ShowFresh(); else if (map) { MapFresh(); g.Hold(true); }
         }
         /// <summary>Closes what is open and gives the car back to the hands.</summary>
         void Close(bool say) { if (open == Page.None) { if (drawer) drawer.gameObject.SetActive(false); if (mapPage) mapPage.gameObject.SetActive(false); g.busyHands = false; return; } bool map = open == Page.Map; open = Page.None; drawer.gameObject.SetActive(false); mapPage.gameObject.SetActive(false); g.busyHands = false; if (map) g.Hold(false); }
@@ -98,7 +98,7 @@ namespace ApexDrive
             var m = tabs[1].transform; Ui.Label(m, "OPEN WORLD", 17, Ui.Muted, TL, 2, 0, 300, 22, TextAnchor.UpperLeft, Ui.Face.Bold, TL); soloTap = Half(m, "SOLO", 0, -24, 58, () => { g.OpenWith(false); MapFresh(); }); withTap = Half(m, "ONLINE  50 PLAYERS", 1, -24, 58, () => { g.OpenWith(true); MapFresh(); }); Ui.Label(m, "GO STRAIGHT TO", 17, Ui.Muted, TL, 2, -98, 300, 22, TextAnchor.UpperLeft, Ui.Face.Bold, TL);
             Mode_(m, 0, "HARBOUR CIRCUIT", "A race against rivals", Ui.assets.tracks[0].photo, () => Leave(() => g.Go(Mode.Race, 0))); Mode_(m, 1, "VALLEY CIRCUIT", "A race against rivals", Ui.assets.tracks[Mathf.Min(1, Ui.assets.tracks.Length - 1)].photo, () => Leave(() => g.Go(Mode.Race, 1))); Mode_(m, 2, "ENDLESS ROAD", "Traffic, near misses, records", Ui.assets.endless, () => Leave(() => g.Go(Mode.Endless))); Mode_(m, 3, "ONLINE QUICK RACE", "Real people, up to 12", null, () => Leave(g.GoQuick));
             recordRows = Ui.Fill(tabs[2].transform, "Rows"); peopleRows = Ui.Fill(tabs[3].transform, "Rows");
-            go = Ui.Button(right, "", BL, BL, 0, 0, 0, 84, Depart, true, 36); var gr = (RectTransform)go.transform; gr.anchorMax = new Vector2(1, 0); gr.offsetMin = Vector2.zero; gr.offsetMax = new Vector2(0, 84); mapPage.gameObject.SetActive(false);
+            go = Ui.Button(right, "", BL, BL, 0, 0, 0, 84, Depart, true, 30); var gr = (RectTransform)go.transform; gr.anchorMax = new Vector2(.64f, 0); gr.offsetMin = Vector2.zero; gr.offsetMax = new Vector2(-5, 84); lead = Ui.Button(right, "SHOW THE WAY", BL, BL, 0, 0, 0, 84, Led, false, 22); gr = (RectTransform)lead.transform; gr.anchorMin = new Vector2(.64f, 0); gr.anchorMax = new Vector2(1, 0); gr.offsetMin = new Vector2(5, 0); gr.offsetMax = new Vector2(0, 84); mapPage.gameObject.SetActive(false);
         }
         static Tap Half(Transform to, string word, int col, float y, float h, Action click, int size = 22) { var t = Ui.Button(to, word, TL, TL, 0, y, 10, h, click, false, size); var r = (RectTransform)t.transform; r.anchorMin = new Vector2(col * .5f, 1); r.anchorMax = new Vector2(col * .5f + .5f, 1); r.offsetMin = new Vector2(col == 0 ? 0 : 5, y - h); r.offsetMax = new Vector2(col == 0 ? -5 : 0, y); return t; }
         void Mode_(Transform to, int i, string name, string note, Texture photo, Action click)
@@ -122,7 +122,10 @@ namespace ApexDrive
         }
         void Touched(Vector2 at) { var w = at / (Large * .5f) * Wide; if (Mathf.Abs(w.x) > OpenMap.Half - 24 || Mathf.Abs(w.y) > OpenMap.Half - 24) return; foreach (var z in g.map.zones) if ((new Vector2(z.x, z.z) - w).sqrMagnitude < 42 * 42) { Pick(new Vector2(z.x, z.z), z.name); return; } if (g.OpenRoom) foreach (var o in g.openOnline.others.Values) if (o.Known && (o.At - w).sqrMagnitude < 34 * 34) { Pick(o.At, o.who.who.name); return; } Pick(w, null); }
         void Pick(Vector2 at, string name) { picked = at; pickedName = name; isPicked = true; pin.anchoredPosition = at / Wide * Large * .5f; pin.gameObject.SetActive(true); if (Ui.sound != null) Ui.sound("click_0"); Way(); }
-        void Way() { go.Say(isPicked ? "GO TO " + (pickedName ?? "THIS SPOT") : "TAP A PLACE"); go.Strong(isPicked); go.off = !isPicked; }
+        void Way() { go.Say(isPicked ? "GO TO " + (pickedName ?? "THIS SPOT") : "TAP A PLACE"); go.Strong(isPicked); go.off = !isPicked; lead.Say(isPicked ? "SHOW THE WAY" : g.guide != null ? "END THE WAY" : "SHOW THE WAY"); lead.off = !isPicked && g.guide == null; }
+        /// <summary>A line on the road to the picked place, to drive there oneself.</summary>
+        void Led() { if (!isPicked) { g.Guide(null, null); Way(); return; } var at = picked; string name = pickedName; Close(false); isPicked = false; if (g.life != null && g.life.job != Job.None) g.life.Stop(); g.Guide(new Vector3(at.x, g.map.Height(at.x, at.y), at.y), name ?? "MARKED SPOT"); }
+        Tap lead;
         void Depart() { if (!isPicked) return; var at = picked; float? way = null; foreach (var z in g.map.zones) if (z.name == pickedName) way = z.way; Close(false); isPicked = false; g.Travel(new Vector3(at.x, g.map.Height(at.x, at.y), at.y), way); }
         void Tab(int k) { tab = k; for (int i = 0; i < 4; i++) { tabs[i].SetActive(i == k); tabTaps[i].Strong(i == k); } if (k == 2) Records(); if (k == 3) PeopleList(); }
 
@@ -130,7 +133,7 @@ namespace ApexDrive
         float mapSlow;
         void MapStep()
         {
-            var p = g.me.transform.position; bigOwn.anchoredPosition = new Vector2(p.x, p.z) / Wide * Large * .5f; bigOwn.localRotation = Quaternion.Euler(0, 0, -g.Turned * Mathf.Rad2Deg); turnPin += Time.unscaledDeltaTime; pin.localScale = Vector3.one * (1 + .1f * Mathf.Sin(turnPin * 6)); int n = 0; if (g.OpenRoom) foreach (var o in g.openOnline.others.Values) { if (!o.Known) continue; while (people.Count <= n) { var r = Ui.Box(marks, "Person", M, M, 0, 0, 4, 4); var b = new Blip { r = r }; Mark(r, 3, People, 10); b.name = Ui.Label(r, "", 13, People, M, 9, 0, 100, 18, TextAnchor.MiddleLeft, Ui.Face.Bold, L); people.Add(b); } var q = people[n++]; q.r.gameObject.SetActive(true); q.r.anchoredPosition = o.At / Wide * Large * .5f; if (q.name.text != o.who.who.name) q.name.text = o.who.who.name; } for (int i = n; i < people.Count; i++) people[i].r.gameObject.SetActive(false);
+            var p = g.Here; WayOnLarge(); bigOwn.anchoredPosition = new Vector2(p.x, p.z) / Wide * Large * .5f; bigOwn.localRotation = Quaternion.Euler(0, 0, -g.HereWay * Mathf.Rad2Deg); turnPin += Time.unscaledDeltaTime; pin.localScale = Vector3.one * (1 + .1f * Mathf.Sin(turnPin * 6)); int n = 0; if (g.OpenRoom) foreach (var o in g.openOnline.others.Values) { if (!o.Known) continue; while (people.Count <= n) { var r = Ui.Box(marks, "Person", M, M, 0, 0, 4, 4); var b = new Blip { r = r }; Mark(r, 3, People, 10); b.name = Ui.Label(r, "", 13, People, M, 9, 0, 100, 18, TextAnchor.MiddleLeft, Ui.Face.Bold, L); people.Add(b); } var q = people[n++]; q.r.gameObject.SetActive(true); q.r.anchoredPosition = o.At / Wide * Large * .5f; if (q.name.text != o.who.who.name) q.name.text = o.who.who.name; } for (int i = n; i < people.Count; i++) people[i].r.gameObject.SetActive(false);
             mapSlow -= Time.unscaledDeltaTime; if (mapSlow > 0) return; mapSlow = .5f; var s = g.openOnline.State(out var tone); mapState.text = s == "SOLO" ? "SOLO    " + g.save.credits.ToString("N0", C) + " COINS" : s; mapState.color = tone; if (tab == 3) PeopleList();
         }
         void Table(RectTransform on, List<(string head, string a, string b, Color tone, Action click)> rows, float h)
@@ -145,7 +148,7 @@ namespace ApexDrive
         void PeopleList()
         {
             var rows = new List<(string, string, string, Color, Action)>(); if (!g.OpenRoom) rows.Add(("PRESS MODES, THEN ONLINE, TO MEET REAL PEOPLE HERE", null, null, default, null)); else if (g.openOnline.others.Count == 0) rows.Add((g.openOnline.inside ? "NOBODY ELSE IS HERE JUST NOW" : g.openOnline.State(out _), null, null, default, null));
-            else { var me = new Vector2(g.me.transform.position.x, g.me.transform.position.z); var all = new List<OpenOnline.Other>(g.openOnline.others.Values); all.Sort((a, b) => (a.At - me).sqrMagnitude.CompareTo((b.At - me).sqrMagnitude)); rows.Add(("TAP A NAME TO GO THERE", null, null, default, null)); for (int i = 0; i < all.Count && i < 11; i++) { var o = all[i]; float d = (o.At - me).magnitude * (g.save.km ? 1 : 3.28084f); rows.Add((null, o.who.who.name + "   " + Cars.Of(o.who.who.car < Cars.All.Length ? o.who.who.car : 0).name, o.Known ? Mathf.RoundToInt(d) + (g.save.km ? " M" : " FT") : "-", People, () => Pick(o.At, o.who.who.name))); } if (all.Count > 11) rows.Add(("AND " + (all.Count - 11) + " MORE", null, null, default, null)); } Table(peopleRows, rows, 34);
+            else { var me = new Vector2(g.Here.x, g.Here.z); var all = new List<OpenOnline.Other>(g.openOnline.others.Values); all.Sort((a, b) => (a.At - me).sqrMagnitude.CompareTo((b.At - me).sqrMagnitude)); rows.Add(("TAP A NAME TO GO THERE", null, null, default, null)); for (int i = 0; i < all.Count && i < 11; i++) { var o = all[i]; float d = (o.At - me).magnitude * (g.save.km ? 1 : 3.28084f); rows.Add((null, o.who.who.name + "   " + Cars.Of(o.who.who.car < Cars.All.Length ? o.who.who.car : 0).name, o.Known ? Mathf.RoundToInt(d) + (g.save.km ? " M" : " FT") : "-", People, () => Pick(o.At, o.who.who.name))); } if (all.Count > 11) rows.Add(("AND " + (all.Count - 11) + " MORE", null, null, default, null)); } Table(peopleRows, rows, 34);
         }
     }
 
