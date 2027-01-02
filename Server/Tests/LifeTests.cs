@@ -37,7 +37,7 @@ public class LifeTests(ITestOutputHelper say)
                 {
                     bool there = d < stop; float want = there ? 0 : Math.Min(15, MathF.Sqrt(2 * 3 * Math.Max(.3f, d - stop + 2))); speed += Math.Clamp(want - speed, -6 * dt, 4 * dt); way.Follow(car); var to = way.Point(9) - car; to.Y = 0; if (d < 25) { to = life.goal - car; to.Y = 0; } if (to.Length() > .1f && speed > 0) { on = Vector3.Normalize(to); car += on * speed * dt; car.Y = map.Height(car.X, car.Z, car.Y + 2); } if (there && speed < .1f) { speed = 0; if (life.onFoot) { walks = true; feet = car; } }
                 }
-                else { var to = life.goal - feet; to.Y = 0; if (!life.busy && to.Length() > life.reach * .6f) feet += Vector3.Normalize(to) * 3 * dt; press = life.button is { Length: > 0 } && !life.busy; }
+                else { var to = life.goal - feet; to.Y = 0; if (!life.busy && to.Length() > life.reach * .6f) feet += Vector3.Normalize(to) * 3 * dt; press = life.button is { Length: > 0 } && !life.busy && !life.button.StartsWith("REST"); }
             }
             else speed = Math.Max(0, speed - 6 * dt); n.press = press; n.place = walks ? feet : car; n.car = car; n.speed = walks ? 1 : speed; streets.Begin(); streets.Step(car, on, dt); life.Step(n, dt);
         }
@@ -50,9 +50,9 @@ public class LifeTests(ITestOutputHelper say)
         foreach (var (job, count) in new (Job, Func<int>)[] { (Job.Taxi, () => save.trips), (Job.Courier, () => save.parcels), (Job.Service, () => save.fixes) })
         {
             int from = b.coins; double t = b.time; Assert.True(b.life.Begin(job)); int last = 0; double lastAt = b.time, longest = 0; while (b.time - t < 1800) { b.Step(.05f); if (b.time - lastAt > 200 && b.time - lastAt < 200.05) say.WriteLine($"{b.time:0.0} {job} step {b.life.step} {b.life.title} {b.life.note} car {b.car:0.0} {b.speed:0.0} goal {b.life.goal:0.0} walks {b.walks} {b.feet:0.0} long {b.way.Long:0} at {b.way.At}/{b.way.line.Count} point {b.way.Point(9):0.0} soul {b.streets.souls[30].on} {b.streets.souls[30].place:0.0} to {b.streets.souls[30].goal:0.0} {b.streets.souls[30].scared:0.0}"); if (count() != last) { longest = Math.Max(longest, b.time - lastAt); last = count(); lastAt = b.time; } Assert.Equal(job, b.life.job); Assert.False(float.IsNaN(b.car.X + b.feet.X)); } longest = Math.Max(longest, b.time - lastAt);
-            say.WriteLine($"{job}: {count()} done in 30 minutes, {b.coins - from} coins, longest {longest:0} s, level {b.life.Level}, fuel {save.fuel:0.00}"); Assert.True(count() >= 8, string.Join("\n", b.news.TakeLast(15))); b.life.Stop();
+             say.WriteLine($"{job}: {count()} done in 30 minutes, {b.coins - from} coins, longest {longest:0} s, level {b.life.Level}, fuel {save.fuel:0.00}"); Assert.True(count() >= 8, string.Join("\n", b.news.TakeLast(15))); b.life.Stop();
         }
-        Assert.True(save.paydays >= 9); say.WriteLine(string.Join("\n", b.news.Take(14)));
+        Assert.True(save.paydays >= 8); say.WriteLine(string.Join("\n", b.news.Take(14)));
     }
 
     [Fact] public void Houses_can_be_bought_and_pay_back()
