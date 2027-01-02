@@ -13,6 +13,11 @@ def places(path):
         out[m['name']] = np.frombuffer(raw[:, :12].tobytes(), np.float32).reshape(-1, 3).astype(float)
     return out
 
+def dressed(path):
+    """The vehicles of the work (livery.py) are one piece: here without their wheels, whose kind is 8 to 11."""
+    import livery
+    return {k.split(' ')[0]: m['Position'][np.floor(m['TexCoord0'][:, 3] * 16 + .5) < 8] for k, m in livery.read(path).items() if k.endswith(' near')}
+
 # Every way a body can lean (either side is the same) and nod, in radians.
 LEAN, NOD = [a.ravel() * np.pi / 180 for a in np.meshgrid(np.arange(0, 9, .5), np.arange(-5, 5.1, .5))]
 
@@ -28,4 +33,5 @@ if __name__ == '__main__':
     for f in ('Car', 'Cars', 'W17', 'Suv'):
         if os.path.exists(f'{HOME}/World/{f}.apx'): shapes.update(places(f'{HOME}/World/{f}.apx'))
     if os.path.exists(table): names = re.findall(r'new CarModel \{ id = "(\w+)"', open(table).read())
+    if os.path.exists(HOME + '/World/Livery.apx'): shapes.update({k + '/body': v for k, v in dressed(HOME + '/World/Livery.apx').items()})
     for k in names: print('            new short[] { ' + ', '.join(str(v) for v in low(shapes['body' if k == 'formula' else k + '/body']).ravel()) + ' },   // ' + k)

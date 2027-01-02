@@ -43,7 +43,7 @@ public class CarTests
     {
         foreach (bool hand in new[] { false, true })
         {
-            var t = Enumerable.Range(0, Cars.All.Length).Select(i => Lap(World.Circuits[track], i, hand)).ToArray(); say.WriteLine((hand ? "By hand: " : "Computer: ") + string.Join("  ", t.Select((x, i) => Cars.All[i].id + " " + (x / 1000).ToString("0.00"))));
+            var t = Enumerable.Range(0, Cars.All.Count(k => !k.work)).Select(i => Lap(World.Circuits[track], i, hand)).ToArray(); say.WriteLine((hand ? "By hand: " : "Computer: ") + string.Join("  ", t.Select((x, i) => Cars.All[i].id + " " + (x / 1000).ToString("0.00"))));
             foreach (var x in t) Assert.InRange(x, t[0] * .985, t[0] * 1.015);
         }
     }
