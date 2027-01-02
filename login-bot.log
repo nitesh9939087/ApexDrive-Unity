@@ -1,0 +1,8 @@
+sendMessage {"chat_id": 42, "text": "Log in to Apex Drive?\n\nDriver in the game: RACER 540\nNumber in the game: 73\n\nPress YES only if you have just pressed TELEGRAM LOGIN yourself and the game shows the same number. Other players then see your Telegram name and photo.", "reply_markup": {"inline_keyboard": [[{"text": "YES, LOG IN", "callback_data": "yMuJfO6Tj0MWLTyA-7Y-Zs1oD"}, {"text": "NO", "callback_data": "nMuJfO6Tj0MWLTyA-7Y-Zs1oD"}]]}}
+answerCallbackQuery {"callback_query_id": "7"}
+editMessageText {"chat_id": 42, "message_id": 6, "text": "Done, NITESH! You are logged in.\n\nYour coins, cars and records are kept in this account from now on. Go back to the game."}
+GET the photo
+sendMessage {"chat_id": 42, "text": "Log in to Apex Drive?\n\nDriver in the game: RACER 175\nNumber in the game: 82\n\nPress YES only if you have just pressed TELEGRAM LOGIN yourself and the game shows the same number. Other players then see your Telegram name and photo.", "reply_markup": {"inline_keyboard": [[{"text": "YES, LOG IN", "callback_data": "yjSFIl9eLNfBOA03xB0mK46c7"}, {"text": "NO", "callback_data": "njSFIl9eLNfBOA03xB0mK46c7"}]]}}
+answerCallbackQuery {"callback_query_id": "7"}
+editMessageText {"chat_id": 42, "message_id": 6, "text": "Done, NITESH! You are logged in.\n\nYour coins, cars and records are kept in this account from now on. Go back to the game."}
+GET the photo

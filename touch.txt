@@ -1,0 +1,9 @@
+gas: 1.0
+brake: 1.0
+gas: 1.0
+lever: 1
+gas: 1.0
+left: -1.0
+right: 1.0
+drift tapped: 1
+gas after the pause: 1.0

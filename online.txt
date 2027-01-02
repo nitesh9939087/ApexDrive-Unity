@@ -1,0 +1,239 @@
+PHONE 3 s, 0 fps, coins 1000 car 0 stars 0, Menu -177 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 5 s, 1 fps, coins 1000 car 0 stars 0, Menu -176 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 7 s, 4 fps, coins 1000 car 0 stars 0, Menu -176 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 9 s, 3 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 12 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 14 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 16 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 18 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 20 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 22 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 24 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 26 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 29 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 31 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 33 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 35 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 37 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 39 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 41 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE == alone
+PHONE 43 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 45 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 48 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 50 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 52 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 54 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 56 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 58 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 60 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 63 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 65 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 67 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 69 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 71 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 73 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 75 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 78 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 80 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 82 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 84 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 86 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 88 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 90 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE == gas
+PHONE 92 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 94 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 97 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 99 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 101 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE == cars
+PHONE 103 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 105 s, 3 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 107 s, 3 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 109 s, 3 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE == another car
+PHONE 111 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 113 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE == show
+PHONE 116 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 118 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 120 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE == map
+PHONE 122 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 124 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 126 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 128 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 130 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 133 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 135 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 137 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 139 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 141 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 143 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 145 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE == travelled
+PHONE 147 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 149 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 152 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE == reset
+PHONE 154 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 156 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 158 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 160 s, 3 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 162 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 164 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 166 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 169 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 3 s, 0 fps, coins 1000 car 0 stars 0, Menu -177 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 5 s, 1 fps, coins 1000 car 0 stars 0, Menu -176 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 7 s, 4 fps, coins 1000 car 0 stars 0, Menu -176 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 10 s, 3 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 12 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 14 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 16 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 19 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 21 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 23 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 25 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 27 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 29 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 32 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 34 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 36 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 38 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE == with others
+PHONE 40 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 43 s, 3 fps, coins 1000 car 0 stars 0, Lights 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 45 s, 3 fps, coins 1000 car 0 stars 0, Lights 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open  at 112 10.9 394 in formula SOLO, near 0, tiles 508, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 47 s, 3 fps, coins 1000 car 0 stars 0, Lights 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open  at 112 10.9 394 in formula SOLO, near 0, tiles 487, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 49 s, 3 fps, coins 1000 car 0 stars 0, Lights 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open  at 112 10.9 394 in formula SOLO, near 0, tiles 466, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 51 s, 4 fps, coins 1000 car 0 stars 0, Lights 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open  at 112 10.9 394 in formula SOLO, near 0, tiles 442, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 53 s, 3 fps, coins 1000 car 0 stars 0, Lights 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open  at 112 10.9 394 in formula SOLO, near 0, tiles 421, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 55 s, 3 fps, coins 1000 car 0 stars 0, Lights 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open  at 112 10.9 394 in formula SOLO, near 0, tiles 400, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 57 s, 3 fps, coins 1000 car 0 stars 0, Lights 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open  at 112 10.9 394 in formula SOLO, near 0, tiles 379, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 59 s, 3 fps, coins 1000 car 0 stars 0, Lights 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open  at 112 10.9 394 in formula SOLO, near 0, tiles 358, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 61 s, 3 fps, coins 1000 car 0 stars 0, Lights 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open  at 112 10.9 394 in formula SOLO, near 0, tiles 337, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 63 s, 3 fps, coins 1000 car 0 stars 0, Lights 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open  at 112 10.9 394 in formula SOLO, near 0, tiles 316, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 65 s, 3 fps, coins 1000 car 0 stars 0, Lights 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open  at 112 10.9 394 in formula SOLO, near 0, tiles 295, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 67 s, 3 fps, coins 1000 car 0 stars 0, Lights 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open  at 112 10.9 394 in formula SOLO, near 0, tiles 274, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 70 s, 4 fps, coins 1000 car 0 stars 0, Lights 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open  at 112 10.9 394 in formula SOLO, near 0, tiles 250, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 72 s, 4 fps, coins 1000 car 0 stars 0, Lights 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open  at 112 10.9 394 in formula SOLO, near 0, tiles 226, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 74 s, 3 fps, coins 1000 car 0 stars 0, Lights 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open  at 112 10.9 394 in formula SOLO, near 0, tiles 205, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 76 s, 3 fps, coins 1000 car 0 stars 0, Lights 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open  at 112 10.9 394 in formula SOLO, near 0, tiles 184, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 78 s, 4 fps, coins 1000 car 0 stars 0, Lights 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open  at 112 10.9 394 in formula SOLO, near 0, tiles 163, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 80 s, 3 fps, coins 1000 car 0 stars 0, Lights 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open  at 112 10.9 394 in formula SOLO, near 0, tiles 142, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 82 s, 3 fps, coins 1000 car 0 stars 0, Lights 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open  at 112 10.9 394 in formula SOLO, near 0, tiles 121, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 84 s, 3 fps, coins 1000 car 0 stars 0, Lights 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open  at 112 10.9 394 in formula SOLO, near 0, tiles 100, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 86 s, 4 fps, coins 1000 car 0 stars 0, Lights 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open  at 112 10.9 394 in formula SOLO, near 0, tiles 76, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 88 s, 3 fps, coins 1000 car 0 stars 0, Lights 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open  at 112 10.9 394 in formula SOLO, near 0, tiles 55, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 91 s, 3 fps, coins 1000 car 0 stars 0, Lights 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open  at 112 10.9 394 in formula SOLO, near 0, tiles 34, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 93 s, 4 fps, coins 1000 car 0 stars 0, Lights 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open  at 112 10.9 394 in formula SOLO, near 0, tiles 13, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 95 s, 3 fps, coins 1000 car 0 stars 0, Lights 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open  at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 97 s, 4 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open  at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 99 s, 4 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 101 s, 5 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 103 s, 5 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 105 s, 5 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 107 s, 4 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 109 s, 4 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 111 s, 3 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 114 s, 4 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 116 s, 3 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE == no network
+PHONE 118 s, 3 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 120 s, 4 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 122 s, 4 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 124 s, 4 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 126 s, 4 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 128 s, 4 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 131 s, 4 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 133 s, 3 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 135 s, 4 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 137 s, 4 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 139 s, 4 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 141 s, 4 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 143 s, 4 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 146 s, 4 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 148 s, 4 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE == network again
+PHONE 150 s, 4 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 152 s, 4 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 154 s, 4 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE == end
+PHONE 156 s, 3 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 158 s, 4 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 160 s, 4 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 3 s, 0 fps, coins 1000 car 0 stars 0, Menu -177 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 5 s, 1 fps, coins 1000 car 0 stars 0, Menu -176 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 7 s, 4 fps, coins 1000 car 0 stars 0, Menu -176 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 10 s, 3 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 12 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 14 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 16 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 18 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 20 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 22 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 25 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 27 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 29 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 31 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 33 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+PHONE 35 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 37 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 39 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+PHONE 41 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 44 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Connecting  None ping 0, login Out  as RACER 540 (Saving..)
+PHONE 46 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 4, login NoBot  as RACER 540 (Saving...)
+PHONE 48 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 11, login NoBot  as RACER 540 (Saving...)
+PHONE 50 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 5, login NoBot  as RACER 540 (Saving...)
+PHONE 52 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 6, login NoBot  as RACER 540 (Saving.)
+PHONE 54 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 3, login NoBot  as RACER 540 (Saving.)
+PHONE 56 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 4, login NoBot  as RACER 540 (Saving.)
+PHONE 58 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 3, login NoBot  as RACER 540 (Saving..)
+PHONE 60 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 4, login NoBot  as RACER 540 (Saving..)
+PHONE 63 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 6, login NoBot  as RACER 540 (Saving..)
+PHONE 65 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 6, login NoBot  as RACER 540 (Saving..), room 38056 Waiting 1
+PHONE 67 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 5, login NoBot  as RACER 540 (Saving...), room 38056 Waiting 1
+PHONE 69 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 7, login NoBot  as RACER 540 (Saving...), room 38056 Waiting 1
+PHONE 71 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 4, login NoBot  as RACER 540 (Saving.), room 38056 Waiting 6
+PHONE 73 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 3, login NoBot  as RACER 540 (Saving.), room 38056 Waiting 6
+PHONE 75 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 4, login NoBot  as RACER 540 (Saving.), room 38056 Waiting 6
+PHONE 77 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 7, login NoBot  as RACER 540 (Saving.), room 38056 Waiting 6
+PHONE 79 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 6, login NoBot  as RACER 540 (Saving.), room 38056 Waiting 6
+PHONE 81 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 4, login NoBot  as RACER 540 (Saving..), room 38056 Racing 6, race -12.6 own 18.9 age
+PHONE 84 s, 3 fps, coins 1000 car 0 stars 0, Lights -27 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 4, login NoBot  as RACER 540 (Saving..), room 38056 Racing 6, race -10.4 own -10.4 age 999000 999000 999000 999000 999000
+PHONE 86 s, 4 fps, coins 1000 car 0 stars 0, Lights -27 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 4, login NoBot  as RACER 540 (Saving..), room 38056 Racing 6, race -8.4 own -8.5 age 999000 999000 999000 999000 999000
+PHONE 88 s, 5 fps, coins 1000 car 0 stars 0, Lights -27 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 3, login NoBot  as RACER 540 (Saving...), room 38056 Racing 6, race -6.4 own -6.5 age 999000 999000 999000 999000 999000
+PHONE 90 s, 6 fps, coins 1000 car 0 stars 0, Lights -27 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 8, login NoBot  as RACER 540 (Saving...), room 38056 Racing 6, race -4.3 own -4.3 age 999000 999000 999000 999000 999000
+PHONE 92 s, 5 fps, coins 1000 car 0 stars 0, Lights -27 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 7, login NoBot  as RACER 540 (Saving...), room 38056 Racing 6, race -2.1 own -2.1 age 999000 999000 999000 999000 999000
+PHONE 94 s, 5 fps, coins 1000 car 0 stars 0, Lights -27 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 6, login NoBot  as RACER 540 (Saving...), room 38056 Racing 6, race -0.1 own -0.2 age 999000 999000 999000 999000 999000
+PHONE 96 s, 5 fps, coins 1000 car 0 stars 0, Racing -27 m 18 km/h, gas 1.0 brake 0.0 wheel 0.0, line On  None ping 11, login NoBot  as RACER 540 (Saving.), room 38056 Racing 6, race 2.0 own 2.0 age 14 6 7 15 6
+PHONE 98 s, 5 fps, coins 1000 car 0 stars 0, Racing -22 m 41 km/h, gas 1.0 brake 0.0 wheel 0.0, line On  None ping 8, login NoBot  as RACER 540 (Saving.), room 38056 Racing 6, race 4.2 own 4.1 age -53 -81 -80 -82 -81
+PHONE 100 s, 5 fps, coins 1000 car 0 stars 0, Racing -12 m 65 km/h, gas 1.0 brake 0.0 wheel 0.0, line On  None ping 6, login NoBot  as RACER 540 (Saving..), room 38056 Racing 6, race 6.3 own 6.3 age 5 -3 -2 -24 7
+PHONE 103 s, 5 fps, coins 1000 car 0 stars 0, Racing 2 m 88 km/h, gas 1.0 brake 0.0 wheel 0.0, line On  None ping 4, login NoBot  as RACER 540 (Saving..), room 38056 Racing 6, race 8.5 own 8.5 age -34 -2 -31 -3 38
+PHONE 105 s, 5 fps, coins 1000 car 0 stars 0, Racing 18 m 106 km/h, gas 1.0 brake 0.0 wheel 0.0, line On  None ping 4, login NoBot  as RACER 540 (Saving..), room 38056 Racing 6, race 10.7 own 10.7 age 35 -33 28 -34 -3
+PHONE 107 s, 5 fps, coins 1000 car 0 stars 0, Racing 38 m 127 km/h, gas 1.0 brake 0.0 wheel 0.0, line On  None ping 4, login NoBot  as RACER 540 (Saving...), room 38056 Racing 6, race 12.8 own 12.7 age 85 -83 -22 -114 47
+PHONE 109 s, 5 fps, coins 1000 car 0 stars 0, Racing 60 m 142 km/h, gas 1.0 brake 0.0 wheel 0.0, line On  None ping 5, login NoBot  as RACER 540 (Saving...), room 38056 Racing 6, race 14.9 own 14.9 age 18 60 121 189 -10
+PHONE 111 s, 5 fps, coins 1000 car 0 stars 0, Racing 85 m 162 km/h, gas 1.0 brake 0.0 wheel 0.0, line On  None ping 4, login NoBot  as RACER 540 (Saving.), room 38056 Racing 6, race 17.0 own 17.0 age 163 195 36 134 105
+PHONE 113 s, 5 fps, coins 1000 car 0 stars 0, Racing 113 m 176 km/h, gas 1.0 brake 0.0 wheel 0.0, line On  None ping 4, login NoBot  as RACER 540 (Saving.), room 38056 Racing 6, race 19.1 own 19.1 age -14 18 89 117 148
+PHONE 115 s, 5 fps, coins 1000 car 0 stars 0, Racing 144 m 194 km/h, gas 1.0 brake 0.0 wheel 0.0, line On  None ping 4, login NoBot  as RACER 540 (Saving.), room 38056 Racing 6, race 21.2 own 21.2 age 66 98 -31 37 38
+PHONE 117 s, 5 fps, coins 1000 car 0 stars 0, Racing 177 m 191 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 9, login NoBot  as RACER 540 (Saving.), room 38056 Racing 6, race 23.3 own 23.2 age 29 61 -108 -40 -9
+PHONE 119 s, 5 fps, coins 1000 car 0 stars 0, Racing 208 m 178 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 10, login NoBot  as RACER 540 (Saving..), room 38056 Racing 6, race 25.4 own 25.4 age 36 38 99 167 168
+PHONE 121 s, 4 fps, coins 1000 car 0 stars 0, Racing 231 m 168 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 340, login NoBot  as RACER 540 (Saving..), room 38056 Racing 6, race 27.3 own 27.2 age 1900 1902 1963 2031 2032
+PHONE 123 s, 5 fps, coins 1000 car 0 stars 0, Racing 257 m 148 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 788, login NoBot  as RACER 540 (Saving..), room 38056 Racing 6, race 29.4 own 29.3 age 4014 4016 4077 4145 4146
+PHONE 125 s, 5 fps, coins 1000 car 0 stars 0, Racing 281 m 137 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 921, login NoBot  as RACER 540 (Saving..), room 38056 Racing 6, race 31.4 own 31.3 age 6016 6018 6079 6147 6148
+PHONE 128 s, 4 fps, coins 1000 car 0 stars 0, Racing 301 m 124 km/h, gas 0.0 brake 0.0 wheel 0.0, line Lost The server does not answer None ping 0, login NoBot  as RACER 540 (Saving...), room 38056 Racing 6, race 33.7 own 33.7 age 8342 8344 8405 8473 8474
+PHONE 130 s, 5 fps, coins 1000 car 0 stars 0, Racing 320 m 108 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 1, login NoBot  as RACER 540 (Saving...), room 38056 Racing 6, race 35.8 own 35.8 age 69 101 -38 0 31
+PHONE 132 s, 5 fps, coins 1000 car 0 stars 0, Racing 336 m 93 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 1, login NoBot  as RACER 540 (Saving...), room 38056 Racing 6, race 37.9 own 37.8 age -122 -90 -29 9 40
+PHONE 134 s, 5 fps, coins 1000 car 0 stars 0, Racing 350 m 77 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 6, login NoBot  as RACER 540 (Saving.), room 38056 Racing 6, race 40.0 own 39.9 age -20 52 83 -89 -48
+PHONE 136 s, 5 fps, coins 1000 car 0 stars 0, Racing 361 m 62 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 22, login NoBot  as RACER 540 (Saving.), room 38056 Racing 6, race 42.0 own 42.0 age -13 19 90 118 -41
+PHONE 138 s, 5 fps, coins 1000 car 0 stars 0, Racing 370 m 49 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 35, login NoBot  as RACER 540 (Saving.), room 38056 Racing 6, race 44.2 own 44.2 age 162 -36 65 63 124
+PHONE 140 s, 5 fps, coins 1000 car 0 stars 0, Racing 377 m 31 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 28, login NoBot  as RACER 540 (Saving.), room 38056 Racing 6, race 46.2 own 46.1 age -55 -53 18 76 -123
+PHONE 142 s, 5 fps, coins 1000 car 0 stars 0, Racing 380 m 10 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 16, login NoBot  as RACER 540 (Saving..), room 38056 Racing 6, race 48.5 own 48.4 age 40 2 103 141 -28
+PHONE 145 s, 5 fps, coins 1000 car 0 stars 0, Racing 381 m 8 km/h, gas 1.0 brake 0.0 wheel 0.0, line On  None ping 11, login NoBot  as RACER 540 (Saving..), room 38056 Racing 6, race 50.5 own 50.5 age 78 110 -29 9 40
+PHONE 147 s, 5 fps, coins 1000 car 0 stars 0, Racing 383 m 25 km/h, gas 1.0 brake 0.0 wheel 0.0, line On  None ping 8, login NoBot  as RACER 540 (Saving..), room 38056 Racing 6, race 52.5 own 52.4 age -45 27 -142 -114 -43
+PHONE 149 s, 5 fps, coins 1000 car 0 stars 0, Racing 389 m 44 km/h, gas 1.0 brake 0.0 wheel 0.0, line On  None ping 8, login NoBot  as RACER 540 (Saving..), room 38056 Racing 6, race 54.5 own 54.5 age 47 79 -50 -12 19
+PHONE 151 s, 5 fps, coins 1000 car 0 stars 0, Racing 397 m 59 km/h, gas 1.0 brake 0.0 wheel 0.0, line On  None ping 6, login NoBot  as RACER 540 (Saving...), room 38056 Racing 6, race 56.7 own 56.7 age 31 33 104 132 -37
+PHONE 153 s, 5 fps, coins 1000 car 0 stars 0, Racing 406 m 54 km/h, gas 1.0 brake 0.0 wheel 0.0, line On  None ping 6, login NoBot  as RACER 540 (Saving...), room 38056 Racing 6, race 58.8 own 58.8 age 65 107 -32 6 67
+PHONE 155 s, 5 fps, coins 1000 car 0 stars 0, Racing 414 m 39 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 6, login NoBot  as RACER 540 (Saving...), room 38056 Racing 6, race 60.9 own 60.9 age 26 -2 29 67 128

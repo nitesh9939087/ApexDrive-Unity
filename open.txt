@@ -1,0 +1,16 @@
+01-02 07:16:08.716  1922  2522 W A       : DiscoverPrecheckException(precheckFailureReason=com.google.android.apps.search.googleapp.discover.w.a.c@6b3d664)
+01-02 07:16:08.766   543  2120 W WindowManager: android.os.DeadObjectException
+01-02 07:16:08.790  1922  2522 W A       : DiscoverPrecheckException(precheckFailureReason=com.google.android.apps.search.googleapp.discover.w.a.c@6b3d664)
+01-02 07:16:08.795   543   565 W WindowManager: android.os.DeadObjectException
+01-02 07:16:08.872   543   565 W WindowManager: android.os.DeadObjectException
+alone: 23 lines, last: 90 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+gas: 5 lines, last: 101 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+cars: 4 lines, last: 109 s, 3 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+another car: 2 lines, last: 113 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+show: 3 lines, last: 120 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+map: 12 lines, last: 145 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+travelled: 3 lines, last: 152 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+reset: 25 lines, last: 38 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+with others: 37 lines, last: 116 s, 3 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+no network: 15 lines, last: 148 s, 4 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+network again: 3 lines, last: 154 s, 4 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving.)

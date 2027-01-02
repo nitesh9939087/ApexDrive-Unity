@@ -1,0 +1,13 @@
+network again: 3 lines, last: 154 s, 4 fps, coins 1000 car 0 stars 0, Racing 766 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, open MEET PLAZA at -20 13.9 -62 in formula SOLO, near 0, tiles 0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+end: 103 lines, last: 56 s, 5 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 6, login NoBot  as RACER 540 (Saving..), room 80171 Waiting 1
+room: 4 lines, last: 64 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 10, login NoBot  as RACER 540 (Saving.), room 80171 Waiting 1
+room, not touched: 8 lines, last: 82 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 6, login NoBot  as RACER 540 (Saving..), room 80171 Waiting 4
+room, touched again: 5 lines, last: 92 s, 3 fps, coins 1000 car 0 stars 0, Lights -27 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 40, login NoBot  as RACER 540 (Saving.), room 80171 Racing 4, race -9.2 own -9.2 age 999000 999000 999000
+race, not touched: 15 lines, last: 124 s, 4 fps, coins 1000 car 0 stars 0, Racing -32 m 4 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 6, login NoBot  as RACER 540 (Saving...), room 80171 Racing 4, race 22.3 own 22.3 age 57 87 127
+race, touched again: 36 lines, last: 70 s, 5 fps, coins 1000 car 0 stars 0, Lights -75 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving.)
+alone: 3 lines, last: 77 s, 6 fps, coins 1000 car 0 stars 0, Lights -75 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving..)
+alone, not touched: 1 lines, last: 90 s, 0 fps, coins 1000 car 0 stars 0, Lights -75 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line Off  None ping 0, login Out  as RACER 540 (Saving...)
+alone, touched again: 41 lines, last: 80 s, 6 fps, coins 1000 car 0 stars 0, Racing -295 m 4 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 14, login NoBot  as RACER 540 (Saving.), room 42316 Waiting 1
+alone, waiting for others: 4 lines, last: 89 s, 3 fps, coins 1000 car 0 stars 0, Racing PAUSED -294 m 1 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 7, login NoBot  as RACER 540 (Saving..), room 42316 Waiting 1
+alone, waiting for others, not touched: 7 lines, last: 103 s, 4 fps, coins 1000 car 0 stars 0, Racing PAUSED -294 m 1 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 9, login NoBot  as RACER 540 (Saving.), room 42316 Waiting 1
+alone, waiting for others, touched again: 2 lines, last: 108 s, 5 fps, coins 1000 car 0 stars 0, Racing PAUSED -294 m 1 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 8, login NoBot  as RACER 540 (Saving..), room 42316 Waiting 1

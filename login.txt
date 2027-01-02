@@ -1,0 +1,9 @@
+before: PHONE 51 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 7, login Out  as RACER 540 (Saving..)
+    topResumedActivity=ActivityRecord{d1e922e u0 com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity t17}
+link: https://t.me/ApexTestBot?start=...
+back: PHONE 89 s, 4 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 8, login In NITESH as NITESH with photo (Coins, cars and records are saved.)
+new start: PHONE 50 s, 5 fps, coins 1000 car 0 stars 0, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 5, login In NITESH as NITESH with photo (Coins, cars and records are saved.)
+reached: PHONE 52 s, 5 fps, coins 5430 car 5 stars 23, Menu 0 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 5, login In NITESH as NITESH with photo (Coins, cars and records are saved.)
+installed again: PHONE 56 s, 4 fps, coins 1000 car 0 stars 0, Menu -11 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 57, login Out  as RACER 175 (Saving.)
+logged in again: PHONE 89 s, 3 fps, coins 5430 car 5 stars 23, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 5, login In NITESH as NITESH with photo (Welcome back! Your coins, cars and records are here again.)
+logged out: PHONE 94 s, 4 fps, coins 5430 car 5 stars 23, Menu 764 m 0 km/h, gas 0.0 brake 0.0 wheel 0.0, line On  None ping 10, login Out  as NITESH (Welcome back! Your coins, cars and records are here again.)

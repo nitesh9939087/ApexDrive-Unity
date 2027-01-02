@@ -1,0 +1,23 @@
+2027-01-02 07:24:29  No login with Telegram: nobody has given this server a bot (apex-server telegram)
+2027-01-02 07:24:29  Apex Drive server, protocol 1, UDP port 7777, data in /home/runner/work/_temp/window
+2027-01-02 07:24:29  0 people, 0 rooms, 0 in the open world, 0 drivers known, sent 0 MB, heard 0 MB
+2027-01-02 07:25:25  RACER 540 enters 80171, 1 here
+2027-01-02 07:25:41  ROBOT 1 enters 80171, 2 here
+2027-01-02 07:25:41  ROBOT 2 enters 80171, 3 here
+2027-01-02 07:25:41  ROBOT 3 enters 80171, 4 here
+2027-01-02 07:26:03  80171 race 1: 4 people, 3 laps, valley, sky 0
+2027-01-02 07:26:47  80171: the computer drives for ROBOT 2
+2027-01-02 07:26:47  80171: the computer drives for ROBOT 1
+2027-01-02 07:26:47  80171: the computer drives for ROBOT 3
+2027-01-02 07:26:47  80171: the computer drives for RACER 540
+2027-01-02 07:27:15  80171: ROBOT 2 is away for too long
+2027-01-02 07:27:15  ROBOT 2 leaves 80171, 3 here
+2027-01-02 07:27:15  80171: ROBOT 1 is away for too long
+2027-01-02 07:27:15  ROBOT 1 leaves 80171, 2 here
+2027-01-02 07:27:15  80171: ROBOT 3 is away for too long
+2027-01-02 07:27:15  ROBOT 3 leaves 80171, 1 here
+2027-01-02 07:27:15  80171: RACER 540 is away for too long
+2027-01-02 07:27:15  RACER 540 leaves 80171, 0 here
+2027-01-02 07:27:15  80171 race 1 over: ROBOT 3 P1 0.000, ROBOT 2 P2 0.000, ROBOT 1 P3 0.000, RACER 540 P4 0.000
+2027-01-02 07:29:21  RACER 540 enters 42316, 1 here
+2027-01-02 07:30:20  Closing. Sent 260 KB in 4713 packets, heard 102 KB in 4073

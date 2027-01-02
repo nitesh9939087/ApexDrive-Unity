@@ -1,0 +1,16 @@
+2027-01-02 07:30:20  Apex Drive server, protocol 1, UDP port 7777, data in /home/runner/work/_temp/login
+2027-01-02 07:30:20  0 people, 0 rooms, 0 in the open world, 0 drivers known, sent 0 MB, heard 0 MB
+2027-01-02 07:30:21  Telegram: players log in with @ApexTestBot
+2027-01-02 07:30:38  Telegram: no answer (ResponseEnded, HttpIOException)
+2027-01-02 07:30:40  Telegram: it works again
+2027-01-02 07:31:00  Telegram: no answer (ResponseEnded, HttpIOException)
+2027-01-02 07:31:01  Telegram: it works again
+2027-01-02 07:31:33  NITESH logs in
+2027-01-02 07:33:43  Telegram: no answer (ResponseEnded, HttpIOException)
+2027-01-02 07:33:44  Telegram: it works again
+2027-01-02 07:34:04  Telegram: no answer (ResponseEnded, HttpIOException)
+2027-01-02 07:34:06  Telegram: it works again
+2027-01-02 07:35:08  NITESH logs in
+2027-01-02 07:35:32  NITESH logs out
+2027-01-02 07:35:38  Telegram: no answer (ResponseEnded, HttpIOException)
+2027-01-02 07:35:38  Closing. Sent 13 KB in 324 packets, heard 9 KB in 311
