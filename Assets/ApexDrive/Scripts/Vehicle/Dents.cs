@@ -8,7 +8,7 @@ namespace ApexDrive
     /// </summary>
     public sealed class Dents
     {
-        const int Most = 6; const float Deepest = .30f, DeepestSide = .17f;
+        const int Most = 6; const float Deepest = .30f, DeepestSide = .20f;
         static readonly int[] DentId = new int[Most], PushId = new int[Most]; static readonly int X = Shader.PropertyToID("_HullX"), Y = Shader.PropertyToID("_HullY"), Z = Shader.PropertyToID("_HullZ");
         static Dents() { for (int i = 0; i < Most; i++) { DentId[i] = Shader.PropertyToID("_Dent" + i); PushId[i] = Shader.PropertyToID("_Push" + i); } }
 
@@ -33,7 +33,7 @@ namespace ApexDrive
 
         void Put(Vector3 p, Vector3 way, float power)
         {
-            if (marks == null) return; bool front = Mathf.Abs(way.z) > .9f; float wide = Mathf.Clamp(.40f + .022f * power, .45f, .95f), deep = Mathf.Clamp(.02f + .0125f * (power - 3), .03f, Deepest) * (Mathf.Abs(way.x) > .7f ? DeepestSide / Deepest : 1);
+            if (marks == null) return; bool front = Mathf.Abs(way.z) > .9f; float wide = Mathf.Clamp(.40f + .022f * power, .45f, .95f), deep = Mathf.Clamp(.03f + .015f * (power - 3), .03f, Deepest) * (Mathf.Abs(way.x) > .7f ? DeepestSide / Deepest : 1);
             // Flat against a wall the whole front goes in, not one corner of it. And never above the bonnet: glass does not bend.
             if (front) { p.x *= .4f; wide *= 1.35f; } p.x = Mathf.Clamp(p.x, -size.x, size.x); p.z = Mathf.Clamp(p.z, -size.z, size.z); p.y = Mathf.Clamp(p.y, .36f, Mathf.Max(.5f, size.y * .5f)); float worn = Mathf.Clamp01(.25f + power / 22);
             int k = -1; float best = float.MaxValue; for (int i = 0; i < marks.count; i++) { float d = ((Vector3)marks.at[i] - p).magnitude / marks.at[i].w; if (Vector3.Dot(((Vector3)marks.push[i]).normalized, way) < .3f) d += .6f; if (d < best) { best = d; k = i; } }

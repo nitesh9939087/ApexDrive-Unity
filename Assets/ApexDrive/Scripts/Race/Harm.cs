@@ -5,15 +5,15 @@ namespace ApexDrive
     /// <summary>The condition of the own car in the open world: what the physics did to it comes here, goes into Core/Harm.cs, and from there to the dents, the smoke, the pedals and the save.</summary>
     public sealed partial class Game
     {
-        readonly Harm harm = new Harm(); readonly Dents dents = new Dents(); readonly Dents.Marks[] dented = new Dents.Marks[32]; F1Car harmed; int harmBlows, harmRepairs, harmWord; float harmRest, harmLast;
+        readonly Harm harm = new Harm(); readonly Dents dents = new Dents(); readonly Dents.Marks[] dented = new Dents.Marks[32]; F1Car harmed; int harmBlows, harmRepairs, harmWord; float harmRest, harmLast; Felled felled;
         /// <summary>For tests and pictures: the dents of the own car.</summary>
         public Dents Dented => dents;
 
         // A car that is not his own, one that he tries out or one of an employer, comes whole and is not remembered.
         bool HarmKept => pick < 0 && save.health != null && Car < save.health.Length;
 
-        partial void HarmArrive() { Harm.Now = harm; harmed = null; HarmFit(); }
-        partial void HarmLeave() { HarmNote(); Harm.Now = null; harmed = null; dents.Free(); effects.tired = 0; }
+        partial void HarmArrive() { Harm.Now = harm; harmed = null; HarmFit(); felled?.Close(); felled = new Felled(land, land.ground.posts); }
+        partial void HarmLeave() { HarmNote(); Harm.Now = null; harmed = null; dents.Free(); effects.tired = 0; felled?.Close(); felled = null; }
 
         // The car has become another one (or the same one was made anew, with another paint): its own condition and its own dents.
         void HarmFit()
@@ -52,7 +52,7 @@ namespace ApexDrive
 
         partial void HarmStep(float dt)
         {
-            HarmFit(); if (!harmed) return; if (harm.blows != harmBlows || harm.repairs != harmRepairs)
+            HarmFit(); felled?.Step(me ? me.transform.position : Vector3.zero, cam.transform.position, dt); if (!harmed) return; if (harm.blows != harmBlows || harm.repairs != harmRepairs)
             {
                 if (harm.repairs != harmRepairs) { if (harm.whole > .985f) dents.Away(); else dents.Flatter(.6f); } harmBlows = harm.blows; harmRepairs = harm.repairs; HarmNote(); int now = Stage_(harm.whole); if (now > harmWord && !walks) hud.Toast(now == 1 ? "CAR DAMAGED" : now == 2 ? "ENGINE SMOKES: REPAIR IT" : "HARDLY DRIVES: REPAIR IT", now == 1 ? Ui.Accent : Ui.Red, false); harmWord = now;
             }

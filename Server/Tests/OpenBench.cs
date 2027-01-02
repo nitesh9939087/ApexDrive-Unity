@@ -140,17 +140,17 @@ public static class OpenBench
         return (after, r.KmH, MathF.Atan2(r.Ahead.X, r.Ahead.Z) * Deg, off, hit);
     }
 
-    /// <summary>Straight at a trunk (thin: at a lamp), so many metres beside the middle of the car: km/h a moment after it and a second later, how deep it got into the body, and how many posts lie.</summary>
-    public static (float after, float later, float deep, int down) Pole(int car, float kmh, float aside, bool thin)
+    /// <summary>Straight at a trunk (thin: at a lamp), so many metres beside the middle of the car: km/h a moment after it and a second later, how deep it got into the body, how many posts lie, and the km/h just before.</summary>
+    public static (float after, float later, float deep, int down, float before) Pole(int car, float kmh, float aside, bool thin, float gas = .4f)
     {
         var map = OpenRig.Field(OpenMap.Cover.Tar, 0, false, true); var near = new OpenMap.Solid[64]; int n = map.Around(thin ? 0 : 50, 0, thin ? 200 : 20, near); OpenMap.Solid post = default; float least = 1e9f;
         for (int i = 0; i < n; i++) if (!near[i].box && near[i].ax == near[i].bx && near[i].az == near[i].bz && Posts.Breaks(near[i]) == thin && MathF.Abs(near[i].az) < least) { least = MathF.Abs(near[i].az); post = near[i]; }
-        var r = On(map, car, kmh, x: post.ax - aside, z: post.az - 25); float after = 0, deep = 0, at = -1; for (float t = 0; t < 6; t += OpenRig.Dt)
+        var r = On(map, car, kmh, x: post.ax - aside, z: post.az - 25); float after = 0, deep = 0, at = -1, before = kmh; for (float t = 0; t < 6; t += OpenRig.Dt)
         {
-            r.Step(0, .4f, 0); var d = new Vector3(post.ax, r.place.Y, post.az) - r.place; var q = Vector3.Transform(d, Quaternion.Conjugate(r.turned)); if (at < 0 && q.Z < r.spec.noseZ + .3f) at = t;
+            r.Step(0, gas, 0); var d = new Vector3(post.ax, r.place.Y, post.az) - r.place; var q = Vector3.Transform(d, Quaternion.Conjugate(r.turned)); if (at < 0 && q.Z < r.spec.noseZ + .3f) at = t; if (at < 0) before = r.KmH;
             if (r.sim.circuit.posts.count == 0) deep = Math.Max(deep, Math.Min(r.spec.halfWidth - MathF.Abs(q.X), Math.Min(r.spec.noseZ - q.Z, q.Z - r.spec.tailZ)) + post.r); if (at >= 0 && t < at + .15f) after = r.KmH; if (at >= 0 && t > at + 1) break;
         }
-        return (after, r.KmH, deep, r.sim.circuit.posts.count);
+        return (after, r.KmH, deep, r.sim.circuit.posts.count, before);
     }
 
     /// <summary>

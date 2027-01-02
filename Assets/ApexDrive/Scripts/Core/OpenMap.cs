@@ -281,7 +281,7 @@ namespace ApexDrive
                 }
                 if (r.closed) for (int i = 0; i < r.n; i++) if (Math.Abs(Math.Abs(r.den[i]) - 150) < 1) for (int hand = -1; hand < 2; hand += 2) Line(r.At(i, hand * 9.2f), r.At(i, hand * 17), .35f, -2, 10);
                 // Lamps beside the streets, where no rail keeps the cars away: the same places as in Stretch.OpenFurniture.
-                if (r.Paved) for (int i = 0; i < r.n; i++) if ((r.flags[i] & Lamps) != 0) for (int hand = -1; hand < 2; hand += 2) if ((r.closed ? i : i + 320) % 60 == (hand < 0 ? 15 : 45) && Math.Abs(r.den[i]) > 156) { var p = r.At(i, hand * (at + .62f)); if (!Taken(p.X, p.Z, r.number)) Post(p.X, Math.Min(p.Y, Land(p.X, p.Z) + .3f), p.Z, .13f, 7); }
+                if (r.Paved) for (int i = 0; i < r.n; i++) if ((r.flags[i] & Lamps) != 0) for (int hand = -1; hand < 2; hand += 2) if ((r.closed ? i : i + 320) % 60 == (hand < 0 ? 15 : 45) && Math.Abs(r.den[i]) > 156) { var p = r.At(i, hand * (at + .62f)); if (!Taken(p.X, p.Z, r.number)) Post(p.X, (r.flags[i] & Bridge) != 0 && Land(r.x[i], r.z[i]) < r.y[i] - .5f ? p.Y : Math.Min(p.Y, Land(p.X, p.Z) + .3f), p.Z, .13f, 7); }
             }
             foreach (var h in houses)
             {
