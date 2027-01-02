@@ -32,7 +32,7 @@ namespace ApexDrive
 
         public Streets(OpenMap map, int seed = 11)
         {
-            this.map = map; dice = new EndlessRoad.Dice(seed * 77 + 5); for (int i = 0; i < cars.Length; i++) { cars[i] = new Mover { number = i }; plans[i] = new Plan(); } for (int i = 0; i < souls.Length; i++) souls[i] = new Soul(); foreach (var r in Rides.All) shares += r.share; corners = new List<Corner>[map.roads.Count]; for (int i = 0; i < corners.Length; i++) corners[i] = new List<Corner>();
+            this.map = map; dice = new EndlessRoad.Dice(seed * 77 + 5); for (int i = 0; i < cars.Length; i++) { cars[i] = new Mover { number = i }; plans[i] = new Plan(); } for (int i = 0; i < souls.Length; i++) souls[i] = new Soul(); foreach (var r in Rides.All) shares += r.InTown; corners = new List<Corner>[map.roads.Count]; for (int i = 0; i < corners.Length; i++) corners[i] = new List<Corner>();
             for (int i = 0; i < map.joints.Count; i++) { var j = map.joints[i]; if (!map.roads[j.a].Paved || !map.roads[j.b].Paved) continue; corners[j.a].Add(new Corner { joint = i, other = j.b, row = j.rowA, rowThere = j.rowB }); corners[j.b].Add(new Corner { joint = i, other = j.a, row = j.rowB, rowThere = j.rowA }); } foreach (var l in corners) l.Sort((a, b) => a.row.CompareTo(b.row)); claims = new Claim[map.joints.Count]; for (int i = 0; i < claims.Length; i++) claims[i] = new Claim(); foreach (var r in map.roads) if (r.Paved) { paved.Add(r); rows += r.n; }
         }
 
@@ -68,7 +68,7 @@ namespace ApexDrive
             if (CarsNow >= Math.Min(wantCars, MostCars)) return; float pick = dice.Next() * rows; OpenMap.Road r = paved[0]; foreach (var q in paved) { r = q; if ((pick -= q.n) < 0) break; } float row = dice.Next() * (r.n - 1); int dir = dice.Next() < .5f ? 1 : -1, lane = r.kind == RoadKind.Highway && dice.Next() < .35f ? 1 : 0; var at = On(r, row, dir * LaneAt(r, lane), out var h); float dx = at.X - eye.X, dz = at.Z - eye.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < least || d > Sight || dice.Next() < d / Sight * .65f) return;
             // Nobody sees it come into being: far away, or behind the viewer.
             if (least > 100 && d < 230 && (dx * ahead.X + dz * ahead.Z) / d > .35f) return; if (!Inside(r, row, 14)) return; foreach (var c in corners[r.number]) if (Math.Abs(c.row - row) < 12) return; foreach (var o in cars) if (o.on && (o.place - at).LengthSquared() < 26 * 26) return; foreach (var t in things) if ((t.x - at.X) * (t.x - at.X) + (t.z - at.Z) * (t.z - at.Z) < 30 * 30) return;
-            int k = 0; while (k < cars.Length && cars[k].on) k++; if (k == cars.Length) return; var m = cars[k]; var p = plans[k]; float luck = dice.Next() * shares; Ride ride = Rides.All[0]; foreach (var q in Rides.All) { ride = q; if ((luck -= q.share) < 0) break; } if (ride.heavy && r.kind != RoadKind.Highway && ride.half > 5) return;
+            int k = 0; while (k < cars.Length && cars[k].on) k++; if (k == cars.Length) return; var m = cars[k]; var p = plans[k]; float luck = dice.Next() * shares; Ride ride = Rides.All[0]; foreach (var q in Rides.All) { ride = q; if ((luck -= q.InTown) < 0) break; } if (r.kind != RoadKind.Highway && !ride.Streets) return;
             m.on = true; m.born = ++born; m.ride = ride; m.coat = dice.Of(Math.Max(ride.painted || ride.model > 0 ? Rides.Paints.Length : ride.coats, 1)); m.place = at; m.ahead = h * dir; m.roll = 0; m.brake = m.sideways = 0; m.loose = false; m.want = dice.In(.86f, 1.1f); p.road = r.number; p.dir = dir; p.row = row; p.lane = lane; p.corner = p.next = p.holds = -1; p.turns = false; p.still = p.patience = 0; m.speed = Pace(m, p, r) * .8f;
         }
         float Pace(Mover m, Plan p, OpenMap.Road r) { float bend = 0; for (int k = 0; k < 9; k++) bend = Math.Max(bend, Math.Abs(r.bend[r.Wrap((int)p.row + k * 2 * p.dir)])); float v = r.kind == RoadKind.Highway ? p.lane == 1 ? 27 : 22 : 12.5f; if (m.ride.heavy) v *= .82f; return Math.Min(v * m.want, MathF.Sqrt(3.6f / Math.Max(bend, .004f))); }
@@ -116,7 +116,7 @@ namespace ApexDrive
         }
         void Choose(Mover m, Plan p, OpenMap.Road r, Corner c, OpenMap.Road o)
         {
-            p.corner = c.joint; p.next = -1; bool on = Inside(r, c.row + p.dir * 12, 6), plus = Inside(o, c.rowThere + 12, 6), minus = Inside(o, c.rowThere - 12, 6); if (m.ride.heavy && m.ride.half > 5 && on) return; float a = on ? r.kind == RoadKind.Highway ? 3 : 1.3f : 0, b = plus ? 1 : 0, d = minus ? 1 : 0, luck = dice.Next() * (a + b + d); if (a + b + d <= 0 || luck < a) return; p.next = o.number; p.nextDir = luck < a + b ? 1 : -1; p.nextLane = 0; if (!on && !plus && !minus) p.next = -1;
+            p.corner = c.joint; p.next = -1; bool on = Inside(r, c.row + p.dir * 12, 6), plus = Inside(o, c.rowThere + 12, 6), minus = Inside(o, c.rowThere - 12, 6); if (m.ride.Long && on) return; float a = on ? r.kind == RoadKind.Highway ? 3 : 1.3f : 0, b = plus ? 1 : 0, d = minus ? 1 : 0, luck = dice.Next() * (a + b + d); if (a + b + d <= 0 || luck < a) return; p.next = o.number; p.nextDir = luck < a + b ? 1 : -1; p.nextLane = 0; if (!on && !plus && !minus) p.next = -1;
         }
         void Turn(Mover m, Plan p, OpenMap.Road r, Corner c, OpenMap.Road o)
         {

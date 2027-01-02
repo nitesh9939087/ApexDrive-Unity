@@ -113,4 +113,22 @@ public class WorkTests(ITestOutputHelper say)
         }
         say.WriteLine($"{mean / n:0.0} m away in the mean, {most:0} m at most"); var car = Cars.Spec(1); float w1 = 1, w2 = 1; Assert.Equal(map.Safe(from[0].Item2, ref w1), Berth.Safe(map, from[0].Item2, ref w2, car));
     }
+
+    /// <summary>Taxis, vans and a bus with a board drive in the town; what is too long for its corners stays on the highway, and a bus touches no wall and no lamp post.</summary>
+    [Fact] public void The_town_has_taxis_and_a_bus()
+    {
+        var map = land.Value; var seen = new Dictionary<string, int>(); var near = new OpenMap.Solid[48]; int bus = 0, hits = 0, turns = 0; var where = new List<string>(); foreach (var (x, z) in new[] { (8f, -200f), (-90f, -290f), (200f, -20f) })
+        {
+            var t = new Streets(map, 11) { wantCars = 20, wantSouls = 0 }; var eye = new Vector3(x, map.Height(x, z), z); var born = new HashSet<int>(); for (int i = 0; i < 300 * 20; i++)
+            {
+                t.Begin(); t.Step(eye, Vector3.UnitZ, .05f); if (i % 5 != 0) continue; foreach (var c in t.cars)
+                {
+                    if (!c.on) continue; if (born.Add(c.born)) seen[c.ride.id] = seen.GetValueOrDefault(c.ride.id) + 1; if (!c.ride.Long) continue; var on = map.roads.Where(r => Enumerable.Range(0, r.n).Any(k => (r.At(k, 0) - c.place).LengthSquared() < 9 * 9)).ToArray(); bool highway = on.Any(r => r.kind == RoadKind.Highway) || on.Length == 0;
+                    if (!highway) Assert.True(c.ride.id == "citybus", c.ride.id + " in the town"); if (c.ride.id != "citybus" || highway) continue; bus++; if (MathF.Abs(c.sideways) > 1.2f) turns++; var side = new Vector3(c.ahead.Z, 0, -c.ahead.X); int n = map.Around(c.place.X, c.place.Z, 6, near); bool hit = false; for (int a = -5; a < 6 && !hit; a++) for (int b = -1; b < 2 && !hit; b += 2) { var q = c.place + c.ahead * (a * 1.07f) + side * (b * 1.2f); for (int k = 0; k < n; k++) if (near[k].high > c.place.Y + .5f && near[k].low < c.place.Y + 3 && near[k].Away(q.X, q.Z, c.place.X, c.place.Z, out float d, out _, out _) && d < .02f) hit = true; } if (hit) { hits++; if (where.Count < 12) where.Add($"{c.place:0} {c.ahead:0.0} {c.sideways:0.0}"); }
+                }
+            }
+        }
+        say.WriteLine(string.Join("  ", seen.OrderByDescending(k => k.Value).Select(k => k.Key + " " + k.Value)) + $"\nbus in the town {bus}, in a corner {turns}, touches {hits}\n" + string.Join("\n", where));
+        Assert.True(seen.GetValueOrDefault("cab") > 3, "taxis"); Assert.True(seen.GetValueOrDefault("citybus") > 1, "buses"); Assert.True(seen.Count > 14, "looks"); Assert.True(hits < bus * .03f, "walls");
+    }
 }

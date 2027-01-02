@@ -8,7 +8,7 @@ namespace ApexDrive
     [DefaultExecutionOrder(65)]
     public sealed class TrafficView : MonoBehaviour
     {
-        sealed class Slot { public GameObject on; public Transform at, shade; public MeshFilter shape, dark; public MeshRenderer body, cast; public Material coat, skin, mine; public int born = -1, level = -1; public Mesh near, mid, far; public Vector3 p0, p1, a0, a1; public float r0, r1, lamp, lean; public Vector4 rim; public Ride ride; }
+        sealed class Slot { public GameObject on; public Transform at, shade; public MeshFilter shape, dark; public MeshRenderer body, cast; public Material coat, skin, dress, mine; public int born = -1, level = -1; public Mesh near, mid, far; public Vector3 p0, p1, a0, a1; public float r0, r1, lamp, lean; public Vector4 rim; public Ride ride; }
         readonly List<Slot> all = new List<Slot>(); readonly Dictionary<string, Mesh> shapes = new Dictionary<string, Mesh>(); GameAssets assets; Mover[] traffic; Circuit road; OpenMap map; float stepAt, stepLong; GameObject trial; static readonly int Body = Shader.PropertyToID("_Body");
 
         public static TrafficView Make(GameAssets a, Transform to)
@@ -43,9 +43,19 @@ namespace ApexDrive
             }
             else
             {
-                string name = r.id + " " + (r.painted ? 0 : m.coat); s.near = shapes[name + " near"]; s.mid = r.painted ? shapes[name + " mid"] : s.near; s.far = shapes[name + " far"]; s.mine = r.painted ? s.coat : s.skin; if (r.painted) Coats.Put(s.mine, Rides.Paints[m.coat % Rides.Paints.Length]); s.mine.SetVector(RacerLook.Front, new Vector4(r.frontX, r.radius, r.frontZ, r.radius)); s.mine.SetVector(RacerLook.Rear, new Vector4(r.rearX, r.radius, r.rearZ, r.radius)); s.mine.SetFloat(RacerLook.Alone, 0); if (!r.painted) { s.mine.SetVector(PaintId, new Vector4(1, 1, 1, 0)); s.mine.SetVector(SecondId, new Vector4(1, 1, 1, 0)); } s.rim = new Vector4(.3f, .3f, .31f, 0);
+                if (r.dressed && assets.Work(r.id) is WorkShapes w) Company(s, m, w); else Everyday(s, m);
+                s.mine.SetVector(RacerLook.Front, new Vector4(r.frontX, r.radius, r.frontZ, r.radius)); s.mine.SetVector(RacerLook.Rear, new Vector4(r.rearX, r.radius, r.rearZ, r.radius)); s.mine.SetFloat(RacerLook.Alone, 0); s.rim = new Vector4(.3f, .3f, .31f, 0);
             }
             s.body.sharedMaterial = s.cast.sharedMaterial = s.mine; s.dark.sharedMesh = r.model > 0 ? s.mid : s.far; s.shade.localScale = new Vector3(r.wide * 2 + .3f, 1, r.half * 2 + .45f); s.lamp = s.lean = 0;
+        }
+        void Everyday(Slot s, Mover m)
+        {
+            var r = m.ride; string name = r.dressed ? "van 0" : r.id + " " + (r.painted ? 0 : m.coat); s.near = shapes[name + " near"]; s.mid = r.painted ? shapes[name + " mid"] : s.near; s.far = shapes[name + " far"]; s.mine = r.painted ? s.coat : s.skin; if (r.painted) Coats.Put(s.mine, Rides.Paints[m.coat % Rides.Paints.Length]); if (!r.painted) { s.mine.SetVector(PaintId, new Vector4(1, 1, 1, 0)); s.mine.SetVector(SecondId, new Vector4(1, 1, 1, 0)); }
+        }
+        // In the colours of a company. Its material is made when the first one comes to this place. What shines on it: three taxis of four are free, and the board of a bus always says where it goes.
+        void Company(Slot s, Mover m, WorkShapes w)
+        {
+            s.near = w.near; s.mid = w.mid ? w.mid : w.near; s.far = w.far ? w.far : s.mid; if (!s.dress) s.dress = new Material(assets.livery) { name = "Vehicle of a company" }; s.mine = s.dress; float sign = m.ride.id == "cab" ? m.coat > 0 ? 1.6f : .03f : m.ride.id == "citybus" ? 1.8f : 0; s.mine.SetVector(Livery.BeaconId, new Vector4(sign, 0, 0, 0));
         }
         static readonly int PaintId = Shader.PropertyToID("_Paint"), SecondId = Shader.PropertyToID("_Second");
 
@@ -89,12 +99,12 @@ namespace ApexDrive
         public void Try(bool on, Transform cam)
         {
             if (trial) Destroy(trial); trial = null; if (!on) return; trial = new GameObject("Trial"); trial.transform.SetParent(transform, false); int i = 0; void Hang(Mesh m, Material mat) { var t = CarLook.Part(trial.transform, m.name, m, mat, ShadowCastingMode.On); t.SetPositionAndRotation(cam.position + cam.forward * 30 + cam.right * (i % 9 - 4) * 3 + cam.up * (i / 9 - 2) * 2, Quaternion.identity); t.localScale = Vector3.one * .4f; i++; }
-            var painted = new HashSet<string>(); foreach (var r in Rides.All) if (r.painted) painted.Add(r.id); foreach (var m in assets.rides) Hang(m, painted.Contains(m.name.Split(' ')[0]) ? assets.racer : assets.traffic); foreach (var r in Rides.All) if (r.model > 0) { var k = assets.racers[r.model - 1]; Hang(k.near, assets.racer); Hang(k.mid, assets.racer); Hang(k.far, assets.racer); }
+            var painted = new HashSet<string>(); foreach (var r in Rides.All) if (r.painted) painted.Add(r.id); foreach (var m in assets.rides) Hang(m, painted.Contains(m.name.Split(' ')[0]) ? assets.racer : assets.traffic); foreach (var r in Rides.All) if (r.model > 0) { var k = assets.racers[r.model - 1]; Hang(k.near, assets.racer); Hang(k.mid, assets.racer); Hang(k.far, assets.racer); } if (assets.works != null) foreach (var w in assets.works) if (w.mid) { Hang(w.near, assets.livery); Hang(w.mid, assets.livery); Hang(w.far, assets.livery); }
         }
 
         /// <summary>Where the vehicle with this number stands on the screen.</summary>
         public Transform At(int i) => i < all.Count ? all[i].at : null;
 
-        void OnDestroy() { foreach (var s in all) { Destroy(s.coat); Destroy(s.skin); } if (lights) Destroy(lights); }
+        void OnDestroy() { foreach (var s in all) { Destroy(s.coat); Destroy(s.skin); if (s.dress) Destroy(s.dress); } if (lights) Destroy(lights); }
     }
 }

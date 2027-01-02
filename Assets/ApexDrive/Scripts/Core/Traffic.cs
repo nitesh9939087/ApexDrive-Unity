@@ -12,16 +12,22 @@ namespace ApexDrive
         public float frontX, frontZ, rearX, rearZ, radius;
         /// <summary>Head lamps and rear lamps: metres to the side, and high.</summary>
         public float lampX, lampY, tailX, tailY;
+        /// <summary>One shape in the colours of a company, from World/Livery.apx: taxi, ambulance, bus with a board.</summary>
+        public bool dressed;
+        /// <summary>How many of all in the town; below zero: as many as on the endless road.</summary>
+        public float town = -1; public float InTown => town < 0 ? share : town;
+        /// <summary>Too long for the corners of the town: it stays on the highway. The city bus knows its way, and goes straight on there.</summary>
+        public bool Long => heavy && half > 4; public bool Streets => !Long || id == "citybus";
     }
 
     public static class Rides
     {
         /// <summary>What everyday cars wear: numbers of Coats.</summary>
-        public static readonly int[] Paints = { 1, 5, 1, 2, 4, 6, 1, 3 };
+        public static readonly int[] Paints = { 1, 5, 1, 2, 4, 6, 1, 3, 8, 9, 8, 12, 9, 11, 13, 22, 15, 18, 14, 10 };
         // slow, fast: what they like to drive, metres each second. share: how many of all.
         public static readonly Ride[] All =
         {
-            Car(8, 24, 33, 7), Car(11, 24, 34, 7), Car(2, 19, 27, 4), Car(9, 25, 35, 4), Car(12, 28, 37, 4), Car(10, 27, 36, 4),
+            Car(8, 24, 33, 7), Car(11, 24, 34, 7), Car(2, 19, 27, 4), Car(9, 25, 35, 4), Car(12, 28, 37, 4), Car(10, 27, 36, 4), Car(1, 26, 36, 2), Car(13, 26, 37, 2), Car(19, 24, 34, 3),
             new Ride { id = "auto", coats = 2, wide = .70f, half = 1.40f, high = 1.78f, mass = 520, slow = 13, fast = 16.5f, share = 5, frontX = 0, frontZ = 1.02f, rearX = .56f, rearZ = -.82f, radius = .24f, lampX = 0, lampY = .78f, tailX = .575f, tailY = .72f },
             new Ride { id = "van", coats = 3, wide = .86f, half = 2.15f, high = 1.95f, mass = 1500, slow = 18, fast = 26, share = 8, frontX = .70f, frontZ = 1.42f, rearX = .70f, rearZ = -1.28f, radius = .32f, lampX = .62f, lampY = .74f, tailX = .745f, tailY = 1.0f },
             new Ride { id = "truck", coats = 3, wide = 1.24f, half = 4.30f, high = 3.25f, mass = 11000, slow = 14, fast = 20, share = 11, heavy = true, frontX = 1.02f, frontZ = 2.90f, rearX = 1.02f, rearZ = -2.35f, radius = .50f, lampX = .95f, lampY = .97f, tailX = 1.0f, tailY = .81f },
@@ -30,7 +36,12 @@ namespace ApexDrive
             // Everyday cars made with Car Studio of unitycoder.com (Tools/endless/carstudio): they wear the same paints as the cars of the garage.
             Plain("sedan", 23, 32, 11, .90f, 2.31f, 1.45f, 1350, .78f, 1.39f, .33f, .36f, .6f, .465f, .645f), Plain("hatch", 22, 30, 10, .875f, 1.95f, 1.50f, 1120, .76f, 1.23f, .31f, .35f, .6f, .45f, .665f), Plain("suv", 22, 31, 11, .975f, 2.35f, 1.80f, 1900, .83f, 1.41f, .40f, .52f, .81f, .8f, .75f),
             Plain("sport", 28, 38, 6, .975f, 2.20f, 1.20f, 1400, .83f, 1.32f, .33f, .4f, .575f, .505f, .605f), Plain("pickup", 20, 28, 8, .975f, 2.75f, 1.85f, 2100, .83f, 1.71f, .40f, .55f, .82f, .85f, .81f), Plain("mover", 19, 28, 8, 1.0f, 2.50f, 2.10f, 2000, .87f, 1.58f, .36f, .53f, .67f, .82f, .69f), Plain("box", 16, 23, 8, 1.15f, 3.25f, 3.10f, 5000, 1.0f, 1.95f, .46f, .81f, .93f, .88f, .695f, true),
+            // In the colours of a company (Tools/livery.py): the same that one can work with, and a van that brings parcels.
+            Dressed("cab", 3, 15, Car(11, 23, 31, 0)), Dressed("medic", 1, 2.5f, Plain("medic", 22, 29, 0, 1.0f, 2.50f, 2.10f, 2400, .87f, 1.58f, .36f, .53f, .67f, .82f, .69f)),
+            Dressed("citybus", 0, 7, new Ride { wide = 1.27f, half = 5.42f, high = 3.20f, mass = 11000, slow = 16, fast = 22, heavy = true, frontX = 1.05f, frontZ = 3.35f, rearX = 1.05f, rearZ = -2.75f, radius = .50f, lampX = .80f, lampY = .80f, tailX = 1.10f, tailY = 1.24f }),
+            Dressed("hauler", 5, 5, Plain("hauler", 16, 23, 0, 1.15f, 3.25f, 3.10f, 5500, 1.0f, 1.95f, .46f, .81f, .93f, .88f, .695f, true)), Dressed("parcel", 4, 8, Plain("parcel", 19, 28, 0, 1.0f, 2.50f, 2.10f, 2100, .87f, 1.58f, .36f, .53f, .67f, .82f, .69f)),
         };
+        static Ride Dressed(string id, float share, float town, Ride r) { r.id = id; r.model = -1; r.dressed = true; r.painted = false; r.coats = 4; r.share = share; r.town = town; return r; }   // coats: what its signs say, see World/TrafficView.cs
         static Ride Plain(string id, float slow, float fast, float share, float wide, float half, float high, float mass, float hubX, float hubZ, float radius, float lampX, float lampY, float tailX, float tailY, bool heavy = false) => new Ride { id = id, painted = true, coats = Paints.Length, wide = wide, half = half, high = high, mass = mass, slow = slow, fast = fast, share = share, heavy = heavy, frontX = hubX, frontZ = hubZ, rearX = hubX, rearZ = -hubZ, radius = radius, lampX = lampX, lampY = lampY, tailX = tailX, tailY = tailY };
         static Ride Car(int model, float slow, float fast, float share) { var c = Cars.All[model]; return new Ride { id = c.id, model = model, coats = Paints.Length, wide = c.wide - .04f, half = c.half, high = c.high, mass = 1250, slow = slow, fast = fast, share = share, frontX = c.frontX, frontZ = c.frontZ, rearX = c.rearX, rearZ = c.rearZ, radius = c.radiusFront, lampX = c.wide - .28f, lampY = .66f, tailX = c.wide - .32f, tailY = .78f }; }
     }
