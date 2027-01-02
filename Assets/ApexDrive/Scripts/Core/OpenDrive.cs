@@ -59,7 +59,20 @@ namespace ApexDrive
             }
             // Nobody flies away: a hill hit at full speed throws a car up as far as a ramp does, and no further.
             if (velocity.Y > 10.5f) force -= Vector3.UnitY * (spec.mass * (velocity.Y - 10.5f) * 12);
-            bool wants = throttle > .5f || reversing; stuckFor = speed < .7f && wants && !handbrake ? stuckFor + dt : Math.Max(0, stuckFor - dt * 3); if (up.Y < .35f && speed < 1.5f) stuckFor += dt * 2;
+            shaken = Math.Max(0, shaken - dt / .75f); bool wants = throttle > .5f || reversing; stuckFor = speed < .7f && wants && !handbrake ? stuckFor + dt : Math.Max(0, stuckFor - dt * 3); if (up.Y < .35f && speed < 1.5f) stuckFor += dt * 2;
+        }
+
+        // Another car has hit this one. For a moment its tyres hold less and nothing straightens it, so that a hard knock really pushes it aside and turns it; then it catches itself.
+        float shaken; /// <summary>0 to 1: how much it is still thrown about by a hit.</summary>
+        public float Shaken => shaken;
+        /// <summary>
+        /// What a touch with another car does beyond what the two weights say. from: the way from the other car to this one; power: metres a second into each other; first: they have just met; had: how fast this car was before; v, spin: what the physics has made of it.
+        /// A brush along the side costs little; who runs into something in front of him loses what the weights say, and nobody is whirled round without end.
+        /// </summary>
+        public void Struck(Vector3 from, float power, bool first, Vector3 had, ref Vector3 v, ref Vector3 spin)
+        {
+            float was = Vector3.Dot(had, pointing), now = Vector3.Dot(v, pointing); bool front = Vector3.Dot(from, pointing) < -.6f; if (!front && now < was && was > 4 && brake < .05f) v += pointing * ((was - now) * (first ? .6f : .8f));
+            if (first) { shaken = Math.Max(shaken, Math.Clamp((power - 2.5f) * .075f, 0, 1)); float most = .9f + .16f * power; spin.Y = Math.Clamp(spin.Y * .8f, -most, most); } else spin.Y *= shaken > .2f ? .99f : .93f;
         }
 
         // With no foot on anything the car stands where it is, also on a slope and with its wheels in four different holes. Nearly standing it is held at the very spot, as by a parking brake, as hard as its tyres can;

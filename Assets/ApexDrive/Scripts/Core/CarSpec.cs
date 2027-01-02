@@ -113,6 +113,7 @@ namespace ApexDrive
         public float rough, awd, clear = .11f, roof = 1.3f;
 
         // The open world (OpenTune.cs): have these numbers been made for it; how much more the tyres hold at the pace of a town, share; from which speed on the rear may step out, m/s; how much looser the rear is on soft ground; how much of the engine holds the car back when the foot is off the gas, share; what a wall takes from a car along it while nobody steers, m/s² (arcRub: while he steers).
+        public float weight = 800;   // what the car weighs in truth, kg, for knocks between cars (Bump.cs)
         public bool open; public float arcTown, slideFrom = CarSim.Slow, arcSoft, arcHoldBack = 1, arcRubFree = 8;
 
         public float power = 1f, aero = 1f;         // upgrades of the garage

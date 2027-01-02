@@ -13,7 +13,7 @@ namespace ApexDrive
     {
         const float Degree = MathF.PI / 180; float slipFlight, kicked, kickSide, hands, looseGround; bool wild; public bool airborne { get; private set; } public bool pulling { get; private set; }   // pulling: the hand brake is held; wild: DRIFT is switched on
         public bool Arcade => helpers.arcade > 0;
-        void ArcadeFresh() { slipFlight = kicked = looseGround = hands = held = eased = hangs = hangPace = footAge = apart = spun = 0; touched = 9; airborne = noseIn = pulling = wild = false; pinned = freeing = shove = 0; }
+        void ArcadeFresh() { shaken = slipFlight = kicked = looseGround = hands = held = eased = hangs = hangPace = footAge = apart = spun = 0; touched = 9; airborne = noseIn = pulling = wild = false; pinned = freeing = shove = 0; }
 
         // The rear steps out in two ways: the brake held in a fast bend, and DRIFT switched on with gas or brake. Both let the rear tyres go the same way:
         // little by little, the longer it is held and the further the wheel is turned, never further than Widest, and only at speed. Below Slow the rear holds as always, also with DRIFT on.
@@ -162,7 +162,7 @@ namespace ApexDrive
             float soft_ = spec.arcSoft * looseGround, kick = pulling || eased > 0 || spun > 0 || brake > .05f || v < 6 ? 0 : Math.Clamp((gas - .7f + .3f * Math.Min(1, soft_)) * 5, 0, 1) * Math.Clamp((Math.Abs(steerWant) - .6f) * 3.3f, 0, 1) * Math.Clamp((spec.arcTailFast - v) * .1f, 0, 1) * spec.arcTailMost * Smooth(Guard(steerWant) * 2.5f - 1.5f); if (kicked < .02f) kickSide = Math.Sign(steerWant); else if (kickSide != Math.Sign(steerWant)) kick = 0; kicked += Math.Clamp(kick - kicked, (kickSide != Math.Sign(steerWant) ? -9 : -5) * dt, 1.6f * dt);
 
             // What the engine asks of a rear wheel, and what the brakes ask of all of them.
-            float push = Math.Min(engine / spec.radiusRear * spec.arcPull, spec.mass * (spec.arcStart + (boosting ? 2.5f : 0))) * .5f; if (engine < 0) push = engine / spec.radiusRear * .5f * (reversing ? 1 : spec.arcHoldBack); if (pulling) push = 0;
+            float push = Math.Min(engine / spec.radiusRear * spec.arcPull, spec.mass * (spec.arcStart + (boosting ? 2.5f : 0)) * (spec.open ? .06f + .94f * gas : 1)) * .5f; if (engine < 0) push = engine / spec.radiusRear * .5f * (reversing ? 1 : spec.arcHoldBack); if (pulling) push = 0;
             // With the wheel at its end the engine gives only what the tyres have to spare: so the car stays in the bend, and pulls away as soon as the wheel opens.
             if (push > 0) push *= 1 - (1 - Loose) * spec.arcSpare * Math.Clamp((Held - .7f) * 4, 0, 1) * Math.Clamp((v - 9) / 8, 0, 1); float stop = brake > .02f && speed > .3f ? spec.mass * ArcadeStop(v) * brake * Math.Clamp(speed / 1.2f, 0, 1) * Mix(1, spec.arcEaseStop, Math.Min(1, eased * 1.6f)) * (1 - .6f * spun) : 0;
             // The weight that lies on the wheels. The springs get only a part of what the air presses. How far below the middle of the weight the tyres pull: so far that the springs lean and nod as much as they shall. A bend never lifts the inner wheels.
@@ -181,7 +181,7 @@ namespace ApexDrive
                 ref var w = ref wheels[i]; bool f = i < 2; w.steer = f ? Ackermann(steerAngle, i == 1) : 0; if (!w.grounded) { w.side = w.along = 0; w.use = 0; continue; }
                 float cs = MathF.Cos(w.steer), sn = MathF.Sin(w.steer); var n = normal[i]; var fw = ahead * cs + right * sn; fw = Vector3.Normalize(fw - n * Vector3.Dot(fw, n)); var rt = Vector3.Cross(n, fw); var at = hub[i] - n * w.radius; var pv = velocity + Vector3.Cross(spin, at - com); float vf = Vector3.Dot(pv, fw), vr = Vector3.Dot(pv, rt);
                 // How much it can hold: its share of the weight, now. Less after a jump, on paint and in the gutter, and at the rear with the handbrake.
-                float share = Math.Min((f ? front : 1 - front) * w.press / Math.Max(1, f ? onFront : press - onFront), .6f) * light, bites = 1.25f, hold = circuit.open != null ? Bite(ref w, out bites) : w.surface == Surface.Kerb ? .96f : w.surface == Surface.Paint ? .94f : w.surface == Surface.Gutter ? .8f : w.surface == Surface.Grass ? .72f : w.surface == Surface.Gravel ? .64f : 1; if (slipFlight > 0) hold *= Mix(1, .3f, slipFlight); hold *= slips; if (!f) hold *= Mix(1, spec.arcEaseHold, eased) * (1 - .12f * kicked);
+                float share = Math.Min((f ? front : 1 - front) * w.press / Math.Max(1, f ? onFront : press - onFront), .6f) * light, bites = 1.25f, hold = circuit.open != null ? Bite(ref w, out bites) : w.surface == Surface.Kerb ? .96f : w.surface == Surface.Paint ? .94f : w.surface == Surface.Gutter ? .8f : w.surface == Surface.Grass ? .72f : w.surface == Surface.Gravel ? .64f : 1; if (slipFlight > 0) hold *= Mix(1, .3f, slipFlight); hold *= slips * (1 - .5f * shaken); if (!f) hold *= Mix(1, spec.arcEaseHold, eased) * (1 - .12f * kicked);
                 float most = spec.mass * grip * share * hold * (f ? spec.arcFront : 2 - spec.arcFront) + 1; if (!f) softNow += .5f * (1 - Math.Min(1, hold));
                 // Along: gas never spins the wheels away, but it takes from what is left for the side. So do the brakes.
                 float drive_ = circuit.open == null ? f ? 0 : push : push > 0 ? push * (f ? spec.awd : 1 - spec.awd) : f ? 0 : push, most2 = circuit.open == null ? spec.mass * grip * share * 1.25f : bites, along = drive_ > 0 ? Math.Min(drive_, most2) : drive_, wants = drive_ - along, part = Math.Clamp(Math.Max(Math.Max(brakes, f ? 0 : lift), along / Math.Max(1, spec.mass * grip * share * 1.25f) * power * (1 - .6f * Loose)), 0, .95f), side = MathF.Sqrt(1 - part * part); if (!f) side = Math.Max(side, spec.arcGrab);
@@ -213,7 +213,7 @@ namespace ApexDrive
             if (gas < .05f && !reversing && brake < .05f) force -= way * (spec.mass * (.6f + speed * .02f) * on * Math.Clamp(speed / 1.5f, 0, 1));
             if (v > 5 && eased < .2f && spun < 1)
             {
-                float still = (1 - Loose) * (1 - spun);
+                float still = (1 - Loose) * (1 - spun) * (1 - .85f * shaken);
                 // The body does not swing: what it turns faster than the tyres can bend its way is taken out softly.
                 float can = Math.Min(grip * 1.12f / v, spec.arcRound * 1.1f), more = Math.Abs(yawRate) - can; if (more > 0) torque -= Vector3.UnitY * (spec.inertiaYaw * Math.Sign(yawRate) * Math.Min(more * 20, 40) * (1 - kicked) * still);
                 torque -= Vector3.UnitY * (spec.inertiaYaw * (yawRate * spec.arcSteady + (yawRate - Math.Clamp(accelSide * 9.81f / Math.Max(speed, 6), -2.5f, 2.5f)) * spec.arcCalm) * (1 - kicked) * still);

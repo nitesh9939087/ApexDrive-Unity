@@ -18,6 +18,8 @@ namespace ApexDrive
             // What the list of cars says (Cars.cs), read back from the numbers that it made: grip in slow and in fast bends, brakes, push off the line; 1 is the Formula car. heavy: 0 a light low car, 1 a tall heavy one; tail: how willingly its rear comes round.
             float slow = 1 - (1 - c.arcSlow / 50) / .62f, fast = 1 - (1 - c.arcFast / 62) / .62f, stop = c.arcBrakeSlow / 16, start = Math.Min(1, c.arcStart / 10.5f * (c.arcStart / 10.5f)), heavy = Math.Clamp((c.arcRoll / 4.1f - .8f) / .9f, 0, 1), tail = c.arcTail / .14f;
 
+            c.weight = Bump.Weight(c.halfLength, c.halfWidth, c.roof, c.mechanicalLock < .4f);
+
             // Tyres: from 1.3 g for an old saloon to 2.2 g for a racing car, and more at the pace of a town, where a street is eight metres wide.
             c.arcSlow = G * (1.38f + 1.55f * (slow - .6f)); c.arcFast = G * (1.30f + 1.95f * (fast - .5f)); c.arcTown = .55f;
             // Brakes: from 100 km/h in 30 metres for a sports car, in 43 for an old one.

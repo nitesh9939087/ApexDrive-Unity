@@ -97,7 +97,7 @@ namespace ApexDrive
         Vector3 before;
         void FixedUpdate()
         {
-            float dt = Time.fixedDeltaTime; if (Sim == null) return; if (net != null) { net.Step(dt); return; } beat++; before = Velocity;
+            float dt = Time.fixedDeltaTime; if (Sim == null) return; if (net != null) { if (Sim.circuit.open != null) { float heavy = Heavy(Sim.spec.weight); if (Body.mass != heavy) Body.mass = heavy; } net.Step(dt); return; } beat++; before = Velocity;
             // Who is far away from the player gets new forces only every second step.
             bool far = pilot != null && Player && Mathf.Abs(Sim.circuit.Ahead(Player.Sim.s, Sim.s)) > 220 && (beat + number & 1) == 0;
             if (!far)
@@ -130,11 +130,25 @@ namespace ApexDrive
             foreach (var o in All) if (o != this && Mathf.Abs(Sim.circuit.Ahead(Sim.s, o.Sim.s)) < 16) return; Place(Sim.s, Sim.circuit.Line(Sim.s), 12); wait = 0;
         }
 
+        /// <summary>
+        /// The mass for Unity of a body that weighs so many kilograms in truth. The own car always has the mass of CarSim, 800 kg, whatever it is; so that an SUV pushes a hatchback aside and bounces off a truck,
+        /// all others are as much heavier or lighter than it as they are in truth. For everything that the own car can touch in the open world: traffic, police, cars of other people.
+        /// </summary>
+        public static float Heavy(float kg) { if (!Player || Player.Sim == null || !Player.Sim.spec.open) return kg; var s = Player.Sim.spec; return kg * s.mass / s.weight; }
+
         void OnCollisionEnter(Collision c)
         {
-            if (c.contactCount == 0) return; if (net != null) { net.Bumped(); return; } Beside(c); float power = Vector3.Dot(c.relativeVelocity, c.GetContact(0).normal); power = Mathf.Abs(power); if (power > hit) { hit = power * .8f; hitAt = c.GetContact(0).point; hitSide = Vector3.Dot(c.GetContact(0).normal, transform.right) > 0 ? -1 : 1; } Forgive(c, true);
+            if (c.contactCount == 0) return; if (net != null) { net.Bumped(); return; } if (Sim.circuit.open != null) { Touched(c, true); return; }
+            Beside(c); float power = Vector3.Dot(c.relativeVelocity, c.GetContact(0).normal); power = Mathf.Abs(power); if (power > hit) { hit = power * .8f; hitAt = c.GetContact(0).point; hitSide = Vector3.Dot(c.GetContact(0).normal, transform.right) > 0 ? -1 : 1; } Forgive(c, true);
         }
-        void OnCollisionStay(Collision c) { if (net != null) net.Bumped(); else if (c.contactCount > 0) { Beside(c); Forgive(c, false); } }
+        void OnCollisionStay(Collision c) { if (net != null) net.Bumped(); else if (c.contactCount > 0) { if (Sim.circuit.open != null) { Touched(c, false); return; } Beside(c); Forgive(c, false); } }
+
+        // The open world: both get what their weights say, and CarSim does the rest (Struck). What is felt is how much the own car was thrown about, not how fast the other one came.
+        void Touched(Collision c, bool first)
+        {
+            if (!c.rigidbody) return; var at = c.GetContact(0); var n = at.normal; float power = Mathf.Abs(Vector3.Dot(c.relativeVelocity, n)); Beside(c); var now = V(Velocity); var turn = V(Body.angularVelocity); Sim.Struck(V(n), power, first, V(before), ref now, ref turn);
+            float felt = (Velocity - before).magnitude + .15f * power; if (first && felt > hit) { hit = felt; hitAt = at.point; hitSide = Vector3.Dot(n, transform.right) > 0 ? -1 : 1; } Velocity = V(now); Body.angularVelocity = V(turn);
+        }
 
         // Cars that touch side by side part at once: each gets a short push away from the other, the computer the greater one, and he leaves more room for a moment. Every car does it for itself: online the cars of the others move aside by themselves.
         void Beside(Collision c)

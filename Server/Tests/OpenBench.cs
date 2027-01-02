@@ -153,6 +153,31 @@ public static class OpenBench
         return (after, r.KmH, deep, r.sim.circuit.posts.count);
     }
 
+    /// <summary>
+    /// Into another car with the gas held. other: its number in the traffic (Rides.All); how: 0 from behind, it drives at 30 km/h; 1 into its side, it stands across; 2 head on, both drive; 3 along its side at ten degrees; 4 the other one runs into our side at this speed while we drive at 50.
+    /// Tells our km/h before, just after and a second later, the other one's just after, how far it was turned and moved after 1.5 seconds, and how far we were.
+    /// </summary>
+    public static (float before, float after, float later, float its, float itsTurn, float itsWay, float turn) Ram(int car, int other, float kmh, int how)
+    {
+        var ride = Rides.All[other]; float v = kmh / 3.6f; var r = On(Tar, car, how == 4 ? 50 : kmh, z: -300); float gap = .25f; Bump.Box b = new() { half = ride.half, wide = ride.wide, mass = ride.mass, ahead = Vector2.UnitY }; float front = r.place.Z + r.spec.noseZ;
+        if (how == 0) { b.at = new(.3f, front + ride.half + gap); b.v = new(0, 30 / 3.6f); } else if (how == 1) { b.ahead = Vector2.UnitX; b.at = new(1.0f, front + ride.wide + gap); } else if (how == 2) { b.ahead = -Vector2.UnitY; b.at = new(.5f, front + ride.half + gap + .2f); b.v = new(0, -40 / 3.6f); }
+        else if (how == 3) { b.at = new(r.spec.halfWidth + ride.wide + .3f, r.place.Z + 1); b.v = new(0, v * .9f); r.Put(0, -300, 10, v); } else { b.ahead = -Vector2.UnitX; b.at = new(r.spec.halfWidth + ride.half + gap, r.place.Z + .8f); b.v = new(-v, r.speed.Z); }
+        var from = b.at; var looked = b.ahead; float before = r.KmH, after = 0, its = 0, at = -1, own = r.sim.heading, turn = 0; bool touching = false; var had = b.v.Length();
+        for (float t = 0; t < 4; t += OpenRig.Dt)
+        {
+            r.Step(0, .5f, 0); var f = Vector3.Normalize(new Vector3(r.Ahead.X, 0, r.Ahead.Z)); var a = new Bump.Box { at = new(r.place.X, r.place.Z), ahead = new(f.X, f.Z), v = new(r.speed.X, r.speed.Z), half = r.spec.halfLength, wide = r.spec.halfWidth, mass = r.spec.weight, spin = r.spin.Y }; var was = r.speed;
+            if (Bump.Hit(ref a, ref b, out float power, out var way, out _, out float deep))
+            {
+                var now = new Vector3(a.v.X, r.speed.Y, a.v.Y); var spin = new Vector3(r.spin.X, a.spin, r.spin.Z); r.sim.Struck(new Vector3(-way.X, 0, -way.Y), power, !touching, was, ref now, ref spin); r.speed = now; r.spin = spin; touching = true; float share = b.mass / (a.mass + b.mass); r.place -= new Vector3(way.X, 0, way.Y) * (deep * share); b.at += way * (deep * (1 - share)); if (at < 0) at = t;
+            }
+            else touching = false;
+            if (at >= 0) { var w = new Vector3(b.v.X, 0, b.v.Y); float s = b.spin; Bump.Slide(ref w, ref s, new Vector3(b.ahead.X, 0, b.ahead.Y), ride.heavy, OpenRig.Dt); b.v = new(w.X, w.Z); b.spin = s; }
+            b.at += b.v * OpenRig.Dt; float c = MathF.Cos(b.spin * OpenRig.Dt), n = MathF.Sin(b.spin * OpenRig.Dt); b.ahead = Vector2.Normalize(new(b.ahead.X * c + b.ahead.Y * n, b.ahead.Y * c - b.ahead.X * n));
+            turn = Math.Max(turn, MathF.Abs(Turned(r.sim.heading - own))); if (at >= 0 && t < at + .08f) { after = r.KmH; its = b.v.Length() * 3.6f; } if (at >= 0 && t > at + 1.5f) break;
+        }
+        return (before, after, r.KmH, its, MathF.Acos(Math.Clamp(Vector2.Dot(looked, b.ahead), -1, 1)) * Deg, (b.at - from).Length(), turn * Deg);
+    }
+
     /// <summary>For a look at a single drive: what happens every tenth of a second.</summary>
     public static Action<OpenRig> Watch;
 

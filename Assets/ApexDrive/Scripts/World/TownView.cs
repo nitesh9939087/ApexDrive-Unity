@@ -62,7 +62,7 @@ namespace ApexDrive
             foreach (var h in hulls)
             {
                 if (h.of < 0 || h.of == Streets.MostCars) continue; var m = streets.cars[h.of]; if (!m.on || m.born != h.born) { Empty(h); continue; } if (h.knock.hit > 0) { m.loose = true; m.looseFor = Mathf.Max(m.looseFor, 1.1f + Mathf.Min(1.5f, h.knock.hit * .12f)); h.knock.hit = 0; }
-                if (!m.loose) continue; var b = h.body; var f = b.transform.forward; m.place = new N.Vector3(b.position.x, streets.map.Height(b.position.x, b.position.z, b.position.y + 1), b.position.z); m.ahead = new N.Vector3(f.x, 0, f.z); var v = Speed(b); m.roll += Vector3.Dot(v, f) * Beat / m.ride.radius; float k = Mathf.Exp(-2.6f * Beat); Speed(b, v * k); b.angularVelocity *= k;
+                if (!m.loose) continue; var b = h.body; var f = b.transform.forward; m.place = new N.Vector3(b.position.x, streets.map.Height(b.position.x, b.position.z, b.position.y + 1), b.position.z); m.ahead = new N.Vector3(f.x, 0, f.z); var v = Speed(b); m.roll += Vector3.Dot(v, f) * Beat / m.ride.radius; var n = new N.Vector3(v.x, v.y, v.z); float w = b.angularVelocity.y; Bump.Slide(ref n, ref w, m.ahead, m.ride.heavy, Beat); Speed(b, F1Car.V(n)); b.angularVelocity = new Vector3(0, w, 0);
             }
         }
         void Bodies(Vector3 car, bool go)
@@ -70,7 +70,7 @@ namespace ApexDrive
             if (go && tick % 10 == 0) for (int i = 0; i < shown.Length; i++)
             {
                 var m = shown[i]; if (!m.on) continue; float d = (F1Car.V(m.place) - car).sqrMagnitude; if (d > 55 * 55) continue; bool has = false; foreach (var h in hulls) if (h.of == i && h.born == m.born) has = true; if (has) continue; Hull free = null; float far = d; foreach (var h in hulls) { if (h.of < 0) { free = h; break; } if (streets.cars.Length > h.of && streets.cars[h.of].loose) continue; float e = (h.body.position - car).sqrMagnitude; if (e > far + 60) { far = e; free = h; } } if (free == null || d < 3.2f * 3.2f) continue;
-                free.of = i; free.born = m.born; free.knock.hit = 0; var r = m.ride; free.box.size = new Vector3(r.wide * 2, r.high - .25f, r.half * 2); free.box.center = new Vector3(0, r.high * .5f + .12f, 0); bool still = i == Streets.MostCars; var g = free.body.gameObject; var at = F1Car.V(m.place); var q = Quaternion.LookRotation(F1Car.V(m.ahead)); g.transform.SetPositionAndRotation(at, q); g.SetActive(true); free.body.isKinematic = still; free.body.mass = r.mass; free.body.position = at; free.body.rotation = q; if (!still) { Speed(free.body, F1Car.V(m.ahead) * m.speed); free.body.angularVelocity = Vector3.zero; }
+                free.of = i; free.born = m.born; free.knock.hit = 0; var r = m.ride; free.box.size = new Vector3(r.wide * 2, r.high - .25f, r.half * 2); free.box.center = new Vector3(0, r.high * .5f + .12f, 0); bool still = i == Streets.MostCars; var g = free.body.gameObject; var at = F1Car.V(m.place); var q = Quaternion.LookRotation(F1Car.V(m.ahead)); g.transform.SetPositionAndRotation(at, q); g.SetActive(true); free.body.isKinematic = still; free.body.mass = F1Car.Heavy(r.mass); free.body.position = at; free.body.rotation = q; if (!still) { Speed(free.body, F1Car.V(m.ahead) * m.speed); free.body.angularVelocity = Vector3.zero; }
             }
             foreach (var h in hulls)
             {
