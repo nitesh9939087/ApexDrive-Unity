@@ -9,6 +9,8 @@ namespace ApexDrive
     {
         struct Corner { public Vector3 arm, inward, way; public float gap, s, tilt; public bool right; }
         readonly Corner[] corners = new Corner[14]; bool nearWall; int first, edges = 4;      // edges: so many of them count, more in the open world, and there one for each trunk and post that is near
+        /// <summary>Where the body has met a wall, a house or a trunk in this step (wallHit), from the centre of its weight, and the way that it is pushed by it.</summary>
+        public Vector3 WallArm => corners[first].arm; public Vector3 WallWay => corners[first].inward;
         /// <summary>What the wall has added to force and torque in this step. It holds for this one step only.</summary>
         public Vector3 wallForce, wallTorque;
 

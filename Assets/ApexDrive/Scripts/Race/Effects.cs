@@ -41,11 +41,24 @@ namespace ApexDrive
         public void Try(Vector3 at) { var e = none; e.position = at; e.startLifetime = .2f; e.startSize = 1; e.startColor = Color.white; foreach (var p in new[] { smoke, sparks, spray, rain, clods }) p.Emit(e, 1); }
         public void Clear() { smoke.Clear(); sparks.Clear(); spray.Clear(); rain.Clear(); clods.Clear(); rolls.Clear(); System.Array.Clear(mc, 0, mc.Length); marksNew = true; for (int i = 0; i < 4; i++) was[i] = false; rears.Clear(); lit = 0; Shown(); }
 
+        /// <summary>0 to 1: how much white smoke comes from under the bonnet of the own car (Race/Harm.cs).</summary>
+        [System.NonSerialized] public float tired; float steam;
+        void Steam(float dt)
+        {
+            steam += dt * (7 + 17 * tired) * amount; var t = car.transform; var v = car.Velocity; float fast = Mathf.Clamp01(car.Sim.speed / 22), gloom = 1 - .5f * WorldLight.Gloom; var m = car.Sim.spec;
+            for (; steam >= 1; steam--)
+            {
+                // Out of the gap all round the lid. Standing it goes straight up; driving the wind lays it low over the car and takes it away sooner, so that the road stays in sight.
+                var e = none; float big = Random.Range(.55f, 1.05f) * (1 + .5f * tired) * (1 - .35f * fast); e.position = t.TransformPoint(new Vector3(Random.Range(-.62f, .62f) * m.halfWidth, Mathf.Max(.62f, m.roof * .60f), m.halfLength * Random.Range(.48f, .80f))) + v * (Random.value * dt);
+                e.velocity = v * Random.Range(.62f, .80f) + Vector3.up * Random.Range(.7f, 1.5f) + Random.insideUnitSphere * .3f; e.startLifetime = Random.Range(.8f, 1.5f) * (1 - .5f * fast); e.startSize = big; e.rotation = Random.value * 360; float light = Random.Range(.80f, .92f) * gloom; e.startColor = new Color(light, light, light * 1.02f, Mathf.Lerp(.16f, .34f, tired) * (1 - .45f * fast)); smoke.Emit(e, 1);
+            }
+        }
+
         static Vector3 V(System.Numerics.Vector3 v) => new Vector3(v.X, v.Y, v.Z);
 
         void LateUpdate()
         {
-            if (!car || car.Sim == null || !cam || smoke == null) return; float dt = Mathf.Min(.05f, Time.deltaTime); var look = cam.transform; Rain(dt, look); Guide(); if (dt <= 0) return; Push(dt, look); Rears(dt, look);
+            if (!car || car.Sim == null || !cam || smoke == null) return; float dt = Mathf.Min(.05f, Time.deltaTime); var look = cam.transform; Rain(dt, look); Guide(); if (dt <= 0) return; Push(dt, look); Rears(dt, look); if (tired > 0) Steam(dt);
             bool wild = car.Sim.circuit.open != null; if (wild && prints) prints.Follow(car.transform.position); foreach (var c in F1Car.All) { float d = (c.transform.position - look.position).sqrMagnitude; if (d < (c == car ? 1e9f : 90 * 90)) { Tyres(c, dt, c == car); if (wild) Soil(c, dt, c == car, d); } } if (wild && prints) prints.Done(); if (marksNew) { marks.vertices = mv; marks.colors32 = mc; marksNew = false; }
             // Walls and hits.
             float power = car.hit; if (power > 1.2f) Sparks(car.hitAt, car.Velocity, Mathf.Min(54, 10 + power * 4), -car.hitSide); if (car.scrape > 4) { spark += dt * Mathf.Min(190, car.scrape * 9); if (spark > 1) { int n = (int)spark; spark -= n; Sparks(car.transform.position + car.transform.right * (car.Sim.wallSide * car.Sim.spec.halfWidth) + car.transform.forward * Random.Range(-1.6f, 2.2f) + Vector3.up * .25f, car.Velocity, n, -car.Sim.wallSide); } }

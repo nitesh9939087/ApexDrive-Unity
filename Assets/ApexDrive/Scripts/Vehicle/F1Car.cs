@@ -17,6 +17,9 @@ namespace ApexDrive
         public bool go = true;                      // false: the brakes hold the car
         public string driver = "You"; public int number, team, model;   // model: which car, see Cars.cs
         public float thud, hit, scrape, rub; public int hitSide; public Vector3 hitAt, rubAt;  // read and cleared by sound, camera and effects; rub: how fast it slides along another car, metres per second, and where
+        // The worst blow since Race/Harm.cs asked last, only in the open world: metres per second that this car lost or gained by it, where, and the way that it was pushed.
+        public float knock; public Vector3 knockAt, knockWay;
+        void Knocked(float power, Vector3 at, Vector3 way) { if (power <= knock) return; knock = power; knockAt = at; knockWay = way; }
         public float KmH => Sim == null ? 0 : Mathf.Abs(Sim.forward) * 3.6f;
         /// <summary>What the speedometer shows: how fast the car moves over the ground, also when it slides across the road.</summary>
         public float Shown => Sim == null ? 0 : Mathf.Max(Mathf.Abs(Sim.forward), Sim.speed) * 3.6f;
@@ -104,7 +107,7 @@ namespace ApexDrive
             {
                 if (pilot != null) controls = pilot.Drive(Sim, Sims, dt, go); var c = controls; if (!go) { c.throttle = pilot == null ? c.throttle : 0; c.brake = 1; c.back = false; }
                 Sim.Step(c, V(Body.position), Q(Body.rotation), V(Velocity), V(Body.angularVelocity), dt);
-                if (Sim.wallHit > hit) { hit = Sim.wallHit; hitSide = Sim.wallSide; hitAt = transform.position + transform.right * (Sim.wallSide * (Sim.spec.halfWidth - .02f)) + Vector3.up * .3f; } scrape = Mathf.Max(scrape * .9f, Sim.wallScrape);
+                if (Sim.wallHit > hit) { hit = Sim.wallHit; hitSide = Sim.wallSide; hitAt = transform.position + transform.right * (Sim.wallSide * (Sim.spec.halfWidth - .02f)) + Vector3.up * .3f; } if (Sim.wallHit > knock && Sim.circuit.open != null) Knocked(Sim.wallHit, transform.TransformPoint(Body.centerOfMass) + V(Sim.WallArm), V(Sim.WallWay)); scrape = Mathf.Max(scrape * .9f, Sim.wallScrape);
             }
             if (Sim.thud > 0) { thud = Mathf.Max(thud, Sim.thud); Sim.thud = 0; }
             if (!go && Velocity.sqrMagnitude < .3f) { var v = Velocity; Velocity = new Vector3(0, v.y, 0); Body.angularVelocity = Vector3.zero; }
@@ -147,7 +150,7 @@ namespace ApexDrive
         void Touched(Collision c, bool first)
         {
             if (!c.rigidbody) return; var at = c.GetContact(0); var n = at.normal; float power = Mathf.Abs(Vector3.Dot(c.relativeVelocity, n)); Beside(c); var now = V(Velocity); var turn = V(Body.angularVelocity); Sim.Struck(V(n), power, first, V(before), ref now, ref turn);
-            float felt = (Velocity - before).magnitude + .15f * power; if (first && felt > hit) { hit = felt; hitAt = at.point; hitSide = Vector3.Dot(n, transform.right) > 0 ? -1 : 1; } Velocity = V(now); Body.angularVelocity = V(turn);
+            float own = (Velocity - before).magnitude, felt = own + .15f * power; if (first && own > knock) Knocked(own, at.point, n); if (first && felt > hit) { hit = felt; hitAt = at.point; hitSide = Vector3.Dot(n, transform.right) > 0 ? -1 : 1; } Velocity = V(now); Body.angularVelocity = V(turn);
         }
 
         // Cars that touch side by side part at once: each gets a short push away from the other, the computer the greater one, and he leaves more room for a moment. Every car does it for itself: online the cars of the others move aside by themselves.

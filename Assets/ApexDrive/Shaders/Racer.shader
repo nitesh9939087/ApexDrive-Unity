@@ -15,6 +15,22 @@ Shader "Apex/Racer"
         _Body ("How the body leans, nods and sinks", Vector) = (0, 0, 0, 0)
         _Signals ("Turn lamps left and right, reverse lamps, front lamps: 0 by themselves, 1 off, 2 low, 3 high", Vector) = (0, 0, 0, 0)
         _Alone ("The shape is one wheel around its hub", Float) = 0
+        // Dents of the own car in the open world (Vehicle/Dents.cs). The three rows lead from the world to the hull; the fourth number of the first dent says by its size whether there are any.
+        _HullX ("From the world to the hull, right", Vector) = (1, 0, 0, 0)
+        _HullY ("From the world to the hull, up", Vector) = (0, 1, 0, 0)
+        _HullZ ("From the world to the hull, ahead", Vector) = (0, 0, 1, 0)
+        _Dent0 ("Dent: its middle on the hull, how far it reaches", Vector) = (0, 0, 0, 0)
+        _Dent1 ("Dent", Vector) = (0, 0, 0, 0)
+        _Dent2 ("Dent", Vector) = (0, 0, 0, 0)
+        _Dent3 ("Dent", Vector) = (0, 0, 0, 0)
+        _Dent4 ("Dent", Vector) = (0, 0, 0, 0)
+        _Dent5 ("Dent", Vector) = (0, 0, 0, 0)
+        _Push0 ("Where it goes in the middle, how scratched", Vector) = (0, 0, 0, 0)
+        _Push1 ("Push", Vector) = (0, 0, 0, 0)
+        _Push2 ("Push", Vector) = (0, 0, 0, 0)
+        _Push3 ("Push", Vector) = (0, 0, 0, 0)
+        _Push4 ("Push", Vector) = (0, 0, 0, 0)
+        _Push5 ("Push", Vector) = (0, 0, 0, 0)
         [NoScaleOffset] _Skin ("Picture of the paint", 2D) = "white" {}
     }
     SubShader
@@ -24,6 +40,7 @@ Shader "Apex/Racer"
         #include "Apex.hlsl"
         CBUFFER_START(UnityPerMaterial)
             float4 _Paint, _Second, _Front, _Rear, _Rim, _Motion, _Body, _Signals; float _Alone;
+            float4 _HullX, _HullY, _HullZ, _Dent0, _Dent1, _Dent2, _Dent3, _Dent4, _Dent5, _Push0, _Push1, _Push2, _Push3, _Push4, _Push5;
         CBUFFER_END
         half4 _ApexRoadLight;    // light that comes up from the road
         struct In
@@ -33,10 +50,24 @@ Shader "Apex/Racer"
                 float2 uv : TEXCOORD1;
             #endif
         };
-        // Wheels turn round their hubs, the front ones also steer. own: place on the wheel, and its radius (0: not a wheel).
-        void Placed(In v, out float3 p, out float3 n, out float4 own, out float kind)
+        // One dent: what lies near the blow goes the way of the blow, most in the middle. The surface tilts as it does there; by: how far it all moves, worn: how scratched it is.
+        void Dent(float3 at, float3 n, float4 dent, float4 push, inout float3 by, inout float3 tilt, inout float worn)
         {
-            p = v.at.xyz; n = v.n.xyz; kind = floor(v.look.w * 16.0 + 0.5); own = float4(p, _Alone * _Front.w); if (kind < 7.5) { p = ApexLean(p, _Body.xyz); return; }
+            float3 d = at - dent.xyz; float wide = max(dent.w * dent.w, 1e-4), close = saturate(1.0 - dot(d, d) / wide); by += push.xyz * (close * close); tilt += d * (4.0 * close / wide * dot(push.xyz, n)); worn = max(worn, push.w * saturate(close * close * 1.7));
+        }
+        void Dents(inout float3 p, inout float3 n, out float worn)
+        {
+            worn = 0.0; if (_Dent0.w < 0.01) return;
+            // Doors and lids have a middle of their own: where that is on the hull is added, so that a dent goes over the gap between two pieces.
+            float4 mid = float4(UNITY_MATRIX_M._m03, UNITY_MATRIX_M._m13, UNITY_MATRIX_M._m23, 1.0); float3 at = p + float3(dot(_HullX, mid), dot(_HullY, mid), dot(_HullZ, mid)), by = 0.0, tilt = 0.0;
+            Dent(at, n, _Dent0, _Push0, by, tilt, worn); Dent(at, n, _Dent1, _Push1, by, tilt, worn); Dent(at, n, _Dent2, _Push2, by, tilt, worn); Dent(at, n, _Dent3, _Push3, by, tilt, worn); Dent(at, n, _Dent4, _Push4, by, tilt, worn); Dent(at, n, _Dent5, _Push5, by, tilt, worn);
+            // Sheet metal folds: waves of a hand's width, the same for two corners at one place, so that nothing tears.
+            float deep = length(by); by *= min(1.0, 0.30 / max(deep, 1e-3)); float3 wave = sin(at.yzx * 21.0 + at.zxy * 13.0); p += by * (1.0 + 0.30 * wave.x * wave.y) + wave.zxy * (min(deep, 0.30) * 0.07); n = normalize(n + tilt + cos(at.yzx * 21.0 + at.zxy * 13.0) * (min(deep, 0.25) * 1.5));
+        }
+        // Wheels turn round their hubs, the front ones also steer. own: place on the wheel, and its radius (0: not a wheel).
+        void Placed(In v, out float3 p, out float3 n, out float4 own, out float kind, out float worn)
+        {
+            p = v.at.xyz; n = v.n.xyz; worn = 0.0; kind = floor(v.look.w * 16.0 + 0.5); own = float4(p, _Alone * _Front.w); if (kind < 7.5) { if (_Alone < 0.5) Dents(p, n, worn); p = ApexLean(p, _Body.xyz); return; }
             float dye = kind > 11.5 ? 5.0 : 0.0; if (dye > 0.0) kind -= 4.0;
             bool front = kind < 9.5; float4 at = front ? _Front : _Rear; float3 hub = float3(fmod(kind, 2.0) > 0.5 ? at.x : -at.x, at.yz), q = p - hub; float s, c; sincos(_Motion.x, s, c);
             q.yz = float2(q.y * c - q.z * s, q.y * s + q.z * c); n.yz = float2(n.y * c - n.z * s, n.y * s + n.z * c); own = float4(q, at.w);
@@ -62,11 +93,13 @@ Shader "Apex/Racer"
             };
             Mid vert(In v)
             {
-                Mid o; float3 p, n; float kind; Placed(v, p, n, o.own, kind); o.world = TransformObjectToWorld(p); o.clip = TransformWorldToHClip(o.world); o.n = float4(TransformObjectToWorldNormal(n), v.n.w); o.spot = ApexSpot(o.world); o.air = ApexFogAt(o.world); o.night = half2(ApexFlood(o.spot, o.world.y), ApexInside(o.spot, o.world.y));
+                Mid o; float3 p, n; float kind, worn; Placed(v, p, n, o.own, kind, worn); o.world = TransformObjectToWorld(p); o.clip = TransformWorldToHClip(o.world); o.n = float4(TransformObjectToWorldNormal(n), v.n.w); o.spot = ApexSpot(o.world); o.air = ApexFogAt(o.world); o.night = half2(ApexFlood(o.spot, o.world.y), ApexInside(o.spot, o.world.y));
                 float share = v.look.z; float4 coat = kind > 4.5 ? _Second : _Paint; o.dye = float4(v.colour.rgb * v.colour.rgb * lerp(1.0, coat.rgb, share), v.colour.a); o.look = float3(lerp(v.look.x, coat.w, share), v.look.y, share); o.glow = 0.0;
                 #if defined(APEX_SKIN)
                     o.uv = v.uv; o.dye.rgb = v.colour.rgb * v.colour.rgb; o.look.x = v.look.x;
                 #endif
+                // Where the paint is gone there is grey metal under it, dull and without lacquer.
+                o.dye.rgb = lerp(o.dye.rgb, o.dye.rgb * 0.30 + 0.035, worn * 0.85); o.dye.a = lerp(o.dye.a, max(o.dye.a, 0.62), worn); o.look.y *= 1.0 - 0.85 * worn;
                 // The front lamps are always on, in the dark and in the rain so bright that they glow; at the rear faintly there until the driver brakes.
                 float dark = saturate((_ApexMood.w - 1.3) / 3.2 + _ApexMood.z); if (kind > 0.5 && kind < 1.5) o.glow = float3(1.0, 0.95, 0.86) * (_Signals.w > 0.5 ? (_Signals.w < 1.5 ? 0.02 : _Signals.w < 2.5 ? 1.6 + dark * 2.2 : 3.4 + dark * 4.0) : max(_Motion.w, 0.55 + dark * 3.2)); else if (kind > 1.5 && kind < 2.5) o.glow = float3(1.0, 0.018, 0.02) * max(_Motion.z, abs(_Signals.w - 1.0) < 0.5 ? 0.0 : dark * 0.9);
                 if (kind > 2.5 && kind < 3.5) o.glow = float3(1.0, 0.36, 0.02) * (v.at.x < 0.0 ? _Signals.x : _Signals.y) * 3.0;
@@ -113,7 +146,7 @@ Shader "Apex/Racer"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            float4 vert(In v) : SV_POSITION { float3 p, n; float4 o; float k; Placed(v, p, n, o, k); return ApexShadowPlace(TransformObjectToWorld(p), TransformObjectToWorldNormal(n)); }
+            float4 vert(In v) : SV_POSITION { float3 p, n; float4 o; float k, w; Placed(v, p, n, o, k, w); return ApexShadowPlace(TransformObjectToWorld(p), TransformObjectToWorldNormal(n)); }
             half4 frag() : SV_Target { return 0; }
             ENDHLSL
         }
@@ -123,7 +156,7 @@ Shader "Apex/Racer"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            float4 vert(In v) : SV_POSITION { float3 p, n; float4 o; float k; Placed(v, p, n, o, k); return TransformObjectToHClip(p); }
+            float4 vert(In v) : SV_POSITION { float3 p, n; float4 o; float k, w; Placed(v, p, n, o, k, w); return TransformObjectToHClip(p); }
             half4 frag() : SV_Target { return 0; }
             ENDHLSL
         }

@@ -8,7 +8,7 @@ namespace ApexDrive
     {
         Vector3 at_, pointing; float deepest, stuckFor;
         /// <summary>Metres of water at the deepest wheel; how fast the belly rubs on the ground, metres per second, and how hard it hit it (whoever has heard it sets it back).</summary>
-        public float Water => deepest; public float bellyRub, bellyHit; public readonly float[] wade = new float[4];
+        public float Water => deepest; public float bellyRub, bellyHit, landed; public readonly float[] wade = new float[4];
         /// <summary>Does it stand in the mud or in the water and get nowhere although the driver wants to?</summary>
         public bool Stuck => stuckFor > 2.2f;
 
@@ -55,7 +55,7 @@ namespace ApexDrive
             {
                 float sx = (i & 1) == 0 ? -1 : 1, px, py, pz; switch (i >> 1) { case 0: px = .55f; py = h; pz = spec.frontAxle * .45f; break; case 1: px = .55f; py = h; pz = spec.rearAxle * .45f; break; case 2: px = spec.halfWidth * .72f; py = h + .07f; pz = len * .97f; break; case 3: px = spec.halfWidth * .72f; py = h + .09f; pz = spec.tailZ * .97f; break; case 4: px = .55f; py = spec.roof; pz = .3f; break; default: px = .55f; py = spec.roof; pz = -.9f; break; }
                 if (i >= 8 && up.Y > .55f) break; var p = position + right * (sx * px) + up * py + ahead * pz; float g = map.Height(p.X, p.Z, position.Y + .6f), pen = g - p.Y; if (pen <= 0 || pen > 1.2f) continue; var v = velocity + Vector3.Cross(spin, p - com); map.Ground(p.X, p.Z, position.Y + .6f, out _, out var n);
-                float into = -Vector3.Dot(v, n), push = Math.Clamp(Math.Min(pen, .30f) * 95000 + into * 5200, 0, 42000); if (push <= 0) continue; var slip = v + n * into; float fast = slip.Length(); AddAt(n * push, p, com); if (fast > .1f) AddAt(slip / fast * (-push * (i >= 8 ? .45f : .22f) * Math.Min(1, fast)), p, com); bellyRub = Math.Max(bellyRub, fast * Math.Min(1, push / 4000)); if (into > 1.2f) bellyHit = Math.Max(bellyHit, into);
+                float into = -Vector3.Dot(v, n), push = Math.Clamp(Math.Min(pen, .30f) * 95000 + into * 5200, 0, 42000); if (push <= 0) continue; var slip = v + n * into; float fast = slip.Length(); AddAt(n * push, p, com); if (fast > .1f) AddAt(slip / fast * (-push * (i >= 8 ? .45f : .22f) * Math.Min(1, fast)), p, com); bellyRub = Math.Max(bellyRub, fast * Math.Min(1, push / 4000)); if (into > 1.2f) { bellyHit = Math.Max(bellyHit, into); landed = Math.Max(landed, into); }
             }
             // Nobody flies away: a hill hit at full speed throws a car up as far as a ramp does, and no further.
             if (velocity.Y > 10.5f) force -= Vector3.UnitY * (spec.mass * (velocity.Y - 10.5f) * 12);
