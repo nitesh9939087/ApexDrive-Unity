@@ -53,7 +53,7 @@ namespace ApexDrive
 
         /// <summary>The open world, where nobody drives along anything: s counts metres from south to north, x metres to the east. eye: about how high whoever asked last is, for bridges and the tunnel.</summary>
         public Circuit(OpenMap map) { open = map; rows = 4; cols = SOFT_R + 1; step = 512; v = new float[rows * cols]; Length = OpenMap.Half * 2; }
-        public readonly OpenMap open; public float eye = float.MaxValue;
+        public readonly OpenMap open; public float eye = float.MaxValue; public readonly Posts posts = new Posts();   // posts: thin ones that somebody has knocked over
 
         /// <summary>An empty ring for the endless road: its rows are written again and again ahead of the car, see EndlessRoad.cs.</summary>
         public Circuit(int rows) { this.rows = rows; cols = SOFT_R + 1; step = 2; v = new float[rows * cols]; Length = rows * step; ring = true; }

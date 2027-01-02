@@ -91,17 +91,62 @@ namespace ApexDrive
 
         // --- What stands in the way: rails, trunks, houses. The same rules as for the walls of a circuit (CarWalls.cs, ArcadeWalls), but each corner finds its own.
         readonly OpenMap.Solid[] near = new OpenMap.Solid[24]; int solids; Vector3 asked = new Vector3(1e9f);
+        /// <summary>How hard it has just broken a thin post, metres a second; whoever has heard it sets it back.</summary>
+        public float felled; const int Edges = 8;
+
         bool TouchesOpen(Vector3 position, Vector3 com, Vector3 right, Vector3 ahead, Vector3 velocity, float dt)
         {
-            nearWall = false; edges = 8; var map = circuit.open; if ((position - asked).LengthSquared() > 4 || solids < 0) { asked = position; solids = map.Around(position.X, position.Z, 6.5f + speed * .06f, near); } if (solids == 0) return false; float least = 1e9f;
-            for (int i = 0; i < 8; i++)
+            nearWall = false; edges = Edges; var map = circuit.open;
+            if ((position - asked).LengthSquared() > 4 || solids < 0) { asked = position; solids = map.Around(position.X, position.Z, 6.5f + speed * .06f, near); for (int k = solids - 1; k >= 0; k--) if (Posts.Breaks(near[k]) && circuit.posts.Lies(near[k].ax, near[k].az)) near[k] = near[--solids]; }
+            if (solids == 0) return false; float least = 1e9f; bool flat = false; for (int k = 0; k < solids; k++) if (!Round(near[k])) { flat = true; break; }
+
+            // Rails and houses: the four corners of the car, the middle of its nose and of its tail, and its two sides.
+            if (flat) for (int i = 0; i < Edges; i++)
             {
-                float a = i < 4 ? (i & 1) == 0 ? -1 : 1 : i < 6 ? 0 : i == 6 ? -1 : 1, b = i < 4 ? i < 2 ? spec.noseZ : spec.tailZ : i == 4 ? spec.noseZ : i == 5 ? spec.tailZ : 0; var p = position + right * (a * spec.halfWidth) + ahead * b; ref var c = ref corners[i]; c.arm = p - com; c.s = s; c.gap = 50; c.right = a > 0; c.inward = -(right * a + ahead * Math.Sign(b)); c.inward.Y = 0; c.inward = c.inward.LengthSquared() > 1e-6f ? Vector3.Normalize(c.inward) : Vector3.UnitX; c.way = new Vector3(-c.inward.Z, 0, c.inward.X);
+                float a = i < 4 ? (i & 1) == 0 ? -1 : 1 : i < 6 ? 0 : i == 6 ? -1 : 1, b = i < 4 ? i < 2 ? spec.noseZ : spec.tailZ : i == 4 ? spec.noseZ : i == 5 ? spec.tailZ : 0; var p = position + right * (a * spec.halfWidth) + ahead * b;
+                ref var c = ref corners[i]; c.arm = p - com; c.s = s; c.gap = 50; c.right = a > 0; c.inward = -(right * a + ahead * Math.Sign(b)); c.inward.Y = 0; c.inward = c.inward.LengthSquared() > 1e-6f ? Vector3.Normalize(c.inward) : Vector3.UnitX; c.way = new Vector3(-c.inward.Z, 0, c.inward.X);
                 // How high this corner is, with the nose up or down: on a ramp the front is far above the middle of the car.
-                float low = p.Y + .32f, top = p.Y + spec.roof * .8f; p.X += (velocity.X + yawRate * c.arm.Z) * dt; p.Z += (velocity.Z - yawRate * c.arm.X) * dt; var mid = position; for (int k = 0; k < solids; k++) { ref var o = ref near[k]; if (low > o.high || top < o.low) continue; if (o.Away(p.X, p.Z, mid.X, mid.Z, out float d, out float nx, out float nz) && d < c.gap) { c.gap = d; c.inward = new Vector3(nx, 0, nz); c.way = new Vector3(-nz, 0, nx); c.right = Vector3.Dot(c.inward, right) < 0; } }
-                if (c.gap > 4) { c.gap = 50; continue; } nearWall = true; c.gap += Closing(c, velocity, yawRate) * dt; float after = c.gap - Math.Max(0, Closing(c, velocity, yawRate)) * dt; if (after < least) { least = after; first = i; }
+                float low = p.Y + .32f, top = p.Y + spec.roof * .8f; p.X += (velocity.X + yawRate * c.arm.Z) * dt; p.Z += (velocity.Z - yawRate * c.arm.X) * dt;
+                for (int k = 0; k < solids; k++)
+                {
+                    ref var o = ref near[k]; if (low > o.high || top < o.low || Round(o)) continue;
+                    if (o.Away(p.X, p.Z, position.X, position.Z, out float d, out float nx, out float nz) && d < c.gap) { c.gap = d; c.inward = new Vector3(nx, 0, nz); c.way = new Vector3(-nz, 0, nx); c.right = Vector3.Dot(c.inward, right) < 0; }
+                }
+                if (c.gap > 4) { c.gap = 50; continue; }
+                Met(i, velocity, dt, ref least);
+            }
+            else for (int i = 0; i < Edges; i++) corners[i].gap = 50;
+
+            // Trunks, posts and the corners of houses are thinner than the car is wide: there the place of the body counts that comes nearest to them.
+            for (int k = 0; k < solids; k++)
+            {
+                ref var o = ref near[k]; if (o.box) { var f = new Vector3(o.bx, 0, o.bz) * o.long_; var g = new Vector3(o.bz, 0, -o.bx) * o.r; for (int e = 0; e < 4; e++) { var q = f * (e < 2 ? 1 : -1) + g * ((e & 1) == 0 ? 1 : -1); Against(o.ax + q.X, o.az + q.Z, .02f, o.low, o.high, position, com, right, ahead, velocity, dt, ref least); } continue; }
+                if (!Round(o)) continue; int at = Against(o.ax, o.az, o.r, o.low, o.high, position, com, right, ahead, velocity, dt, ref least); if (at < 0 || !Posts.Breaks(o) || speed < Posts.Least) continue;
+                // A thin post gives way.
+                ref var c = ref corners[at]; float into = Closing(c, velocity, yawRate); if (c.gap - 2 * Math.Max(0, into) * dt > .03f || into < Posts.Least * .8f) continue;
+                edges--; if (first == at) { first = -1; least = 1e9f; for (int i = 0; i < edges; i++) if (corners[i].gap < 50) { float after = corners[i].gap - Math.Max(0, Closing(corners[i], velocity, yawRate)) * dt; if (after < least) { least = after; first = i; } } } Fell(k, velocity, right, ahead, dt); k--;
             }
             if (nearWall && first < 0) nearWall = false; return nearWall && least < .015f;
+        }
+        static bool Round(in OpenMap.Solid o) => !o.box && o.ax == o.bx && o.az == o.bz;
+        // One place of the car is that near to something: is it the one that gets there first?
+        void Met(int i, Vector3 velocity, float dt, ref float least) { ref var c = ref corners[i]; nearWall = true; float into = Closing(c, velocity, yawRate); c.gap += into * dt; float after = c.gap - Math.Max(0, into) * dt; if (after < least) { least = after; first = i; } }
+        // Something round in the way: the place of the body that is nearest to it becomes one more corner. Gives its number, -1: it is too far away.
+        // For this the corners of the body are round, as real bumpers are: a tree that is met with the edge of the bumper pushes the car aside, and only one in front of the middle stops it.
+        const float Bumper = .5f;
+        int Against(float x, float z, float r, float low, float high, Vector3 position, Vector3 com, Vector3 right, Vector3 ahead, Vector3 velocity, float dt, ref float least)
+        {
+            if (edges >= corners.Length) return -1; float dx = x - position.X - velocity.X * dt, dz = z - position.Z - velocity.Z * dt, u = dx * right.X + dz * right.Z, w = dx * ahead.X + dz * ahead.Z, wide = spec.halfWidth - Bumper, nose = spec.noseZ - Bumper, tail = spec.tailZ + Bumper; r += Bumper;
+            if (Math.Abs(u) > wide + r + 1.2f || w > nose + r + 1.2f || w < tail - r - 1.2f) return -1; float nu = Math.Clamp(u, -wide, wide), nw = Math.Clamp(w, tail, nose), y = position.Y + ahead.Y * nw + right.Y * nu; if (y + .32f > high || y + spec.roof * .8f < low) return -1;
+            float su = u - nu, sw = w - nw, gap = MathF.Sqrt(su * su + sw * sw); if (gap > 1e-4f) { su /= gap; sw /= gap; }
+            // It is already inside the body: out through the nearest side.
+            else { float side = wide - Math.Abs(u), front = nose - w, back = w - tail; if (side < front && side < back) { su = Math.Sign(u); sw = 0; gap = -side; nu = su * wide; } else if (front < back) { su = 0; sw = 1; gap = -front; nw = nose; } else { su = 0; sw = -1; gap = -back; nw = tail; } }
+            int i = edges++; ref var c = ref corners[i]; c.arm = position + right * (nu + su * Bumper) + ahead * (nw + sw * Bumper) - com; c.s = s; c.gap = gap - r; var n = -(right * su + ahead * sw); n.Y = 0; c.inward = n.LengthSquared() > 1e-6f ? Vector3.Normalize(n) : Vector3.UnitX; c.way = new Vector3(-c.inward.Z, 0, c.inward.X); c.right = su > 0; Met(i, velocity, dt, ref least); return i;
+        }
+        void Fell(int k, Vector3 velocity, Vector3 right, Vector3 ahead, float dt)
+        {
+            circuit.posts.Fell(near[k], velocity); near[k] = near[--solids]; felled = Math.Max(felled, speed); float costs = Posts.Costs(speed); var flat = new Vector3(velocity.X, 0, velocity.Z);
+            force -= flat * (spec.mass * costs / dt); Jolt(-Vector3.Normalize(flat), speed * costs, right, ahead, dt);
         }
     }
 }
