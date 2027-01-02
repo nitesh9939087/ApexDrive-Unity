@@ -16,7 +16,8 @@ public sealed partial class Plain
     sealed partial class Rover
     {
         public Role role; public double dutyAt = -1e9, calmTill; public float held; public Rover by; public double heldTold; public readonly Queue<string> wrote = new();
-        public bool Officer => role.badge; public float Speed => MathF.Sqrt(s.speed.X * s.speed.X + s.speed.Z * s.speed.Z);
+        public bool Officer => role.badge; /// <summary>How fast he goes, also as a guest in the car of somebody else.</summary>
+        public float Speed => host != null ? host.Speed : MathF.Sqrt(s.speed.X * s.speed.X + s.speed.Z * s.speed.Z);
     }
     readonly Dictionary<(string, string), double> arrests = new(), prizes = new(); double nextLaw, nextCare;
 
@@ -64,7 +65,7 @@ public sealed partial class Plain
     public void Report(Player p, byte slot)
     {
         var r = Of(p); if (r == null || slot >= slots.Length || slots[slot] is not { } bad || bad == r) return; double now = Clock.Now; if (now - p.reportsFrom > 600000) { p.reportsFrom = now; p.reports = 0; } if (++p.reports > 5) return; reports++;
-        Log.Say($"REPORT world {number}: {p.who.name} ({p.account.Key[..8]}) about {bad.p.who.name} ({bad.p.account.Key[..8]}). {(bad.wrote.Count == 0 ? "He has written nothing" : "Last lines: " + string.Join(" | ", bad.wrote))}");
+        Log.Say($"REPORT world {number}: {p.who.name} ({p.account.Key[..8]}) about {bad.p.who.name} ({bad.p.account.Key[..8]}). {(bad.wrote.Count == 0 ? "Nothing written" : "Last lines: " + string.Join(" | ", bad.wrote))}");
     }
     public int reports;
 
@@ -72,7 +73,7 @@ public sealed partial class Plain
     /// <summary>A phone says what its person is now: work, stars, siren, level.</summary>
     public void Be(Player p, Role n)
     {
-        var r = Of(p); if (r == null || n.job > (byte)Enum.GetValues<Job>().Max()) return; var was = r.role; if (n.job != was.job) r.dutyAt = Clock.Now; bool police = n.job == (byte)Job.Police;
+        var r = Of(p); if (r == null) return; var was = r.role; if (n.job != was.job) r.dutyAt = Clock.Now; bool police = n.job == (byte)Job.Police;
         // An officer who is wanted himself is none, and there are only so many of them.
         n.badge = police && n.stars == 0 && (was.badge || slots.Count(o => o != null && o.role.badge) < Force.MostOfficers); if (police && !n.badge && n.stars == 0 && was.job != n.job) Word(r, "ALL PLACES OF THE POLICE ARE TAKEN");
         if (n.stars == 0) { r.held = 0; r.by = null; } if (n.Equals(was)) return; r.role = n; Duties(r);

@@ -23,7 +23,7 @@ public static class Stage
         // Some are out of their cars.
         void Walks(float right, float ahead, float ring, float speed, int who, Act act) { float a = z.way; l.Add(new Rover(names[l.Count % names.Length], Car("coupe"), Rover.Walks(map, z.x + MathF.Cos(a) * right + MathF.Sin(a) * ahead, z.z - MathF.Sin(a) * right + MathF.Cos(a) * ahead, ring, speed, who, act), map)); }
         Walks(-3, 7, 0, 0, 3, Act.Dance); Walks(3, 7, 0, 0, 5, Act.Talk); Walks(0, 9, 3, 1.4f, 1, Act.Walk); Walks(0, 9, 5, 3.4f, 7, Act.Jog);
-        for (int i = 0; l.Count < 23; i++) { var road = map.roads[i % 3]; l.Add(new Rover(names[l.Count % names.Length] + (l.Count >= names.Length ? " 2" : ""), (i * 5 + 3) % Cars.All.Length, Rover.Along(map, road, i * 173, 14 + i % 5 * 5, road.half * .45f), map)); } return l.ToArray();
+        for (int i = 0; l.Count < 23; i++) { var road = map.roads[i % 3]; l.Add(new Rover(names[l.Count % names.Length] + (l.Count >= names.Length ? " 2" : ""), (i * 5 + 3) % Cars.All.Length, Rover.Along(map, road, i * 173, 14 + i % 5 * 5, road.half * .45f), map)); } for (int i = 0; i < l.Count; i++) l[i].Wakes(i); return l.ToArray();
     }
     public static int Run(int port, int clockPort, int n)
     {

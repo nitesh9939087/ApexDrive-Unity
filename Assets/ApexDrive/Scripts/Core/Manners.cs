@@ -53,7 +53,12 @@ namespace ApexDrive
         static bool Link(string w)
         {
             w = w.ToLowerInvariant(); if (w.Contains("://") || w.StartsWith("www.", StringComparison.Ordinal)) return true;
-            for (int i = w.IndexOf('.'); i > 1; i = w.IndexOf('.', i + 1)) { int e = i + 1; while (e < w.Length && w[e] >= 'a' && w[e] <= 'z') e++; if ((e == w.Length || w[e] == '/' || w[e] == ':' || w[e] == '?' || w[e] == ',' || w[e] == '!') && ends.Contains(w.Substring(i + 1, e - i - 1)) && char.IsLetterOrDigit(w[i - 1]) && char.IsLetterOrDigit(w[i - 2])) return true; if (i + 1 >= w.Length) break; } return false;
+            for (int i = w.IndexOf('.'); i > 0 && i + 2 < w.Length; i = w.IndexOf('.', i + 1))
+            {
+                int e = i + 1; while (e < w.Length && w[e] >= 'a' && w[e] <= 'z') e++; bool path = e < w.Length && (w[e] == '/' || w[e] == ':' || w[e] == '?'), end = e == w.Length || path || w[e] == ',' || w[e] == '!';
+                if (end && ends.Contains(w.Substring(i + 1, e - i - 1)) && char.IsLetterOrDigit(w[i - 1]) && (path || i > 1 && char.IsLetterOrDigit(w[i - 2]))) return true;
+            }
+            return false;
         }
         // Nine digits and more, also with gaps and dashes between them: the number of a telephone.
         static string Numbers(string t)

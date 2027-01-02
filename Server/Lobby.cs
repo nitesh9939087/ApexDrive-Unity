@@ -22,7 +22,9 @@ public sealed class Player
     /// <summary>What this phone understands beyond the oldest games (see Able), and how many cars of the town it can show.</summary>
     public byte able, townCars = 20;
     /// <summary>How often somebody may write, report others, and run into cars of the town.</summary>
-    public Manners.Purse lines; public double reportsFrom, hitsFrom; public int reports, hits;
+    public Manners.Purse lines; public double reportsFrom, hitsFrom; public int reports, hits; double asksFrom; int asks;
+    /// <summary>What goes on to many people may come ten times a second from one phone, not more.</summary>
+    public bool Asks(double now) { if (now - asksFrom > 1000) { asksFrom = now; asks = 0; } return ++asks <= 10; }
     public bool Online => peer != null;
     public Member Member => new() { id = id, who = who, rating = (ushort)Math.Clamp(account.Rating, 0, 65535), ping = (ushort)Math.Clamp(peer?.RoundTripTime ?? 999, 0, 999), ready = ready };
     /// <summary>Something is on its way to a phone: the lobby sends it off at the end of its round.</summary>
@@ -138,13 +140,13 @@ public sealed class Lobby
             case FromPhone.Roam: { if (!r.GetBool()) { p.world?.Leave(p); break; } p.room?.Leave(p); if (p.world == null) { var into = worlds.Where(o => o.Takes).OrderByDescending(o => o.People).FirstOrDefault(); if (into == null) { int n = 1; while (worlds.Any(o => o.number == n)) n++; worlds.Add(into = new Plain(this, n)); } into.Enter(p); } else p.world.Enter(p); break; }
             case FromPhone.Rove: { var s = RoverState.Read(r); p.world?.Heard(p, s); break; }
             case FromPhone.Call: { byte phrase = r.GetByte(); p.world?.Call(p, phrase); break; }
-            case FromPhone.Able: { p.able = Math.Min(r.GetByte(), Able.Level); p.townCars = Math.Min(r.GetByte(), (byte)24); p.world?.Understands(p); break; }
+            case FromPhone.Able: { bool first = p.able == 0; p.able = Math.Min(r.GetByte(), Able.Level); p.townCars = Math.Min(r.GetByte(), (byte)24); if (first) p.world?.Understands(p); break; }
             case FromPhone.Hit: { var h = TownHit.Read(r); p.world?.Hit(p, h); break; }
             case FromPhone.Talk: { var where = (Talk)r.GetByte(); var t = r.GetString(Manners.Most * 2); p.world?.Write(p, where, t); break; }
             case FromPhone.Report: { byte slot = r.GetByte(); p.world?.Report(p, slot); break; }
-            case FromPhone.Duty: { var role = Role.Read(r); p.world?.Be(p, role); break; }
-            case FromPhone.Dash: { var what = (DashAsk)r.GetByte(); byte slot = r.GetByte(); p.world?.Dash(p, what, slot); break; }
-            case FromPhone.Lift: { var what = (LiftAsk)r.GetByte(); byte slot = r.GetByte(); p.world?.Lift(p, what, slot); break; }
+            case FromPhone.Duty: { var role = Role.Read(r); if (p.Asks(now)) p.world?.Be(p, role); break; }
+            case FromPhone.Dash: { var what = (DashAsk)r.GetByte(); byte slot = r.GetByte(); if (p.Asks(now)) p.world?.Dash(p, what, slot); break; }
+            case FromPhone.Lift: { var what = (LiftAsk)r.GetByte(); byte slot = r.GetByte(); if (p.Asks(now)) p.world?.Lift(p, what, slot); break; }
             case FromPhone.Say: { byte phrase = r.GetByte(); p.room?.Say(p, phrase); break; }
             case FromPhone.Keep: { string of = r.GetString(16); int number = r.GetInt(), n = r.GetUShort(); if (n > r.AvailableBytes) break; byte[] b = null; if (n > 0) { b = new byte[n]; r.GetBytes(b, n); } Keep(p, of, number, b); break; }
             case FromPhone.Face:

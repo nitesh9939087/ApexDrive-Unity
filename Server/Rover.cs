@@ -24,15 +24,42 @@ public sealed class Rover
             foreach (var o in list) { if (what == RoamersNews.Gone) { others.Remove(o.slot); if (o.slot == own) inside = asked = false; continue; } if (o.slot == own) continue; if (!others.TryGetValue(o.slot, out var s) || s.who.id != o.id) others[o.slot] = s = new Seen { car = new RoverFollower(map) }; s.who = o; }
         };
         net.RoverMoved += (k, s) => { if (!others.TryGetValue(k, out var o)) return; o.car.Take(s, net.ServerNow); if (o.news++ == 0) o.firstAt = net.ServerNow; o.lastAt = net.ServerNow; }; net.DotMoved += (k, x, z) => { if (others.TryGetValue(k, out var o)) { o.dots++; o.dot = new Vector2(x, z); } }; net.CalledOut += (k, p) => { calledBy = k; called = p; };
-        net.Changed += () => { if (net.link == Link.Lost) inside = false; };
+        net.Changed += () => { if (net.link == Link.Lost) inside = false; if (net.link != Link.On) toldRole = default; };
+        net.Talked += (where, k, text) => heard.Add((where, k, text)); net.RoleCame += (k, r_) => { if (k == slot) badge = r_.badge; else roles[k] = r_; }; net.Holding += (a, b, much) => held = Math.Max(held, much); net.Arrested += (a, b, stars, pay) => { arrests.Add((a, b, stars, pay)); if (b == slot) role.stars = toldRole.stars = 0; };
+        net.DashCame += n => { dashes.Add(n); if (n.step == DashStep.Asked && races) { answerAt = net.ServerNow + 1500; asker = n.who; } else if (n.step == DashStep.Route) Race(n.goAt); else if (n.step == DashStep.Over) run = null; }; net.LiftCame += (step, guest, host) => { lifts.Add((step, guest, host)); if (step == LiftStep.Asked && takes) net.AskLift(LiftAsk.Yes, guest); };
     }
+
+    // --- What people do with each other -------------------------------------------------------------------------------------
+    /// <summary>What this one is for the others; the server hears of it when it changes. badge: it takes him for an officer.</summary>
+    public Role role; Role toldRole; public bool badge; public readonly Dictionary<byte, Role> roles = new(); public readonly List<(Talk where, byte who, string text)> heard = new(); public float held; public readonly List<(byte officer, byte other, int stars, int pay)> arrests = new(); public readonly List<DashNews> dashes = new(); public readonly List<(LiftStep step, byte guest, byte host)> lifts = new();
+    /// <summary>He says yes to a race, drives it at this speed, and takes along who asks for a lift.</summary>
+    public bool races = true, takes = true; public float pace = 17; double answerAt; byte asker; List<Vector3> run; double runFrom; public double runAhead;
+    /// <summary>He writes one of these lines now and then, and is wanted or has his siren on now and then, so that there is something to see.</summary>
+    public string[] lines; public bool lively; double lineAt, moodAt; int line;
+    void Race(double goAt)
+    {
+        run = new List<Vector3> { now.place }; if (map != null) { var way_ = new Route(map); var at = now.place; foreach (var g in net.gates) { way_.Find(at, g.place); run.AddRange(way_.line); at = g.place; } } else foreach (var g in net.gates) run.Add(g.place); runFrom = goAt;
+    }
+    // Along the gates of a street race, on the ground of the map.
+    RoverState Running(double t)
+    {
+        double left = Math.Max(0, t - runFrom) / 1000 * pace + (t > runFrom ? runAhead : 0); var p = run[0]; var h = now.Ahead; for (int i = 1; i < run.Count; i++) { float l = (run[i] - run[i - 1]).Length(); if (l < .01f) continue; h = (run[i] - run[i - 1]) / l; if (left <= l) { p = run[i - 1] + h * (float)left; break; } left -= l; p = run[i]; } h.Y = 0; if (h.LengthSquared() < .01f) h = Vector3.UnitZ;
+        h = Vector3.Normalize(h); if (map != null) p.Y = map.Height(p.X, p.Z, p.Y + 1.5f) + .02f; return new RoverState { place = p, turned = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(h.X, h.Z)), speed = t > runFrom ? h * pace : default, gear = 3, throttle = .6f };
+    }
+    void Lives(double t)
+    {
+        if (answerAt > 0 && t > answerAt) { answerAt = 0; net.AskDash(DashAsk.Yes, asker); } if (!role.Equals(toldRole)) { toldRole = role; net.Be(role); }
+        if (lines is { Length: > 0 } && t > lineAt) { if (lineAt > 0) net.Write(line % 3 == 2 ? Talk.World : Talk.Near, lines[line++ % lines.Length]); lineAt = t + 9000 + slot * 1300; }
+        if (lively && t > moodAt) { moodAt = t + 12000 + slot * 900; if (role.job == (byte)Job.Police) role.siren = !role.siren; else if (slot % 3 == 0) role.stars = (byte)((role.stars + 1 + slot % 2) % 6); }
+    }
+
     public void Connect(string address, uint mark) => net.Connect(address, token, who, mark);
     /// <summary>Another car on the same spot, as from the drawer in the map.</summary>
     public void Swap(int car, int paint) { who.car = (byte)car; who.paint = (byte)paint; net.SetProfile(who); }
     bool asked;
     public void Tick()
     {
-        net.Poll(); if (net.link != Link.On || !net.ClockGood) { asked = false; return; } if (!inside) { if (!asked) { asked = true; net.Roam(true); } return; } double t = net.ServerNow; if (t < nextSend) return; now = way(t); now.time = Plains.Stamp(t); if (!now.Walks) now.show = show; float near = 1e9f; foreach (var o in others.Values) if (o.car.Has && t - o.lastAt < 3000) near = Math.Min(near, (o.car.Last.place - now.place).Length()); nextSend = Math.Max(nextSend + Plains.Tell(near, now.Still) * .98, t - 20); net.Rove(now); told++;
+        net.Poll(); if (net.link != Link.On || !net.ClockGood) { asked = false; return; } if (!inside) { if (!asked) { asked = true; net.Roam(true); } return; } double t = net.ServerNow; Lives(t); if (t < nextSend) return; now = run != null ? Running(t) : way(t); now.time = Plains.Stamp(t); if (!now.Walks) now.show = show; float near = 1e9f; foreach (var o in others.Values) if (o.car.Has && t - o.lastAt < 3000) near = Math.Min(near, (o.car.Last.place - now.place).Length()); nextSend = Math.Max(nextSend + Plains.Tell(near, now.Still) * .98, t - 20); net.Rove(now); told++;
     }
 
     /// <summary>A car that follows a road of the open world, there and back again on roads with an end.</summary>
@@ -55,10 +82,14 @@ public sealed class Rover
         float a = (float)(speed * t / 1000 / Math.Max(.1f, ring) % (Math.PI * 2)), px = x + MathF.Sin(a) * ring, pz = z + MathF.Cos(a) * ring, way = a + MathF.PI / 2; return new RoverState { place = new Vector3(px, map.Height(px, pz), pz), speed = new Vector3(MathF.Sin(way), 0, MathF.Cos(way)) * speed, turned = Quaternion.CreateFromAxisAngle(Vector3.UnitY, way), gear = RoverState.OnFoot, show = (ushort)(who & 15 | (int)act << 4) };
     };
 
+    static readonly string[] Lines = { "HELLO SABKO!", "koi race karega?", "nice car bhai", "chalo airport chalte hain", "police aa rahi hai, bhago!", "who wants a lift?", "traffic bahut hai aaj", "see you at the beach", "petrol khatam ho gaya", "good driving!" };
+    /// <summary>Gives this one a work, a level and something to say. i: a different one for each.</summary>
+    public void Wakes(int i) { Job[] jobs = { Job.Taxi, Job.Police, Job.None, Job.Medic, Job.Bus, Job.None, Job.Truck, Job.Courier }; role = new Role { job = (byte)jobs[i % jobs.Length], level = (byte)(1 + i * 7 % 19), stars = (byte)(jobs[i % jobs.Length] == Job.None ? 1 + i % 4 : 0) }; lively = true; lines = new[] { Lines[i % Lines.Length], Lines[(i * 3 + 1) % Lines.Length], Lines[(i * 7 + 4) % Lines.Length] }; }
+
     /// <summary>N make-believe phones drive on the roads of the open world of a server. file: open.bytes of the game.</summary>
     public static int Run(int n, string address, string file)
     {
-        var map = new OpenMap(System.IO.File.ReadAllBytes(file)); uint mark = Wire.Mark(Program.Circuits()); var dice = new Random(4); var all = Enumerable.Range(0, n).Select(i => { var road = map.roads[i % map.roads.Count]; return new Rover("ROVER " + (i + 1), i % Cars.All.Length, Along(map, road, dice.Next(4000), 8 + dice.Next(30), road.half * .45f), null); }).ToArray(); foreach (var r in all) r.Connect(address, mark); bool stop = false; Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop = true; }; double next = 0;
+        var map = new OpenMap(System.IO.File.ReadAllBytes(file)); uint mark = Wire.Mark(Program.Circuits()); var dice = new Random(4); var all = Enumerable.Range(0, n).Select(i => { var road = map.roads[i % map.roads.Count]; var o = new Rover("ROVER " + (i + 1), i % Cars.All.Length, Along(map, road, dice.Next(4000), 8 + dice.Next(30), road.half * .45f), null); o.Wakes(i); return o; }).ToArray(); foreach (var r in all) r.Connect(address, mark); bool stop = false; Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop = true; }; double next = 0;
         while (!stop) { foreach (var r in all) r.Tick(); if (Clock.Now > next) { next = Clock.Now + 5000; var r = all[0]; Console.WriteLine($"{all.Count(o => o.inside)} inside, ping {r.net.ping} ms, the first one sees {r.others.Values.Count(o => Clock.Now - 0 > 0 && r.net.ServerNow - o.lastAt < 1500)} near and {r.others.Count} in all"); } Thread.Sleep(4); }
         foreach (var r in all) r.net.Close(); return 0;
     }

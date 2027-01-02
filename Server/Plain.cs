@@ -26,7 +26,7 @@ public sealed partial class Plain
         /// <summary>How fast he was in the last second, and when he was suddenly somewhere else: nobody gets a reward right after that.</summary>
         public float fast; public double jumpedAt = -1e9, cameAt, freshTill;
         public Vector3 Place(double now) { float t = Math.Clamp(Plains.Since(s.time, Plains.Stamp(now)) / 1000f, 0, .4f); return s.place + s.speed * t; }
-        public Vector3 Ahead => Vector3.Transform(Vector3.UnitZ, s.turned);
+        public Vector3 Ahead => s.Ahead;
     }
     readonly Lobby lobby; readonly Rover[] slots = new Rover[Plains.Most]; readonly NetDataWriter w = new(), body = new(); readonly List<(float far, Rover o, int every)> seen = new(); double nextBeat;
     /// <summary>So many news of cars and dots have been told, for the tests and the log.</summary>

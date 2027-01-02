@@ -95,7 +95,8 @@ namespace ApexDrive.Net
         public const byte OnFoot = 15; public bool Walks => gear == OnFoot; public int Who => show & 15; public Act Does => (Act)Math.Min(show >> 4 & 31, (int)Act.Float);
         public static RoverState Foot(Walker w, int who, Act act, int time) => new RoverState { time = time, place = w.place, speed = w.speed, turned = Quaternion.CreateFromAxisAngle(Vector3.UnitY, w.way), gear = OnFoot, show = (ushort)(who & 15 | (int)act << 4), flags = w.ground ? 0 : CarFlags.Air };
         public bool Still => speed.LengthSquared() < .04f && Math.Abs(spin) < .03f;
-        public bool OnGround => (flags & CarFlags.Air) == 0;
+        public bool OnGround => (flags & CarFlags.Air) == 0; /// <summary>The way that its nose looks.</summary>
+        public Vector3 Ahead => Vector3.Transform(Vector3.UnitZ, turned);
 
         public static RoverState Of(CarSim c, Vector3 place, Quaternion turned, Vector3 speed, ushort show, int time)
         {

@@ -101,7 +101,7 @@ namespace ApexDrive
         // --- News --------------------------------------------------------------------------------------------------------
         void Came(RoamersNews what, byte own, List<Roamer> list)
         {
-            if (!wanted || !g.OnOpen) return; if (what == RoamersNews.All) { slot = own; bool first = !inside; inside = true; nextSend = 0; foreach (var k in new List<byte>(others.Keys)) if (!list.Exists(r => r.slot == k && r.id == others[k].who.id)) { Away(others[k]); others.Remove(k); } if (first) { lagGood = false; g.sounds.Play("pop_0", .5f); if (net.able == 0) g.hud.Toast("THIS SERVER NEEDS AN UPDATE FOR TRAFFIC AND CHAT", Ui.Accent, false); } }
+            if (!wanted || !g.OnOpen) return; if (what == RoamersNews.All) { slot = own; bool first = !inside; inside = true; nextSend = 0; foreach (var k in new List<byte>(others.Keys)) if (!list.Exists(r => r.slot == k && r.id == others[k].who.id)) { Away(others[k]); others.Remove(k); } if (first) { LifeFresh(); lagGood = false; g.sounds.Play("pop_0", .5f); if (net.able == 0) g.hud.Toast("THIS SERVER NEEDS AN UPDATE FOR TRAFFIC AND CHAT", Ui.Accent, false); } }
             foreach (var r in list)
             {
                 if (what == RoamersNews.Gone) { if (r.slot == own) { Drop(); askedAt = -99; } else if (others.TryGetValue(r.slot, out var gone)) { if (gone.car != null) g.hud.roam?.Feed(gone.who.who.name + " HAS LEFT"); Away(gone); others.Remove(r.slot); } continue; } if (r.slot == own) continue;

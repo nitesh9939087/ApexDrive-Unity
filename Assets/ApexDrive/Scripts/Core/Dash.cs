@@ -22,7 +22,7 @@ namespace ApexDrive
         {
             int road = -1, row = 0; float least = 130 * 130; foreach (var r in map.roads) { if (!r.Paved) continue; for (int i = 0; i < r.n; i++) { float dx = r.x[i] - from.X, dz = r.z[i] - from.Z, d = dx * dx + dz * dz; if (d < least) { least = d; road = r.number; row = i; } } }
             if (road < 0) return null; var h = map.roads[road].Ahead(row); int dir = h.X * ahead.X + h.Z * ahead.Z < 0 ? -1 : 1; Dash best = null;
-            for (int k = 0; k < 40; k++) { var d = new Dash(); if (d.Lay(map, road, row, k % 4 == 3 ? -dir : dir, new EndlessRoad.Dice(seed * 41 + k * 7 + 3))) { best = d; break; } } return best;
+            for (int k = 0; k < 90; k++) { var d = new Dash(); if (d.Lay(map, road, row, k % 4 == 3 ? -dir : dir, new EndlessRoad.Dice(seed * 41 + k * 7 + 3))) { best = d; break; } } return best;
         }
 
         bool Lay(OpenMap map, int road, int row, int dir, EndlessRoad.Dice dice)
@@ -30,12 +30,12 @@ namespace ApexDrive
             float want = dice.In(Shortest + 150, Longest - 250); int count = Math.Clamp((int)MathF.Round(want / 235), Fewest, MostGates); float each = want / count, gone = 0, next = Math.Max(First, each), since = 99; var used = new HashSet<int>(); int guard = 0;
             while (guard++ < 2000)
             {
-                var r = map.roads[road]; if (!r.closed && (row + dir < 2 || row + dir > r.n - 3)) return false; row = r.Wrap(row + dir); gone += 2; since += 2; if (!used.Add(road << 16 | row)) return false;      // never twice over the same piece of road
+                var r = map.roads[road]; if (!r.closed && (row + dir < 0 || row + dir >= r.n)) return false; row = r.Wrap(row + dir); gone += 2; since += 2; if (!used.Add(road << 16 | row)) return false;      // never twice over the same piece of road
                 // At a corner: on, or into the other road. Who cannot go on has to turn.
                 int at = -1; for (int i = 0; i < map.joints.Count; i++) { var j = map.joints[i]; if ((j.a == road && j.rowA == row || j.b == road && j.rowB == row) && map.roads[j.a].Paved && map.roads[j.b].Paved) { at = i; break; } }
-                if (at >= 0 && since > 30)
+                if (at >= 0 && since > 14)
                 {
-                    var j = map.joints[at]; int other = j.a == road ? j.b : j.a, there = j.a == road ? j.rowB : j.rowA; var o = map.roads[other]; bool on = Room(r, row, dir, 60), plus = Room(o, there, 1, 60), minus = Room(o, there, -1, 60); if (!on && !plus && !minus) return false;
+                    var j = map.joints[at]; int other = j.a == road ? j.b : j.a, there = j.a == road ? j.rowB : j.rowA; var o = map.roads[other]; bool on = Room(r, row, dir, 30), plus = Room(o, there, 1, 30), minus = Room(o, there, -1, 30); if (!on && !plus && !minus) return false;
                     if (!on || (plus || minus) && dice.Next() < .5f) { if (plus && minus) { plus = dice.Next() < .5f; minus = !plus; } road = other; row = there; dir = plus ? 1 : -1; } since = 0; continue;
                 }
                 if (gone < next || since < 26) continue;

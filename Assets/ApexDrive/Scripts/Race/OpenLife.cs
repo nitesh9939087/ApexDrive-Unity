@@ -41,7 +41,7 @@ namespace ApexDrive
         }
 
         // --- Who is what --------------------------------------------------------------------------------------------------
-        Role mine, told_; float roleIn; Job jobSeen = (Job)255;
+        Role mine, told_; float roleIn, toldAt; Job jobSeen = (Job)255;
         /// <summary>What the own person is for the others now.</summary>
         public Role Mine => mine;
         /// <summary>The server counts the own person as an officer: who has no stars himself, works as one, and there are not ten already.</summary>
@@ -58,7 +58,7 @@ namespace ApexDrive
         void Tell_()
         {
             // Work and level are seen here by themselves.
-            if ((roleIn -= Time.unscaledDeltaTime) > 0) return; roleIn = .5f; var l = g.life; if (l != null) { if (l.job != jobSeen) { jobSeen = l.job; mine.job = (byte)l.job; } mine.level = (byte)Mathf.Clamp(l.Level, 0, 255); } if (!mine.Equals(told_)) { told_ = mine; net.Be(mine); }
+            if ((roleIn -= Time.unscaledDeltaTime) > 0) return; roleIn = .5f; var l = g.life; if (l != null) { if (l.job != jobSeen) { jobSeen = l.job; mine.job = (byte)l.job; } mine.level = (byte)Mathf.Clamp(l.Level, 0, 255); } if (!mine.Equals(told_)) { if (Time.unscaledTime < toldAt + .2f) { roleIn = 0; return; } toldAt = Time.unscaledTime; told_ = mine; net.Be(mine); }
         }
         void Became(byte k, Role r)
         {
@@ -180,6 +180,8 @@ namespace ApexDrive
         /// <summary>Takes the one who sits beside somebody along: he is where the car is.</summary>
         public void Carry() { if (host?.car == null) return; var t = host.car.car.transform; var w = g.walker; var p = t.position; w.place = new N.Vector3(p.x, p.y, p.z); w.speed = default; w.way = Mathf.Atan2(t.forward.x, t.forward.z); }
 
+        // Into a world, or back into it after a hole in the network: the server tells anew what is so, and hears anew who the own person is.
+        void LifeFresh() { EndRun(); question = null; if (host != null) Alight(); Officer = false; told_ = default; roleIn = 0; foreach (var o in others.Values) { o.role = default; o.hostSlot = Lifts.Nobody; o.by = null; } }
         // With the line, all of it goes; what somebody is stays and is told again.
         void LifeDrop() { EndRun(); question = null; if (host != null) Alight(); MayAsk = null; Officer = false; told_ = default; roleIn = 0; net.town.Clear(); if (g.town) g.town.live = false; }
     }
