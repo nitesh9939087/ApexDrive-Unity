@@ -143,7 +143,7 @@ namespace ApexDrive
         public void Hold(bool on) { if (paused) return; Time.timeScale = on && !Together ? 0 : 1; AudioListener.pause = on && !Together; }
         /// <summary>From inside the map straight into the search for a race against people.</summary>
         public void GoQuick() { Pause(false); online.wanted = true; ToMenu("Online"); menus.QuickNow(); }
-        public void SharedSky(int i, bool first) { if (!OnOpen) return; SkyOver(i); if (!first || stage == Stage.Racing) fade = Mathf.Max(fade, .5f); }
-        public void SkyBack() { SkyOver(Mathf.Clamp(save.openSky, 0, 4)); fade = Mathf.Max(fade, .4f); }
+        public void SharedSky(int i, bool first) { if (!OnOpen || !first) return; SkyShared(true); if (stage == Stage.Racing) fade = Mathf.Max(fade, .5f); }   // later changes are slow ones, see World.cs
+        public void SkyBack() { SkyShared(false); fade = Mathf.Max(fade, .4f); }
     }
 }

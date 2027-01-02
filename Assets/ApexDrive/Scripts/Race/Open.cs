@@ -23,7 +23,7 @@ namespace ApexDrive
             Pause(false); Solid(); stage = Stage.Lights; Brought(); photo = busyHands = moving = false; black.raycastTarget = true; var mid = new Vector2(.5f, .5f); bringing = Ui.Label(coverCanvas.transform, "OPEN WORLD", 64, Ui.Text, mid, 0, 20, 900, 90, TextAnchor.MiddleCenter, Ui.Face.Title).rectTransform; var line = Ui.Box(bringing, "Line", mid, mid, 0, -70, 320, 5); Ui.Panel(line, Ui.Line, 2); bar = Ui.Box(line, "Full", new Vector2(0, .5f), new Vector2(0, .5f), 0, 0, 2, 5); Ui.Panel(bar, Ui.Accent, 2); yield return null;
             LeaveRoad(); ReadFolk(); if (!land) land = OpenWorld.Make(assets, views[0].transform.parent, views[0].sky, views[0].farLand); while (!land.Read() || !FolkRead()) yield return null; if (!prints && quality.Now > 0) prints = Prints.Make(assets.print, quality.Now > 1 ? 2048 : 1024);
             ClearRivals(); ghost.Stop(); view.gameObject.SetActive(false); OnOpen = true; circuit = land.ground; light_.Show(Borrowed, land.Own); quality.open = land; quality.Reach(); mode = Mode.Open; laps = 0; float way; var at = openFrom != null ? Spelled(openFrom.Value, out way) : Left(out way); land.Begin(at); int most = 0; while (!land.Fill()) { int left = land.Left; most = Mathf.Max(most, left); bar.sizeDelta = new Vector2(Mathf.Max(2, 320f * (1 - left / Mathf.Max(1f, most))), 5); yield return null; }
-            told = save.hand; fit = 1; lights = light_.startLights = 0; light_.yellow = false; hasBest = false; delta = 0; drs = false; lost = wrong = drowned = flippedFor = 0; hintIn = 6; MakeMine(); order.Clear(); order.Add(me); me.place = 1; me.go = true; at = Spot(at, ref way); me.PlaceOpen(at, way); me.StartRace(); SkyOver(Mathf.Clamp(save.openSky, 0, 4)); roam.Fresh(); Arrive();
+            told = save.hand; fit = 1; lights = light_.startLights = 0; light_.yellow = false; hasBest = false; delta = 0; drs = false; lost = wrong = drowned = flippedFor = 0; hintIn = 6; MakeMine(); order.Clear(); order.Add(me); me.place = 1; me.go = true; at = Spot(at, ref way); me.PlaceOpen(at, way); me.StartRace(); SkyFresh(); roam.Fresh(); Arrive();
             input.drift = false; rig.show = false; rig.view = (View)Mathf.Clamp(save.view, 0, 4); rig.turning = false; rig.sway = 0; rig.Fresh(); effects.Clear(); effects.line = false; effects.racing = true; effects.prints = prints; prints?.Clear(); sounds.racing = true; input.Free(); input.Level(); brakeHint = 0; menuCanvas.gameObject.SetActive(false); hudCanvas.gameObject.SetActive(true); hud.Fresh(); rewards.Fresh(); EndOpening(); ViewSet();
             if (!triedOpen)
             {
@@ -89,8 +89,8 @@ namespace ApexDrive
         }
         readonly OpenMap.Solid[] beside = new OpenMap.Solid[8];
 
-        /// <summary>The sky over the open world, 0 to 4: day, sunset, sunrise, night, rain.</summary>
-        public void OpenSky(int i) { if (OpenRoom) return; save.openSky = (i + 5) % 5; save.Keep(); SkyOver(save.openSky); fade = Mathf.Max(fade, .55f); }
+        /// <summary>The sky over the open world, 0 to 4: day, sunset, sunrise, night, rain; 5: as the clock of the world says.</summary>
+        public void OpenSky(int i) { if (OpenRoom) return; save.openSky = (i + 6) % 6; save.Keep(); SkyNow(); fade = Mathf.Max(fade, .55f); }
 
         /// <summary>From inside the map straight into another mode. track: the circuit, -1 for what has none.</summary>
         public void Go(Mode m, int track = -1) { if (track >= 0) save.track = track; save.Keep(); Pause(false); Begin(m); }

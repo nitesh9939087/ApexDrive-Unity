@@ -4,6 +4,8 @@ using System.Numerics;
 
 namespace ApexDrive
 {
+    using Light = ApexDrive.Lamp;
+
     // How the places of the town and the things of its streets look: fronts of police, hospital, bank and shops, fuel stations, bus stops, parked cars, benches, boards,
     // the market, containers, masts of the traffic lights. All of it goes into the shapes of the piece of town it stands in, so it costs no draws of its own.
     // In here o always points away from who looks at the front of a thing, and a to his right.
@@ -174,9 +176,17 @@ namespace ApexDrive
             }
         }
         /// <summary>A car that only stands there. It lies on the ground as the ground lies.</summary>
+        /// <summary>How a car stands on the ground that is there: its middle, and its right, up and ahead.</summary>
+        public static void Stood(OpenMap map, Vector3 at, float way, float half, out Vector3 mid, out Vector3 x, out Vector3 y, out Vector3 z)
+        {
+            var f = Ahead_(way); float d = half * .62f, lift = at.Y - map.Height(at.X, at.Z, at.Y + .5f); Vector3 p0 = at - f * d, p1 = at + f * d; p0.Y = map.Height(p0.X, p0.Z, at.Y + 1) + lift; p1.Y = map.Height(p1.X, p1.Z, at.Y + 1) + lift; z = Vector3.Normalize(p1 - p0); x = Right(f); y = Vector3.Cross(z, x); mid = (p0 + p1) / 2;
+        }
+        /// <summary>The paint of a car that stands, linear.</summary>
+        public static Vector3 ParkedPaint(int hue) => Coats_[hue % Coats_.Length];
+
         void Parked_(ParkedShape s, Vector3 at, Vector3 f, Vector3 paint)
         {
-            if (!signs.Room(s.at.Length)) return; float d = s.half * .62f, lift = at.Y - map.Height(at.X, at.Z, at.Y + .5f); Vector3 p0 = at - f * d, p1 = at + f * d; p0.Y = map.Height(p0.X, p0.Z, at.Y + 1) + lift; p1.Y = map.Height(p1.X, p1.Z, at.Y + 1) + lift; var z = Vector3.Normalize(p1 - p0); var x = Right(f); var y = Vector3.Cross(z, x); var mid = (p0 + p1) / 2; int q = signs.n;
+            if (!signs.Room(s.at.Length)) return; Stood(map, at, MathF.Atan2(f.X, f.Z), s.half, out var mid, out var x, out var y, out var z); int q = signs.n;
             for (int i = 0; i < s.at.Length; i++)
             {
                 var v = s.at[i]; var w = s.way[i]; int of = s.of[i]; var g = mid + x * v.X + y * v.Y + z * v.Z; ref readonly var cell = ref (of == 4 ? ref DarkGlass : ref (of == 0 ? ref Dull : ref Gloss)); var tone = of == 0 ? s.tone[i] : of == 1 ? One * .9f : of == 2 ? new Vector3(.45f, .012f, .012f) : of == 3 ? paint : One;
@@ -233,6 +243,26 @@ namespace ApexDrive
                 for (int k = 0; k < 3; k++) { var h = at + Up1 * ((1 - k) * size * 1.08f + size * .5f); Face(signs, h - a * (size * .46f), h - a * (size * .46f) - o * (size * .6f) - Up1 * (size * .1f), h + a * (size * .46f) - o * (size * .6f) - Up1 * (size * .1f), h + a * (size * .46f), Dull, Night_); Face(signs, h + a * (size * .46f), h + a * (size * .46f) - o * (size * .6f) - Up1 * (size * .1f), h - a * (size * .46f) - o * (size * .6f) - Up1 * (size * .1f), h - a * (size * .46f), Dull, Night_); }
             }
             Head(high, one); Head(low, two); Box(signs, low + o * .1f - Up1 * .05f, a * .05f, o * .1f, Up1 * .1f, Dull, dark); if (plate >= 0) { var c = p - a * 1.35f + Up1 * 5.02f; Both(c, a * .95f, Up1 * .3f, Label(plate), .05f, Bright); }
+        }
+
+        // --- The burning lamps of the traffic lights, for World/SignalView.cs -----------------------------------------------------------
+        /// <summary>So many corners one head has among the discs, and among the soft lights.</summary>
+        public const int LampCorners = 3 * 8, HaloCorners = 4; static readonly Vector3[] lampHues = { new Vector3(1, .018f, .012f), new Vector3(1, .36f, .01f), new Vector3(.02f, .92f, .34f) };
+        static bool Burns(Light l, int k) => k == 0 ? l >= Light.Red : k == 1 ? l == Light.Yellow || l == Light.Ready : l == Light.Green;
+        public static void LampShapes(List<Signals.Head> heads, Shape<LandV> discs, Shape<LandV> halos)
+        {
+            discs.Clear(); halos.Clear(); var uv = new Vector2((Dull.a + Dull.c) / 2, (Dull.b + Dull.d) / 2); foreach (var h in heads)
+            {
+                // a: to the right of who looks at it. Eight corners in the order of a clock.
+                var a = new Vector3(-h.face.Z, 0, h.face.X); for (int k = 0; k < 3; k++) { var m = h.at + Up1 * ((1 - k) * h.size * 1.08f) + h.face * .025f; int q = discs.n; for (int i = 0; i < 8; i++) { float w = (i + .5f) * MathF.PI / 4; var g = m + (a * MathF.Sin(w) + Up1 * MathF.Cos(w)) * (h.size * .45f); discs.Add(new LandV { at = g, n = Pack.Way(h.face), uv = uv }, g); } for (int i = 2; i < 8; i++) discs.Tri(q, q + i - 1, q + i); }
+                int b = halos.n; for (int e = 0; e < 4; e++) { var g = h.at + h.face * .12f; halos.Add(new LandV { at = g, n = Pack.Way(Up1), uv = new Vector2(e > 1 ? 1 : -1, e == 1 || e == 2 ? .01f : -.01f), own = Pack.Tone(h.size * .8f, 0, 0, 0) }, g); } halos.Quad(b, b + 1, b + 2, b + 3);
+            }
+        }
+        /// <summary>The colours of head i for what it shows.</summary>
+        public static void LampTones(List<Signals.Head> heads, LandV[] discs, LandV[] halos, int i, Light l)
+        {
+            var h = heads[i]; int burns = l == Light.Green ? 2 : l == Light.Yellow ? 1 : 0; for (int k = 0; k < 3; k++) { bool on = Burns(l, k); uint c = Pack.Tone(lampHues[k] * (on ? 1 : .07f)), own = on ? 255u << 16 : 0; for (int j = 0; j < 8; j++) { ref var v = ref discs[i * LampCorners + k * 8 + j]; v.c = c; v.own = own; } }
+            var hue = lampHues[burns]; var c2 = Pack.Tone(MathF.Sqrt(hue.X), MathF.Sqrt(hue.Y), MathF.Sqrt(hue.Z), .22f); var at = h.at + Up1 * ((1 - burns) * h.size * 1.08f) + h.face * .12f; for (int e = 0; e < 4; e++) { ref var v = ref halos[i * HaloCorners + e]; v.at = at; v.c = c2; }
         }
 
         /// <summary>A lamp of a street: a post, an arm over the road, a flat head that shines down. There are many of them, so it has few triangles. w: from the road to the houses.</summary>

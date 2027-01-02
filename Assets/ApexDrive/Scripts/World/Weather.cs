@@ -45,6 +45,27 @@ namespace ApexDrive
                 denLamps = Vector4.one * .4f, denSky = new Vector3(.62f, .7f, .82f), denSun = new Vector4(3.1f, 2.8f, 2.35f, .33f), smoke = new Color(.86f, .87f, .9f) },
         };
 
+        /// <summary>A look between two others, t from 0 to 1, written into this one. The sun goes down behind the horizon before the moon takes over, and the other way round.</summary>
+        public void Mix(Weather a, Weather b, float t)
+        {
+            bool night = a.lamps > 4 || b.lamps > 4, falls = b.lamps > 4; name = t < .5f ? a.name : b.name;
+            // By night a little light more or less is seen at once, by day it is not: so the change is quick while it is bright and slow while it is dark.
+            float w = night ? falls ? 1 - (1 - t) * (1 - t) : t * t : t; float L(float x, float y) => x + (y - x) * w; Vector3 L3(Vector3 x, Vector3 y) => x + (y - x) * w; Vector4 L4(Vector4 x, Vector4 y) => x + (y - x) * w; float Ease(float x) { x = Mathf.Clamp01(x); return x * x * (3 - 2 * x); }
+            if (night)
+            {
+                // One light in the sky at a time. turn: when the one is gone and the other begins.
+                float turn = falls ? .55f : .45f; bool first = t < turn; var o = first ? a : b; float much = first ? 1 - Ease(t / turn) : Ease((t - turn) / (1 - turn)); bool moon = o.lamps > 4; sunAt = new Vector2(o.sunAt.x, moon ? o.sunAt.y : Mathf.Lerp(5, o.sunAt.y, much)); sun = moon ? o.sun : Color.Lerp(new Color(1, .55f, .30f), o.sun, much); power = o.power * much;
+            }
+            else { sunAt = new Vector2(Mathf.LerpAngle(a.sunAt.x, b.sunAt.x, t), Mathf.Lerp(a.sunAt.y, b.sunAt.y, t)); sun = Color.Lerp(a.sun, b.sun, t); power = Mathf.Lerp(a.power, b.power, t); }
+            high = Color.Lerp(a.high, b.high, w); low = Color.Lerp(a.low, b.low, w); soft = L(a.soft, b.soft); exposure = L(a.exposure, b.exposure); haze = L(a.haze, b.haze); level = L(a.level, b.level); floods = L(a.floods, b.floods); wet = L(a.wet, b.wet); lamps = L(a.lamps, b.lamps); air ??= new float[14]; for (int i = 0; i < 14; i++) air[i] = L(a.air[i], b.air[i]);
+            grade = L3(a.grade, b.grade); tintLow = L3(a.tintLow, b.tintLow); tintHigh = L3(a.tintHigh, b.tintHigh); water = L4(a.water, b.water); lit = L(a.lit, b.lit); rooms = L(a.rooms, b.rooms); street = L(a.street, b.street); dull = L(a.dull, b.dull); stand = Vector2.LerpUnclamped(a.stand, b.stand, w); bounce = L3(a.bounce, b.bounce); coast = L(a.coast, b.coast); farHaze = L(a.farHaze, b.farHaze); farLamps = L(a.farLamps, b.farLamps);
+            denLamps = L4(a.denLamps, b.denLamps); denSky = L3(a.denSky, b.denSky); denSun = L4(a.denSun, b.denSun); smoke = Color.Lerp(a.smoke, b.smoke, w); share = w;
+        }
+        /// <summary>How much of the second look is in a mixed one.</summary>
+        public float share;
+        /// <summary>How wet the road is for the tyres: none, damp or full.</summary>
+        public float Grip => Mathf.Lerp(wet * .4f, 1, Mathf.InverseLerp(.35f, .7f, wet));
+
         /// <summary>In the order in which the menu shows them: day, sunset, sunrise, night, rain.</summary>
         public static readonly int[] Order = { 4, 0, 3, 1, 2 };
     }

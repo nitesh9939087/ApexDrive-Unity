@@ -19,6 +19,8 @@ namespace ApexDrive
         const int Kinds = 11; static readonly bool[] Casts = { false, false, false, false, true, true, true, true, false, true, false };
         // From so far away one no longer sees such a thing, metres.
         static readonly float[] Seen = { 1500, 620, 9999, 1600, 620, 800, 1300, 760, 9999, 1300, 1200 };
+        // Benches, cars at the kerb, boards and fronts of shops are small beside the signs over a road.
+        const float SeenThings = 440;
         static readonly VertexAttributeDescriptor At = new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3), Way = new VertexAttributeDescriptor(VertexAttribute.Normal, VertexAttributeFormat.SNorm8, 4), Tone = new VertexAttributeDescriptor(VertexAttribute.Color, VertexAttributeFormat.UNorm8, 4);
         static VertexAttributeDescriptor U(int i, int n, VertexAttributeFormat f = VertexAttributeFormat.Float32) => new VertexAttributeDescriptor(VertexAttribute.TexCoord0 + i, f, n);
         static readonly VertexAttributeDescriptor[] LandAs = { At, Way, Tone, U(0, 2), U(1, 4, VertexAttributeFormat.UNorm8) };
@@ -166,7 +168,7 @@ namespace ApexDrive
         void LateUpdate()
         {
             var cam = Camera.main; if (!cam) return; var p = cam.transform.position; float zoom = Mathf.Min(1.6f, 55f / Mathf.Max(20, cam.fieldOfView)) * reach;
-            foreach (var t in items) { if (t.has == 0 || t.half > 5000) continue; float x = Mathf.Max(0, Mathf.Abs(t.x - p.x) - t.half), z = Mathf.Max(0, Mathf.Abs(t.z - p.z) - t.half), d = x * x + z * z; for (int k = 0; k < Kinds; k++) { if (!t.there[k]) continue; float far = Seen[k] * (Seen[k] > 5000 ? 1 : zoom); bool on = d < far * far; if (t.part[k].enabled != on) t.part[k].enabled = on; } }
+            foreach (var t in items) { if (t.has == 0 || t.half > 5000) continue; float x = Mathf.Max(0, Mathf.Abs(t.x - p.x) - t.half), z = Mathf.Max(0, Mathf.Abs(t.z - p.z) - t.half), d = x * x + z * z; for (int k = 0; k < Kinds; k++) { if (!t.there[k]) continue; float far = k == (int)Kind.Signs && t.sort == Sort.Stand ? SeenThings * zoom : Seen[k] * (Seen[k] > 5000 ? 1 : zoom); bool on = d < far * far; if (t.part[k].enabled != on) t.part[k].enabled = on; } }
             Palms(p);
         }
 

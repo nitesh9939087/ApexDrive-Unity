@@ -1,7 +1,7 @@
 // The sky: a ring with a cap around the camera (Sky.apx), drawn last. Its picture holds finished screen values.
 Shader "Apex/Sky"
 {
-    Properties { [NoScaleOffset] _Main ("Picture", 2D) = "grey" {} }
+    Properties { [NoScaleOffset] _Main ("Picture", 2D) = "grey" {} [NoScaleOffset] _Next ("The picture that comes", 2D) = "grey" {} _Mix ("How much of it", Float) = 0 }
     SubShader
     {
         Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry+90" }
@@ -13,9 +13,9 @@ Shader "Apex/Sky"
             #pragma fragment frag
             #include "Apex.hlsl"
             #include "ApexFilm.hlsl"
-            TEXTURE2D(_Main); SAMPLER(sampler_Main);
+            TEXTURE2D(_Main); SAMPLER(sampler_Main); TEXTURE2D(_Next);
             CBUFFER_START(UnityPerMaterial)
-                float4 _Spare;
+                float _Mix;
             CBUFFER_END
             struct In { float4 at : POSITION; float2 uv : TEXCOORD0; };
             struct Mid { float4 clip : SV_POSITION; float2 uv : TEXCOORD0; float4 haze : TEXCOORD1; };
@@ -32,7 +32,7 @@ Shader "Apex/Sky"
             half4 frag(Mid i) : SV_Target
             {
                 // Back to light, so that the film curve gives the same values again.
-                return half4(lerp(ApexUncurve(SAMPLE_TEXTURE2D(_Main, sampler_Main, i.uv).rgb) / _ApexGrade[3].x, i.haze.rgb, i.haze.a), 1);
+                float3 c = SAMPLE_TEXTURE2D(_Main, sampler_Main, i.uv).rgb; if (_Mix > 0.0) c = lerp(c, SAMPLE_TEXTURE2D_LOD(_Next, sampler_Main, i.uv, 0).rgb, _Mix); return half4(lerp(ApexUncurve(c) / _ApexGrade[3].x, i.haze.rgb, i.haze.a), 1);
             }
             ENDHLSL
         }
