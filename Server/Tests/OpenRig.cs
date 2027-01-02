@@ -61,8 +61,9 @@ public sealed class OpenRig
     static OpenMap real;
     public static OpenMap Real()
     {
-        if (real != null) return real; var d = AppContext.BaseDirectory; if (!File.Exists(Path.Combine(d, At)) && Environment.GetEnvironmentVariable("APEX") is string home) d = home;
-        while (!File.Exists(Path.Combine(d, At))) d = Path.GetDirectoryName(d) ?? throw new FileNotFoundException(At); return real = new OpenMap(File.ReadAllBytes(Path.Combine(d, At)));
+        if (real != null) return real;
+        foreach (var from in new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() }) for (var d = from; d != null; d = Path.GetDirectoryName(d)) if (File.Exists(Path.Combine(d, At))) return real = new OpenMap(File.ReadAllBytes(Path.Combine(d, At)));
+        throw new FileNotFoundException(At);
     }
     const string At = "Assets/ApexDrive/World/open.bytes";
 

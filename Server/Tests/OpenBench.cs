@@ -117,6 +117,15 @@ public static class OpenBench
         var r = new OpenRig(OpenRig.Field(on, slope), car).Put(3, 3, way); float creep = 0, turn = 0; for (float t = 0; t < 6; t += OpenRig.Dt) { r.Step(0, 0, 0); if (t > 2) { creep = Math.Max(creep, r.speed.Length()); turn = Math.Max(turn, r.spin.Length()); } } return (creep * 1000, turn * Deg);
     }
 
+    /// <summary>The weight that is seen, degrees: how far the body leans in a bend with an arrow held, dives on the brakes, and squats when it pulls away.</summary>
+    public static (float lean, float dive, float squat) Weight(int car)
+    {
+        float Nod(OpenRig q) => MathF.Asin(Math.Clamp(q.Ahead.Y, -1, 1)) * Deg; float Side(OpenRig q) => MathF.Asin(Math.Clamp(Vector3.Transform(Vector3.UnitX, q.turned).Y, -1, 1)) * Deg; float lean = 0, dive = 0, squat = 0; OpenRig r;
+        r = On(Tar, car, 50); float lean0 = Side(r); for (float t = 0; t < 2; t += OpenRig.Dt) { r.Step(1, Cruise(r, 50), 0); lean = Math.Max(lean, MathF.Abs(Side(r) - lean0)); }
+        r = On(Tar, car, 80); float nod0 = Nod(r); for (float t = 0; t < 1.5f; t += OpenRig.Dt) { r.Step(0, 0, 1); dive = Math.Max(dive, nod0 - Nod(r)); }
+        r = On(Tar, car, 0); nod0 = Nod(r); for (float t = 0; t < 1.5f; t += OpenRig.Dt) { r.Step(0, 1, 0); squat = Math.Max(squat, Nod(r) - nod0); } return (lean, dive, squat);
+    }
+
     /// <summary>Backwards with the right arrow held: km/h, the radius, and whether the tail goes to the right, as in every car.</summary>
     public static (float kmh, float radius, bool right) Back(int car)
     {
@@ -131,13 +140,16 @@ public static class OpenBench
         return (after, r.KmH, MathF.Atan2(r.Ahead.X, r.Ahead.Z) * Deg, off, hit);
     }
 
+    /// <summary>For a look at a single drive: what happens every tenth of a second.</summary>
+    public static Action<OpenRig> Watch;
+
     /// <summary>Over one of the ramps of the real map at this speed: metres in the air, how hard it comes down, how often the wheels leave the ground again, how far the nose points aside after it, and km/h two seconds later.</summary>
-    public static (float far, float thud, int hops, float aside, float kmh, float nod) Jump(int car, float kmh, int ramp = 3)
+    public static (float far, float thud, int hops, float aside, float kmh, float nod) Jump(int car, float kmh, int ramp = 0)
     {
         var map = OpenRig.Real(); var q = map.ramps[ramp]; float hx = MathF.Sin(q.way), hz = MathF.Cos(q.way); var r = new OpenRig(map, car); float run = 60; r.Put(q.x - hx * run, q.z - hz * run, q.way * Deg, kmh / 3.6f); float thud = 0, far = 0, aside = 0, nod = 0; int hops = 0; bool air = false, landed = false; Vector3 from = default; float land = 0, kept = 0;
         for (float t = 0; t < 9; t += OpenRig.Dt)
         {
-            r.Step(0, landed ? 1 : Cruise(r, kmh), 0); bool now = r.sim.airborne; if (now && !air) { if (!landed) from = r.place; else hops++; } if (!now && air && !landed && Flat(r.place - from) > 2) { landed = true; far = Flat(r.place - from); land = t; } if (landed) { thud = Math.Max(thud, Math.Max(r.sim.thud, r.sim.bellyHit)); aside = Math.Max(aside, MathF.Abs(Turned(r.sim.heading - q.way))); nod = Math.Max(nod, MathF.Abs(MathF.Asin(Math.Clamp(r.Ahead.Y, -1, 1)))); if (t > land + 2) { kept = r.KmH; break; } } air = now;
+            r.Step(0, landed ? 1 : Cruise(r, kmh), 0); Watch?.Invoke(r); bool now = r.sim.airborne; if (now && !air) { if (!landed) from = r.place; else hops++; } if (!now && air && !landed && Flat(r.place - from) > 2) { landed = true; far = Flat(r.place - from); land = t; } if (landed) { thud = Math.Max(thud, Math.Max(r.sim.thud, r.sim.bellyHit)); aside = Math.Max(aside, MathF.Abs(Turned(r.sim.heading - q.way))); nod = Math.Max(nod, MathF.Abs(MathF.Asin(Math.Clamp(r.Ahead.Y, -1, 1)))); if (t > land + 2) { kept = r.KmH; break; } } air = now;
         }
         return (far, thud, hops, aside * Deg, kept, nod * Deg);
     }

@@ -64,7 +64,7 @@ namespace ApexDrive
 
         public CarSim(CarSpec spec, Circuit circuit)
         {
-            this.spec = spec; this.circuit = circuit;
+            this.spec = spec; this.circuit = circuit; if (circuit.open != null) OpenTune.Put(spec);
             for (int i = 0; i < 4; i++)
             {
                 bool f = i < 2; float side = i % 2 == 0 ? -1 : 1;
@@ -148,7 +148,7 @@ namespace ApexDrive
                 var o = Suspension.Step(ref w.spring, sp, ty, dt, pen > 0, pen, rate, cos, 0); w.load = o.Fz; w.grounded = o.Fz > 0; w.height = w.spring.compression;
                 float push = o.springForce;
                 // Hard rubber at the end of the way.
-                float over = w.spring.compression - Mix(sp.travel * .86f, softSag + spec.arcTravel * .8f, soft); if (over > 0) { float hard = over * (500000f - 250000f * soft) + soft * 4000f * Math.Max(0, w.spring.velocity); push += hard; if (w.grounded) w.load += hard * soft; if (soft > .5f) thud = Math.Max(thud, w.spring.velocity); }
+                float over = w.spring.compression - Mix(sp.travel * .86f, softSag + spec.arcTravel * .8f, soft); if (over > 0) { float hard = over * (500000f - 250000f * soft) * (spec.open && w.spring.velocity < 0 ? .3f : 1) + soft * 4000f * Math.Max(0, w.spring.velocity); push += hard; if (w.grounded) w.load += hard * soft; if (soft > .5f) thud = Math.Max(thud, w.spring.velocity); }
                 // At the very end of the way the tyre alone carries what lies on it.
                 if (soft > 0 && o.bottomedOut) push = Math.Max(push, o.Fz * soft);
                 if (!w.grounded) push = 0;

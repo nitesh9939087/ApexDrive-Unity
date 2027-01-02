@@ -17,6 +17,11 @@ namespace ApexDrive
 
         public static void Say(string[] a)
         {
+            if (a.Length > 1 && a[1] == "watch")
+            {
+                int n = 0; OpenBench.Watch = r => { if (n++ % 10 == 0) Console.WriteLine($"{r.time:0.0} at {r.place.X,6:0.0} {r.place.Y - r.map.Height(r.place.X, r.place.Z, r.place.Y + .5f),5:0.00} {r.place.Z,6:0.0} {r.KmH,4:0} km/h up {r.speed.Y,5:0.0} nose {MathF.Atan2(r.Ahead.X, r.Ahead.Z) * 57.3f,5:0.0} nod {MathF.Asin(r.Ahead.Y) * 57.3f,5:0.0} turn {r.sim.yawRate * 57.3f,5:0} slide {r.sim.slide * 57.3f,5:0.0} {(r.sim.airborne ? "air" : string.Concat(r.sim.wheels.Select(w => w.grounded ? "o" : ".")))} on {r.sim.wheels[0].surface} hit {r.sim.wallHit:0.0} belly {r.sim.bellyHit:0.0} thud {r.sim.thud:0.0} pen {r.sim.wheels[0].spring.compression:0.00}"); };
+                OpenBench.Jump(int.Parse(a[2]), float.Parse(a[3]), int.Parse(a[4])); return;
+            }
             if (a.Length > 1 && a[1] == "time") { Time(); return; }
             var cars = a.Length < 2 || a[1] == "three" ? new[] { 2, 13, 19 } : a[1] == "all" ? Enumerable.Range(0, Cars.All.Length).ToArray() : a[1].Split(',').Select(int.Parse).ToArray(); var part = a.Length > 2 ? a[2] : ""; bool P(string p) => part == "" || part == p;
             foreach (int car in cars)
@@ -24,8 +29,8 @@ namespace ApexDrive
                 string n = Cars.All[car].id.PadRight(9);
                 if (P("go"))
                 {
-                    var p = OpenBench.Pull(car, OpenMap.Cover.Tar, new[] { 50f, 100, 150, 200 }); var r = OpenBench.Back(car);
-                    Console.WriteLine($"{n} go     0-50 {F(p[0])}  0-100 {F(p[1])}  0-150 {F(p[2])}  0-200 {F(p[3])} s   100-0 {F(OpenBench.Stop(car, OpenMap.Cover.Tar, 100))} m, 50-0 {F(OpenBench.Stop(car, OpenMap.Cover.Tar, 50))} m, wet {F(OpenBench.Stop(car, OpenMap.Cover.Tar, 100, 1))} m   gas off from 80: after 3 s {F(OpenBench.Coast(car, OpenMap.Cover.Tar, 80, 3), "0")} km/h   back {F(r.kmh, "0")} km/h, circle {F(r.radius)} m{(r.right ? "" : " WRONG WAY")}");
+                    var p = OpenBench.Pull(car, OpenMap.Cover.Tar, new[] { 50f, 100, 150, 200 }); var r = OpenBench.Back(car); var w = OpenBench.Weight(car);
+                    Console.WriteLine($"{n} go     0-50 {F(p[0])}  0-100 {F(p[1])}  0-150 {F(p[2])}  0-200 {F(p[3])} s   100-0 {F(OpenBench.Stop(car, OpenMap.Cover.Tar, 100))} m, 50-0 {F(OpenBench.Stop(car, OpenMap.Cover.Tar, 50))} m, wet {F(OpenBench.Stop(car, OpenMap.Cover.Tar, 100, 1))} m   gas off from 80: after 3 s {F(OpenBench.Coast(car, OpenMap.Cover.Tar, 80, 3), "0")} km/h   back {F(r.kmh, "0")} km/h, circle {F(r.radius)} m{(r.right ? "" : " WRONG WAY")}   leans {F(w.lean)}\u00b0, dives {F(w.dive)}\u00b0, squats {F(w.squat)}\u00b0");
                 }
                 if (P("turn"))
                 {
@@ -51,8 +56,8 @@ namespace ApexDrive
                     Console.Write($"{n} still "); foreach (var (g, w, s) in new[] { (OpenMap.Cover.Tar, 0f, 0f), (OpenMap.Cover.Tar, 0f, .15f), (OpenMap.Cover.Tar, 60f, .15f), (OpenMap.Cover.Grass, 30f, 0f), (OpenMap.Cover.Mud, 30f, 0f), (OpenMap.Cover.Rock, 30f, 0f) }) { var c = OpenBench.Still(car, g, w, s); Console.Write($"   {g} {s * 100:0} % {w:0}\u00b0: {F(c.creep)} mm/s {F(c.turn, "0.00")}\u00b0/s"); } Console.WriteLine();
                 }
                 if (P("hit")) foreach (var v in new[] { 50f, 100 }) { Console.Write($"{n} wall   {v:0} km/h"); foreach (var d in new[] { 5f, 10, 20, 30, 45, 60, 90 }) { var c = OpenBench.Wall(car, v, d); Console.Write($"   {d:0}\u00b0: {F(c.after, "0")} > {F(c.later, "0")} km/h, nose {F(c.angle, "0")}\u00b0, off {F(c.off)}"); } Console.WriteLine(); }
-                if (P("jump")) { Console.Write($"{n} jump  "); foreach (var (v, k) in new[] { (60f, 3), (100f, 3), (100f, 1), (140f, 1) }) { var c = OpenBench.Jump(car, v, k); Console.Write($"   {v:0}: {F(c.far, "0")} m, thud {F(c.thud)}, hops {c.hops}, aside {F(c.aside)}\u00b0, nod {F(c.nod)}\u00b0, {F(c.kmh, "0")} km/h"); } Console.WriteLine(); }
-                if (P("town")) { Console.Write($"{n} corner"); foreach (var v in new[] { 30f, 35, 40, 45, 50, 60 }) { var c = OpenBench.Corner(car, v, 4.3f); var d = OpenBench.Corner(car, v, 9.2f); Console.Write($"   {v:0}: {F(c.window, "0.00")} s (best {F(c.best, "0.0")} m) pavement {F(d.window, "0.00")} s"); } Console.WriteLine(); }
+                if (P("jump")) { Console.Write($"{n} jump  "); foreach (var (v, k) in new[] { (60f, 0), (100f, 0), (100f, 1), (140f, 1) }) { var c = OpenBench.Jump(car, v, k); Console.Write($"   {v:0}: {F(c.far, "0")} m, thud {F(c.thud)}, hops {c.hops}, aside {F(c.aside)}\u00b0, nod {F(c.nod)}\u00b0, {F(c.kmh, "0")} km/h"); } Console.WriteLine(); }
+                if (P("town")) { Console.Write($"{n} corner"); foreach (var v in new[] { 30f, 35, 40, 45, 50, 60 }) { var c = OpenBench.Corner(car, v, 4.3f); var d = OpenBench.Corner(car, v, 9.2f); Console.Write($"   {v:0}: {F(c.window, "0.00")} s (best {F(c.best, "0.0")} m) pavement {F(d.window, "0.00")} s, foot off {F(OpenBench.Corner(car, v, 4.3f, true).window, "0.00")} s"); } Console.WriteLine(); }
             }
         }
 

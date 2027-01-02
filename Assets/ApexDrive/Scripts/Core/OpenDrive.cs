@@ -17,12 +17,12 @@ namespace ApexDrive
         {
             switch (s)
             {
-                case Surface.Dirt: hold = .80f; push = .92f; drag = .30f; dragFast = .008f; break;
-                case Surface.Gravel: hold = .74f; push = .86f; drag = .45f; dragFast = .010f; break;
-                case Surface.Grass: hold = .76f; push = .80f; drag = .55f; dragFast = .013f; break;
-                case Surface.Sand: hold = .66f; push = .66f; drag = 1.35f; dragFast = .030f; break;
-                case Surface.Mud: hold = .50f; push = .52f; drag = 1.70f; dragFast = .045f; break;
-                case Surface.Rock: hold = .86f; push = 1.05f; drag = .35f; dragFast = .010f; break;
+                case Surface.Dirt: hold = .74f; push = .86f; drag = .30f; dragFast = .008f; break;
+                case Surface.Gravel: hold = .68f; push = .80f; drag = .45f; dragFast = .010f; break;
+                case Surface.Grass: hold = .64f; push = .74f; drag = .55f; dragFast = .013f; break;
+                case Surface.Sand: hold = .58f; push = .64f; drag = 1.35f; dragFast = .030f; break;
+                case Surface.Mud: hold = .44f; push = .52f; drag = 1.70f; dragFast = .045f; break;
+                case Surface.Rock: hold = .84f; push = 1.05f; drag = .35f; dragFast = .010f; break;
                 default: hold = 1; push = 1.35f; drag = 0; dragFast = 0; break;
             }
         }
@@ -62,10 +62,21 @@ namespace ApexDrive
             bool wants = throttle > .5f || reversing; stuckFor = speed < .7f && wants && !handbrake ? stuckFor + dt : Math.Max(0, stuckFor - dt * 3); if (up.Y < .35f && speed < 1.5f) stuckFor += dt * 2;
         }
 
-        // With no foot on anything the car stands where it is, also on a slope.
+        // With no foot on anything the car stands where it is, also on a slope and with its wheels in four different holes. Nearly standing it is held at the very spot, as by a parking brake, as hard as its tyres can;
+        // who pushes it harder than that moves it, and it stands again a little further on.
+        Vector3 parkedAt; float parkedWay, parked; bool parkedIs;
+        /// <summary>It stands and is held at its spot.</summary>
+        public bool Parked => parkedIs;
         void OpenIdle(float gas, int down, Vector3 up, Vector3 ahead, Vector3 right, Vector3 velocity)
         {
-            if (gas > .05f || reversing || down < 2) return; float still = Math.Clamp(1.6f - speed, 0, 1); if (brake > .1f) still = Math.Clamp(3 - speed, 0, 1); if (still <= 0) return; var slope = Vector3.UnitY * 9.81f; slope -= up * Vector3.Dot(slope, up); force += (slope - velocity * 6) * (spec.mass * still * down * .25f);
+            bool foot = gas > .05f || reversing; if (foot || down < 2) { parked = 0; parkedIs = false; return; }
+            float still = Math.Clamp(1.6f - speed, 0, 1); if (brake > .1f) still = Math.Clamp(3 - speed, 0, 1); if (still <= 0) { parked = 0; parkedIs = false; return; }
+            var slope = Vector3.UnitY * 9.81f; slope -= up * Vector3.Dot(slope, up);
+            parked = speed < .35f ? Math.Min(1, parked + .04f) : 0; if (parked < 1) { parkedIs = false; force += (slope - velocity * 6) * (spec.mass * still * down * .25f); return; }
+            if (!parkedIs || (at_ - parkedAt).LengthSquared() > .05f * .05f || Math.Abs(Turned(heading - parkedWay)) > .05f) { parkedIs = true; parkedAt = at_; parkedWay = heading; }
+            // All that pushes it now, from the springs, the slope and the tyres, is taken away as far as the tyres can hold, and what is left of its movement with it.
+            var want = (parkedAt - at_) * 40 - velocity * 14; want -= up * Vector3.Dot(want, up); var got = force / spec.mass; got -= up * Vector3.Dot(got, up); got -= slope; var add = want - got; float most = ArcadeGrip(0) * .8f, much = add.Length(); if (much > most) add *= most / much; force += add * spec.mass;
+            torque += Vector3.UnitY * (spec.inertiaYaw * Math.Clamp(Turned(parkedWay - heading) * 40 - yawRate * 14 - torque.Y / spec.inertiaYaw, -20, 20));
         }
 
         /// <summary>Puts the car on the ground of the open world. way: radians from north.</summary>
@@ -82,11 +93,12 @@ namespace ApexDrive
         readonly OpenMap.Solid[] near = new OpenMap.Solid[24]; int solids; Vector3 asked = new Vector3(1e9f);
         bool TouchesOpen(Vector3 position, Vector3 com, Vector3 right, Vector3 ahead, Vector3 velocity, float dt)
         {
-            nearWall = false; edges = 8; var map = circuit.open; if ((position - asked).LengthSquared() > 4 || solids < 0) { asked = position; solids = map.Around(position.X, position.Z, 6.5f + speed * .06f, near); } if (solids == 0) return false; float least = 1e9f, low = position.Y + .32f, top = position.Y + spec.roof * .8f;
+            nearWall = false; edges = 8; var map = circuit.open; if ((position - asked).LengthSquared() > 4 || solids < 0) { asked = position; solids = map.Around(position.X, position.Z, 6.5f + speed * .06f, near); } if (solids == 0) return false; float least = 1e9f;
             for (int i = 0; i < 8; i++)
             {
                 float a = i < 4 ? (i & 1) == 0 ? -1 : 1 : i < 6 ? 0 : i == 6 ? -1 : 1, b = i < 4 ? i < 2 ? spec.noseZ : spec.tailZ : i == 4 ? spec.noseZ : i == 5 ? spec.tailZ : 0; var p = position + right * (a * spec.halfWidth) + ahead * b; ref var c = ref corners[i]; c.arm = p - com; c.s = s; c.gap = 50; c.right = a > 0; c.inward = -(right * a + ahead * Math.Sign(b)); c.inward.Y = 0; c.inward = c.inward.LengthSquared() > 1e-6f ? Vector3.Normalize(c.inward) : Vector3.UnitX; c.way = new Vector3(-c.inward.Z, 0, c.inward.X);
-                p.X += (velocity.X + yawRate * c.arm.Z) * dt; p.Z += (velocity.Z - yawRate * c.arm.X) * dt; var mid = position; for (int k = 0; k < solids; k++) { ref var o = ref near[k]; if (low > o.high || top < o.low) continue; if (o.Away(p.X, p.Z, mid.X, mid.Z, out float d, out float nx, out float nz) && d < c.gap) { c.gap = d; c.inward = new Vector3(nx, 0, nz); c.way = new Vector3(-nz, 0, nx); c.right = Vector3.Dot(c.inward, right) < 0; } }
+                // How high this corner is, with the nose up or down: on a ramp the front is far above the middle of the car.
+                float low = p.Y + .32f, top = p.Y + spec.roof * .8f; p.X += (velocity.X + yawRate * c.arm.Z) * dt; p.Z += (velocity.Z - yawRate * c.arm.X) * dt; var mid = position; for (int k = 0; k < solids; k++) { ref var o = ref near[k]; if (low > o.high || top < o.low) continue; if (o.Away(p.X, p.Z, mid.X, mid.Z, out float d, out float nx, out float nz) && d < c.gap) { c.gap = d; c.inward = new Vector3(nx, 0, nz); c.way = new Vector3(-nz, 0, nx); c.right = Vector3.Dot(c.inward, right) < 0; } }
                 if (c.gap > 4) { c.gap = 50; continue; } nearWall = true; c.gap += Closing(c, velocity, yawRate) * dt; float after = c.gap - Math.Max(0, Closing(c, velocity, yawRate)) * dt; if (after < least) { least = after; first = i; }
             }
             if (nearWall && first < 0) nearWall = false; return nearWall && least < .015f;
