@@ -31,7 +31,7 @@ namespace ApexDrive
             // The line on both maps, below all signs.
             smallWay = Ui.Box(smallAt, "Way", M, M, 0, 0, 10, 10); smallWay.SetSiblingIndex(0); wayEdge = WayLine(smallWay, 9, new Color(0, 0, 0, .7f)); way = WayLine(smallWay, 5, Ui.Accent); goalSmall = Ui.Box(slip, "Goal", M, M, 0, 0, 4, 4); Mark(goalSmall, 2, Ui.Accent, 15); goalSmall.gameObject.SetActive(false);
             var large = Ui.Box(sheet, "Way", M, M, 0, 0, 10, 10); large.SetSiblingIndex(0); bigWayEdge = WayLine(large, 9, new Color(0, 0, 0, .7f)); bigWay = WayLine(large, 5, Ui.Accent); goalBig = Ui.Box(sheet, "Goal", M, M, 0, 0, 4, 4); Mark(goalBig, 2, Ui.Accent, 19); goalBig.gameObject.SetActive(false);
-            fuelBox = Ui.Box(area, "Fuel", B, M, 226, 43, 14, 62); Ui.Alone(fuelBox); Ui.Panel(fuelBox, Ui.Glass, 6); fuelBar = Ui.Panel(Ui.Box(fuelBox, "Full", B, B, 0, 4, 7, 54), Ui.Green, 3); Ui.Label(fuelBox, "F", 14, Ui.Muted, T, 0, 9, 20, 16); fuelBox.gameObject.SetActive(false);
+            fuelBox = Ui.Box(area, "Fuel", B, M, -212, 43, 14, 62); Ui.Alone(fuelBox); Ui.Panel(fuelBox, Ui.Glass, 6); fuelBar = Ui.Panel(Ui.Box(fuelBox, "Full", B, B, 0, 4, 7, 54), Ui.Green, 3); Ui.Label(fuelBox, "F", 14, Ui.Muted, T, 0, 9, 20, 16); fuelBox.gameObject.SetActive(false);
         }
         static Shape WayLine(Transform on, float thick, Color c) { var s = Ui.Fill(on, "Line").gameObject.AddComponent<Shape>(); s.kind = Shape.Kind.Path; s.path = new Vector2[0]; s.thick = thick; s.color = c; s.raycastTarget = false; s.enabled = false; return s; }
         public void Walk(bool on) { if (!foot) return; foot.gameObject.SetActive(on && !g.busyHands); doorWord.text = on ? "GET IN" : "GET OUT"; g.input.stick = Vector2.zero; }
