@@ -17,8 +17,6 @@ namespace ApexDrive
         public const int TownCars = 90, TownRound = 18;
         /// <summary>The cars come from outside and nobody steps them here: the people still walk, and wait for them.</summary>
         public bool led;
-        /// <summary>The time of the traffic lights, in seconds: that of the server, for everybody in a world.</summary>
-        public double clock;
         /// <summary>A town with more cars than one phone has, for a world with many people.</summary>
         public Streets(OpenMap map, int seed, int most) : this(map, seed) { cars = new Mover[most]; plans = new Plan[most]; for (int i = 0; i < most; i++) { cars[i] = new Mover { number = i }; plans[i] = new Plan(); } }
         /// <summary>From now on the cars come from outside, or are the own ones again. Those of before go.</summary>

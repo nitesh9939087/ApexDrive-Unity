@@ -42,8 +42,12 @@ namespace ApexDrive
 
         public readonly List<Road> roads = new List<Road>(); public readonly List<Pad> pads = new List<Pad>(); public readonly List<Pit> pits = new List<Pit>(); public readonly List<Ramp> ramps = new List<Ramp>(); public readonly List<Trap> traps = new List<Trap>(); public readonly List<Zone> zones = new List<Zone>(); public readonly List<House> houses = new List<House>(); public readonly List<Drift> drifts = new List<Drift>();
         public readonly float[] rx, ry, rz, rw;                    // the river: its middle, the height of its water, half its width
-        Places places; /// <summary>Where something can be done: pumps, garage, police and so on.</summary>
+        Places places; Fittings fittings; Signals signals; /// <summary>Where something can be done: pumps, garage, police and so on.</summary>
         public Places Places => places ??= new Places(this);
+        /// <summary>What stands in the streets: parked cars, benches, bus stops, boards.</summary>
+        public Fittings Fittings => fittings ??= new Fittings(this);
+        /// <summary>The traffic lights of the town.</summary>
+        public Signals Signals => signals ??= new Signals(this);
         readonly ushort[] high; readonly byte[] kind, wood; readonly int n, m; readonly float cell, low, step;
 
         public OpenMap(byte[] file)
@@ -65,7 +69,7 @@ namespace ApexDrive
             for (int k = I(); k > 0; k--) houses.Add(new House { x = F(), z = F(), way = F() * MathF.PI / 180, wide = F(), deep = F(), floors = (int)F(), kind = (int)F() });
             for (int k = I(); k > 0; k--) drifts.Add(new Drift { name = S(), road = I(), from = (int)F(), to = (int)F(), a = F(), b = F() });
             for (int k = 0; k < drifts.Count; k++) { var d = drifts[k]; if (d.road < 0) { d.x = d.from; d.z = d.to; drifts[k] = d; } }
-            Index(); Join(); for (int k = 0; k < ramps.Count; k++) { var q = ramps[k]; q.foot = Bare(q.x, q.z, float.MaxValue); ramps[k] = q; }
+            Places.Lay(this); Index(); Join(); for (int k = 0; k < ramps.Count; k++) { var q = ramps[k]; q.foot = Bare(q.x, q.z, float.MaxValue); ramps[k] = q; }
         }
 
         // --- Where roads meet -----------------------------------------------------------------------------
@@ -285,10 +289,15 @@ namespace ApexDrive
             }
             foreach (var h in houses)
             {
-                float hx = MathF.Sin(h.way), hz = MathF.Cos(h.way), y = Land(h.x, h.z); if (h.kind < 5) Box(h.x, y, h.z, hx, hz, h.wide + .1f, h.deep + .1f, 9); else if (h.kind == 6) Box(h.x, y, h.z, hx, hz, 2.7f, 2.7f, 18);
+                float hx = MathF.Sin(h.way), hz = MathF.Cos(h.way), y = Land(h.x, h.z); if (h.kind < 5) Box(h.x, y, h.z, hx, hz, h.wide + .1f, h.deep + .1f, 9); else if (h.kind == 6) Box(h.x, y, h.z, hx, hz, 2.7f, 2.7f, 18); else if (h.kind == 8) Box(h.x, y, h.z, hx, hz, h.wide + .1f, h.deep + .1f, 6);
                 else if (h.kind == 5) { for (int e = -1; e < 2; e += 2) Box(h.x + hz * e * h.wide * .97f, y, h.z - hx * e * h.wide * .97f, hx, hz, .4f, h.deep, 6); Box(h.x + hx * h.deep, y, h.z + hz * h.deep, hx, hz, h.wide, .35f, 7); }
-                else { for (int e = -1; e < 2; e++) Box(h.x + hz * e * h.wide * .42f, y, h.z - hx * e * h.wide * .42f, hx, hz, .75f, 1.6f, 1.8f); for (int e = -1; e < 2; e += 2) for (int g = -1; g < 2; g += 2) Post(h.x + hz * e * h.wide * .62f + hx * g * h.deep * .3f, y, h.z - hx * e * h.wide * .62f + hz * g * h.deep * .3f, .28f, 5); }
+                else for (int e = -1; e < 2; e += 2)
+                {
+                    // Two islands with two pumps each, and a pillar at each end: the same numbers as in Stretch.Fuel.
+                    float ix = h.x + hz * e * Stretch.Island, iz = h.z - hx * e * Stretch.Island; Box(ix, y, iz, hx, hz, .5f, 1.75f, 1.8f); for (int g = -1; g < 2; g += 2) Post(ix + hx * g * 2.7f, y, iz + hz * g * 2.7f, .3f, 5);
+                }
             }
+            foreach (var f in Fittings.all) { if (f.high <= 0) continue; if (f.half > 0) Box(f.at.X, f.at.Y, f.at.Z, MathF.Sin(f.way), MathF.Cos(f.way), f.wide, f.half, f.high); else Post(f.at.X, f.at.Y, f.at.Z, f.wide, f.high); }
             // The sides and the back of a ramp, as high as it stands there: who comes from above drives over them.
             foreach (var q in ramps)
             {
@@ -302,6 +311,8 @@ namespace ApexDrive
             var lists = new List<int>[Cells * Cells]; for (int i = 0; i < all.Count; i++) { var o = all[i]; float far = o.box ? MathF.Sqrt(o.r * o.r + o.long_ * o.long_) : o.r, x0 = o.box ? o.ax - far : Math.Min(o.ax, o.bx) - far, x1 = o.box ? o.ax + far : Math.Max(o.ax, o.bx) + far, z0 = o.box ? o.az - far : Math.Min(o.az, o.bz) - far, z1 = o.box ? o.az + far : Math.Max(o.az, o.bz) + far; for (int v = C(z0); v <= C(z1); v++) for (int u = C(x0); u <= C(x1); u++) (lists[v * Cells + u] ??= new List<int>()).Add(i); }
             Flat(lists, out firstSolid, out nearSolid); solids = all.ToArray();
         }
+        /// <summary>Does something stand within so many metres of this place: a wall, a post, a parked car?</summary>
+        public bool Blocked(float x, float z, float reach) { if (solids == null) Stand(); int q = C(z) * Cells + C(x); for (int i = firstSolid[q]; i < firstSolid[q + 1]; i++) { ref var o = ref solids[nearSolid[i]]; if (o.Away(x, z, x, z, out float d, out _, out _) && d < reach) return true; } return false; }
         /// <summary>Does another road, or a flat place, cover this place?</summary>
         public bool Taken(float x, float z, int but) { Span<Spot> s = stackalloc Spot[6]; int k = Near(x, z, s); for (int e = 0; e < k; e++) if (s[e].road != but && Math.Abs(s[e].den) > 151 && s[e].away < s[e].half + (s[e].Paved ? 1.2f : -.6f)) return true; return OnPad(x, z, out _) >= 1; }
 
@@ -319,7 +330,7 @@ namespace ApexDrive
                 if (c == Cover.Sand) { if (luck < .012f && free > 4 && high < 5) to.Add(new Tree { x = px, y = high, z = pz, size = size, kind = 2, look = 2 + look }); continue; } if (c == Cover.Rock && luck > .2f * w) continue; int kind = high > 34 ? pick < .8f ? 0 : 3 : pick < .30f ? 0 : pick < .85f ? 1 : 3; if (kind == 3) continue; to.Add(new Tree { x = px, y = high, z = pz, size = size, kind = kind, look = look }); n_++;
             }
             // Trees in the pavements of the town, each in front of the gap between two houses or beside the kerb.
-            foreach (var o in roads) { if (o.kind != RoadKind.Street || o.number < 12 && o.number > 2) continue; for (int i = 9; i < o.n - 9; i += 13) { if ((o.flags[i] & Pave) == 0) continue; for (int hand = -1; hand < 2; hand += 2) { var p = o.At(i + (hand > 0 ? 6 : 0), hand * (o.half + 1.55f)); if (p.X < x0 || p.Z < z0 || p.X >= x0 + 128 || p.Z >= z0 + 128 || Taken(p.X, p.Z, o.number)) continue; bool meets = false; foreach (var q in joints) { float dx = q.x - p.X, dz = q.z - p.Z; if (dx * dx + dz * dz < 17 * 17) meets = true; } if (meets) continue; int kind = o.number % 2; to.Add(new Tree { x = p.X, y = p.Y, z = p.Z, size = kind == 0 ? .82f : .5f + .1f * Hash(i, hand, 109), kind = kind == 0 ? 2 : 1, look = (int)(Hash(i, hand, 110) * (kind == 0 ? 4 : 2)) }); } } }
+            foreach (var o in roads) { if (o.kind != RoadKind.Street || o.number < 12 && o.number > 2) continue; for (int i = 9; i < o.n - 9; i += 13) { if ((o.flags[i] & Pave) == 0) continue; for (int hand = -1; hand < 2; hand += 2) { var p = o.At(i + (hand > 0 ? 6 : 0), hand * (o.half + 1.55f)); if (p.X < x0 || p.Z < z0 || p.X >= x0 + 128 || p.Z >= z0 + 128 || Taken(p.X, p.Z, o.number) || Places.Kept(p.X, p.Z)) continue; bool meets = false; foreach (var q in joints) { float dx = q.x - p.X, dz = q.z - p.Z; if (dx * dx + dz * dz < 17 * 17) meets = true; } if (meets) continue; int kind = o.number % 2; to.Add(new Tree { x = p.X, y = p.Y, z = p.Z, size = kind == 0 ? .82f : .5f + .1f * Hash(i, hand, 109), kind = kind == 0 ? 2 : 1, look = (int)(Hash(i, hand, 110) * (kind == 0 ? 4 : 2)) }); } } }
             // Palms along the coast road and in the middle of the town.
             foreach (var o in roads) { if (o.number > 1) break; for (int i = 0; i < o.n; i += 11) { if (o.x[i] > -690 && !(o.number == 1 && o.x[i] > -200 && o.x[i] < 260)) continue; for (int hand = -1; hand < 2; hand += 2) { var p = o.At(i, hand * (Stretch.RailAt(o.kind) + 2.4f)); if (p.X < x0 || p.Z < z0 || p.X >= x0 + 128 || p.Z >= z0 + 128 || Math.Abs(Land(p.X, p.Z) - p.Y) > 2 || Free(p.X, p.Z) < 1.8f) continue; float y = Under(p.X, p.Z, out _); if (Water(p.X, p.Z) > y - .15f) continue; to.Add(new Tree { x = p.X, y = y, z = p.Z, size = .85f + .25f * Hash(i, hand, 107), kind = 2, look = (int)(Hash(i, hand, 108) * 4) & 3 }); } } }
         }

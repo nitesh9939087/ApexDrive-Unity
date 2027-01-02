@@ -21,7 +21,7 @@ namespace ApexDrive
             {
                 if (k < 0) continue; int q = o.Wrap(k - pad), i = k % Rows; r.x[i] = o.x[q]; r.y[i] = o.y[q]; r.z[i] = o.z[q]; r.hx[i] = o.hx[q]; r.hz[i] = o.hz[q]; r.bank[i] = o.bank[q]; r.bend[i] = o.bend[q]; r.left[i] = r.right[i] = wall; r.den[i] = o.den[q]; r.country[i] = (byte)Country.Fields; r.shore[i] = 0; r.leg[i] = 0;
             }
-            dark = Math.Abs(o.den[o.Wrap(from)]) < 152 || Math.Abs(o.den[o.Wrap(from + Long)]) < 152; if (o.kind == RoadKind.Highway) { Road(); Marks(); Tunnel(); } else { Street(); StreetMarks(); Zebras(); }
+            dark = Math.Abs(o.den[o.Wrap(from)]) < 152 || Math.Abs(o.den[o.Wrap(from + Long)]) < 152; if (o.kind == RoadKind.Highway) { Road(); Marks(); Tunnel(); } else { Street(); StreetMarks(); Zebras(); Bays(); }
             Verge(); Rails(); Bridges(); OpenFurniture();
         }
         int F(int j) => lane.flags[lane.Wrap(first - pad + j)];
@@ -69,7 +69,7 @@ namespace ApexDrive
             {
                 bool a = q.a == lane.number; if (!a && q.b != lane.number) continue; var o = map.roads[a ? q.b : q.a]; if (!o.Paved || o.kind == RoadKind.Highway) continue; int row = a ? q.rowA : q.rowB; for (int e = -1; e < 2; e += 2)
                 {
-                    float u = (row - (first - pad)) * 2 + e * (o.half + 4.1f), v = u / 2; if (v < 1 || v > count - 1 || (F((int)v) & OpenMap.Pave) == 0 || row + e * 9 < 0 || row + e * 9 >= lane.n) continue; for (int k = -4; k < 5; k++) Stripe(u - 1.5f, u + 1.5f, k * .88f, .46f, white, true); Stripe(u + e * 2.3f, u + e * 2.3f + .35f, e * 2.05f, 3.5f, white, true);
+                    float u = (row - (first - pad)) * 2 + e * (o.half + 4.1f), v = u / 2; if (v < 1 || v > count - 1 || (F((int)v) & OpenMap.Pave) == 0 || row + e * 9 < 0 || row + e * 9 >= lane.n) continue; for (int k = -4; k < 5; k++) Stripe(u - 1.5f, u + 1.5f, k * .88f, .46f, white, true); Stripe(u + e * 2.3f, u + e * 2.3f + .35f, -e * 2.05f, 3.5f, white, true);
                 }
             }
         }
@@ -123,7 +123,7 @@ namespace ApexDrive
         {
             bool high = lane.kind == RoadKind.Highway; for (int j = 0; j < count; j++)
             {
-                int row = first + j; float u = j * 2, far = Math.Abs(Den(u)); if (far < 156) continue; if ((F(j) & OpenMap.Lamps) != 0) for (int hand = -1; hand < 2; hand += 2) if (row % 60 == (hand < 0 ? 15 : 45)) { var p = At(u, hand * (Wall(u, hand) + .62f), 0); if (!Under_(p.X, p.Z, -1.2f, true)) { if (!Over(j)) p.Y = Math.Min(p.Y, map.Height(p.X, p.Z, p.Y + 1)); var w = Right(Way(u)) * hand; Part(RoadArchitect.LampOne, p - new Vector3(0, .15f, 0), -w, high ? 1.02f : .84f, Zinc, Grey * .72f, 0, true); } }
+                int row = first + j; float u = j * 2, far = Math.Abs(Den(u)); if (far < 156) continue; if ((F(j) & OpenMap.Lamps) != 0) for (int hand = -1; hand < 2; hand += 2) if (row % 60 == (hand < 0 ? 15 : 45)) { var p = At(u, hand * (Wall(u, hand) + .62f), 0); if (!Under_(p.X, p.Z, -1.2f, true)) { if (!Over(j)) p.Y = Math.Min(p.Y, map.Height(p.X, p.Z, p.Y + 1)); var w = Right(Way(u)) * hand; if (high) Part(RoadArchitect.LampOne, p - new Vector3(0, .15f, 0), -w, 1.02f, Zinc, Grey * .72f, 0, true); else StreetLamp(p, w); } }
                 float k = Bend(u); int out_ = k > 0 ? -1 : 1; if (Math.Abs(k) > (high ? 1 / 430f : 1 / 110f) && row % (high ? 10 : 6) == 0 && (F(j) & OpenMap.Pave) == 0) { var p = At(u, out_ * (Wall(u, out_) + .75f), 0); if (!Under_(p.X, p.Z, -1, true)) Arrow(u, out_); }
                 else if (row % 25 == 7 && (F(j) & OpenMap.Pave) == 0) for (int hand = -1; hand < 2; hand += 2) { var p = At(u, hand * (Wall(u, hand) + .5f), -.4f); if (!Under_(p.X, p.Z, -1, true)) Box(signs, p, Right(Way(u)) * .07f, Way(u) * .05f, new Vector3(0, 1.45f, 0), Post, One); }
                 if (!high) { if (row % 110 == 40) { var p = At(u, Wall(u, 1) + .95f, 0); if (!Under_(p.X, p.Z, -2, true)) RoadSign(u, row, Country.Fields); } continue; }
@@ -177,7 +177,23 @@ namespace ApexDrive
                 for (int e = -1; e < 2; e += 2) { for (int k = 0; k < 8; k++) Bar(e * (p.a - 1.5f), -p.b + 2 + k * 3, e * (p.a - 6.5f), -p.b + 2 + k * 3, .12f, white); Lights(e * (p.a - 1), -p.b + 1, 7); } Bar(-9, 2, 9, 2, .25f, yellow); Bar(-9, -6, 9, -6, .25f, yellow); var hue = p.name == "taxi" ? Amber : p.name == "school" ? Cyan : p.name == "post" ? Rose : Mint;
                 Vector3 foot = P(p.a - 2.2f, p.b - 6.4f, -.3f); float one = 1.05f, wide_ = sign.Length * one * 1.42f + .5f; Box(side, foot, new Vector3(.13f, 0, 0), new Vector3(0, 0, .13f), new Vector3(0, 7.6f, 0), Metal, Steel); var at = foot + new Vector3(-wide_ / 2 + .15f, 5.5f, 0); Box(side, at, new Vector3(wide_ / 2, 0, 0), new Vector3(0, 0, .09f), new Vector3(0, 2, 0), Plank, new Vector3(.07f, .07f, .09f)); var left = new Vector3(-wide_ / 2 + .45f, .32f, 0); Word(sign, at + left - new Vector3(0, 0, .13f), new Vector3(1, 0, 0), one, hue); Word(sign, at + new Vector3(-left.X, left.Y, .13f), new Vector3(-1, 0, 0), one, hue);
             }
+            else if (p.name == "dealer")
+            {
+                // A way in and out with arrows of lines, and places for those who come to look.
+                Bar(-p.a + 1, -p.b + 1.4f, p.a - 1, -p.b + 1.4f, .14f, white); for (int k = 0; k < 7; k++) Bar(-9 + k * 3, -p.b + 2.4f, -9 + k * 3, -p.b + 7, .12f, k == 0 || k == 6 ? yellow : white); Bar(14, p.b - 11.5f, 28.5f, p.b - 11.5f, .12f, white);
+            }
+            else if (p.name == "beachpark") { for (int k = 0; k < 8; k++) Bar(p.a - 1.5f, -34 + k * 4.2f, p.a - 6.5f, -34 + k * 4.2f, .12f, white); Bar(-p.a + 4, -p.b + 4, -p.a + 4, p.b - 4, .2f, yellow); }
             else Round(0, 0, Math.Min(p.a, p.b) - 4, .25f, white);
+            void Frame(float x, float z, float a, float b, float wide, uint tone) { Bar(x - a, z - b, x + a, z - b, wide, tone); Bar(x - a, z + b, x + a, z + b, wide, tone); Bar(x - a, z - b, x - a, z + b, wide, tone); Bar(x + a, z - b, x + a, z + b, wide, tone); }
+            if (p.name == "apron")
+            {
+                // The ground of the bus depot and of the cargo yard, with places for buses behind the one and for trucks before the other.
+                uint blue = Pack.Tone(.25f, .5f, 1, 0); var bus = m.Places.Of("bus"); var cargo = m.Places.Of("cargo"); float bx = bus.spot.X - p.x, bz = bus.spot.Z - p.z, cx = cargo.spot.X - p.x, cz = cargo.spot.Z - p.z; Frame(bx, bz, bus.a, bus.b, .3f, blue); Frame(cx, cz, cargo.a, cargo.b, .3f, yellow);
+                for (int k = 0; k < 6; k++) Bar(bx - 20.5f + k * 5, bz + 16.5f, bx - 20.5f + k * 5, bz + 29.5f, .15f, white); for (int k = 0; k < 9; k++) { Bar(bx - bus.a + 1 + k * 4.6f, bz - bus.b + .4f, bx - bus.a + 3 + k * 4.6f, bz - bus.b + 2.4f, .2f, blue); Bar(cx - cargo.a + 1 + k * 5.5f, cz - cargo.b + .4f, cx - cargo.a + 3 + k * 5.5f, cz - cargo.b + 2.4f, .2f, yellow); }
+                for (int k = 0; k < 6; k++) Bar(cx - 12.5f + k * 5, cz - 6, cx - 12.5f + k * 5, cz + 7, .15f, white); Bar(cx - 12.5f, cz + 7, cx + 12.5f, cz + 7, .15f, white); for (int k = 0; k < 4; k++) Bar(cx - 37.5f + k * 5, cz + 4, cx - 37.5f + k * 5, cz + 19, .15f, white);
+            }
+            // At the pumps: where to stop, two cars beside each row.
+            foreach (var h in m.houses) if (h.kind == 7 && Math.Abs(h.x - p.x) < p.a && Math.Abs(h.z - p.z) < p.b) for (int e = -1; e < 2; e += 2) for (int s = -1; s < 2; s += 2) { float fx = h.x - p.x + e * Island + s * 2.15f, fz = h.z - p.z; Frame(fx, fz, 1.35f, 3.1f, .1f, yellow); }
         }
         void Word(string w, Vector3 at, Vector3 along, float one, Vector3 hue) { for (int k = 0; k < w.Length; k++) Letter(w[k], at + along * (k * one * 1.42f), along * one, new Vector3(0, one * 1.25f, 0), hue, .34f, Steady, 0); }
 
@@ -188,24 +204,25 @@ namespace ApexDrive
             for (int i = 0; i < m.houses.Count; i++)
             {
                 var h = m.houses[i]; if (!Mine(h.x, h.z)) continue; var o = new Vector3(MathF.Sin(h.way), 0, MathF.Cos(h.way)); var a = Right(o); var mid = new Vector3(h.x, 0, h.z); float low = 1e9f, top_ = -1e9f; for (int e = 0; e < 4; e++) { var q = mid + a * (h.wide * (e < 2 ? -1 : 1)) + o * (h.deep * (e % 2 * 2 - 1)); float y = m.Land(q.X, q.Z); low = Math.Min(low, y); top_ = Math.Max(top_, y); }
-                mid.Y = h.kind == 0 ? Math.Max(low, m.Land(h.x - o.X * h.deep, h.z - o.Z * h.deep)) + .05f : (low + top_) / 2 + .05f; if (h.kind < 5) House(mid, a, o, Vector3.Dot(Right(a), o) > 0 ? 1 : -1, h.wide, h.deep, h.floors, h.kind, i); else if (h.kind == 5) Hangar(mid, a, o, h.wide, h.deep); else if (h.kind == 6) Tower(mid, a, o); else Fuel(mid, a, o, h.wide, h.deep);
+                mid.Y = h.kind == 0 ? Math.Max(low, m.Land(h.x - o.X * h.deep, h.z - o.Z * h.deep)) + .05f : (low + top_) / 2 + .05f; if (h.kind < 5)
+                {
+                    bool place = m.Places.fronts.TryGetValue(i, out var p); plainHouse = place; style = -1; if (place && Styled(p.kind, out int row, out var paint)) { style = row; coat = paint; } House(mid, a, o, Vector3.Dot(Right(a), o) > 0 ? 1 : -1, h.wide, h.deep, h.floors, h.kind, i);
+                    if (place) Front(p, mid, a, o, h.wide, h.deep, h.floors); else if (h.kind == 0) Shops(mid, a, o, h.wide, h.deep, i); style = -1; plainHouse = false;
+                }
+                else if (h.kind == 8) { mid.Y = m.Height(h.x, h.z); Hall(mid, a, o, h.wide, h.deep); } else if (h.kind == 5) Hangar(mid, a, o, h.wide, h.deep); else if (h.kind == 6) Tower(mid, a, o); else Fuel(mid, a, o, h.wide, h.deep);
             }
             foreach (var q in m.ramps) if (Mine(q.x, q.z)) Jump(q);
-            foreach (var t in m.traps) if (Mine(t.x, t.z)) Trap(t);
+            foreach (var t in m.traps) if (Mine(t.x, t.z)) Trap(t); Town_(cx, cz);
         }
         void Hangar(Vector3 at, Vector3 a, Vector3 o, float w, float d)
         {
-            const int N = 10; float high = 7.5f; var up = new Vector3(0, 1, 0); Vector3 P(float k, float ahead) { float t = MathF.PI * k / N; return at + a * (-MathF.Cos(t) * w) + up * (MathF.Pow(MathF.Max(0, MathF.Sin(t)), .75f) * high) + o * ahead; } var sheet_ = new Vector3(.62f, .68f, .74f); for (int k = 0; k < N; k++) { Vector3 p0 = P(k, -d), p1 = P(k + 1, -d), q0 = P(k, d), q1 = P(k + 1, d); Face(side, q0, q1, p1, p0, SignMetal, sheet_); Face(side, p0, p1, q1, q0, SignMetal, sheet_ * .42f); var foot = (p0 + p1) / 2; foot.Y = at.Y - .3f; Vector3 g0 = q0, g1 = q1; g0.Y = g1.Y = at.Y - .4f; Face(side, g1, q1, q0, g0, SignMetal, sheet_ * .5f); Face(side, g0, q0, q1, g1, SignMetal, sheet_ * .9f); }
+            const int N = 10; float high = 7.5f; var up = new Vector3(0, 1, 0); Vector3 P(float k, float ahead) { float t = MathF.PI * k / N; return at + a * (-MathF.Cos(t) * w) + up * (MathF.Pow(MathF.Max(0, MathF.Sin(t)), .75f) * high) + o * ahead; } var sheet_ = new Vector3(.62f, .68f, .74f); for (int k = 0; k < N; k++) { Vector3 p0 = P(k, -d), p1 = P(k + 1, -d), q0 = P(k, d), q1 = P(k + 1, d); Face(side, q0, q1, p1, p0, Shutter_, sheet_); Face(side, p0, p1, q1, q0, Shutter_, sheet_ * .42f); var foot = (p0 + p1) / 2; foot.Y = at.Y - .3f; Vector3 g0 = q0, g1 = q1; g0.Y = g1.Y = at.Y - .4f; Face(side, g1, q1, q0, g0, Shutter_, sheet_ * .5f); Face(side, g0, q0, q1, g1, Shutter_, sheet_ * .9f); }
             // Its mouth: an edge of neon, and doors pushed aside.
             for (int k = 0; k < N; k++) Tube(P(k, -d - .1f), P(k + 1, -d - .1f), Amber, .28f, Steady, 0, 1, true); for (int e = -1; e < 2; e += 2) { Vector3 c0 = at + a * (e * w * .98f) - o * (d + .1f), c1 = at + a * (e * w * .74f) - o * (d + .1f); var h = up * (high * .55f); if (e < 0) Face(side, c0, c0 + h, c1 + h * 1.35f, c1, Metal, sheet_ * .8f); else Face(side, c1, c1 + h * 1.35f, c0 + h, c0, Metal, sheet_ * .8f); }
         }
         void Tower(Vector3 at, Vector3 a, Vector3 o)
         {
             var up = new Vector3(0, 1, 0); Box(side, at - up, a * 2.6f, o * 2.6f, up * 17, Plain, Pale); Box(side, at + up * 16, a * 4.4f, o * 4.4f, up * .7f, Plain, One); Block(at + up * 16.7f, a * 3.7f, o * 3.7f, 2.7f, new Vector3(.16f, .24f, .30f), 3); Box(side, at + up * 19.4f, a * 4.5f, o * 4.5f, up * .6f, Plain, One); Vector3[] c = { a * 4.5f + o * 4.5f, a * 4.5f - o * 4.5f, -a * 4.5f - o * 4.5f, -a * 4.5f + o * 4.5f }; for (int k = 0; k < 4; k++) Tube(at + c[k] + up * 16.4f, at + c[(k + 1) % 4] + up * 16.4f, Red, .45f, Breath); Box(side, at + up * 20, a * .07f, o * .07f, up * 5, Metal, Grey); Tube(at + up * 24.6f, at + up * 25, Red, .9f, Breath);
-        }
-        void Fuel(Vector3 at, Vector3 a, Vector3 o, float w, float d)
-        {
-            var up = new Vector3(0, 1, 0); Box(side, at + up * 5, a * w, o * d, up * .9f, Plain, One); Vector3[] c = { a * w + o * d, a * w - o * d, -a * w - o * d, -a * w + o * d }; for (int k = 0; k < 4; k++) Tube(at + c[k] * 1.01f + up * 5.45f, at + c[(k + 1) % 4] * 1.01f + up * 5.45f, Rose, .5f, Steady, 0, 1, true); for (int e = -1; e < 2; e += 2) for (int h = -1; h < 2; h += 2) Box(side, at + a * (e * w * .62f) + o * (h * d * .3f) - up * .3f, a * .2f, o * .2f, up * 5.4f, Metal, Pale); for (int e = -1; e < 2; e++) { var p = at + a * (e * w * .42f); Box(side, p - up * .2f, a * .9f, o * 1.9f, up * .38f, Plain, Pale); Box(side, p + up * .15f, a * .32f, o * .5f, up * 1.6f, Plank, new Vector3(.85f, .16f, .2f)); Face(side, p - o * .52f + a * .26f + up * 1.05f, p - o * .52f + a * .26f + up * 1.55f, p - o * .52f - a * .26f + up * 1.55f, p - o * .52f - a * .26f + up * 1.05f, Lamp, new Vector3(.5f, .9f, 1), Glow); Face(side, p + o * .52f - a * .26f + up * 1.05f, p + o * .52f - a * .26f + up * 1.55f, p + o * .52f + a * .26f + up * 1.55f, p + o * .52f + a * .26f + up * 1.05f, Lamp, new Vector3(.5f, .9f, 1), Glow); }
         }
         void Jump(OpenMap.Ramp q)
         {
