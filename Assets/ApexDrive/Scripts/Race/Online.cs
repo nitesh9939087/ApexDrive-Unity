@@ -32,7 +32,7 @@ namespace ApexDrive
         /// <summary>A secret that this phone makes up once. The server knows its driver by it.</summary>
         static byte[] Token() { try { var t = Convert.FromBase64String(PlayerPrefs.GetString(TokenKey, "")); if (t.Length == 16) return t; } catch (FormatException) { } var n = new byte[16]; using (var r = System.Security.Cryptography.RandomNumberGenerator.Create()) r.GetBytes(n); PlayerPrefs.SetString(TokenKey, Convert.ToBase64String(n)); PlayerPrefs.Save(); return n; }
         public string Name { get { var s = PlayerPrefs.GetString(NameKey, ""); return s != "" ? Wire.CleanName(s) : "RACER " + (100 + Wire.Mark(Token()) % 900); } set { PlayerPrefs.SetString(NameKey, Wire.CleanName(value)); PlayerPrefs.Save(); net.SetProfile(Who); Fresh?.Invoke(); } }
-        Profile Who => new Profile { name = Name, car = (byte)g.save.car, paint = (byte)g.save.Coat(g.save.car) };
+        Profile Who => new Profile { name = Name, car = (byte)g.Driven, paint = (byte)g.save.Coat(g.Driven) };   // in the open world the others see the car of his work
         /// <summary>Somebody may have come back from the show room with another car.</summary>
         public void Tell() => net.SetProfile(Who);
         /// <summary>The server that everybody meets on. It comes with the game (Resources/server.txt); nobody has to type it.</summary>
@@ -191,7 +191,7 @@ namespace ApexDrive
             Pause(false); EndOpening(); mode = Mode.Race; laps = r.rules.laps; ClearRivals(); pick = -1; MakeMine(); stage = Stage.Lights; lights = light_.startLights = 0; light_.yellow = false; hasBest = false; delta = 0; lost = wrong = 0; drs = false; order.Clear();
             for (int i = 0; i < r.grid.Count; i++)
             {
-                Wire.GridPlace(Tracks.Of(r.rules.track), i, out float s, out float x); var who = r.grid[i].who; int kind = who.car < Cars.All.Length ? who.car : 0, coat = who.paint % Coats.Names.Length; if (i == r.mine) { me.driver = r.grid[i].who.name; me.go = false; me.Place(s, x); me.StartRace(); order.Add(me); continue; }
+                Wire.GridPlace(Tracks.Of(r.rules.track), i, out float s, out float x); var who = r.grid[i].who; int kind = Cars.Raced(who.car), coat = who.paint % Coats.Names.Length; if (i == r.mine) { me.driver = r.grid[i].who.name; me.go = false; me.Place(s, x); me.StartRace(); order.Add(me); continue; }
                 var c = F1Car.Make(assets, circuit, Cars.Online(kind), kind > 0 ? 10 + coat : RivalLook.Own + who.paint, who.name, false, coat, kind); c.go = false; c.Place(s, x); c.StartRace(); order.Add(c); online.others[(byte)i] = new NetCar(c, (byte)i, circuit); if (online.net.cars.TryGetValue((byte)i, out var news)) online.others[(byte)i].News(news, online.net.RaceNow);
             }
             for (int i = 0; i < order.Count; i++) order[i].place = i + 1; Sky(r.rules.sky); input.drift = false; rig.show = false; rig.view = (View)Mathf.Clamp(save.view, 0, 4); rig.turning = false; rig.Fresh(); ViewSet(); effects.Clear(); effects.line = save.racingLine; effects.racing = true; sounds.racing = true; input.Free(); input.Level(); brakeHint = 0; ghost.Stop(); menuCanvas.gameObject.SetActive(false); hudCanvas.gameObject.SetActive(true); hud.Fresh(); rewards.Fresh(); quality.measure = true; quality.Fresh(); AudioDuck(1); driven = 0;

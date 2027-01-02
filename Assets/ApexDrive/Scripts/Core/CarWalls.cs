@@ -8,7 +8,7 @@ namespace ApexDrive
     public sealed partial class CarSim
     {
         struct Corner { public Vector3 arm, inward, way; public float gap, s, tilt; public bool right; }
-        readonly Corner[] corners = new Corner[8]; bool nearWall; int first, edges = 4;      // edges: so many of them count, more in the open world where a tree fits between two
+        readonly Corner[] corners = new Corner[12]; bool nearWall; int first, edges = 4;      // edges: so many of them count, more in the open world where a tree fits between two
         /// <summary>What the wall has added to force and torque in this step. It holds for this one step only.</summary>
         public Vector3 wallForce, wallTorque;
 

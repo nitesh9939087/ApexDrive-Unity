@@ -32,6 +32,11 @@ namespace ApexDrive
             new[] { .06f, -.06f, .60f, -2.46f, 0, .44f, -2.72f },       // w17
             new[] { .60f, -.60f, .42f, -2.44f, .72f, 1.02f, -2.36f },    // urus
             new[] { .86f, -.86f, .42f, -.35f, .72f, .74f, -2.14f },     // g65: its pipes end under the doors
+            new[] { .50f, -.50f, .36f, -2.28f, .62f, .87f, -2.32f },    // cab, patrol: as volta and muscle
+            new[] { .48f, -.48f, .35f, -2.42f, .50f, .85f, -2.43f },
+            new[] { .50f, .42f, .28f, -2.44f, .82f, .69f, -2.52f },     // medic
+            new[] { -.92f, -1.0f, .40f, -5.34f, 1.10f, 1.24f, -5.43f }, // citybus
+            new[] { -.86f, -.94f, .44f, -1.10f, .88f, .70f, -3.28f },   // hauler
         };
         static readonly float[] Most = { .45f, -.45f, .35f, -2.25f, .60f, .80f, -2.25f };
         static float[] Of(int car) => car >= 0 && car < Places.Length ? Places[car] : Most;

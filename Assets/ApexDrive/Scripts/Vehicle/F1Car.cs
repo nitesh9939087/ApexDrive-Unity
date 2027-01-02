@@ -31,8 +31,8 @@ namespace ApexDrive
 
         public static F1Car Make(GameAssets assets, Circuit circuit, CarSpec spec, int team, string driver, bool mine, int skin = 0, int model = 0)
         {
-            var o = new GameObject(mine ? "Player" : "Rival " + driver); o.SetActive(false); var c = o.AddComponent<F1Car>(); c.model = assets.racers != null && model <= assets.racers.Length ? model : 0; c.Setup(circuit, spec); c.driver = driver; c.team = team; c.number = count++;
-            c.Look = c.model > 0 ? mine ? (CarLook)o.AddComponent<RacerLook>() : o.AddComponent<RacerRival>() : mine ? (CarLook)o.AddComponent<PlayerLook>() : o.AddComponent<RivalLook>(); c.Look.Build(assets, c, mine || c.model > 0 ? skin : team); o.SetActive(true); return c;
+            var o = new GameObject(mine ? "Player" : "Rival " + driver); o.SetActive(false); var c = o.AddComponent<F1Car>(); bool work = Cars.Work(model); c.model = work ? assets.Work(Cars.Of(model).id) != null ? model : 0 : assets.racers != null && model <= assets.racers.Length ? model : 0; work &= c.model > 0; c.Setup(circuit, spec); c.driver = driver; c.team = team; c.number = count++;
+            c.Look = work ? WorkLook.On(o, mine) : c.model > 0 ? mine ? (CarLook)o.AddComponent<RacerLook>() : o.AddComponent<RacerRival>() : mine ? (CarLook)o.AddComponent<PlayerLook>() : o.AddComponent<RivalLook>(); c.Look.Build(assets, c, mine || c.model > 0 ? skin : team); o.SetActive(true); return c;
         }
 
         void Setup(Circuit circuit, CarSpec spec)
@@ -40,7 +40,7 @@ namespace ApexDrive
             Sim = new CarSim(spec, circuit); var b = Body = GetComponent<Rigidbody>(); b.mass = spec.mass; b.centerOfMass = new Vector3(0, spec.massY, spec.massZ); b.inertiaTensor = new Vector3(spec.inertiaPitch, spec.inertiaYaw, spec.inertiaRoll); b.inertiaTensorRotation = Quaternion.identity;
             b.useGravity = true; b.interpolation = RigidbodyInterpolation.Interpolate; b.collisionDetectionMode = CollisionDetectionMode.Discrete; b.maxAngularVelocity = 12; b.sleepThreshold = 0; Drag(b);
             // A closed car: the body over the wheels and the cabin on it.
-            if (model > 0 && !Cars.Of(model).open) { var m = Cars.Of(model); Box(new Vector3(0, .47f, 0), new Vector3(m.wide * 1.94f, .62f, m.half * 1.96f)); Box(new Vector3(0, m.high * .5f + .28f, -.1f), new Vector3(1.25f, m.high - .56f, 1.9f)); return; }
+            if (model > 0 && !Cars.Of(model).open) { var m = Cars.Of(model); if (m.large > 0) { Box(new Vector3(0, m.high * .5f + .12f, 0), new Vector3(m.wide * 1.94f, m.high - .3f, m.half * 1.96f)); return; } /* a van or a bus is a box up to its roof */ Box(new Vector3(0, .47f, 0), new Vector3(m.wide * 1.94f, .62f, m.half * 1.96f)); Box(new Vector3(0, m.high * .5f + .28f, -.1f), new Vector3(1.25f, m.high - .56f, 1.9f)); return; }
             // Three boxes: the slim body, the front with its wing and wheels, the rear.
             Box(new Vector3(0, .5f, .1f), new Vector3(1.5f, .6f, 3.4f)); Box(new Vector3(0, .32f, 1.95f), new Vector3(1.9f, .42f, 1.3f)); Box(new Vector3(0, .5f, -2.05f), new Vector3(1.86f, .7f, 1.1f));
         }

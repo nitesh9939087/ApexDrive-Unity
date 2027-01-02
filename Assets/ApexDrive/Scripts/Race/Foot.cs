@@ -41,7 +41,7 @@ namespace ApexDrive
 
         // --- Getting out and in ----------------------------------------------------------------------------------------
         public bool MayLeave => OnOpen && town && !walks && !moving && stage == Stage.Racing && me.Sim.speed < 2.6f && me.transform.up.y > .5f && me.Sim.Water < .9f;
-        public bool MayEnter => walks && !moving && !Busy && (me.transform.position - Here).sqrMagnitude < 4.2f * 4.2f;
+        public bool MayEnter => walks && !moving && !Busy && Beside(Here) < 2.6f;
         /// <summary>Out of the car at its left door; where a wall is, at the right one, else behind it.</summary>
         public void GetOut()
         {

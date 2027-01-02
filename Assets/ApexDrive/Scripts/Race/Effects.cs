@@ -80,7 +80,7 @@ namespace ApexDrive
         }
         void One(F1Car c, float dt, float d, bool aboard)
         {
-            if (!rears.TryGetValue(c, out var r)) rears[c] = r = new Rear { gear = c.Sim.drive.gear }; var s = c.Sim; var t = c.transform; bool burns = s.spec.motor != Motor.Electric; int gear = s.drive.gear; r.wait -= dt;
+            if (!rears.TryGetValue(c, out var r)) rears[c] = r = new Rear { gear = c.Sim.drive.gear }; var s = c.Sim; var t = c.transform; bool burns = s.spec.motor != Motor.Electric && Cars.Of(c.model).large <= 0; int gear = s.drive.gear; r.wait -= dt;
             if (gear != r.gear) { if (burns && s.forward > 9 && r.wait <= 0 && (gear > r.gear && s.throttle > .45f || gear < r.gear && s.brake > .2f && Random.value < .5f)) { r.pop = 1; r.popped = Random.value; r.wait = .16f; if (c == car && !aboard) for (int i = 0; i < 4; i++) Ember(c, i & 1); } r.gear = gear; }
             r.pop = Mathf.Max(0, r.pop - dt / .17f); r.boost = Mathf.MoveTowards(r.boost, s.boosting && s.Arcade ? 1 : 0, dt * (s.boosting ? 9 : 5)); r.lamp = Mathf.Lerp(r.lamp, s.brake > .06f || s.pulling || !c.go && racing ? 1 : 0, 1 - Mathf.Exp(-(s.brake > .06f || s.pulling ? 30 : 16) * dt)); if (aboard) return;
             var hull = c.Look && c.Look.hull ? c.Look.hull.localPosition.y : 0; var back = -t.forward; var up = t.up;

@@ -41,7 +41,9 @@ namespace ApexDrive
         }
 
         /// <summary>Which car the person drives, see Cars.cs. pick: the one that is looked at in the show room or tried out, -1: the own one.</summary>
-        public int Car => pick >= 0 ? pick : save.car; public int pick = -1;
+        public int Car => pick >= 0 ? pick : Driven; public int pick = -1;
+        /// <summary>The car under him, without a look at others: that of his work, as long as he works with one (Race/Work.cs), else his own.</summary>
+        public int Driven => OnOpen && workCar > 0 ? workCar : save.car;
         public ref float Best => ref save.Best(Track, Car, save.weather);
 
         // --- Circuits -------------------------------------------------------------------------------------------

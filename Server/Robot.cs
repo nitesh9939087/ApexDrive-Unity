@@ -42,7 +42,7 @@ public sealed class Robot
 
     public static int Run(int n, string address, string code)
     {
-        var files = Program.Circuits(); var c = Array.ConvertAll(files, f => new Circuit(f)); uint mark = Wire.Mark(files); var all = Enumerable.Range(0, n).Select(i => new Robot(c, "ROBOT " + (i + 1), i, .97f + .06f * i / Math.Max(1, n), null, i % Cars.All.Length)).ToArray(); var asked = new bool[n]; double next = 0; bool stop = false; Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop = true; };
+        var files = Program.Circuits(); var c = Array.ConvertAll(files, f => new Circuit(f)); uint mark = Wire.Mark(files); var all = Enumerable.Range(0, n).Select(i => new Robot(c, "ROBOT " + (i + 1), i, .97f + .06f * i / Math.Max(1, n), null, Cars.Raced(i % Cars.All.Length))).ToArray(); var asked = new bool[n]; double next = 0; bool stop = false; Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop = true; };
         for (int i = 0; i < n; i++) all[i].Connect(address, mark);
         while (!stop)
         {

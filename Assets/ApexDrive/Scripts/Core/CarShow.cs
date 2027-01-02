@@ -19,6 +19,10 @@ namespace ApexDrive
         public bool EngineOff { get => Get(9); set => Set(9, value); }
         public bool Horn { get => Get(10); set => Set(10, value); }
         public bool Reverse { get => Get(11); set => Set(11, value); }
+        /// <summary>The blue and red lights of police and ambulance, with the siren.</summary>
+        public bool Siren { get => Get(12); set => Set(12, value); }
+        /// <summary>The sign on the roof of a taxi shines: nobody sits in it.</summary>
+        public bool Free { get => Get(13); set => Set(13, value); }
         public bool Open => (bits & 7) != 0;
         public bool Equals(CarShow o) => o.bits == bits; public override bool Equals(object o) => o is CarShow s && s.bits == bits; public override int GetHashCode() => bits;
     }

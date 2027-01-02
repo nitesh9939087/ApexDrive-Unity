@@ -1,7 +1,8 @@
 // The closed cars (Cars.apx), the player's own and those of the others. No pictures: every corner knows its own colour.
 // APEX_SKIN: cars that wear the paint of a real team (W17.apx, made by Tools/painted.py). There the share is that of the picture, not of the paint.
+// A paint whose share of metal is 2 or more is matt: 2 less is how metallic it is, and it has no lacquer.
 // n.w: sky that a corner sees; colour: root of the light, roughness; look: metal, lacquer, share of the paint, kind / 16
-// (1 front lamp, 2 rear lamp, 3 turn lamp, 4 glass, 5 second paint, 8 9 10 11 the wheels: front left, front right, rear left, rear right, 12 to 15 the same in the second paint).
+// (1 front lamp, 2 rear lamp, 3 turn lamp, 4 glass, 5 second paint, 6 and 7 the left and right lamps of a light bar, or a sign that shines: in the colour of their corners and of the picture, 8 9 10 11 the wheels: front left, front right, rear left, rear right, 12 to 15 the same in the second paint).
 Shader "Apex/Racer"
 {
     Properties
@@ -14,6 +15,7 @@ Shader "Apex/Racer"
         _Motion ("Turn of the wheels, steering, rear lamps, front lamps", Vector) = (0, 0, 0, 0)
         _Body ("How the body leans, nods and sinks", Vector) = (0, 0, 0, 0)
         _Signals ("Turn lamps left and right, reverse lamps, front lamps: 0 by themselves, 1 off, 2 low, 3 high", Vector) = (0, 0, 0, 0)
+        _Beacon ("How bright the lamps of a light bar are, left and right", Vector) = (0, 0, 0, 0)
         _Alone ("The shape is one wheel around its hub", Float) = 0
         [NoScaleOffset] _Skin ("Picture of the paint", 2D) = "white" {}
     }
@@ -23,7 +25,7 @@ Shader "Apex/Racer"
         HLSLINCLUDE
         #include "Apex.hlsl"
         CBUFFER_START(UnityPerMaterial)
-            float4 _Paint, _Second, _Front, _Rear, _Rim, _Motion, _Body, _Signals; float _Alone;
+            float4 _Paint, _Second, _Front, _Rear, _Rim, _Motion, _Body, _Signals, _Beacon; float _Alone;
         CBUFFER_END
         half4 _ApexRoadLight;    // light that comes up from the road
         struct In
@@ -63,20 +65,21 @@ Shader "Apex/Racer"
             Mid vert(In v)
             {
                 Mid o; float3 p, n; float kind; Placed(v, p, n, o.own, kind); o.world = TransformObjectToWorld(p); o.clip = TransformWorldToHClip(o.world); o.n = float4(TransformObjectToWorldNormal(n), v.n.w); o.spot = ApexSpot(o.world); o.air = ApexFogAt(o.world); o.night = half2(ApexFlood(o.spot, o.world.y), ApexInside(o.spot, o.world.y));
-                float share = v.look.z; float4 coat = kind > 4.5 ? _Second : _Paint; o.dye = float4(v.colour.rgb * v.colour.rgb * lerp(1.0, coat.rgb, share), v.colour.a); o.look = float3(lerp(v.look.x, coat.w, share), v.look.y, share); o.glow = 0.0;
+                float share = v.look.z; float4 coat = kind > 4.5 ? _Second : _Paint; float matt = step(1.5, coat.w); coat.w -= 2.0 * matt; matt *= share; o.dye = float4(v.colour.rgb * v.colour.rgb * lerp(1.0, coat.rgb, share), lerp(v.colour.a, 0.5, matt)); o.look = float3(lerp(v.look.x, coat.w, share), v.look.y * (1.0 - matt), share); o.glow = 0.0;
                 #if defined(APEX_SKIN)
                     o.uv = v.uv; o.dye.rgb = v.colour.rgb * v.colour.rgb; o.look.x = v.look.x;
                 #endif
                 // The front lamps are always on, in the dark and in the rain so bright that they glow; at the rear faintly there until the driver brakes.
                 float dark = saturate((_ApexMood.w - 1.3) / 3.2 + _ApexMood.z); if (kind > 0.5 && kind < 1.5) o.glow = float3(1.0, 0.95, 0.86) * (_Signals.w > 0.5 ? (_Signals.w < 1.5 ? 0.02 : _Signals.w < 2.5 ? 1.6 + dark * 2.2 : 3.4 + dark * 4.0) : max(_Motion.w, 0.55 + dark * 3.2)); else if (kind > 1.5 && kind < 2.5) o.glow = float3(1.0, 0.018, 0.02) * max(_Motion.z, abs(_Signals.w - 1.0) < 0.5 ? 0.0 : dark * 0.9);
                 if (kind > 2.5 && kind < 3.5) o.glow = float3(1.0, 0.36, 0.02) * (v.at.x < 0.0 ? _Signals.x : _Signals.y) * 3.0;
+                if (kind > 5.5 && kind < 7.5) o.glow = v.colour.rgb * v.colour.rgb * (kind < 6.5 ? _Beacon.x : _Beacon.y);
                 return o;
             }
             half4 frag(Mid i, bool front : SV_IsFrontFace) : SV_Target
             {
-                float3 V = normalize(_WorldSpaceCameraPos - i.world), N = normalize(i.n.xyz) * (front ? 1.0 : -1.0); half3 base = i.dye.rgb; half metal = i.look.x, coat = i.look.y, open = saturate(i.n.w), rough = i.dye.a;
+                float3 V = normalize(_WorldSpaceCameraPos - i.world), N = normalize(i.n.xyz) * (front ? 1.0 : -1.0); half3 base = i.dye.rgb; half metal = i.look.x, coat = i.look.y, open = saturate(i.n.w), rough = i.dye.a; half3 glow = i.glow;
                 #if defined(APEX_SKIN)
-                    base *= lerp(1.0h, (half3)SAMPLE_TEXTURE2D_BIAS(_Skin, sampler_Skin, i.uv, -0.4).rgb, i.look.z);
+                    half3 pic = lerp(1.0h, (half3)SAMPLE_TEXTURE2D_BIAS(_Skin, sampler_Skin, i.uv, -0.4).rgb, i.look.z); base *= pic; glow *= pic;
                 #endif
                 // The spokes of a wheel that turns fast run together to one shallow dish.
                 if (i.own.w > 0.0 && _Rim.w > 0.0)
@@ -102,7 +105,7 @@ Shader "Apex/Racer"
                 // Masts of the night race: their light on the paint, and the lamps themselves in the lacquer.
                 half3 night = 0.0h; if (_ApexMood.y > 0.0) night = (half)_ApexMood.y * open * ((matt + F0 * 0.35h) * (0.34h + 0.2h * n.y + 0.16h * abs(n.x)) + coat * 0.5h * pow(saturate(up), 20.0h) * (0.4h + 0.6h * ApexPool(i.spot.x, i.spot.z)));
                 if (in_ > 0.0h) { half3 den = ApexDen(float3(i.spot.x, i.world.y - i.spot.y, i.spot.w), N); soft = lerp(soft, (matt + F0 * 0.3h) * den * open, in_); back *= 1.0h - in_ * 0.72h; skin = lerp(skin, den * seen * (0.35h + 1.6h * pow(saturate(up), 12.0h)), in_); night *= 1.0h - in_; }
-                half3 light = (soft + lit + night) * (1.0h - seen) + shine + back * (1.0h - seen) + skin + i.glow * (0.35h + 0.65h * nv);
+                half3 light = (soft + lit + night) * (1.0h - seen) + shine + back * (1.0h - seen) + skin + glow * (0.35h + 0.65h * nv);
                 return half4(ApexThrough(light, i.air), 1);
             }
             ENDHLSL

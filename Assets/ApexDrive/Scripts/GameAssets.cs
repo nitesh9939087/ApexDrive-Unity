@@ -26,6 +26,9 @@ namespace ApexDrive
         [Header("Closed cars, in the order of Cars.cs without the Formula car")]
         public RacerShapes[] racers; public Material racer;
 
+        [Header("Vehicles of the work, and the same for the traffic: Livery.apx")]
+        public WorkShapes[] works; public Material livery;
+
         [Header("Endless road")]
         public Material marks; public Material ground, highway, plants, sea, tunnel, traffic, neon; [Tooltip("Trucks, vans and buses: Traffic.apx")] public Mesh[] rides; public Texture endless;   // endless: the picture on the first page
 
@@ -45,6 +48,9 @@ namespace ApexDrive
         [Header("Sounds")]
         public AudioClip[] engineOn; public AudioClip[] engineOff; public AudioClip[] engines;   // engines: those of the closed cars, engine_KIND_on_TURNS (Tools/audio/engines.py)
         public AudioClip[] sounds;
+
+        /// <summary>The shapes of a dressed vehicle: cab, patrol, medic, citybus, hauler, parcel. null: there is none of this name.</summary>
+        public WorkShapes Work(string id) { if (works != null) foreach (var w in works) if (w.id == id) return w; return null; }
 
         public AudioClip Sound(string name) { foreach (var s in sounds) if (s && s.name == name) return s; return null; }
     }

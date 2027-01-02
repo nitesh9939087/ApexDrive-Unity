@@ -119,7 +119,7 @@ namespace ApexDrive
     public sealed class RivalLook : CarLook
     {
         static readonly Color[] Helmets = { new Color(1, .32f, .05f), new Color(.95f, .95f, .95f), new Color(.98f, .80f, .10f), new Color(.10f, .12f, .16f), new Color(.90f, .92f, .95f), new Color(.95f, .45f, .08f), new Color(.95f, .95f, .90f), new Color(.12f, .22f, .60f), new Color(.95f, .85f, .10f), new Color(.85f, .62f, .20f), new Color(.16f, .17f, .20f) };
-        public const int Own = 20; static readonly Color[] OwnHelmets = { new Color(0, .67f, .63f), new Color(0, .41f, .79f), new Color(.96f, .95f, .92f), new Color(0, .46f, .30f), new Color(.79f, .60f, .23f) }; static readonly int[] OwnTyres = { 1, 0, 0, 1, 2 };   // as on the car of its owner
+        public const int Own = 100; static readonly Color[] OwnHelmets = { new Color(0, .67f, .63f), new Color(0, .41f, .79f), new Color(.96f, .95f, .92f), new Color(0, .46f, .30f), new Color(.79f, .60f, .23f) }; static readonly int[] OwnTyres = { 1, 0, 0, 1, 2 };   // as on the car of its owner
         static readonly int Paint_ = Shader.PropertyToID("_Paint"), SkinAt = Shader.PropertyToID("_SkinAt"), Motion = Shader.PropertyToID("_Motion"), Helmet = Shader.PropertyToID("_Helmet");
         Material mine; Transform shade; MeshRenderer near, mid, far, cast; float turned, clock; int level = -1; GameAssets a; int team, tyres; bool fast; Sway sway;
 

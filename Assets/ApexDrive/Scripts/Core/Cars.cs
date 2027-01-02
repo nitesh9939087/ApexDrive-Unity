@@ -25,6 +25,12 @@ namespace ApexDrive
         public float later;
         // How well it goes where there is no road, 0 to 1: four driven wheels, long springs, high above the ground, tyres with deep lugs.
         public float rough;
+        /// <summary>A vehicle of the work (taxi, police, ambulance, bus, truck): it stands in the yard of its job, and nobody can buy it, race it or keep it. Its shape is in Livery.apx, see Vehicle/WorkLook.cs.</summary>
+        public bool work;
+        /// <summary>It has blue lights and a siren.</summary>
+        public bool siren;
+        /// <summary>How large and heavy it is to drive: 0 like a car, 1 a city bus. See Cars.Heavy.</summary>
+        public float large;
         /// <summary>Share of the speed at which the Formula car rolls into a time attack.</summary>
         public float Roll => Math.Min(1, top / Cars.Top);
         /// <summary>S to D: how quick it is, all in all.</summary>
@@ -62,14 +68,41 @@ namespace ApexDrive
             // The two four by fours for the open world (Tools/suv.py). The licence of the first one forbids to earn money with it.
             new CarModel { id = "urus", name = "LAMBORGHINI URUS", note = "Super SUV: four driven wheels, long springs, V8 biturbo", by = "SDC PERFORMANCE", licence = "CC BY-NC 4.0", wide = 1.091f, high = 1.603f, half = 2.474f, frontX = .8194f, frontZ = 1.4426f, rearX = .8364f, rearZ = -1.4813f, radiusFront = .3694f, radiusRear = .3694f, eyeY = 1.44f, eyeZ = .80f, roof = 1.62f, rim = .10f, slow = 0.76f, fast = 0.66f, stop = 0.84f, pull = 0.60f, start = 0.72f, top = 305, gears = 8, shift = 0.09f, motor = Motor.V8Turbo, engine = "V8 biturbo, 4x4", turn = .93f, tail = .95f, lean = 1.5f, revs = 6900, later = 10.6f, sprint = 3.4f, rough = .9f },
             new CarModel { id = "g65", name = "MERCEDES-AMG G 65", note = "The box that climbs everything: V12 biturbo, three locks", by = "Mona x Supercars", wide = 1.003f, high = 1.862f, half = 2.301f, frontX = .8403f, frontZ = 1.5306f, rearX = .8199f, rearZ = -1.2699f, radiusFront = .392f, radiusRear = .392f, eyeY = 1.60f, eyeZ = .62f, roof = 1.88f, rim = .08f, slow = 0.66f, fast = 0.50f, stop = 0.74f, pull = 0.50f, start = 0.62f, top = 235, gears = 7, shift = 0.14f, motor = Motor.V12Turbo, engine = "V12 biturbo, 4x4", turn = .84f, tail = .85f, lean = 1.85f, revs = 6200, later = 20.0f, sprint = 3.9f, rough = 1 },
+            // The vehicles of the work, numbers 21 to 25. Their shapes come from cars of the garage and of the traffic (Tools/livery.py), so their sizes are those of VOLTA, HAMMER and of "mover", "bus" and "box" in Rides.
+            new CarModel { id = "cab", name = "CITY CAB", note = "Soft, easy and always clean: the customer pays for the ride", by = "vinish.dev", work = true, wide = .97f, high = 1.40f, half = 2.298f, frontX = .800f, frontZ = 1.5282f, rearX = .805f, rearZ = -1.3918f, radiusFront = .345f, radiusRear = .345f, eyeY = 1.20f, eyeZ = 1.02f, roof = 1.58f, rim = .22f, slow = 0.64f, fast = 0.52f, stop = 0.66f, pull = 0.22f, start = 0.24f, top = 190, gears = 6, shift = 0.24f, motor = Motor.Turbo, engine = "4 cylinders, turbo", turn = .88f, tail = .7f, lean = 1.75f, revs = 6400, later = 26, sprint = 5.2f },
+            new CarModel { id = "patrol", name = "PATROL V8", note = "Pulls hard, holds well, and everybody makes room", by = "vinish.dev", work = true, siren = true, wide = .98f, high = 1.37f, half = 2.435f, frontX = .795f, frontZ = 1.4745f, rearX = .800f, rearZ = -1.3155f, radiusFront = .350f, radiusRear = .360f, eyeY = 1.24f, eyeZ = .92f, roof = 1.56f, rim = .12f, slow = 0.78f, fast = 0.66f, stop = 0.84f, pull = 0.55f, start = 0.68f, top = 282, gears = 6, shift = 0.14f, motor = Motor.V8, engine = "V8, police tune", turn = .98f, tail = 1.1f, lean = 1.15f, revs = 7000, later = 10.5f, sprint = 3.6f },
+            new CarModel { id = "medic", name = "RESCUE VAN", note = "Tall and heavy, but it has to be there first", by = "unitycoder.com", licence = "VibeLicense 1.0", work = true, siren = true, large = .25f, wide = 1.0f, high = 2.10f, half = 2.50f, frontX = .87f, frontZ = 1.58f, rearX = .87f, rearZ = -1.58f, radiusFront = .36f, radiusRear = .36f, eyeY = 1.52f, eyeZ = 1.62f, roof = 2.28f, rim = .30f, slow = 0.60f, fast = 0.46f, stop = 0.58f, pull = 0.22f, start = 0.22f, top = 178, gears = 6, shift = 0.2f, motor = Motor.V8Turbo, engine = "Diesel, turbo", turn = .80f, tail = .5f, lean = 2.1f, revs = 5200, later = 30, sprint = 5.0f },
+            new CarModel { id = "citybus", name = "CITY BUS", note = "Eleven metres: turn in late, and mind the tail", by = "Apex Drive", licence = "made for this game", work = true, large = 1, wide = 1.27f, high = 3.20f, half = 5.40f, frontX = 1.05f, frontZ = 3.35f, rearX = 1.05f, rearZ = -2.75f, radiusFront = .50f, radiusRear = .50f, eyeY = 2.25f, eyeZ = 5.50f, roof = 3.24f, rim = .5f, slow = 0.30f, fast = 0.20f, stop = 0.29f, pull = 0.05f, start = 0.0185f, top = 92, gears = 5, shift = 0.45f, motor = Motor.V8Turbo, engine = "Diesel, rear", turn = .5f, tail = 0, lean = 2.4f, revs = 3800, later = 99, sprint = 30 },
+            new CarModel { id = "hauler", name = "HAULER", note = "Box truck: slow away, slow to stop, honest work", by = "unitycoder.com", licence = "VibeLicense 1.0", work = true, large = .7f, wide = 1.15f, high = 3.10f, half = 3.25f, frontX = 1.0f, frontZ = 1.95f, rearX = 1.0f, rearZ = -1.95f, radiusFront = .46f, radiusRear = .46f, eyeY = 1.92f, eyeZ = 2.06f, roof = 3.16f, rim = .30f, slow = 0.36f, fast = 0.24f, stop = 0.33f, pull = 0.062f, start = 0.022f, top = 98, gears = 6, shift = 0.4f, motor = Motor.V8Turbo, engine = "Diesel, front", turn = .6f, tail = 0, lean = 2.3f, revs = 4200, later = 99, sprint = 30 },
         };
         /// <summary>The numbers of the cars in the order of the show room: from cheap to dear.</summary>
-        public static readonly int[] Shelf = All.Select((c, i) => i).OrderBy(i => All[i].price).ThenBy(i => i).ToArray();
+        public static readonly int[] Shelf = All.Select((c, i) => i).Where(i => !All[i].work).OrderBy(i => All[i].price).ThenBy(i => i).ToArray();
         public static CarModel Of(int i) => All[Math.Clamp(i, 0, All.Length - 1)];
+        /// <summary>Its number, or -1 when there is no such car.</summary>
+        public static int Find(string id) { for (int i = 0; i < All.Length; i++) if (All[i].id == id) return i; return -1; }
+        /// <summary>Is this the number of a vehicle of the work? Nobody owns one of them, whatever a save or the net says.</summary>
+        public static bool Work(int i) => i >= 0 && i < All.Length && All[i].work;
+        /// <summary>The car that somebody brings to a race: a number that this game does not know, or a vehicle of the work, is the Formula car.</summary>
+        public static int Raced(int i) => i > 0 && i < All.Length && !All[i].work ? i : 0;
 
         /// <summary>What car number i is made of, without the upgrades of the garage.</summary>
-        public static CarSpec Spec(int i) { var c = new CarSpec(); if (i <= 0 || i >= All.Length) return Front(c); var m = All[i]; Shape(c, m); Pace(c, m); Tyres(c, m); Body(c, m); Rough(c, m); return Front(c); }
+        public static CarSpec Spec(int i) { var c = new CarSpec(); if (i <= 0 || i >= All.Length) return Front(c); var m = All[i]; Shape(c, m); Pace(c, m); Tyres(c, m); Body(c, m); Rough(c, m); if (m.large > 0) Heavy(c, m); return Front(c); }
         static void Rough(CarSpec c, CarModel m) { c.rough = m.rough; c.awd = m.rough > 0 ? .5f : m.id == "aventador" || m.motor == Motor.Electric ? .4f : 0; c.clear = m.rough > 0 ? .27f : .115f; c.roof = m.high; if (m.rough <= 0) return; c.arcTravel = .15f + .03f * m.rough; c.arcFloat = 1.42f; c.arcDamp = .36f; c.massY = .42f; }
+
+        /// <summary>
+        /// A van, a truck, a bus: the further it goes, the more weight one feels. They lean far out and turn in slowly, they never slide, their front wheels turn further than those of a car, or eleven metres would not come round a corner of the town.
+        /// </summary>
+        static void Heavy(CarSpec c, CarModel m)
+        {
+            float w = m.large; float Mix(float a, float b) => a + (b - a) * w;
+            // How hard it goes round a bend: not by the grip of the tyres, which has to stay, but by how far the driver can turn the wheels at this speed.
+            c.arcSlow = Math.Max(c.arcSlow, 17); c.arcFast = Math.Max(c.arcFast, 17); c.arcReach = Mix(.78f, .44f); c.arcRound = Mix(1.3f, .62f); c.arcNose = Mix(12, 7); c.arcSteady = Mix(3, 1.5f); c.mechanicalLock = Mix(.56f, .82f);
+            // Nothing slides: the brake in a bend, the hand brake and DRIFT only slow it down.
+            if (w > .5f) { c.arcEaseIn = c.arcSpinIn = c.arcTailMost = c.arcBoost = 0; c.arcLever = 5; } c.arcTail = 0; c.arcLift *= 1 - .7f * w;
+            // The body: tall, soft across, long along. A bend that asks for all of arcReach leans it by that share of arcRoll.
+            c.arcRoll = Mix(8.5f, 12); c.arcNod = Mix(3.4f, 1.5f); c.arcRise = Mix(3.0f, 1.0f); c.arcFloat = Mix(1.15f, 1.0f); c.arcTravel = Mix(.13f, .15f); c.arcDamp = .36f; c.arcShift = .04f; c.clear = Mix(.18f, .28f);
+            c.reverse = Mix(6, 3.5f); c.roof = m.high;
+        }
         // The weight of the car that a person drives lies further in front than in the cars of the computers, which drive with the real tyre model.
         static CarSpec Front(CarSpec c) { c.massZ = c.rearAxle + CarSpec.FrontShare * c.Wheelbase; return c; }
 
@@ -79,16 +112,16 @@ namespace ApexDrive
         /// </summary>
         public static CarSpec Rival(int i, int mine)
         {
-            var c = new CarSpec(); if (i <= 0 || i >= All.Length) return c; CarModel m = All[i], o = Of(mine); Shape(c, m); var f = Field(mine); float Mix(Func<CarModel, float> v, float own = .4f) { float sum = 0; foreach (int k in f) sum += v(All[k]); return v(o) * MathF.Pow(v(m) * f.Length / sum, own); }
+            var c = new CarSpec(); if (Raced(i) == 0) return c; CarModel m = All[i], o = Of(mine); Shape(c, m); var f = Field(mine); float Mix(Func<CarModel, float> v, float own = .4f) { float sum = 0; foreach (int k in f) sum += v(All[k]); return v(o) * MathF.Pow(v(m) * f.Length / sum, own); }
             // Its tyres are those of the Formula car, which hold more than it asks of them: computers drive with the real tyre model, and must not slip off the line.
             Pace(c, new CarModel { slow = Mix(k => k.slow), fast = Mix(k => k.fast), stop = Mix(k => k.stop), pull = Mix(k => k.pull), start = Mix(k => k.start), top = Mix(k => k.top), radiusRear = m.radiusRear, gears = m.gears, shift = m.shift, motor = m.motor, revs = m.revs, voice = m.voice }); Body(c, m); return c;
         }
         /// <summary>Races against other people: every car keeps its shape and its sound and goes like the Formula car, so that only the driver counts. A number that this game does not know yet is a Formula car.</summary>
-        public static CarSpec Online(int i) { var c = new CarSpec(); if (i <= 0 || i >= All.Length) return Front(c); var m = All[i]; Shape(c, m); Pace(c, new CarModel { radiusRear = m.radiusRear, revs = m.revs }); Sound(c, m); return Front(c); }
+        public static CarSpec Online(int i) { var c = new CarSpec(); if (i <= 0 || i >= All.Length) return Front(c); var m = All[i]; if (m.work) return Spec(i); Shape(c, m); Pace(c, new CarModel { radiusRear = m.radiusRear, revs = m.revs }); Sound(c, m); return Front(c); }
         /// <summary>Who drives against car number mine: Formula cars against a car with open wheels, against a closed one the eleven that come nearest to it, so slow cars meet slow ones and quick ones quick ones.</summary>
         public static int Against(int mine, int r) { if (Of(mine).open || mine <= 0) return 0; var f = Field(mine); return f[r * Apart(f.Length) % f.Length]; }
         const int Others = 11;
-        static int[] Field(int mine) { if (fields[Math.Max(0, mine)] == null) { var o = Of(mine); fields[Math.Max(0, mine)] = All.Select((c, i) => i).Where(i => i > 0 && i != mine && !All[i].open && (All[i].rough <= 0 || o.rough > 0)).OrderBy(i => Math.Abs(All[i].later - o.later)).ThenBy(i => i).Take(Others).ToArray(); } return fields[Math.Max(0, mine)]; }
+        static int[] Field(int mine) { if (fields[Math.Max(0, mine)] == null) { var o = Of(mine); fields[Math.Max(0, mine)] = All.Select((c, i) => i).Where(i => i > 0 && i != mine && !All[i].open && !All[i].work && (All[i].rough <= 0 || o.rough > 0)).OrderBy(i => Math.Abs(All[i].later - o.later)).ThenBy(i => i).Take(Others).ToArray(); } return fields[Math.Max(0, mine)]; }
         static readonly int[][] fields = new int[All.Length][];
         // Steps through the list, so that neighbours in it do not always meet. Without a common divisor nobody comes twice before all were there.
         static int Apart(int n) { int s = 5; while (Shared(s, n) > 1) s++; return s; }

@@ -15,7 +15,7 @@ namespace ApexDrive
 
         public static CarSpec Spec(Save s, int car)
         {
-            var c = Cars.Spec(car); int e = s.Level(car, 0), a = s.Level(car, 1), t = s.Level(car, 2), b = s.Level(car, 3), r = s.Level(car, 4);
+            var c = Cars.Spec(car); if (Cars.Work(car)) return c; int e = s.Level(car, 0), a = s.Level(car, 1), t = s.Level(car, 2), b = s.Level(car, 3), r = s.Level(car, 4);
             c.power = 1 + .016f * e; c.aero = 1 + .02f * a; c.gripFront *= 1 + .009f * t; c.gripRear *= 1 + .009f * t; c.gripAlong *= 1 + .006f * t + .009f * b; c.brakeTorque *= 1 + .03f * b; c.easyMore = 1 + .010f * t + .008f * a; c.easyBrake += .7f * b; c.boostStore *= 1 + .08f * r; c.boostHarvest *= 1 + .1f * r; c.boostPower *= 1 + .03f * r; c.arcBoostTime *= 1 + .08f * r; return c;
         }
     }
@@ -33,10 +33,10 @@ namespace ApexDrive
 
         // The closed cars (Cars.cs). The Formula car, number 0, keeps its upgrades, paint and laps in the fields above. coats: paint + 1, 0 is the one that it came with.
         const int Room = 32; public int car; public bool[] bought = new bool[Room]; public int[] tuned = new int[Room * 5], coats = new int[Room]; public float[] times = new float[Room * 5];
-        public bool Has(int c) => Cars.Of(c).price <= 0 || bought[c];
+        public bool Has(int c) => !Cars.Work(c) && (Cars.Of(c).price <= 0 || bought[c]);   // the vehicles of the work belong to nobody
         public ref int Level(int c, int part) => ref (c <= 0 ? ref upgrades[part] : ref tuned[c * 5 + part]);
         public ref float Best(int c, int sky) => ref (c <= 0 ? ref best[sky] : ref times[c * 5 + sky]);
-        public int Coat(int c) => c <= 0 ? livery : coats[c] > 0 ? coats[c] - 1 : Coats.New[c % Coats.New.Length];
+        public int Coat(int c) => c <= 0 ? livery : Cars.Work(c) ? 0 : coats[c] > 0 ? coats[c] - 1 : Coats.New[c % Coats.New.Length];
         // The circuits (Tracks.cs). The laps of the first one lie in the fields above, those of the others here, one after the other.
         // The endless road: farthest ride and most points, on the road with two ways and on the one with one. rideSky 5: another sky in each country; rideFrom 0: begins anywhere, else the country + 1.
         public float[] far = new float[2], points = new float[2]; public int rides, dense = 1, rideSky = 5, rideFrom; public bool oneWay;
