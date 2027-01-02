@@ -99,22 +99,51 @@ shot foot-dance
 world who 7
 world body Talk 1
 shot foot-who
+world foot in
+world meet car 8 3
+world meet soul 3 1 1.5
+world at 8 -60 180 0
+wait 4
+world meet car 9 -4 2.2
+world meet soul 4 1 1.5
 world job Courier
-world to 4 1
+world to 0 2
 world life
-shot job-post
-world to 14 1
+shot job-courier
+world to 12 1
 world foot out
-wait 1
-world life
+world stand 1.2
 shot job-door
+world press .7
+shot job-hand
+wait 2
+world life
 world job Taxi
-world to 3 1.5
-world to 25 1
+world to 0 2
+world to 8 1
+world life
 shot job-taxi-wait
-world to 3 9
+world to 0 9
 world life
 shot job-taxi-ride
+world to 0 3
+world life
+shot job-taxi-done
+world job Service
+world to 0 2
+world to 10 1
+shot job-service
+world foot out
+world stand 1.5
+world press 2
+shot job-repair
+wait 5
+world life
+world foot in
+world job School
+world to 0 2
+world life
+shot job-school
 world page Life
 shot page-life
 world page Map 0
@@ -124,6 +153,18 @@ world sky 3
 world at -90 -230 0 0
 wait 2
 shot town-night
+world life
+world page None
+menuend
+# The same with others: who walks is seen walking.
+online on
+world online 0 0 0 0
+world inside 5
+shot online-plaza
+world eye 9 -4 2 300 4 50
+world foot out
+wait 1
+shot online-foot
 world life
 menuend
 
