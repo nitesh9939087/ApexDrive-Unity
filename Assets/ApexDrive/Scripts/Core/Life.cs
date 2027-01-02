@@ -144,7 +144,9 @@ namespace ApexDrive
         public static readonly int[] From = { 1, 1, 1, 1, 1, 2, 4, 3, 3 }, Minute = { 0, 0, 90, 70, 120, 90, 150, 120, 120 };
         /// <summary>About so many coins does a job bring this person in a minute.</summary>
         public int PerMinute(Job j) => Five(Minute[(int)j] * More);
-        public OpenMap.Pad Yard(Job j)
+        readonly OpenMap.Pad[] yards = new OpenMap.Pad[YardOf.Length]; readonly bool[] yardSeen = new bool[YardOf.Length];
+        public OpenMap.Pad Yard(Job j) { int i = (int)j; if (!yardSeen[i]) { yardSeen[i] = true; yards[i] = FindYard(j); } return yards[i]; }
+        OpenMap.Pad FindYard(Job j)
         {
             foreach (var p in map.pads) if (p.name == YardOf[(int)j]) return p;
             var q = map.Places.Of(YardOf[(int)j]); return q == null ? default : new OpenMap.Pad { name = q.id, x = q.spot.X, z = q.spot.Z, y = q.spot.Y, a = q.a, b = q.b };
@@ -153,9 +155,9 @@ namespace ApexDrive
         public string YardName(Job j) => OpenMap.Yards.TryGetValue(YardOf[(int)j], out var yard) ? yard + " YARD" : map.Places.Of(YardOf[(int)j])?.name ?? "";
         /// <summary>A place in the yard where a car can stand; its way out is to the south or north, whichever street is there.</summary>
         public Vector3 YardSpot(Job j) { var p = Yard(j); return new Vector3(p.x, p.y, p.z); }
-        public bool May(Job j) => Needs(j) == null;
+        public bool May(Job j) => (j == Job.School || j == Job.Courier || save.licence) && Level >= From[(int)j];
         /// <summary>What he has to have first for this job, null when he can begin.</summary>
-        public string Needs(Job j) => j != Job.School && j != Job.Courier && !save.licence ? "NEEDS THE LICENCE" : Level < From[(int)j] ? "FROM LEVEL " + From[(int)j] : null;
+        public string Needs(Job j) => May(j) ? null : j != Job.School && j != Job.Courier && !save.licence ? "NEEDS THE LICENCE" : "FROM LEVEL " + From[(int)j];
         static bool In(OpenMap.Pad p, Vector3 v) => Math.Abs(v.X - p.x) < p.a + 1 && Math.Abs(v.Z - p.z) < p.b + 1;
 
         /// <summary>Takes a job. It begins in its yard.</summary>
@@ -209,6 +211,10 @@ namespace ApexDrive
         float Far(Vector3 a) { float dx = a.X - goal.X, dz = a.Z - goal.Z; return MathF.Sqrt(dx * dx + dz * dz); }
         static float Flat(Vector3 a, Vector3 b) { float dx = a.X - b.X, dz = a.Z - b.Z; return MathF.Sqrt(dx * dx + dz * dz); }
         bool Press(in Now n, string word) { button = word; return n.press; }
+        // The same words are asked for in every step: they are put together anew only when they change.
+        string wordA, wordB, wordC, wordIs; int wordN = int.MinValue;
+        string Word(string a, int n) { if (wordA != a || wordN != n) { wordA = a; wordN = n; wordIs = a + n.ToString("N0", System.Globalization.CultureInfo.InvariantCulture); } return wordIs; }
+        string Word(string a, string b) { if (!ReferenceEquals(wordB, a) || !ReferenceEquals(wordC, b)) { wordB = a; wordC = b; wordsAre = a + b; } return wordsAre; } string wordsAre;
 
         // --- Where other files join in (each of these is written in one file of its own) ---------------------------
         /// <summary>The jobs that came later, each in a file of its own: BUS, TRUCK, PARAMEDIC (LifeJobs.cs), POLICE OFFICER (LifePolice.cs).</summary>
@@ -226,13 +232,13 @@ namespace ApexDrive
                 if (j == Job.School && save.licence || !In(Yard(j), n.place) || !May(j) && j != Job.Taxi && j != Job.Service && j != Job.Bus && j != Job.Truck) continue;
                 // A place that lies at the kerb of a street is meant only by somebody who stands there for a moment.
                 if ((j == Job.Medic || j == Job.Police) && !(n.walks ? map.Places.Of(YardOf[(int)j])?.AtDoor(n.place) ?? false : still > 1)) continue;
-                string needs = Needs(j); if (Press(n, j == Job.School || !save.licence && j != Job.Courier ? "TAKE THE DRIVING TEST" : needs != null ? JobNames[(int)j] + ": " + needs : "WORK AS " + JobNames[(int)j])) Begin(save.licence || j == Job.Courier ? j : Job.School);
+                bool may = May(j); if (Press(n, j == Job.School || !save.licence && j != Job.Courier ? "TAKE THE DRIVING TEST" : may ? Word("WORK AS ", JobNames[(int)j]) : Word("FROM LEVEL ", From[(int)j]))) Begin(save.licence || j == Job.Courier ? j : Job.School);
                 return;
             }
             if (n.walks) foreach (var e in estates)
             {
                 float dx = e.door.X - n.place.X, dz = e.door.Z - n.place.Z; if (dx * dx + dz * dz > 9 || Owns(e)) continue;
-                if (Press(n, (ask == e.number ? "SURE?   " : "BUY   ") + e.price.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)))
+                if (Press(n, Word(ask == e.number ? "SURE?   " : "BUY   ", e.price)))
                 {
                     if ((Coins?.Invoke() ?? 0) < e.price) Said?.Invoke("TOO EXPENSIVE", "Work a little more", false); else if (ask != e.number) { ask = e.number; askEnd = 4; }
                     else { save.owned[e.number] = true; ask = -1; Paid?.Invoke(-e.price); Said?.Invoke(e.name, "It is yours: +" + e.income + " coins each pay day", true); Kept?.Invoke(); }

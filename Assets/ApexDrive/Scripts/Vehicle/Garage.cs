@@ -91,12 +91,14 @@ namespace ApexDrive
             weather = o.weather; laps = o.laps; level = o.level; cars = o.cars; view = o.view; track = o.track; autoGas = o.autoGas; autoBrake = o.autoBrake; leftHanded = o.leftHanded; racingLine = o.racingLine; blur = o.blur; km = o.km; steering = o.steering; steerHelp = o.steerHelp; handling = o.handling; music = o.music; engine = o.engine; world = o.world;
             feel = o.feel; quick = o.quick; gasFeel = o.gasFeel; brakeFeel = o.brakeFeel; lookFeel = o.lookFeel; dense = o.dense; rideSky = o.rideSky; rideFrom = o.rideFrom; oneWay = o.oneWay; openSky = o.openSky; Mend();
         }
+        /// <summary>All his coins, those in the bank of the town too: on this number two phones agree.</summary>
+        public int Worth => credits + (life?.bank ?? 0);
         /// <summary>Both have gone on: of each thing the better one. before: the coins that both had when they were last the same, below zero when they never were; what was earned and spent here since then counts on top of the other one.</summary>
         public void Join(Save o, int before)
         {
-            credits = before >= 0 ? Math.Max(0, o.credits + credits - before) : Math.Max(credits, o.credits); wins = Math.Max(wins, o.wins); races = Math.Max(races, o.races); rides = Math.Max(rides, o.rides); if (o.seen > seen) { seen = o.seen; hand = o.hand; } bestRace = Quicker(bestRace, o.bestRace);
+            int all = before >= 0 ? Math.Max(0, o.Worth + Worth - before) : Math.Max(Worth, o.Worth); wins = Math.Max(wins, o.wins); races = Math.Max(races, o.races); rides = Math.Max(rides, o.rides); if (o.seen > seen) { seen = o.seen; hand = o.hand; } bestRace = Quicker(bestRace, o.bestRace);
             for (int i = 0; i < 5; i++) { upgrades[i] = Math.Max(upgrades[i], o.upgrades[i]); owned[i] |= o.owned[i]; } for (int i = 0; i < Room; i++) { bought[i] |= o.bought[i]; if (coats[i] == 0) coats[i] = o.coats[i]; } for (int i = 0; i < tuned.Length; i++) tuned[i] = Math.Max(tuned[i], o.tuned[i]);
-            void Laps(float[] a, float[] b) { for (int i = 0; i < a.Length && i < b.Length; i++) a[i] = Quicker(a[i], b[i]); } Laps(best, o.best); Laps(times, o.times); Laps(elsewhere, o.elsewhere); for (int i = 0; i < 2; i++) { far[i] = Math.Max(far[i], o.far[i]); points[i] = Math.Max(points[i], o.points[i]); } void Most(float[] a, float[] b) { for (int i = 0; i < a.Length && i < b.Length; i++) a[i] = Math.Max(a[i], b[i]); } Most(openFast, o.openFast); Most(openFar, o.openFar); Most(openSlide, o.openSlide); openVisits = Math.Max(openVisits, o.openVisits); life.Join(o.life); Mend();
+            void Laps(float[] a, float[] b) { for (int i = 0; i < a.Length && i < b.Length; i++) a[i] = Quicker(a[i], b[i]); } Laps(best, o.best); Laps(times, o.times); Laps(elsewhere, o.elsewhere); for (int i = 0; i < 2; i++) { far[i] = Math.Max(far[i], o.far[i]); points[i] = Math.Max(points[i], o.points[i]); } void Most(float[] a, float[] b) { for (int i = 0; i < a.Length && i < b.Length; i++) a[i] = Math.Max(a[i], b[i]); } Most(openFast, o.openFast); Most(openFar, o.openFar); Most(openSlide, o.openSlide); openVisits = Math.Max(openVisits, o.openVisits); life.Join(o.life); life.bank = Math.Min(life.bank, all); credits = all - life.bank; Mend();
         }
         static float Quicker(float a, float b) => a <= 0 ? b : b <= 0 ? a : Math.Min(a, b);
 

@@ -27,7 +27,7 @@ namespace ApexDrive
             for (int i = 0; i < map.traps.Count; i++)
             {
                 var t = map.traps[i]; float hx = Mathf.Sin(t.way), hz = Mathf.Cos(t.way), a = (was.x - t.x) * hx + (was.z - t.z) * hz, b = (p.x - t.x) * hx + (p.z - t.z) * hz; if (a * b > 0 || a == b || Mathf.Abs(b) > 12) continue; float side = (p.x - t.x) * hz - (p.z - t.z) * hx; if (Mathf.Abs(side) > t.wide * .5f + .8f || now - trapAt[i] < 1.5f) continue;
-                trapAt[i] = now; trapsHit++; float kmh = sim.speed * 3.6f; var best = Room(ref save.openFast, map.traps.Count); bool more = kmh > best[i] + 1; if (kmh < 50) continue; float unit = save.km ? 1 : .62137f; string word = save.km ? " KM/H" : " MPH";
+                trapAt[i] = now; trapsHit++; float kmh = sim.speed * 3.6f; var best = Room(ref save.openFast, map.traps.Count); bool more = kmh > best[i] + 1; if (kmh < 50) continue; g.life?.Did(Deed.Trap); float unit = save.km ? 1 : .62137f; string word = save.km ? " KM/H" : " MPH";
                 if (more) { Pay(g, Mathf.RoundToInt(Mathf.Min(400, (kmh - best[i]) * 2))); best[i] = kmh; save.Keep(); } Show(Mathf.RoundToInt(kmh * unit) + word, more ? t.name + "  NEW BEST" : t.name + "  BEST " + Mathf.RoundToInt(best[i] * unit), more, 1.8f); g.sounds.Play("trap_0", .8f); g.Flash(); if (more) g.sounds.Play("win_0", .35f);
             }
             // Jumps: from where the wheels leave the ground to where they come down again.
@@ -37,7 +37,7 @@ namespace ApexDrive
             {
                 flew = false; var d = p - off; d.y = 0; float far = d.magnitude; Jump = 0; if (air > .35f && far > 7)
                 {
-                    bool ours = ramp >= 0 && now - rampAt - air < .6f, more = false; jumps++; sim.Fill(Mathf.Min(.35f, far * .006f)); if (ours) { var best = Room(ref save.openFar, map.ramps.Count); more = far > best[ramp] + .5f; if (more) { Pay(g, Mathf.RoundToInt(Mathf.Min(300, (far - best[ramp]) * 4 + 20))); best[ramp] = far; save.Keep(); } }
+                    bool ours = ramp >= 0 && now - rampAt - air < .6f, more = false; jumps++; g.life?.Did(Deed.Jump); sim.Fill(Mathf.Min(.35f, far * .006f)); if (ours) { var best = Room(ref save.openFar, map.ramps.Count); more = far > best[ramp] + .5f; if (more) { Pay(g, Mathf.RoundToInt(Mathf.Min(300, (far - best[ramp]) * 4 + 20))); best[ramp] = far; save.Keep(); } }
                     if (ours || far > 14) { string metres = (save.km ? far : far * 3.28084f).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + (save.km ? " M" : " FT"); Show(metres, more ? "JUMP  NEW BEST" : ours ? "JUMP  BEST " + (save.km ? save.openFar[ramp] : save.openFar[ramp] * 3.28084f).ToString("0") : "BIG AIR", more); g.sounds.Play(more ? "win_0" : "combo_0", .45f); }
                 }
                 air = 0; ramp = -1;
@@ -51,7 +51,7 @@ namespace ApexDrive
         public void Look(OpenMap map, Vector3 p) { Where = Name(map, p); look = .4f; }
 
         /// <summary>A slide has ended well: it counts where drifting counts, and pays a little everywhere.</summary>
-        public void Drifted(Game g, int points) { if (Slide >= 0) Slid += points; Pay(g, points / (Slide >= 0 ? 25 : 60)); }
+        public void Drifted(Game g, int points) { g.life?.Did(Deed.Drift, points); if (Slide >= 0) Slid += points; Pay(g, points / (Slide >= 0 ? 25 : 60)); }
         void Leave(Game g)
         {
             if (Slid < 100) return; var best = Room(ref g.save.openSlide, g.map.drifts.Count); bool more = Slid > best[Slide]; if (more) { Pay(g, Mathf.RoundToInt(Mathf.Min(500, (Slid - best[Slide]) * .05f))); best[Slide] = Slid; g.save.Keep(); } Show(Mathf.RoundToInt(Slid).ToString("N0", System.Globalization.CultureInfo.InvariantCulture), g.map.drifts[Slide].name + (more ? "  NEW BEST" : "  BEST " + Mathf.RoundToInt(best[Slide]).ToString("N0", System.Globalization.CultureInfo.InvariantCulture)), more, 2); g.sounds.Play(more ? "win_0" : "combo_0", .5f); Slid = 0;

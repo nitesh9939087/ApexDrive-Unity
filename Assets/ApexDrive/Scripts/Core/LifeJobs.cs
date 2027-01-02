@@ -73,7 +73,7 @@ namespace ApexDrive
             if (step == 1)
             {
                 hurry -= dt; left = Math.Max(0, hurry); float d = Far(n.place); close = Math.Min(close, d); var s = Line[stop];
-                note = n.walks ? "Get back into the bus" : d < 30 ? "Stop at the kerb" : hurry > 0 ? "Stop " + (stop + 1) + " of " + Line.Count : "You are late"; if (n.walks) return;
+                note = n.walks ? "Get back into the bus" : d < 30 ? "Stop at the kerb" : hurry > 0 ? which : "You are late"; if (n.walks) return;
                 // Past it: they take the next bus, and nobody has to turn round.
                 if (close < 14 && d > 55) { Lost("STOP MISSED", "On to the next one"); stop = After(stop); Halt(0); return; }
                 if (n.speed >= .5f || d > 9) return; exact = d < 3; if (!exact && !Press(n, "OPEN THE DOORS")) return;
@@ -100,7 +100,7 @@ namespace ApexDrive
         {
             var s = Line[stop]; step = 1; close = 1e9f; hurry = 13 + more + (more > 0 ? 60 : s.far / 8); queue = Math.Min(1 + dice.Of(4), Math.Min(Waiting - 1, Seats - aboard)); var along = new Vector3(MathF.Sin(s.way), 0, MathF.Cos(s.way));
             for (int i = 0; i < queue; i++) { var at = s.stand + along * (2.5f - i * 1.15f); var q = streets.Send(i, Somebody(), at, s.way - MathF.PI / 2); q.then = q.act = i % 2 == 0 ? Act.Idle : Act.Talk; }
-            Goal(s.mark, 3, s.name, "Stop " + (stop + 1) + " of " + Line.Count);
+            which = "Stop " + (stop + 1) + " of " + Line.Count; Goal(s.mark, 3, s.name, which);
         }
 
         // --- Truck driver ---------------------------------------------------------------------------------------------
@@ -188,7 +188,7 @@ namespace ApexDrive
             mood = Math.Clamp(mood, 0, 1); if (mood <= .04f) { siren = false; soul.on = false; soul = null; mood = left = -1; Lost("ANOTHER AMBULANCE CAME", who + " is fine. Be quicker next time"); hasGoal = false; step = 5; hurry = 0; return; }
             if (step == 1)
             {
-                note = n.walks ? Far(n.place) > 50 ? "Take the van, it is far" : "Help " + who : Far(n.place) < 35 ? "Get out and help" : who + ": " + Ills[ill].what.ToLowerInvariant(); if (!n.walks || Far(n.place) > reach) return; if (!Press(n, Ills[ill].help)) return;
+                note = n.walks ? Far(n.place) > 50 ? "Take the van, it is far" : Word("Help ", who) : Far(n.place) < 35 ? "Get out and help" : which; if (!n.walks || Far(n.place) > reach) return; if (!Press(n, Ills[ill].help)) return;
                 siren = false; Start("HELPING", Act.Fix); step = 2; return;
             }
             if (step == 2)
@@ -198,12 +198,12 @@ namespace ApexDrive
             if (step == 3)
             {
                 // To the door of the van, wherever it stands; he waits for who is in it already.
-                var door = Doorway(n, Vector3.Dot(soul.place - n.car, new Vector3(n.carAhead.Z, 0, -n.carAhead.X)) < 0 ? -1 : 1, -n.half * .3f); soul.goal = door; if (Flat(goal, door) > 1.5f) { door.Y = map.Height(door.X, door.Z, door.Y + 2); goal = door; } note = n.walks ? "Get in, " + who + " comes along" : who + " gets in"; if (Flat(soul.place, door) > 1.1f || n.speed > 1.5f) return;
-                soul.on = false; siren = true; step = 4; var h = map.Places.Of("hospital"); road_ = Flat(h.spot, n.place); Said?.Invoke("TO THE HOSPITAL", "Quickly, but without bumps", true); Goal(h.spot, h.a, h.name, "Bring " + who + " there"); return;
+                var door = Doorway(n, Vector3.Dot(soul.place - n.car, new Vector3(n.carAhead.Z, 0, -n.carAhead.X)) < 0 ? -1 : 1, -n.half * .3f); soul.goal = door; if (Flat(goal, door) > 1.5f) { door.Y = map.Height(door.X, door.Z, door.Y + 2); goal = door; } note = n.walks ? "Get in, somebody comes along" : Word(who, " gets in"); if (Flat(soul.place, door) > 1.1f || n.speed > 1.5f) return;
+                soul.on = false; siren = true; step = 4; var h = map.Places.Of("hospital"); road_ = Flat(h.spot, n.place); Said?.Invoke("TO THE HOSPITAL", "Quickly, but without bumps", true); which = "Bring " + who + " there"; Goal(h.spot, h.a, h.name, which); return;
             }
             if (step == 4)
             {
-                note = n.walks ? "Get back into the van" : "Bring " + who + " there"; if (n.walks || Far(n.place) > reach || n.speed > .7f) return; siren = false; save.patients++; Did(Deed.Patient); float m = mood; soul = streets.Send(0, mate, Door_(n, map.Places.Of("hospital").door), 0); soul.goal = map.Places.Of("hospital").door;
+                note = n.walks ? "Get back into the van" : which; if (n.walks || Far(n.place) > reach || n.speed > .7f) return; siren = false; save.patients++; Did(Deed.Patient); float m = mood; soul = streets.Send(0, mate, Door_(n, map.Places.Of("hospital").door), 0); soul.goal = map.Places.Of("hospital").door;
                 Earn((52 + (there_ + road_) * .092f) * (m > .75f ? 1 : Math.Max(.5f, m + .2f)) + (m > .9f ? 14 : 0), 26, m > .9f ? "AS GOOD AS NEW" : m > .5f ? "IN GOOD HANDS" : "JUST IN TIME", who + " says thank you"); mood = -1; hasGoal = false; step = 5; hurry = 0;
             }
         }
@@ -211,7 +211,7 @@ namespace ApexDrive
         {
             if (!Pavement(n.place, 170, 560, out spot, out var kerb, out way, out var street) && !Pavement(n.place, 120, 2500, out spot, out kerb, out way, out street)) { Stop(); return; }
             mood = 1; step = 1; ill = dice.Of(Ills.Length); mate = Somebody(); who = Name(mate); spot.Y = map.Height(spot.X, spot.Z, spot.Y + 1); there_ = Flat(spot, n.place); soul = streets.Send(0, mate, spot, way); soul.then = soul.act = Ills[ill].sits ? Act.Sit : Act.Talk; siren = true;
-            Said?.Invoke("EMERGENCY", who + " " + Ills[ill].what.ToLowerInvariant() + ", " + street, true); Goal(spot, 2.2f, street, who + ": " + Ills[ill].what.ToLowerInvariant(), true);
+            Said?.Invoke("EMERGENCY", who + " " + Ills[ill].what.ToLowerInvariant() + ", " + street, true); which = who + ": " + Ills[ill].what.ToLowerInvariant(); Goal(spot, 2.2f, street, which, true);
         }
     }
 }

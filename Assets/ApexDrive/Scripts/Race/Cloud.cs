@@ -48,7 +48,7 @@ namespace ApexDrive
 
         void Send(bool answer)
         {
-            var bag = Pack(); sentMark = Mark(bag); sentCoins = g.save.credits; bool same = sentMark == PlayerPrefs.GetString(MarkKey, "") && PlayerPrefs.GetInt(NumberKey, 0) > 0;     // the first question of all only asks: it may be another person than before
+            var bag = Pack(); sentMark = Mark(bag); sentCoins = g.save.Worth; bool same = sentMark == PlayerPrefs.GetString(MarkKey, "") && PlayerPrefs.GetInt(NumberKey, 0) > 0;     // the first question of all only asks: it may be another person than before
             asking = !heard; if (asking) same = true; var b = Encoding.UTF8.GetBytes(bag); if (!Progress.Good(b)) { Debug.LogWarning("Cloud: " + b.Length + " bytes"); tooNew = true; return; }
             if (on.net.Keep(PlayerPrefs.GetString(OfKey, ""), PlayerPrefs.GetInt(NumberKey, 0), same ? null : b) && answer) { waiting = true; answerBy = Now + 8; }
         }
@@ -67,8 +67,8 @@ namespace ApexDrive
             if (newer || o != null && o.format > 1) { tooNew = true; return; } heard = true; if (there == null) { Agree(of, number, -1, ""); return; }
             // Nothing of its own on this phone, or it belongs to somebody else: then the other one is simply the right one.
             var mark = PlayerPrefs.GetString(MarkKey, ""); bool fresh = g.save.Untouched_;
-            if (fresh || mine && Mark(Pack()) == mark) { g.save.Take(there); if (fresh) { g.save.Habits(there); welcome = Now; } Season.Kept = o.season; Goals.Stars = o.stars; g.Restored(); Agree(of, number, there.credits, Mark(Pack())); }
-            else { g.save.Join(there, mine ? PlayerPrefs.GetInt(CoinsKey, -1) : -1); Season.Kept = Season.Join(Season.Kept, o.season); Goals.Stars = Mathf.Max(Goals.Stars, o.stars); g.Restored(); Agree(of, number, there.credits, ""); }
+            if (fresh || mine && Mark(Pack()) == mark) { g.save.Take(there); if (fresh) { g.save.Habits(there); welcome = Now; } Season.Kept = o.season; Goals.Stars = o.stars; g.Restored(); Agree(of, number, there.Worth, Mark(Pack())); }
+            else { g.save.Join(there, mine ? PlayerPrefs.GetInt(CoinsKey, -1) : -1); Season.Kept = Season.Join(Season.Kept, o.season); Goals.Stars = Mathf.Max(Goals.Stars, o.stars); g.Restored(); Agree(of, number, there.Worth, ""); }
         }
         /// <summary>Another person logs in on this phone: what the last one has reached is put aside until they come again, and does not become that of the new one.</summary>
         void Change(string from, string to)

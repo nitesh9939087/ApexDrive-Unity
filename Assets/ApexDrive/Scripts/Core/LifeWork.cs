@@ -20,7 +20,7 @@ namespace ApexDrive
         bool Chosen(in Now n, float dt, string word)
         {
             var c = choice; if (c == null) return true;
-            if (Press(n, word + c.head[c.pick])) taken = c.pick;
+            if (Press(n, Word(word, c.head[c.pick]))) taken = c.pick;
             if (c.time > 0 && (c.time -= dt) <= 0) taken = c.pick;
             if (taken < 0) return false;
             c.pick = taken; choice = null; taken = -1; button = null; return true;
@@ -110,8 +110,8 @@ namespace ApexDrive
             {
                 // The customer waits. Close enough and standing: he walks to the door.
                 if (soul == null || !soul.on) { Calls(n); return; }
-                if (n.walks || Far(n.place) > 11 || n.speed > .7f) { soul.goal = spot; note = n.walks ? "Get back into the car" : who + " waits"; soul.then = Far(n.place) < 60 ? Act.Talk : Act.Idle; return; }
-                var door = Door_(n, soul.place); soul.goal = door; note = who + " gets in"; if (Flat(soul.place, door) > .9f) return;
+                if (n.walks || Far(n.place) > 11 || n.speed > .7f) { soul.goal = spot; note = n.walks ? "Get back into the car" : Word(who, " waits"); soul.then = Far(n.place) < 60 ? Act.Talk : Act.Idle; return; }
+                var door = Door_(n, soul.place); soul.goal = door; note = Word(who, " gets in"); if (Flat(soul.place, door) > .9f) return;
                 soul.on = false; ride = Flat(call.goal, n.place); mood = 1; hurry = 0; step = 2; var g = Guests[call.guest]; clock = g.hurry > 0 ? 16 + ride * 1.35f / 11 : 0; Said?.Invoke(who, "To " + call.to + ", " + g.says, true); Goal(call.goal, 9, call.to, "Bring " + who + " there"); return;
             }
             if (step == 2)
@@ -148,7 +148,7 @@ namespace ApexDrive
         }
 
         // --- Courier ------------------------------------------------------------------------------------------------
-        bool meal; Place kitchen; float heat;
+        bool meal; Place kitchen; float heat; string which;
         void Courier(in Now n, float dt)
         {
             if (step == 0)
@@ -169,8 +169,7 @@ namespace ApexDrive
             }
             if (step == 1)
             {
-                hurry -= dt; left = Math.Max(0, hurry); if (meal) mood = Math.Clamp(hurry / heat, 0, 1); int all = meal ? 3 : 4; string what = meal ? "Meal " : "Parcel ";
-                note = n.walks ? Far(n.place) > 60 ? "Take the car, it is far" : "Ring at the door" : Far(n.place) < 45 ? "Get out and bring it" : what + (all + 1 - stops) + " of " + all; if (!n.walks || Far(n.place) > reach) return; if (!Press(n, "HAND OVER")) return; Start("HANDING OVER", Act.Use); step = 2; return;
+                hurry -= dt; left = Math.Max(0, hurry); if (meal) mood = Math.Clamp(hurry / heat, 0, 1); note = n.walks ? Far(n.place) > 60 ? "Take the car, it is far" : "Ring at the door" : Far(n.place) < 45 ? "Get out and bring it" : which; if (!n.walks || Far(n.place) > reach) return; if (!Press(n, "HAND OVER")) return; Start("HANDING OVER", Act.Use); step = 2; return;
             }
             if (step == 2)
             {
@@ -187,7 +186,7 @@ namespace ApexDrive
                 var close = Curb(d); if ((close - d).LengthSquared() > 16 * 16 || close == d) continue; best = k; break;
             }
             if (best < 0) { Stop(); return; }
-            var to = Door(map.houses[best]); ride = (to - n.place).Length(); hurry = meal ? 34 + ride / 8 : 45 + ride / 7; heat = hurry; Goal(to, 2.4f, meal ? "HOT FOOD" : "PARCEL", (meal ? "Meal " : "Parcel ") + ((meal ? 4 : 5) - stops) + (meal ? " of 3" : " of 4"), true);
+            var to = Door(map.houses[best]); ride = (to - n.place).Length(); hurry = meal ? 34 + ride / 8 : 45 + ride / 7; heat = hurry; which = (meal ? "Meal " : "Parcel ") + ((meal ? 4 : 5) - stops) + (meal ? " of 3" : " of 4"); Goal(to, 2.4f, meal ? "HOT FOOD" : "PARCEL", which, true);
         }
 
         // --- Road service -------------------------------------------------------------------------------------------
@@ -198,13 +197,13 @@ namespace ApexDrive
             if (step == 4)
             {
                 // First to the pumps: somebody out there has run dry.
-                if (broken == null) { Breakdown(n); return; } note = "Fetch petrol for " + who; if (!pump.InSpot(n.place) || still < .5f && !n.walks) return;
+                if (broken == null) { Breakdown(n); return; } note = Word("Fetch petrol for ", who); if (!pump.InSpot(n.place) || still < .5f && !n.walks) return;
                 canned = true; step = 1; Said?.Invoke("THE CAN IS FULL", "Bring it to " + who, true); Goal(spot, 1.9f, "OUT OF PETROL", who + " waits for you", true); return;
             }
             if (step == 1)
             {
                 if (broken == null) { Breakdown(n); return; } bool near = Far(n.place) < 40; float cable = Flat(n.car, broken.place);
-                note = n.walks ? Far(n.place) > 50 ? "Take the car, it is far" : trouble == Trouble.Engine ? "Look under the hood" : trouble == Trouble.Petrol ? "Pour the petrol in" : cable > Cable ? "Your car is too far away for the cable" : "Connect the cable" : near ? trouble == Trouble.Battery && cable > Cable ? "Park close to the car" : "Get out and help" : who + " needs help";
+                note = n.walks ? Far(n.place) > 50 ? "Take the car, it is far" : trouble == Trouble.Engine ? "Look under the hood" : trouble == Trouble.Petrol ? "Pour the petrol in" : cable > Cable ? "Your car is too far away for the cable" : "Connect the cable" : near ? trouble == Trouble.Battery && cable > Cable ? "Park close to the car" : "Get out and help" : Word(who, " needs help");
                 if (!n.walks || Far(n.place) > reach || trouble == Trouble.Battery && cable > Cable) return; if (!Press(n, trouble == Trouble.Engine ? "REPAIR" : trouble == Trouble.Petrol ? "POUR IT IN" : "CONNECT THE CABLE")) return;
                 Start(trouble == Trouble.Engine ? "REPAIRING" : trouble == Trouble.Petrol ? "POURING" : "CHARGING", trouble == Trouble.Petrol ? Act.Use : Act.Fix); step = 2; return;
             }

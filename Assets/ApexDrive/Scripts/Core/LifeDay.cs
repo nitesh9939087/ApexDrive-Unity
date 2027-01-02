@@ -41,18 +41,18 @@ namespace ApexDrive
             {
                 // Run dry: a can for nothing once a day, then the road service for a few coins. Without both the car crawls to the pumps.
                 if (save.can != Today()) { if (Press(n, "OPEN THE SPARE CAN")) { save.can = Today(); save.fuel = Math.Min(1, save.fuel + CanFor); Said?.Invoke("SPARE CAN", "10 %: enough to the next pumps. A new one comes tomorrow", true); Kept?.Invoke(); } return true; }
-                if ((Coins?.Invoke() ?? 0) >= HelpPrice) { if (Press(n, "CALL PETROL HELP   " + HelpPrice)) CallHelp(); return true; }
+                if ((Coins?.Invoke() ?? 0) >= HelpPrice) { if (Press(n, Word("CALL PETROL HELP   ", HelpPrice))) CallHelp(); return true; }
             }
             if (here == null) return false; bool stands = n.walks || n.speed < 1.5f && (here.house < 0 || still > .7f);
             switch (here.kind)
             {
                 case PlaceKind.Fuel:
-                    if (n.walks || n.speed >= 1.5f || save.fuel > .97f || vehicle != null) return false; int cost = FillCost(); if (Press(n, "FILL UP   " + cost)) Fill(); return true;
+                    if (n.walks || n.speed >= 1.5f || save.fuel > .97f || vehicle != null) return false; int cost = FillCost(); if (Press(n, Word("FILL UP   ", cost))) Fill(); return true;
                 case PlaceKind.Garage:
-                    if (n.walks || n.speed >= 1.5f || body == null || body.health() > .985f) return false; if (Press(n, "REPAIR   " + body.price())) Mended(); return true;
+                    if (n.walks || n.speed >= 1.5f || body == null || body.health() > .985f) return false; if (Press(n, Word("REPAIR   ", body.price()))) Mended(); return true;
                 case PlaceKind.Cafe:
-                    if (!stands || save.fed > FedFor * .75f) return false; if (Press(n, "EAT SOMETHING   " + MealPrice)) { if ((Coins?.Invoke() ?? 0) < MealPrice) Said?.Invoke("NO COINS", "A meal costs " + MealPrice, false); else { Paid?.Invoke(-MealPrice); eating = .001f; Start("EATING", Act.Use); } } return true;
-                case PlaceKind.Clothes: if (!stands) return false; if (Press(n, "NEW CLOTHES   " + (save.dresses == 0 ? 0 : DressPrice))) Opens?.Invoke("clothes"); return true;
+                    if (!stands || save.fed > FedFor * .75f) return false; if (Press(n, Word("EAT SOMETHING   ", MealPrice))) { if ((Coins?.Invoke() ?? 0) < MealPrice) Said?.Invoke("NO COINS", "A meal costs " + MealPrice, false); else { Paid?.Invoke(-MealPrice); eating = .001f; Start("EATING", Act.Use); } } return true;
+                case PlaceKind.Clothes: if (!stands) return false; if (Press(n, save.dresses == 0 ? "NEW CLOTHES" : Word("NEW CLOTHES   ", DressPrice))) Opens?.Invoke("clothes"); return true;
                 case PlaceKind.Bank: if (!stands) return false; if (Press(n, "BANK")) Opens?.Invoke("bank"); return true;
                 case PlaceKind.Dealer: if (!stands || vehicle != null) return false; if (Press(n, "LOOK AT THE CARS")) Opens?.Invoke("cars"); return true;
             }

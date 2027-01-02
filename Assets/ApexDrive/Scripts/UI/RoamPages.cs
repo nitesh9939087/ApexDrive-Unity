@@ -27,10 +27,10 @@ namespace ApexDrive
             if (p == Page.Life) LifeFresh(); else if (p == Page.Cars) CarsFresh(); else if (p == Page.Show) ShowFresh(); else if (map) { MapFresh(); g.Hold(true); }
         }
         /// <summary>Closes what is open and gives the car back to the hands.</summary>
-        void Close(bool say) { if (open == Page.None) { if (drawer) drawer.gameObject.SetActive(false); if (mapPage) mapPage.gameObject.SetActive(false); g.busyHands = false; return; } bool map = open == Page.Map; open = Page.None; drawer.gameObject.SetActive(false); mapPage.gameObject.SetActive(false); g.busyHands = false; if (map) g.Hold(false); }
+        void Close(bool say) { quizOpen = false; if (quizPage) quizPage.gameObject.SetActive(false); if (open == Page.None) { if (drawer) drawer.gameObject.SetActive(false); if (mapPage) mapPage.gameObject.SetActive(false); g.busyHands = false; return; } bool map = open == Page.Map; open = Page.None; drawer.gameObject.SetActive(false); mapPage.gameObject.SetActive(false); g.busyHands = false; if (map) g.Hold(false); }
         public bool MapIsOpen => open == Page.Map;
         /// <summary>The back key: true when it has closed something here.</summary>
-        public bool Back() { if (g.photo) { g.Photo(false); return true; } if (open == Page.None) return false; Close(true); return true; }
+        public bool Back() { if (g.photo) { g.Photo(false); return true; } if (open == Page.None) return QuizLeave(); Close(true); return true; }
         /// <summary>For tests: opens a page by its name.</summary>
         public void Open(string name) { Close(false); if (Enum.TryParse<Page>(name, out var p) && p != Page.None) Drawer(p); }
 
@@ -97,7 +97,7 @@ namespace ApexDrive
             // MODES: straight from here into everything else.
             var m = tabs[1].transform; Ui.Label(m, "OPEN WORLD", 17, Ui.Muted, TL, 2, 0, 300, 22, TextAnchor.UpperLeft, Ui.Face.Bold, TL); soloTap = Half(m, "SOLO", 0, -24, 58, () => { g.OpenWith(false); MapFresh(); }); withTap = Half(m, "ONLINE  50 PLAYERS", 1, -24, 58, () => { g.OpenWith(true); MapFresh(); }); Ui.Label(m, "GO STRAIGHT TO", 17, Ui.Muted, TL, 2, -98, 300, 22, TextAnchor.UpperLeft, Ui.Face.Bold, TL);
             Mode_(m, 0, "HARBOUR CIRCUIT", "A race against rivals", Ui.assets.tracks[0].photo, () => Leave(() => g.Go(Mode.Race, 0))); Mode_(m, 1, "VALLEY CIRCUIT", "A race against rivals", Ui.assets.tracks[Mathf.Min(1, Ui.assets.tracks.Length - 1)].photo, () => Leave(() => g.Go(Mode.Race, 1))); Mode_(m, 2, "ENDLESS ROAD", "Traffic, near misses, records", Ui.assets.endless, () => Leave(() => g.Go(Mode.Endless))); Mode_(m, 3, "ONLINE QUICK RACE", "Real people, up to 12", null, () => Leave(g.GoQuick));
-            recordRows = Ui.Fill(tabs[2].transform, "Rows"); peopleRows = Ui.Fill(tabs[3].transform, "Rows");
+            PlacesPage(); recordRows = Ui.Fill(tabs[2].transform, "Rows"); peopleRows = Ui.Fill(tabs[3].transform, "Rows");
             go = Ui.Button(right, "", BL, BL, 0, 0, 0, 84, Depart, true, 30); var gr = (RectTransform)go.transform; gr.anchorMax = new Vector2(.64f, 0); gr.offsetMin = Vector2.zero; gr.offsetMax = new Vector2(-5, 84); lead = Ui.Button(right, "SHOW THE WAY", BL, BL, 0, 0, 0, 84, Led, false, 22); gr = (RectTransform)lead.transform; gr.anchorMin = new Vector2(.64f, 0); gr.anchorMax = new Vector2(1, 0); gr.offsetMin = new Vector2(5, 0); gr.offsetMax = new Vector2(0, 84); mapPage.gameObject.SetActive(false);
         }
         static Tap Half(Transform to, string word, int col, float y, float h, Action click, int size = 22) { var t = Ui.Button(to, word, TL, TL, 0, y, 10, h, click, false, size); var r = (RectTransform)t.transform; r.anchorMin = new Vector2(col * .5f, 1); r.anchorMax = new Vector2(col * .5f + .5f, 1); r.offsetMin = new Vector2(col == 0 ? 0 : 5, y - h); r.offsetMax = new Vector2(col == 0 ? -5 : 0, y); return t; }
@@ -111,16 +111,16 @@ namespace ApexDrive
         /// <summary>Places and names on the large map and the buttons for them, once for each visit.</summary>
         void Marks()
         {
-            foreach (Transform t in marks) Destroy(t.gameObject); foreach (Transform t in tabs[0].transform) Destroy(t.gameObject); people.Clear(); var m = g.map; if (m == null) return; void Put(int kind, Color c, float x, float z, float k) { var r = Ui.Box(marks, "Mark", M, M, x / Wide * Large * .5f, z / Wide * Large * .5f, 4, 4); Mark(r, kind, c, k); }
+            foreach (Transform t in marks) Destroy(t.gameObject); foreach (Transform t in zoneRows) Destroy(t.gameObject); people.Clear(); var m = g.map; if (m == null) return; void Put(int kind, Color c, float x, float z, float k) { var r = Ui.Box(marks, "Mark", M, M, x / Wide * Large * .5f, z / Wide * Large * .5f, 4, 4); Mark(r, kind, c, k); }
             foreach (var t in m.traps) Put(0, Trap, t.x, t.z, 8); foreach (var t in m.ramps) Put(1, Ramp, t.x, t.z, 10); foreach (var d in m.drifts) { var c = Middle(d); Put(2, Slide, c.x, c.y, 11); }
             for (int i = 0; i < m.zones.Count; i++)
             {
                 var z = m.zones[i]; int k = i; var r = Ui.Box(marks, z.name, M, B, z.x / Wide * Large * .5f, z.z / Wide * Large * .5f + 7, 100, 22); var name = Ui.Label(Ui.Fill(r, "Word"), z.name, 14, Ui.Text); r.sizeDelta = new Vector2(name.preferredWidth + 16, 22); var back = Ui.Fill(r, "Back"); back.SetAsFirstSibling(); Ui.Panel(back, new Color(.02f, .04f, .07f, .82f), 6, 3); Mark(Ui.Box(r, "Point", B, M, 0, -7, 4, 4), 3, Place, 9);
-                Half(tabs[0].transform, z.name, i % 2, -(i / 2) * 60, 52, () => Pick(new Vector2(z.x, z.z), z.name), 20);
+                Half(zoneRows, z.name, i % 2, -(i / 2) * 51, 45, () => Pick(new Vector2(z.x, z.z), z.name), 20);
             }
-            float y = -((m.zones.Count + 1) / 2) * 60 - 8; int j = 0; foreach (var (kind, tone, word) in new[] { (0, Trap, "SPEED TRAP"), (1, Ramp, "JUMP"), (2, Slide, "DRIFT ZONE") }) { var r = Ui.Box(tabs[0].transform, word, TL, L, 12 + j++ * 150, y - 12, 4, 4); Mark(r, kind, tone, 10); Ui.Label(r, word, 16, Ui.Muted, M, 14, 0, 120, 22, TextAnchor.MiddleLeft, Ui.Face.Bold, L); } Ui.Label(tabs[0].transform, "Or tap any spot on the map and go there.", 17, Ui.Muted, TL, 2, y - 34, 400, 24, TextAnchor.UpperLeft, Ui.Face.Text, TL);
+            float y = -((m.zones.Count + 1) / 2) * 51 - 4; int j = 0; foreach (var (kind, tone, word) in new[] { (0, Trap, "SPEED TRAP"), (1, Ramp, "JUMP"), (2, Slide, "DRIFT ZONE") }) { var r = Ui.Box(zoneRows, word, TL, L, 12 + j++ * 150, y - 12, 4, 4); Mark(r, kind, tone, 10); Ui.Label(r, word, 16, Ui.Muted, M, 14, 0, 120, 22, TextAnchor.MiddleLeft, Ui.Face.Bold, L); } Ui.Label(zoneRows, "Or tap any spot on the map and go there.", 17, Ui.Muted, TL, 2, y - 26, 400, 24, TextAnchor.UpperLeft, Ui.Face.Text, TL);
         }
-        void Touched(Vector2 at) { var w = at / (Large * .5f) * Wide; if (Mathf.Abs(w.x) > OpenMap.Half - 24 || Mathf.Abs(w.y) > OpenMap.Half - 24) return; foreach (var z in g.map.zones) if ((new Vector2(z.x, z.z) - w).sqrMagnitude < 42 * 42) { Pick(new Vector2(z.x, z.z), z.name); return; } if (g.OpenRoom) foreach (var o in g.openOnline.others.Values) if (o.Known && (o.At - w).sqrMagnitude < 34 * 34) { Pick(o.At, o.who.who.name); return; } Pick(w, null); }
+        void Touched(Vector2 at) { var w = at / (Large * .5f) * Wide; if (Mathf.Abs(w.x) > OpenMap.Half - 24 || Mathf.Abs(w.y) > OpenMap.Half - 24) return; if (SpotAt(w, out var spot, out var called)) { Pick(spot, called); return; } foreach (var z in g.map.zones) if ((new Vector2(z.x, z.z) - w).sqrMagnitude < 42 * 42) { Pick(new Vector2(z.x, z.z), z.name); return; } if (g.OpenRoom) foreach (var o in g.openOnline.others.Values) if (o.Known && (o.At - w).sqrMagnitude < 34 * 34) { Pick(o.At, o.who.who.name); return; } Pick(w, null); }
         void Pick(Vector2 at, string name) { picked = at; pickedName = name; isPicked = true; pin.anchoredPosition = at / Wide * Large * .5f; pin.gameObject.SetActive(true); if (Ui.sound != null) Ui.sound("click_0"); Way(); }
         void Way() { go.Say(isPicked ? "GO TO " + (pickedName ?? "THIS SPOT") : "TAP A PLACE"); go.Strong(isPicked); go.off = !isPicked; lead.Say(isPicked ? "SHOW THE WAY" : g.guide != null ? "END THE WAY" : "SHOW THE WAY"); lead.off = !isPicked && g.guide == null; }
         /// <summary>A line on the road to the picked place, to drive there oneself.</summary>
@@ -129,7 +129,7 @@ namespace ApexDrive
         void Depart() { if (!isPicked) return; var at = picked; float? way = null; foreach (var z in g.map.zones) if (z.name == pickedName) way = z.way; Close(false); isPicked = false; g.Travel(new Vector3(at.x, g.map.Height(at.x, at.y), at.y), way); }
         void Tab(int k) { tab = k; for (int i = 0; i < 4; i++) { tabs[i].SetActive(i == k); tabTaps[i].Strong(i == k); } if (k == 2) Records(); if (k == 3) PeopleList(); }
 
-        void MapFresh() { isPicked = false; pin.gameObject.SetActive(false); Way(); Tab(tab == 3 && !g.OpenRoom ? 0 : tab); soloTap.Strong(!g.OpenRoom); withTap.Strong(g.OpenRoom); MapStep(); }
+        void MapFresh() { SpotsFresh(); isPicked = false; pin.gameObject.SetActive(false); Way(); Tab(tab == 3 && !g.OpenRoom ? 0 : tab); soloTap.Strong(!g.OpenRoom); withTap.Strong(g.OpenRoom); MapStep(); }
         float mapSlow;
         void MapStep()
         {
