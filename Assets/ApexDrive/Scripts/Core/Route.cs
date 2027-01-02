@@ -36,7 +36,8 @@ namespace ApexDrive
             var nodes = new List<int>(); for (int n = E; n >= 0; n = from[n]) nodes.Add(n); nodes.Reverse(); line.Add(here); for (int i = 1; i < nodes.Count; i++) { int p = nodes[i - 1], q = nodes[i], road = Shared(p, q, a, b); var r = map.roads[road]; int ra = p == S ? a.row : RowOn(p, road), rb = q == E ? b.row : RowOn(q, road), d = Steps(r, ra, rb), step = d < 0 ? -4 : 4; for (int e = 0; e != d && Math.Abs(e) < Math.Abs(d); e += step) Put(r.At(ra + e, 0)); Put(r.At(rb, 0)); }
             Put(to); Count(0); return true;
         }
-        void Put(Vector3 p) { if (line.Count == 0 || (line[line.Count - 1] - p).LengthSquared() > 2.3f * 2.3f) line.Add(p); }
+        // Across a yard or a meadow, where there is no road, the line has points as close as on the road: who follows it must get on from one to the next.
+        void Put(Vector3 p) { if (line.Count == 0) { line.Add(p); return; } var a = line[line.Count - 1]; var gap = p - a; float l = gap.Length(); if (l <= 2.3f) return; if (l > 14) for (float s = 9; s < l - 4; s += 9) line.Add(a + gap * (s / l)); line.Add(p); }
         void Count(int i) { at = i; float l = 0; for (int k = i + 1; k < line.Count; k++) l += (line[k] - line[k - 1]).Length(); Long = l; }
         void Spread(int k, int road, int row, End b) { var r = map.roads[road]; float dear = Dear(r) * 2; foreach (int n in stops[road]) Give(k, n, Math.Abs(Steps(r, row, RowOn(n, road))) * dear); if (road == b.road) Give(k, joints + 1, Math.Abs(Steps(r, row, b.row)) * dear); }
         void Give(int k, int n, float more) { if (n == k || done[n]) return; float c = cost[k] + more; if (c < cost[n]) { cost[n] = c; from[n] = k; } }

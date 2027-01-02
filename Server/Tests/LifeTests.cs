@@ -29,10 +29,11 @@ public class LifeTests(ITestOutputHelper say)
         public Bot(OpenMap map, LifeSave save, int seed) { this.map = map; streets = new Streets(map, seed) { wantCars = 6, wantSouls = 6 }; life = new Life(map, streets, save, seed); way = new Route(map); car = new Vector3(0, map.Height(0, -40), -40); life.Paid = c => coins += c; life.Coins = () => coins; life.Said = (a, b, g) => news.Add($"{time:0}s {a} | {b}"); }
         public void Step(float dt)
         {
+            if (life.quiz != null) { if (life.quiz.told) life.Further(); else life.Answer(life.quiz.now.right); }
             time += dt; bool press = false; var n = new Life.Now { car = car, carAhead = on, half = 2.3f, wide = 1, walks = walks, speed = walks ? 1 : speed, place = walks ? feet : car };
             if (life.hasGoal)
             {
-                if (goals != life.goals) { goals = life.goals; way.Find(walks ? feet : car, life.goal); if (walks) walks = false; } float d = Flat(life.goal - car), stop = life.onFoot ? 14 : life.reach * .6f; if (!walks)
+                if (goals != life.goals) { goals = life.goals; way.Find(walks ? feet : car, life.goal); if (walks) walks = false; } float d = Flat(life.goal - car), stop = life.onFoot ? 7 : life.reach * .6f; if (!walks)
                 {
                     bool there = d < stop; float want = there ? 0 : Math.Min(15, MathF.Sqrt(2 * 3 * Math.Max(.3f, d - stop + 2))); speed += Math.Clamp(want - speed, -6 * dt, 4 * dt); way.Follow(car); var to = way.Point(9) - car; to.Y = 0; if (d < 25) { to = life.goal - car; to.Y = 0; } if (to.Length() > .1f && speed > 0) { on = Vector3.Normalize(to); car += on * speed * dt; car.Y = map.Height(car.X, car.Z, car.Y + 2); } if (there && speed < .1f) { speed = 0; if (life.onFoot) { walks = true; feet = car; } }
                 }
@@ -63,7 +64,7 @@ public class LifeTests(ITestOutputHelper say)
 
     [Fact] public void Driving_badly_costs_the_test_and_the_customer()
     {
-        var map = land.Value; var save = new LifeSave(); var b = new Bot(map, save, 5); b.life.Begin(Job.School); var yard = b.life.YardSpot(Job.School); var n = new Life.Now { place = yard, car = yard, carAhead = new Vector3(0, 0, 1) }; b.life.Step(n, .02f); Assert.Equal(1, b.life.step); for (int k = 0; k < 3; k++) { n.speed = 12; n.knock = 5; b.life.Step(n, .02f); n.knock = 0; for (int i = 0; i < 200; i++) b.life.Step(n, .02f); } Assert.Equal(Job.None, b.life.job); Assert.False(save.licence);
+        var map = land.Value; var save = new LifeSave { theory = true }; var b = new Bot(map, save, 5); b.life.Begin(Job.School); var yard = b.life.YardSpot(Job.School); var n = new Life.Now { place = yard, car = yard, carAhead = new Vector3(0, 0, 1) }; b.life.Step(n, .02f); Assert.Equal(1, b.life.step); for (int k = 0; k < 3; k++) { n.speed = 12; n.knock = 5; b.life.Step(n, .02f); n.knock = 0; for (int i = 0; i < 200; i++) b.life.Step(n, .02f); } Assert.Equal(Job.None, b.life.job); Assert.False(save.licence);
     }
 
     [Fact] public void Who_walks_goes_round_houses_and_cars_and_over_kerbs()
