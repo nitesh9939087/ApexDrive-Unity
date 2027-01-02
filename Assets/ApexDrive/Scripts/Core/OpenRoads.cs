@@ -21,7 +21,7 @@ namespace ApexDrive
             {
                 if (k < 0) continue; int q = o.Wrap(k - pad), i = k % Rows; r.x[i] = o.x[q]; r.y[i] = o.y[q]; r.z[i] = o.z[q]; r.hx[i] = o.hx[q]; r.hz[i] = o.hz[q]; r.bank[i] = o.bank[q]; r.bend[i] = o.bend[q]; r.left[i] = r.right[i] = wall; r.den[i] = o.den[q]; r.country[i] = (byte)Country.Fields; r.shore[i] = 0; r.leg[i] = 0;
             }
-            dark = Math.Abs(o.den[o.Wrap(from)]) < 152 || Math.Abs(o.den[o.Wrap(from + Long)]) < 152; if (o.kind == RoadKind.Highway) { Road(); Marks(); Tunnel(); } else { Street(); StreetMarks(); }
+            dark = Math.Abs(o.den[o.Wrap(from)]) < 152 || Math.Abs(o.den[o.Wrap(from + Long)]) < 152; if (o.kind == RoadKind.Highway) { Road(); Marks(); Tunnel(); } else { Street(); StreetMarks(); Zebras(); }
             Verge(); Rails(); Bridges(); OpenFurniture();
         }
         int F(int j) => lane.flags[lane.Wrap(first - pad + j)];
@@ -62,22 +62,34 @@ namespace ApexDrive
             for (int k = (int)MathF.Ceiling(from / 9f); k * 9f < from + end; k++) { float u = k * 9f - from; if (u + 4 > end) break; bool tight = Math.Abs(Bend(u)) > 1 / 90f; if (!tight) Stripe(u, u + 4, 0, .12f, yellow, true); } for (int j = 0; j < count; j += 2) if (Math.Abs(Bend(j * 2)) > 1 / 90f) Stripe(j * 2, Math.Min(end, j * 2 + 4), 0, .12f, yellow, false);
         }
 
+        // Where streets of the town meet, people cross them on broad white bars.
+        void Zebras()
+        {
+            uint white = Pack.Tone(1, 1, 1, 0); foreach (var q in map.joints)
+            {
+                bool a = q.a == lane.number; if (!a && q.b != lane.number) continue; var o = map.roads[a ? q.b : q.a]; if (!o.Paved || o.kind == RoadKind.Highway) continue; int row = a ? q.rowA : q.rowB; for (int e = -1; e < 2; e += 2)
+                {
+                    float u = (row - (first - pad)) * 2 + e * (o.half + 4.1f), v = u / 2; if (v < 1 || v > count - 1 || (F((int)v) & OpenMap.Pave) == 0 || row + e * 9 < 0 || row + e * 9 >= lane.n) continue; for (int k = -4; k < 5; k++) Stripe(u - 1.5f, u + 1.5f, k * .88f, .46f, white, true); Stripe(u + e * 2.3f, u + e * 2.3f + .35f, e * 2.05f, 3.5f, white, true);
+                }
+            }
+        }
+
         // --- The hard shoulder and the grass next to it: from the edge of the road until the land has its own height ------
-        static readonly float[] Off = { -.12f, .35f, .9f, 1.6f, 2.4f, 3.3f };
+        static readonly float[] Off = { -.12f, .35f, .9f, 1.6f, 2.4f, 3.3f }, Slab = { -.12f, -.02f, .20f, .24f, 2.4f, 4.72f };
         void Verge()
         {
             const int M = 6; float edge = lane.kind == RoadKind.Highway ? lane.half + .75f : lane.half + .2f; for (int hand = -1; hand < 2; hand += 2)
             {
                 int start = ground.n; for (int j = 0; j <= count; j++)
                 {
-                    float u = j * 2; for (int c = 0; c < M; c++)
+                    float u = j * 2; bool pave = (F(j) & OpenMap.Pave) != 0; for (int c = 0; c < M; c++)
                     {
-                        var p = At(u, hand * (edge + Off[c]), 0); const float E = .4f; float y0 = p.Y + 1, y = map.Height(p.X, p.Z, y0), dx = map.Height(p.X + E, p.Z, y0) - map.Height(p.X - E, p.Z, y0), dz = map.Height(p.X, p.Z + E, y0) - map.Height(p.X, p.Z - E, y0); p.Y = y - .022f - (c == M - 1 ? .10f : 0);
-                        var cover = map.At(p.X, p.Z); float shade, mix; Verge(cover, c / 5f, out int two, out shade, out mix); mix += .22f * OpenMap.Bumps(p.X, p.Z, 1.9f, 75); if (c == 0) mix = 0; shade *= 1 + .07f * OpenMap.Bumps(p.X, p.Z, 5, 73);
+                        var p = At(u, hand * (edge + (pave ? Slab : Off)[c]), 0); const float E = .4f; float y0 = p.Y + 1, y = map.Height(p.X, p.Z, y0), dx = map.Height(p.X + E, p.Z, y0) - map.Height(p.X - E, p.Z, y0), dz = map.Height(p.X, p.Z + E, y0) - map.Height(p.X, p.Z - E, y0); p.Y = y - .022f - (c == M - 1 ? .10f : 0);
+                        var cover = map.At(p.X, p.Z); float shade, mix; Verge(cover, c / 5f, out int two, out shade, out mix); mix += .22f * OpenMap.Bumps(p.X, p.Z, 1.9f, 75); if (c == 0) mix = 0; if (pave) { bool under = Under_(p.X, p.Z, c == 1 ? .2f : .04f, true); ground.Add(new LandV { at = new Vector3(p.X, y + (c == 0 || c == 5 || under ? -.12f : .012f), p.Z), n = Pack.Way(Vector3.Normalize(new Vector3(-dx, 2 * E, -dz))), c = Pack.Tone(.7f * ((c < 3 ? 1.24f : .92f) + .06f * OpenMap.Bumps(p.X, p.Z, 5, 73)), c < 3 ? 0 : .10f, (c < 3 ? CONCRETE : SLABS) / 15f, (c < 3 ? SLABS : CONCRETE) / 15f), uv = new Vector2(p.X, p.Z), own = Pack.Tone(0, .5f, 0, 0) }, p); continue; } shade *= 1 + .07f * OpenMap.Bumps(p.X, p.Z, 5, 73);
                         ground.Add(new LandV { at = p, n = Pack.Way(Vector3.Normalize(new Vector3(-dx, 2 * E, -dz))), c = Pack.Tone(.7f * shade, mix, SOIL / 15f, two / 15f), uv = new Vector2(p.X, p.Z), own = Pack.Tone(0, .5f, 0, 0) }, p);
                     }
                     if (j == 0) continue; int q = start + (j - 1) * M; if (Over(j - 1) && Over(j) || Math.Abs(Den(u - 1)) < 151) continue;
-                    for (int c = 0; c < M - 1; c++) { var m = (ground.v[q + c].at + ground.v[q + M + c + 1].at) / 2; if (Under_(m.X, m.Z, 1.2f, true)) continue; if (hand > 0) ground.Quad(q + c, q + M + c, q + M + c + 1, q + c + 1); else ground.Quad(q + c + 1, q + M + c + 1, q + M + c, q + c); }
+                    for (int c = 0; c < M - 1; c++) { var m = (ground.v[q + c].at + ground.v[q + M + c + 1].at) / 2; if (Under_(m.X, m.Z, pave ? 1.7f : 1.2f, true)) continue; if (hand > 0) ground.Quad(q + c, q + M + c, q + M + c + 1, q + c + 1); else ground.Quad(q + c + 1, q + M + c + 1, q + M + c, q + c); }
                 }
             }
         }
@@ -112,8 +124,8 @@ namespace ApexDrive
             bool high = lane.kind == RoadKind.Highway; for (int j = 0; j < count; j++)
             {
                 int row = first + j; float u = j * 2, far = Math.Abs(Den(u)); if (far < 156) continue; if ((F(j) & OpenMap.Lamps) != 0) for (int hand = -1; hand < 2; hand += 2) if (row % 60 == (hand < 0 ? 15 : 45)) { var p = At(u, hand * (Wall(u, hand) + .62f), 0); if (!Under_(p.X, p.Z, -1.2f, true)) { if (!Over(j)) p.Y = Math.Min(p.Y, map.Height(p.X, p.Z, p.Y + 1)); var w = Right(Way(u)) * hand; Part(RoadArchitect.LampOne, p - new Vector3(0, .15f, 0), -w, high ? 1.02f : .84f, Zinc, Grey * .72f, 0, true); } }
-                float k = Bend(u); int out_ = k > 0 ? -1 : 1; if (Math.Abs(k) > (high ? 1 / 430f : 1 / 110f) && row % (high ? 10 : 6) == 0) { var p = At(u, out_ * (Wall(u, out_) + .75f), 0); if (!Under_(p.X, p.Z, -1, true)) Arrow(u, out_); }
-                else if (row % 25 == 7) for (int hand = -1; hand < 2; hand += 2) { var p = At(u, hand * (Wall(u, hand) + .5f), -.4f); if (!Under_(p.X, p.Z, -1, true)) Box(signs, p, Right(Way(u)) * .07f, Way(u) * .05f, new Vector3(0, 1.45f, 0), Post, One); }
+                float k = Bend(u); int out_ = k > 0 ? -1 : 1; if (Math.Abs(k) > (high ? 1 / 430f : 1 / 110f) && row % (high ? 10 : 6) == 0 && (F(j) & OpenMap.Pave) == 0) { var p = At(u, out_ * (Wall(u, out_) + .75f), 0); if (!Under_(p.X, p.Z, -1, true)) Arrow(u, out_); }
+                else if (row % 25 == 7 && (F(j) & OpenMap.Pave) == 0) for (int hand = -1; hand < 2; hand += 2) { var p = At(u, hand * (Wall(u, hand) + .5f), -.4f); if (!Under_(p.X, p.Z, -1, true)) Box(signs, p, Right(Way(u)) * .07f, Way(u) * .05f, new Vector3(0, 1.45f, 0), Post, One); }
                 if (!high) { if (row % 110 == 40) { var p = At(u, Wall(u, 1) + .95f, 0); if (!Under_(p.X, p.Z, -2, true)) RoadSign(u, row, Country.Fields); } continue; }
                 if (row % 75 == 37 && far > 190) { var p = At(u, Wall(u, 1) + .95f, 0); if (!Under_(p.X, p.Z, -2, true)) RoadSign(u, row, Country.Fields); }
                 if (row % 480 == 220 && far > 260) Gantry(u, row / 480, Country.Fields); if (row % 240 == 100 && far > 300) { var p = At(u, Wall(u, 1) + 6, 0); if (!Under_(p.X, p.Z, -9, true)) Board(u, Country.Fields, 1); }
@@ -158,6 +170,12 @@ namespace ApexDrive
                 for (int k = 0; k < 28; k++) { float a = k * 6.2832f / 28, b = (k + 1) * 6.2832f / 28; Vector3 q0 = P(MathF.Cos(a) * 15, MathF.Sin(a) * 15, 8), q1 = P(MathF.Cos(b) * 15, MathF.Sin(b) * 15, 8); this.Bar(q0, q1, new Vector3(0, 1, 0), .2f); Tube(q0 - new Vector3(0, .32f, 0), q1 - new Vector3(0, .32f, 0), Cyan, .5f, Run, k / 28f, 1, true); Tube(q0 + new Vector3(0, .36f, 0), q1 + new Vector3(0, .36f, 0), Rose, .36f, Steady, 0, 1, true); }
                 for (int k = 0; k < 4; k++) { float a = (k + .5f) * 1.5708f; Box(side, P(MathF.Cos(a) * 15, MathF.Sin(a) * 15, -.3f), new Vector3(.22f, 0, 0), new Vector3(0, 0, .22f), new Vector3(0, 8.3f, 0), Metal, Steel); }
                 Box(side, P(0, 30.15f, 5), new Vector3(8, 0, 0), new Vector3(0, 0, .1f), new Vector3(0, 4.1f, 0), Plank, new Vector3(.08f, .08f, .10f)); Word("MEET", P(-7.2f, 29.98f, 5.4f), new Vector3(1, 0, 0), 2.6f, Rose); Word("MEET", P(7.2f, 30.32f, 5.4f), new Vector3(-1, 0, 0), 2.6f, Rose); for (int e = -1; e < 2; e += 2) Box(side, P(e * 8.2f, 30.15f, -.3f), new Vector3(.18f, 0, 0), new Vector3(0, 0, .18f), new Vector3(0, 9.4f, 0), Metal, Steel);
+            }
+            else if (OpenMap.Yards.TryGetValue(p.name, out var sign))
+            {
+                // A yard of the town: places to park at both sides, a line to wait on, and its name in light above the way in.
+                for (int e = -1; e < 2; e += 2) { for (int k = 0; k < 8; k++) Bar(e * (p.a - 1.5f), -p.b + 2 + k * 3, e * (p.a - 6.5f), -p.b + 2 + k * 3, .12f, white); Lights(e * (p.a - 1), -p.b + 1, 7); } Bar(-9, 2, 9, 2, .25f, yellow); Bar(-9, -6, 9, -6, .25f, yellow); var hue = p.name == "taxi" ? Amber : p.name == "school" ? Cyan : p.name == "post" ? Rose : Mint;
+                Vector3 foot = P(p.a - 2.2f, p.b - 6.4f, -.3f); float one = 1.05f, wide_ = sign.Length * one * 1.42f + .5f; Box(side, foot, new Vector3(.13f, 0, 0), new Vector3(0, 0, .13f), new Vector3(0, 7.6f, 0), Metal, Steel); var at = foot + new Vector3(-wide_ / 2 + .15f, 5.5f, 0); Box(side, at, new Vector3(wide_ / 2, 0, 0), new Vector3(0, 0, .09f), new Vector3(0, 2, 0), Plank, new Vector3(.07f, .07f, .09f)); var left = new Vector3(-wide_ / 2 + .45f, .32f, 0); Word(sign, at + left - new Vector3(0, 0, .13f), new Vector3(1, 0, 0), one, hue); Word(sign, at + new Vector3(-left.X, left.Y, .13f), new Vector3(-1, 0, 0), one, hue);
             }
             else Round(0, 0, Math.Min(p.a, p.b) - 4, .25f, white);
         }

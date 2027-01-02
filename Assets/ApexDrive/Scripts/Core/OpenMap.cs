@@ -17,7 +17,8 @@ namespace ApexDrive
     /// </summary>
     public sealed class OpenMap
     {
-        public const float Half = 1024, Sea = -1.6f; public const int Bridge = 1, Lamps = 2, RailLeft = 4, RailRight = 8;
+        public const float Half = 1024, Sea = -1.6f; public const int Bridge = 1, Lamps = 2, RailLeft = 4, RailRight = 8, Pave = 32;   // Pave: a pavement on both sides, so many metres wide
+        public const float Pavement = 4.9f;
 
         public sealed class Road
         {
@@ -62,7 +63,26 @@ namespace ApexDrive
             for (int k = I(); k > 0; k--) houses.Add(new House { x = F(), z = F(), way = F() * MathF.PI / 180, wide = F(), deep = F(), floors = (int)F(), kind = (int)F() });
             for (int k = I(); k > 0; k--) drifts.Add(new Drift { name = S(), road = I(), from = (int)F(), to = (int)F(), a = F(), b = F() });
             for (int k = 0; k < drifts.Count; k++) { var d = drifts[k]; if (d.road < 0) { d.x = d.from; d.z = d.to; drifts[k] = d; } }
-            Index(); for (int k = 0; k < ramps.Count; k++) { var q = ramps[k]; q.foot = Bare(q.x, q.z, float.MaxValue); ramps[k] = q; }
+            Index(); Join(); for (int k = 0; k < ramps.Count; k++) { var q = ramps[k]; q.foot = Bare(q.x, q.z, float.MaxValue); ramps[k] = q; }
+        }
+
+        // --- Where roads meet -----------------------------------------------------------------------------
+        /// <summary>A place where two roads meet: the row of each.</summary>
+        public struct Joint { public int a, b, rowA, rowB; public float x, z; }
+        /// <summary>The yards of the town and what stands on their signs.</summary>
+        public static readonly Dictionary<string, string> Yards = new Dictionary<string, string> { { "taxi", "TAXI" }, { "school", "SCHOOL" }, { "post", "POST" }, { "works", "GARAGE" } };
+        public readonly List<Joint> joints = new List<Joint>();
+        void Join()
+        {
+            for (int a = 0; a < roads.Count; a++) for (int b = a + 1; b < roads.Count; b++)
+            {
+                var p = roads[a]; var q = roads[b]; float lx = -1e9f, lz = -1e9f; bool had = false; for (int i = 0; i < p.n; i++)
+                {
+                    // The nearest pair of rows in each stretch where both are close to each other.
+                    float best = 36; int at = -1; for (int j = 0; j < q.n; j++) { float dx = p.x[i] - q.x[j], dz = p.z[i] - q.z[j], d = dx * dx + dz * dz; if (d < best) { best = d; at = j; } if (d > 3600) j += (int)(MathF.Sqrt(d) / 2) - 24; } if (at < 0) { had = false; continue; }
+                    var o = new Joint { a = a, b = b, rowA = i, rowB = at, x = (p.x[i] + q.x[at]) / 2, z = (p.z[i] + q.z[at]) / 2 }; if (!had) { joints.Add(o); had = true; lx = best; } else if (best < lx) { lx = best; joints[joints.Count - 1] = o; }
+                }
+            }
         }
 
         // --- Which rows are near: a list for every 16 metres of the world ---------------------------------
@@ -156,10 +176,10 @@ namespace ApexDrive
             Span<Spot> s = stackalloc Spot[6]; int k = Near(x, z, s); float h = Land(x, z), free = 1, road = 0, sum = 0; sink = 0;
             for (int i = 0; i < k; i++)
             {
-                ref var q = ref s[i]; float den = Math.Abs(q.den), a = q.away, half = q.half; bool paved = q.Paved; if (land) { if (den < 151 || (q.flags & Bridge) != 0 && Land(x, z) < q.y - .6f) continue; sink = Math.Max(sink, paved ? Smooth(half + 2.6f, half + 1.6f, a) : Smooth(half + 1.1f, half + .3f, a)); }
+                ref var q = ref s[i]; float den = Math.Abs(q.den), a = q.away, half = q.half; bool paved = q.Paved; if (land) { if (den < 151 || (q.flags & Bridge) != 0 && Land(x, z) < q.y - .6f) continue; sink = Math.Max(sink, paved ? (q.flags & Pave) != 0 ? Smooth(half + Pavement, half + Pavement - .9f, a) : Smooth(half + 2.6f, half + 1.6f, a) : Smooth(half + 1.1f, half + .3f, a)); }
                 else if (den < 151) { if (y > q.y + 7.2f) continue; return q.y; }                                                         // in the tunnel
                 if (!land && (q.flags & Bridge) != 0) { if (y > q.y - 1.4f && a < half + .45f && Land(x, z) < q.y - .25f) { return q.y; } if (Land(x, z) < q.y - .6f) continue; }      // on the bridge, or below it
-                float w = paved ? Smooth(half + 3.2f, half + .5f, a) : Smooth(half + 1.6f, half - .4f, a); if (w <= 0) continue; float surface = q.y + (paved ? 0 : Track(roads[q.road], q.S, q.side)); float much = w * (paved ? q.kind == RoadKind.Highway ? 60 : 12 : 1); road += surface * much; sum += much; free = Math.Min(free, 1 - w);
+                float w = paved ? (q.flags & Pave) != 0 ? Smooth(half + Pavement + 1, half + Pavement, a) : Smooth(half + 3.2f, half + .5f, a) : Smooth(half + 1.6f, half - .4f, a); if (w <= 0) continue; float surface = q.y + (paved ? 0 : Track(roads[q.road], q.S, q.side)); float much = w * (paved ? q.kind == RoadKind.Highway ? 60 : 12 : 1); road += surface * much; sum += much; free = Math.Min(free, 1 - w);
             }
             if (free > 0) { float pad = OnPad(x, z, out var p); if (pad > 0) { h += (p.y - h) * pad; if (land) sink = Math.Max(sink, Math.Max(Math.Abs(x - p.x) - p.a, Math.Abs(z - p.z) - p.b) < -.8f ? 1 : 0); } if (pad < 1) h += Wild(x, z, At(x, z)) * (1 - pad) * Math.Min(1, free * 1.5f); }
             return sum > 0 ? h * free + road / sum * (1 - free) : h;
@@ -202,7 +222,7 @@ namespace ApexDrive
             for (int i = 0; i < k; i++)
             {
                 ref var q = ref s[i]; float a = q.away; if (Math.Abs(q.den) < 151 && y > q.y + 7.2f) continue; if ((q.flags & Bridge) != 0 && y < q.y - 1.4f) continue;
-                if (q.Paved) { if (a < q.half + .25f) return Surface.Road; continue; } if (a > q.half - .2f) continue; on = true; trail = q.kind == RoadKind.Gravel ? Surface.Gravel : Muddy(roads[q.road], q.S) > .5f ? Surface.Mud : Surface.Dirt;
+                if (q.Paved) { if (a < q.half + ((q.flags & Pave) != 0 ? Pavement : .25f)) return Surface.Road; continue; } if (a > q.half - .2f) continue; on = true; trail = q.kind == RoadKind.Gravel ? Surface.Gravel : Muddy(roads[q.road], q.S) > .5f ? Surface.Mud : Surface.Dirt;
             }
             if (OnRamp(x, z, -100, out int r) > 0 && r >= 0) return Surface.Road; if (OnPad(x, z, out _) > .5f) return Surface.Road; if (on) return trail;
             switch (At(x, z)) { case Cover.Mud: return Surface.Mud; case Cover.Dirt: return Surface.Dirt; case Cover.Sand: return Surface.Sand; case Cover.Rock: return Surface.Rock; case Cover.Stones: return Surface.Gravel; default: return Surface.Grass; }
@@ -293,6 +313,8 @@ namespace ApexDrive
                 int q = cx * 64 + i, w_ = cz * 64 + j; float px = x0 + 4 + i * 6 + (Hash(q, w_, 101) * 2 - 1) * 2.7f, pz = z0 + 4 + j * 6 + (Hash(q, w_, 102) * 2 - 1) * 2.7f, w = Wood(px, pz), luck = Hash(q, w_, 103); if (luck > .05f + .72f * w * w && !(w > .02f && luck < .1f)) continue; float free = Free(px, pz); if (free < 2.2f) continue; var c = At(px, pz); if (c == Cover.Mud || c == Cover.Stones) continue; float high = Under(px, pz, out _); if (Water(px, pz) > high - .15f) continue; float pick = Hash(q, w_, 104), size = .75f + .55f * Hash(q, w_, 105); int look = (int)(Hash(q, w_, 106) * 2) & 1;
                 if (c == Cover.Sand) { if (luck < .012f && free > 4 && high < 5) to.Add(new Tree { x = px, y = high, z = pz, size = size, kind = 2, look = 2 + look }); continue; } if (c == Cover.Rock && luck > .2f * w) continue; int kind = high > 34 ? pick < .8f ? 0 : 3 : pick < .30f ? 0 : pick < .85f ? 1 : 3; if (kind == 3) continue; to.Add(new Tree { x = px, y = high, z = pz, size = size, kind = kind, look = look }); n_++;
             }
+            // Trees in the pavements of the town, each in front of the gap between two houses or beside the kerb.
+            foreach (var o in roads) { if (o.kind != RoadKind.Street || o.number < 12 && o.number > 2) continue; for (int i = 9; i < o.n - 9; i += 13) { if ((o.flags[i] & Pave) == 0) continue; for (int hand = -1; hand < 2; hand += 2) { var p = o.At(i + (hand > 0 ? 6 : 0), hand * (o.half + 1.55f)); if (p.X < x0 || p.Z < z0 || p.X >= x0 + 128 || p.Z >= z0 + 128 || Taken(p.X, p.Z, o.number)) continue; bool meets = false; foreach (var q in joints) { float dx = q.x - p.X, dz = q.z - p.Z; if (dx * dx + dz * dz < 17 * 17) meets = true; } if (meets) continue; int kind = o.number % 2; to.Add(new Tree { x = p.X, y = p.Y, z = p.Z, size = kind == 0 ? .82f : .5f + .1f * Hash(i, hand, 109), kind = kind == 0 ? 2 : 1, look = (int)(Hash(i, hand, 110) * (kind == 0 ? 4 : 2)) }); } } }
             // Palms along the coast road and in the middle of the town.
             foreach (var o in roads) { if (o.number > 1) break; for (int i = 0; i < o.n; i += 11) { if (o.x[i] > -690 && !(o.number == 1 && o.x[i] > -200 && o.x[i] < 260)) continue; for (int hand = -1; hand < 2; hand += 2) { var p = o.At(i, hand * (Stretch.RailAt(o.kind) + 2.4f)); if (p.X < x0 || p.Z < z0 || p.X >= x0 + 128 || p.Z >= z0 + 128 || Math.Abs(Land(p.X, p.Z) - p.Y) > 2 || Free(p.X, p.Z) < 1.8f) continue; float y = Under(p.X, p.Z, out _); if (Water(p.X, p.Z) > y - .15f) continue; to.Add(new Tree { x = p.X, y = y, z = p.Z, size = .85f + .25f * Hash(i, hand, 107), kind = 2, look = (int)(Hash(i, hand, 108) * 4) & 3 }); } } }
         }

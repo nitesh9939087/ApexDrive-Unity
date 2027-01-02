@@ -34,7 +34,7 @@ class Road:
         if closed: b[0] = b[1]; b[-1] = b[-2]
         s.bend = ndimage.gaussian_filter1d(b, 4, mode='wrap' if closed else 'nearest'); most = {HIGHWAY: .055, STREET: .05, TRAIL: .04, GRAVEL: .04}[kind]; s.bank = np.clip(s.bend * {HIGHWAY: 14, STREET: 5, TRAIL: 2, GRAVEL: 2}[kind], -most, most)
     def tree(s): return cKDTree(s.p)
-BRIDGE, LAMPS, RAIL_L, RAIL_R, JOIN = 1, 2, 4, 8, 16
+BRIDGE, LAMPS, RAIL_L, RAIL_R, JOIN, PAVE = 1, 2, 4, 8, 16, 32      # PAVE: a pavement on both sides
 
 ring = Road('ring', HIGHWAY, [(-812, -430), (-845, -160), (-815, 130), (-790, 400), (-700, 640), (-500, 770), (-230, 800), (60, 770), (330, 800), (590, 775), (770, 620), (835, 380), (800, 130), (840, -130), (815, -410), (735, -650), (540, -800), (260, -830), (-60, -800), (-360, -835), (-640, -770), (-770, -620)], True, 1.6)
 def on(road, x, z, off=0.):
@@ -52,7 +52,16 @@ top = Road('top', TRAIL, [on(hill, 320, 520), (350, 590), (430, 610), (500, 560)
 quarry = Road('quarry', GRAVEL, [on(main, 470, -70), (500, -160), (580, -210), (650, -170), (700, -230), (690, -330), (610, -370), (520, -330), (470, -390), on(port, 380, -430)], soft=.7)
 beach = Road('beach', GRAVEL, [on(ring, -812, -430), (-880, -400), (-905, -300), (-915, -160), (-905, -30), (-895, 90), on(ring, -815, 130)], soft=.7)
 back = Road('back', TRAIL, [on(air, -440, -300), (-560, -330), (-650, -260), (-700, -160), (-640, -110), on(main, -560, -40)], soft=.6)
-ROADS = [ring, main, port, air, hill, woods, mud, ford, top, quarry, beach, back]
+# The town south of the plaza: three avenues from north to south, three streets across them. They come last, so that nothing that counts roads or rows from before has to change.
+oak = Road('oak', STREET, [on(main, -190, -68), (-190, -180), (-190, -270), (-190, -350), on(air, -190, -432)], soft=.3)
+lime = Road('lime', STREET, [on(main, -90, -40), (-90, -180), (-90, -270), (-90, -350), on(air, -90, -423)], soft=.3)
+rose = Road('rose', STREET, [(8, -80), (8, -180), (8, -270), (8, -350), on(air, 8, -410)], soft=.3)
+elm = Road('elm', STREET, [on(oak, -190, -180), (-90, -180), (8, -180), (70, -178), on(port, 117, -195)], soft=.3)
+king = Road('king', STREET, [on(oak, -190, -270), (-90, -270), (8, -270), (80, -262), on(port, 156, -240)], soft=.3)
+park = Road('park', STREET, [on(oak, -190, -350), (-90, -350), (8, -350), (60, -350), on(air, 112, -350)], soft=.3)
+TOWN = [oak, lime, rose, elm, king, park]; ROADS = [ring, main, port, air, hill, woods, mud, ford, top, quarry, beach, back] + TOWN
+# Yards beside a street of the town, where the jobs begin: x, z, half sizes. Their long side lies at the street.
+YARDS = [('taxi', -41, -198.5, 21, 14.7), ('school', -141, -198.5, 21, 14.7), ('post', -41, -288.5, 21, 14.7), ('works', -141, -288.5, 21, 14.7)]
 river = line([(640, 720), (560, 690), (470, 650), (330, 655), (200, 610), (90, 560), (40, 470), (-30, 380), (-70, 300), (-150, 100), (-260, 20), (-330, -30), (-350, -130), (-330, -230), (-420, -260), (-560, -210), (-690, -90), (-790, -20), (-880, 30), (-1024, 60)], soft=1.2)
 
 # --- Land -----------------------------------------------------------------------------------------------
@@ -105,16 +114,19 @@ def find(p, base, lam, pins, closed, steep, firm=()):
     return g
 at = lambda h, p: ndimage.map_coordinates(h, [(p[:, 1] + HALF) / CELL, (p[:, 0] + HALF) / CELL], order=1, mode='nearest')
 
+LOTS = [y[0] for y in YARDS]
 def main_():
     h = land(); high = smooth(16, 60, h); rain(h, 260000, 5, high + .0); h = ndimage.gaussian_filter(h, .7)
+    # The town stands on ground that is nearly even.
+    tw = smooth(70, 0, np.maximum(np.maximum(-215 - X, X - 75), np.maximum(-440 - Z, Z + 95))); h = mix(h, ndimage.gaussian_filter(h, 34 / CELL), tw)
     # Flat places first: they shape the roads that lead there. x, z, half sizes, turn in degrees, height, what covers them.
-    pads = [('plaza', 0, -40, 62, 46, 0, None, 0), ('runway', -110, -560, 470, 24, 0, None, 1), ('apron', -170, -487, 130, 46, 0, None, 1), ('drift', 560, -560, 88, 66, 0, None, 1), ('beachpark', -742, -300, 30, 40, 0, None, 1), ('summit', 420, 545, 20, 16, 0, None, 1)]
+    pads = [('plaza', 0, -40, 62, 46, 0, None, 0), ('runway', -110, -560, 470, 24, 0, None, 1), ('apron', -170, -487, 130, 46, 0, None, 1), ('drift', 560, -560, 88, 66, 0, None, 1), ('beachpark', -742, -300, 30, 40, 0, None, 1), ('summit', 420, 545, 20, 16, 0, None, 1)] + [(n, x, z, a, b, 0, None, 1) for n, x, z, a, b in YARDS]
     out = []
     for i, (name, x, z, a, b, turn, y, kind) in enumerate(pads):
         d = np.maximum(np.abs(X - x) - a, np.abs(Z - z) - b); core = d < 0; y = float(np.median(h[core])) if name != 'runway' else 9.0
         if name == 'apron': y = 9.0
         if name == 'summit': y = float(np.quantile(h[core], .75))
-        h = mix(h, y, smooth(34 if name != 'summit' else 16, 2.5, d)); out.append((name, x, z, a, b, y)); print(name, round(y, 2))
+        h = mix(h, y, smooth(34 if name != 'summit' else 16, 2.5, d) if name not in LOTS else smooth(14, 1, d)); out.append((name, x, z, a, b, y)); print(name, round(y, 2))
     pads = out; sure = {n: y for n, *_, y in pads}
     # River: falls from the hills to the sea.
     rs = np.arange(len(river)) * 2.; b = at(h, river); level = np.interp(rs / rs[-1], [0, .12, .3, .45, .62, .85, .93, 1], [34, 24, 13.5, 9.5, 6.4, 1.2, SEA, SEA]); wide = 5 + 4 * np.sin(rs / 91) * .5 + 5 * smooth(500, 1900, rs); fi = np.argmin(np.hypot(river[:, 0] + 62, river[:, 1] - 325))
@@ -130,7 +142,7 @@ def main_():
                 if dd[e] < 5: pins[e] = q.y[ii[e]]; more = range(1, 7) if e == 0 else range(r.n - 7, r.n - 1); [pins.__setitem__(k, q.y[ii[k]] - (q.bank[ii[k]] * float(np.dot(r.p[k] - q.p[ii[k]], [q.h[ii[k]][1], -q.h[ii[k]][0]])))) for k in more if dd[k] < q.half + 1]
             for k in np.where((dd < 3) & (np.arange(r.n) > 12) & (np.arange(r.n) < r.n - 12))[0]: pins[int(k)] = q.y[ii[k]]
         for (n_, x, z, a, b_, y) in pads:
-            ins = np.where((np.abs(r.p[:, 0] - x) < a) & (np.abs(r.p[:, 1] - z) < b_))[0]; [pins.__setitem__(int(k), y) for k in ins]
+            ins = np.where((np.abs(r.p[:, 0] - x) < a + 2 * (n_ in LOTS)) & (np.abs(r.p[:, 1] - z) < b_ + 7 * (n_ in LOTS)))[0]; [pins.__setitem__(int(k), y) for k in ins]
         if r.kind in (HIGHWAY, STREET):
             for k in np.where(over)[0]: base[k] = max(base[k], level[ri[k]] + (6.2 if r.kind == HIGHWAY else 4.4)); 
         if r.kind in (TRAIL, GRAVEL): [pins.__setitem__(int(k), level[ri[k]] - .35) for k in np.where(rd < wide[ri] * 1.1)[0]]
@@ -156,6 +168,7 @@ def cover(h, pads, level, wide):
     for r in ROADS: d, _ = dist(r.p, 60); d = np.minimum(d, 60) - r.half; dr = np.minimum(dr, d); streets = np.minimum(streets, d) if r.kind in (HIGHWAY, STREET) else streets
     east = smooth(330, 480, X) * smooth(20, -120, Z) * smooth(-680, -520, Z); s[(n1 > .75) & (h > 8)] = DIRT; s[(h < 3.4 + .8 * n2) & (X < shore + 110)] = SAND; s[(east + .25 * n2 > .55)] = SAND; s[steep > .62 + .1 * n2] = ROCK; dw, i = dist(river, 60); i = np.minimum(i, len(river) - 1); s[(dw < wide[i] * 1.5 + 1.5 + 1.5 * n2) & (s != ROCK)] = STONES
     f = smooth(.0, .55, n1 + .5 * smooth(-150, -420, X) * smooth(60, 300, Z) + .55 * smooth(30, 60, h) + .2 * n2 - 1.2 * east); f *= smooth(.75, .45, steep) * smooth(3.2, 6, h) * (dr > 3.5) * smooth(3, 14, dw - wide[i]); f = np.where(X < shore + 70, 0, f)
+    town = smooth(26, 0, np.maximum(np.maximum(-215 - X, X - 75), np.maximum(-416 - Z, Z + 80))); s[(town > .3) & (s != STONES)] = GRASS; f *= 1 - .72 * town
     for (_, x, z, a, b, y) in pads: f *= smooth(3, 22, np.maximum(np.abs(X - x) - a, np.abs(Z - z) - b))
     s[(f > .55) & (s == GRASS)] = LEAVES
     return s, f
@@ -177,8 +190,10 @@ def main__(out, picture=None):
                 e = r.p + right * hand * (r.half + 1.); dd, ii = q.tree().query(e); rail &= ~(dd < q.half + (5.5 if q.kind in (STREET, HIGHWAY) else 3.0))
             for (_, x, z, a, b_, y) in pads: e = r.p + right * hand * (r.half + 1.); rail &= ~((np.abs(e[:, 0] - x) < a + 2) & (np.abs(e[:, 1] - z) < b_ + 2) & (r.kind != HIGHWAY))
             rail = ndimage.binary_opening(rail, iterations=2) | (rail & br); r.flags |= np.where(rail, bit, 0)
-        if r in (ring, main, port, air): r.flags |= LAMPS
-    zones = [('MEET PLAZA', -20, -62, 90), ('AIRPORT', -520, -560, 90), ('DRIFT PAD', 500, -560, 90), ('MUD PARK', *on(mud, -390, 330), None), ('HILL TOP', 420, 545, 200), ('RIVER FORD', *on(ford, -170, 440), None), ('NEON TUNNEL', *on(ring, 60, 770, 3), None), ('BEACH', *on(beach, -915, -160), None), ('QUARRY', *on(quarry, 580, -210), None), ('NORTH WOODS', *on(woods, -540, 500), None)]
+        if r in TOWN: r.flags &= ~(RAIL_L | RAIL_R)
+        if r in TOWN or r in (main, port): free = ndimage.binary_erosion((r.flags & (BRIDGE | RAIL_L | RAIL_R)) == 0, iterations=3, border_value=1); r.flags |= np.where(free & ((r in TOWN) | (r is main) & (r.p[:, 0] > -470) & (r.p[:, 0] < 300) | (r is port) & (r.p[:, 1] > -268)), PAVE, 0)
+        if r in (ring, main, port, air, *TOWN): r.flags |= LAMPS
+    zones = [('MEET PLAZA', -20, -62, 90), ('AIRPORT', -520, -560, 90), ('DRIFT PAD', 500, -560, 90), ('MUD PARK', *on(mud, -390, 330), None), ('HILL TOP', 420, 545, 200), ('RIVER FORD', *on(ford, -170, 440), None), ('NEON TUNNEL', *on(ring, 60, 770, 3), None), ('BEACH', *on(beach, -915, -160), None), ('QUARRY', *on(quarry, 580, -210), None), ('NORTH WOODS', *on(woods, -540, 500), None), ('CITY CENTER', 8, -226, 180)]
     traps = []
     def trap(name, r, x, z): i = int(r.tree().query((x, z))[1]); traps.append((name, *r.p[i], math.degrees(math.atan2(r.h[i, 0], r.h[i, 1])), r.half * 2 + 2))
     trap('COAST SPEED', ring, -845, -260); trap('NORTH SPEED', ring, -230, 800); trap('EAST SPEED', ring, 820, -60); trap('SOUTH SPEED', ring, -60, -800); trap('MAIN STREET', main, 210, -10); traps.append(('RUNWAY', 240, -560, 90, 46)); trap('TUNNEL EXIT', ring, 560, 780)
@@ -188,9 +203,17 @@ def main__(out, picture=None):
         while i < b:
             w, d = rnd.uniform(6, 10), rnd.uniform(5, 7.5); k = min(int(i + w / 2), r.n - 1); g = np.array([r.h[k, 1], -r.h[k, 0]]) * hand; c = r.p[k] + g * (r.half + off + d); ok = all(cKDTree(q.p).query(c)[0] > q.half + max(w, d) + 1.5 for q in ROADS) and np.hypot(river[:, 0] - c[0], river[:, 1] - c[1]).min() > 24 and all(np.maximum(abs(c[0] - x) - a_ - w, abs(c[1] - z) - b_ - w) > 2 for _, x, z, a_, b_, _ in pads) and not (r.flags[k] & BRIDGE)
             low = h[int((c[1] + HALF) / CELL) - 3:int((c[1] + HALF) / CELL) + 4, int((c[0] + HALF) / CELL) - 3:int((c[0] + HALF) / CELL) + 4]
+            ok = ok and all(math.hypot(q[0] - c[0], q[1] - c[1]) > max(q[3], q[4]) + max(w, d) - 1.5 for q in houses)
             if ok and np.ptp(low) < 3.2: houses.append((c[0], c[1], math.degrees(math.atan2(g[0], g[1])), w, d, int(rnd.integers(*kinds[1:])), kinds[0])); f[(np.hypot(X - c[0], Z - c[1]) < max(w, d) + 7)] = 0
             i += int(w + rnd.uniform(*step))
     for hand in (-1, 1): rows(main, 150, 290, 5, (1, 5), (0, 2, 5), hand); rows(main, 340, 395, 5, (1, 5), (0, 3, 7), hand); rows(main, 480, 560, 5, (1, 4), (0, 3, 7), hand); rows(port, 330, 420, 6, (2, 7), (2, 1, 3), hand); rows(air, 60, 100, 7, (5, 12), (2, 1, 3), hand); rows(hill, 70, 150, 9, (8, 22), (2, 1, 3), hand)
+    # The town: tall houses round the plaza, shops along its streets, flats behind them, each yard with a house of its own at its back.
+    T0, T1, SHOP, FLAT = (1, 7, 14), (1, 5, 9), (0, 2, 6), (3, 4, 8)
+    houses += [(x, z - b - 7.5, 180, 15, 6.5, 2, 0) for _, x, z, a, b in YARDS]
+    for r, kinds in ((rose, (T0, T1, SHOP)), (lime, (T0, SHOP, SHOP)), (oak, (SHOP, FLAT, FLAT)), (elm, (SHOP, T1, SHOP)), (king, (SHOP, SHOP, FLAT)), (park, (FLAT, SHOP, FLAT))):
+        for hand in (-1, 1):
+            for k in range(3): rows(r, 5 + k * (r.n - 10) // 3, 5 + (k + 1) * (r.n - 10) // 3, 5, (1, 3), kinds[k], hand)
+    rows(air, 110, 300, 6, (3, 9), (2, 1, 3), 1); rows(port, 250, 325, 6, (2, 7), (2, 1, 3), 1)
     # Hangars and the tower at the airfield, sheds at the quarry; kind 5 hangar, 6 tower, 7 fuel station roof.
     houses += [(-262, -462, 180, 17, 13, 3, 5), (-222, -462, 180, 17, 13, 3, 5), (-182, -462, 180, 17, 13, 3, 5), (-112, -458, 180, 5, 5, 6, 6), (-78, -462, 180, 12, 9, 2, 5), (34, -74, 0, 11, 6.5, 1, 7), (536, -286, 60, 9, 6, 2, 5)]
     drifts = [('DRIFT PAD', -1, 560, -560, 88, 66), ('HILL PASS', ROADS.index(hill), 180, 420, 0, 0), ('AIR BEND', ROADS.index(air), 40, 230, 0, 0)]
