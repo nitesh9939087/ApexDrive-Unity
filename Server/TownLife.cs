@@ -37,7 +37,7 @@ public sealed class TownLife
 
     void One(double now)
     {
-        const float dt = Step / 1000f; eyes.Clear(); streets.Begin(); plain.Look(eyes, streets, now); streets.Step(eyes, dt); steps++; if (streets.hoot != null) hoots[streets.hoot.number] = now + 600;
+        const float dt = Step / 1000f; eyes.Clear(); streets.Begin(); plain.Look(eyes, streets, now); streets.clock = now / 1000; streets.Step(eyes, dt); steps++; if (streets.hoot != null) hoots[streets.hoot.number] = now + 600;
         foreach (var c in streets.cars)
         {
             if (!c.on) continue; int i = c.number; float a = MathF.Atan2(c.ahead.X, c.ahead.Z); if (born[i] != c.born) { born[i] = c.born; hoots[i] = 0; turn[i] = 0; way[i] = a; continue; }

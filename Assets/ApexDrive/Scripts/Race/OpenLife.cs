@@ -32,7 +32,7 @@ namespace ApexDrive
             var t = g.town; if (!t) return; if (marking == null && g.assets.open) { var b = g.assets.open.bytes; marking = Task.Run(() => Wire.Mark(b)); } if (landMark == 0 && marking != null && marking.IsCompleted && !marking.IsFaulted) landMark = marking.Result;
             bool live = Towns; if (t.live != live) { t.live = live; if (t.feed == null) { t.feed = Feed; t.struck = Struck; } } if (live) net.WantTown(t.shows); if (!Knows) return; Tell_(); DashStep_(); LiftStep_();
         }
-        void Feed() { var p = g.Here; net.town.Feed(g.town.streets, new N.Vector3(p.x, p.y, p.z), FixedNow); }
+        void Feed() { var p = g.Here; g.town.streets.clock = FixedNow / 1000; net.town.Feed(g.town.streets, new N.Vector3(p.x, p.y, p.z), FixedNow); }
         // The own car pushes one of the town: the server is told how it slides away, at once, and a few times a second while both touch.
         void Struck(int place, Vector3 v, float spin)
         {

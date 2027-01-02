@@ -28,7 +28,7 @@ namespace ApexDrive.Net
 
         public void Write(NetDataWriter w)
         {
-            w.Put(number); w.Put((byte)(ride & 31 | (life & 7) << 5)); w.Put((byte)(coat & 15 | (brakes ? 16 : 0) | (loose ? 32 : 0) | (hoots ? 64 : 0)));
+            w.Put(number); w.Put((byte)(ride & 31 | (life & 7) << 5)); w.Put((byte)(coat & 31 | (brakes ? 32 : 0) | (loose ? 64 : 0) | (hoots ? 128 : 0)));
             w.Put((ushort)Math.Clamp(MathF.Round((place.X + 1024) * 32), 0, 65535)); w.Put((ushort)Math.Clamp(MathF.Round((place.Z + 1024) * 32), 0, 65535)); w.Put((byte)Math.Clamp(MathF.Round((place.Y + 24) * 1.25f), 0, 255));
             int a = (int)MathF.Round(way / (2 * MathF.PI) * 1024) & 1023, t = loose ? (int)MathF.Round(slide / (2 * MathF.PI) * 64) & 63 : (int)Math.Clamp(MathF.Round(turn * 20), -31, 31) + 32;
             w.Put((ushort)(a | t << 10)); w.Put((byte)Math.Clamp(MathF.Round(speed * 6), 0, 255));
@@ -38,7 +38,7 @@ namespace ApexDrive.Net
         /// <summary>False: the car with this number is gone.</summary>
         public static bool Read(NetDataReader r, out TownCar c)
         {
-            c = new TownCar { number = r.GetByte() }; byte b = r.GetByte(); if (b == Gone_) return false; c.ride = (byte)(b & 31); c.life = (byte)(b >> 5); b = r.GetByte(); c.coat = (byte)(b & 15); c.brakes = (b & 16) != 0; c.loose = (b & 32) != 0; c.hoots = (b & 64) != 0;
+            c = new TownCar { number = r.GetByte() }; byte b = r.GetByte(); if (b == Gone_) return false; c.ride = (byte)(b & 31); c.life = (byte)(b >> 5); b = r.GetByte(); c.coat = (byte)(b & 31); c.brakes = (b & 32) != 0; c.loose = (b & 64) != 0; c.hoots = (b & 128) != 0;
             c.place.X = r.GetUShort() / 32f - 1024; c.place.Z = r.GetUShort() / 32f - 1024; c.place.Y = r.GetByte() / 1.25f - 24; int a = r.GetUShort(); c.way = (a & 1023) * (2 * MathF.PI / 1024); int t = a >> 10; if (c.loose) c.slide = t * (2 * MathF.PI / 64); else c.turn = (t - 32) / 20f; c.speed = r.GetByte() / 6f; return true;
         }
 

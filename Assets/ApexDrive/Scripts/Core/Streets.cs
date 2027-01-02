@@ -19,20 +19,20 @@ namespace ApexDrive
     public sealed partial class Streets
     {
         public const int MostCars = 24, MostSouls = 30; public const float Sight = 300, Walks = 150;
-        public readonly OpenMap map; public readonly Mover[] cars; public readonly Soul[] souls = new Soul[MostSouls + 6]; public int wantCars = 14, wantSouls = 16; public int looks = 9; EndlessRoad.Dice dice; readonly List<OpenMap.Road> paved = new List<OpenMap.Road>(); float rows, shares; int born;
+        public readonly OpenMap map; public readonly Mover[] cars = new Mover[MostCars]; public readonly Soul[] souls = new Soul[MostSouls + 6]; public int wantCars = 14, wantSouls = 16; public int looks = 9; EndlessRoad.Dice dice; readonly List<OpenMap.Road> paved = new List<OpenMap.Road>(); float rows, shares; int born;
         /// <summary>A car that hoots at the person because he stands in its way, or null.</summary>
         public Mover hoot;
 
         // Where the roads meet, for each road in the order of its rows.
         struct Corner { public int joint, other, row, rowThere; } readonly List<Corner>[] corners; sealed class Claim { public int by = -1, road = -1, many; public float until; } readonly Claim[] claims;
         // What a car is about to do: the corner that it has decided about, where to turn, and the curve that it is on.
-        sealed class Plan { public int road, dir, corner = -1, next = -1, nextDir, nextLane, holds = -1, lane; public float row, curve, curveLong, still, patience; public bool turns; public Vector3 a, b, c, d; } readonly Plan[] plans;
+        sealed class Plan { public int road, dir, corner = -1, next = -1, nextDir, nextLane, holds = -1, lane; public float row, curve, curveLong, still, patience; public bool turns; public Vector3 a, b, c, d; } readonly Plan[] plans = new Plan[MostCars];
         /// <summary>What else moves or stands there: the car of the person, the person himself, the cars of other people.</summary>
         public struct Thing { public float x, z, speedX, speedZ, half, wide, way; public bool person; } readonly List<Thing> things = new List<Thing>(); float time; int beat;
 
-        public Streets(OpenMap map, int seed = 11, int most = MostCars)
+        public Streets(OpenMap map, int seed = 11)
         {
-            cars = new Mover[most]; plans = new Plan[most]; this.map = map; dice = new EndlessRoad.Dice(seed * 77 + 5); for (int i = 0; i < cars.Length; i++) { cars[i] = new Mover { number = i }; plans[i] = new Plan(); } for (int i = 0; i < souls.Length; i++) souls[i] = new Soul(); foreach (var r in Rides.All) shares += r.share; corners = new List<Corner>[map.roads.Count]; for (int i = 0; i < corners.Length; i++) corners[i] = new List<Corner>();
+            this.map = map; dice = new EndlessRoad.Dice(seed * 77 + 5); for (int i = 0; i < cars.Length; i++) { cars[i] = new Mover { number = i }; plans[i] = new Plan(); } for (int i = 0; i < souls.Length; i++) souls[i] = new Soul(); foreach (var r in Rides.All) shares += r.share; corners = new List<Corner>[map.roads.Count]; for (int i = 0; i < corners.Length; i++) corners[i] = new List<Corner>();
             for (int i = 0; i < map.joints.Count; i++) { var j = map.joints[i]; if (!map.roads[j.a].Paved || !map.roads[j.b].Paved) continue; corners[j.a].Add(new Corner { joint = i, other = j.b, row = j.rowA, rowThere = j.rowB }); corners[j.b].Add(new Corner { joint = i, other = j.a, row = j.rowB, rowThere = j.rowA }); } foreach (var l in corners) l.Sort((a, b) => a.row.CompareTo(b.row)); claims = new Claim[map.joints.Count]; for (int i = 0; i < claims.Length; i++) claims[i] = new Claim(); foreach (var r in map.roads) if (r.Paved) { paved.Add(r); rows += r.n; }
         }
 
