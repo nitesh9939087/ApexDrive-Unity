@@ -1,0 +1,71 @@
+<Project DefaultTargets="Build">
+  <!--
+    Compiles all C# of the game without Unity: bash Tools/check/check.sh, or dotnet build Tools/check/check.csproj.
+
+    Every .asmdef is a part of its own here too, so that "using UnityEngine" in Core, or something in Core that is not public and that the game wants, is an error as it is in Unity.
+    What the scripts need of Unity is declared in stubs/, by hand and only by signature. What is missing there is added there.
+    Three kinds: player (the APK), phone (the APK for the emulator, with APEX_PHONE_TEST) and editor (UNITY_EDITOR, and Assets/ApexDrive/Editor with it).
+
+    Unity compiles against .NET Standard 2.1. Its reference assemblies are not in the .NET SDK, they would be a NuGet package; so this compiles against the .NET of the SDK, and Api.cs
+    looks into the result for what .NET Standard 2.1 does not know.
+
+    It calls the compiler itself, without Microsoft.NET.Sdk: nothing to restore, and a run takes one to four seconds instead of three to ten.
+  -->
+  <Import Project="$(MSBuildToolsPath)/Microsoft.NETCoreSdk.BundledVersions.props" />
+  <UsingTask TaskName="Microsoft.CodeAnalysis.BuildTasks.Csc" AssemblyFile="$(MSBuildToolsPath)/Roslyn/Microsoft.Build.Tasks.CodeAnalysis.dll" />
+  <UsingTask TaskName="Microsoft.CodeAnalysis.BuildTasks.CopyRefAssembly" AssemblyFile="$(MSBuildToolsPath)/Roslyn/Microsoft.Build.Tasks.CodeAnalysis.dll" />
+  <PropertyGroup>
+    <Repo>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../'))</Repo><Game>$(Repo)Assets/ApexDrive/</Game><Stubs>$(MSBuildThisFileDirectory)stubs/</Stubs>
+    <Net>$(MSBuildToolsPath)/../../packs/Microsoft.NETCore.App.Ref/$(BundledNETCoreAppPackageVersion)/ref/net$(BundledNETCoreAppTargetFrameworkVersion)/</Net>
+    <!-- Of stubs, packages, Core and Net the phone takes those of the player. -->
+    <Below>$(Kind)</Below><Below Condition="'$(Kind)' == 'phone'">player</Below><Obj>$(MSBuildThisFileDirectory)obj/$(Kind)/</Obj><Bin>$(MSBuildThisFileDirectory)bin/$(Kind)/</Bin><Out>$(Bin)$(Part).dll</Out><LangVersion>9.0</LangVersion><Type>library</Type>
+    <!-- The symbols of Unity 6000.3 with Android as the target. -->
+    <Symbols>UNITY_6000;UNITY_6000_3;UNITY_6000_3_31;UNITY_6000_3_OR_NEWER;UNITY_6000_2_OR_NEWER;UNITY_6000_1_OR_NEWER;UNITY_6000_0_OR_NEWER;UNITY_2023_3_OR_NEWER;UNITY_2023_2_OR_NEWER;UNITY_2023_1_OR_NEWER;UNITY_2022_3_OR_NEWER;UNITY_2022_2_OR_NEWER;UNITY_2022_1_OR_NEWER;UNITY_2021_3_OR_NEWER;UNITY_2021_2_OR_NEWER;UNITY_2021_1_OR_NEWER;UNITY_2020_3_OR_NEWER;UNITY_2020_2_OR_NEWER;UNITY_2020_1_OR_NEWER;UNITY_2019_4_OR_NEWER;UNITY_2019_3_OR_NEWER;UNITY_2018_4_OR_NEWER;UNITY_2018_1_OR_NEWER;UNITY_2017_1_OR_NEWER;UNITY_5_3_OR_NEWER;UNITY_ANDROID;UNITY_ANDROID_API;NET_STANDARD;NET_STANDARD_2_0;NET_STANDARD_2_1;CSHARP_7_3_OR_NEWER;ENABLE_INPUT_SYSTEM;ENABLE_IL2CPP;TRACE</Symbols>
+    <Symbols Condition="'$(Kind)' == 'editor'">$(Symbols);UNITY_EDITOR;UNITY_EDITOR_64;UNITY_EDITOR_LINUX;UNITY_ASSERTIONS;DEBUG</Symbols><Symbols Condition="'$(Kind)' == 'phone'">$(Symbols);APEX_PHONE_TEST</Symbols>
+  </PropertyGroup>
+
+  <!-- The parts. Need: the other parts that it sees. -->
+  <Choose>
+    <!-- The engine: what every script without "noEngineReferences" sees. -->
+    <When Condition="'$(Part)' == 'UnityEngine'"><PropertyGroup><Unsafe>true</Unsafe></PropertyGroup><ItemGroup><Source Include="$(Stubs)engine/*.cs" /></ItemGroup></When>
+    <!-- uGUI, Input System, URP. -->
+    <When Condition="'$(Part)' == 'UnityPackages'"><PropertyGroup><Unsafe>true</Unsafe></PropertyGroup><ItemGroup><Source Include="$(Stubs)ui/*.cs;$(Stubs)input/*.cs;$(Stubs)urp/*.cs" /><Need Include="UnityEngine" /></ItemGroup></When>
+    <!-- Burst and Mathematics, apart from the others because the .asmdef of the game does not refer to them. -->
+    <When Condition="'$(Part)' == 'UnityJobs'"><ItemGroup><Source Include="$(Stubs)jobs/*.cs" /><Need Include="UnityEngine" /></ItemGroup></When>
+    <When Condition="'$(Part)' == 'UnityEditor'"><ItemGroup><Source Include="$(Stubs)editor/*.cs" /><Need Include="UnityEngine" /></ItemGroup></When>
+
+    <When Condition="'$(Part)' == 'ParozuDev.PacejkaPhysics.Core'"><ItemGroup><Source Include="$(Repo)Packages/com.parozudev.pacejkaphysics/Runtime/**/*.cs" /></ItemGroup></When>
+    <When Condition="'$(Part)' == 'ATG.VehicleNoiseSynthesizer'"><PropertyGroup><Unsafe>true</Unsafe></PropertyGroup><ItemGroup><Source Include="$(Repo)Packages/com.atgsimulator.vehiclenoisesynthesizer/Runtime/**/*.cs" /><Need Include="UnityEngine;UnityJobs" /><Need Include="UnityEditor" Condition="'$(Kind)' == 'editor'" /></ItemGroup></When>
+    <When Condition="'$(Part)' == 'ApexDrive.Core'"><ItemGroup><Source Include="$(Game)Scripts/Core/**/*.cs" /><Need Include="ParozuDev.PacejkaPhysics.Core" /></ItemGroup></When>
+    <When Condition="'$(Part)' == 'ApexDrive.Net'"><ItemGroup><Source Include="$(Game)Scripts/Net/**/*.cs" /><Need Include="ApexDrive.Core;ParozuDev.PacejkaPhysics.Core" /><Dll Include="$(Game)Plugins/LiteNetLib/LiteNetLib.dll" /></ItemGroup></When>
+    <When Condition="'$(Part)' == 'ApexDrive'"><ItemGroup><Source Include="$(Game)Scripts/**/*.cs" Exclude="$(Game)Scripts/Core/**/*.cs;$(Game)Scripts/Net/**/*.cs" /><Need Include="UnityEngine;UnityPackages;ParozuDev.PacejkaPhysics.Core;ApexDrive.Core;ApexDrive.Net;ATG.VehicleNoiseSynthesizer" /><Need Include="UnityEditor" Condition="'$(Kind)' == 'editor'" /><Dll Include="$(Game)Plugins/LiteNetLib/LiteNetLib.dll" /></ItemGroup></When>
+    <When Condition="'$(Part)' == 'ApexDrive.Editor'"><ItemGroup><Source Include="$(Game)Editor/**/*.cs" /><Need Include="UnityEngine;UnityPackages;UnityEditor;ParozuDev.PacejkaPhysics.Core;ApexDrive.Core;ApexDrive.Net;ApexDrive" /><Dll Include="$(Game)Plugins/LiteNetLib/LiteNetLib.dll" /></ItemGroup></When>
+
+    <When Condition="'$(Part)' == 'api'"><PropertyGroup><LangVersion>latest</LangVersion><Type>exe</Type></PropertyGroup><ItemGroup><Source Include="$(MSBuildThisFileDirectory)Api.cs" /></ItemGroup></When>
+  </Choose>
+  <ItemGroup Condition="'$(Part)' != ''"><Face Include="@(Need->'$(MSBuildThisFileDirectory)obj/$(Below)/%(Identity).dll')" /><Dll Include="@(Need->'$(MSBuildThisFileDirectory)bin/$(Below)/%(Identity).dll')" /></ItemGroup>
+
+  <!-- All of it. A kind that fails does not keep the others from being looked at. -->
+  <ItemGroup Condition="'$(Part)' == ''">
+    <Look Include="$(MSBuildProjectFullPath)" AdditionalProperties="Kind=player;Part=ApexDrive" /><Look Include="$(MSBuildProjectFullPath)" AdditionalProperties="Kind=phone;Part=ApexDrive" /><Look Include="$(MSBuildProjectFullPath)" AdditionalProperties="Kind=editor;Part=ApexDrive.Editor" /><Look Include="$(MSBuildProjectFullPath)" AdditionalProperties="Kind=tool;Part=api" />
+    <Made Include="player/ParozuDev.PacejkaPhysics.Core;player/ApexDrive.Core;player/ApexDrive.Net;player/ATG.VehicleNoiseSynthesizer;player/ApexDrive;phone/ApexDrive;editor/ApexDrive;editor/ApexDrive.Editor" />
+  </ItemGroup>
+  <Target Name="Restore" />
+  <Target Name="Build"><MSBuild Projects="@(Look)" Targets="One" /><CallTarget Targets="Standard" /></Target>
+  <Target Name="Standard" Inputs="@(Made->'$(MSBuildThisFileDirectory)bin/%(Identity).dll');$(MSBuildThisFileDirectory)bin/tool/api.dll" Outputs="$(MSBuildThisFileDirectory)obj/standard.ok">
+    <WriteLinesToFile File="$(MSBuildThisFileDirectory)bin/tool/api.runtimeconfig.json" Lines="{ &quot;runtimeOptions&quot;: { &quot;framework&quot;: { &quot;name&quot;: &quot;Microsoft.NETCore.App&quot;, &quot;version&quot;: &quot;$(BundledNETCoreAppPackageVersion)&quot; } } }" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <Exec Command="&quot;$(DOTNET_HOST_PATH)&quot; &quot;$(MSBuildThisFileDirectory)bin/tool/api.dll&quot; @(Made->'&quot;$(MSBuildThisFileDirectory)bin/%(Identity).dll&quot;', ' ')" StandardOutputImportance="low" /><Touch Files="$(MSBuildThisFileDirectory)obj/standard.ok" AlwaysCreate="true" />
+  </Target>
+
+  <!-- One part, after those that it needs. -->
+  <Target Name="Needed"><MSBuild Projects="$(MSBuildProjectFullPath)" Properties="Kind=$(Below);Part=%(Need.Identity)" Targets="One" Condition="'@(Need)' != ''" /></Target>
+  <Target Name="One" DependsOnTargets="Needed;List;Compile" />
+  <!-- So that a file that goes away counts as a change too. -->
+  <Target Name="List"><MakeDir Directories="$(Obj);$(Bin)" /><WriteLinesToFile File="$(Obj)$(Part).txt" Lines="@(Source)" Overwrite="true" WriteOnlyWhenDifferent="true" /></Target>
+  <Target Name="Compile" Inputs="@(Source);@(Face);$(Obj)$(Part).txt;$(MSBuildProjectFullPath)" Outputs="$(Out)">
+    <ItemGroup><Of Include="$(Net)*.dll;@(Dll)" /></ItemGroup>
+    <Csc Sources="@(Source)" References="@(Of)" OutputAssembly="$(Out)" OutputRefAssembly="$(Obj)$(Part).new" TargetType="$(Type)" DefineConstants="$(Symbols)" LangVersion="$(LangVersion)" AllowUnsafeBlocks="$(Unsafe)" DebugType="portable" PdbFile="$(Bin)$(Part).pdb" Deterministic="true" NoConfig="true" NoStandardLib="true" NoLogo="true" WarningLevel="0" TreatWarningsAsErrors="false" UseSharedCompilation="true" ToolPath="" />
+    <!-- What others see of it. If only the inside of a method has changed this stays as it was, and nobody else has to be compiled again. -->
+    <CopyRefAssembly SourcePath="$(Obj)$(Part).new" DestinationPath="$(Obj)$(Part).dll" />
+  </Target>
+</Project>

@@ -1,0 +1,21 @@
+<Project DefaultTargets="Build">
+  <!-- Server/Tests with the server, Core, Net and the tyre package in one program, and xunit-shim.cs in the place of xunit: bash Tools/check/tests.sh Life.
+       The same files as Server/ApexServer.csproj and Server/Tests/ApexServer.Tests.csproj, without NuGet: LiteNetLib is the one of the game. Calls the compiler itself, see check.csproj. -->
+  <Import Project="$(MSBuildToolsPath)/Microsoft.NETCoreSdk.BundledVersions.props" />
+  <UsingTask TaskName="Microsoft.CodeAnalysis.BuildTasks.Csc" AssemblyFile="$(MSBuildToolsPath)/Roslyn/Microsoft.Build.Tasks.CodeAnalysis.dll" />
+  <PropertyGroup><Repo>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../'))</Repo><Game>$(Repo)Assets/ApexDrive/</Game><Net>$(MSBuildToolsPath)/../../packs/Microsoft.NETCore.App.Ref/$(BundledNETCoreAppPackageVersion)/ref/net$(BundledNETCoreAppTargetFrameworkVersion)/</Net><Obj>$(MSBuildThisFileDirectory)obj/tests/</Obj><Bin>$(MSBuildThisFileDirectory)bin/tests/</Bin></PropertyGroup>
+  <ItemGroup>
+    <Source Include="$(MSBuildThisFileDirectory)xunit-shim.cs;$(Repo)Server/*.cs;$(Repo)Server/Tests/*.cs;$(Game)Scripts/Core/**/*.cs;$(Game)Scripts/Net/**/*.cs;$(Repo)Packages/com.parozudev.pacejkaphysics/Runtime/**/*.cs" />
+    <Dll Include="$(Game)Plugins/LiteNetLib/LiteNetLib.dll" />
+    <Inside Include="$(Game)World/**/circuit.bytes" LogicalName="$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
+  </ItemGroup>
+  <Target Name="Restore" />
+  <Target Name="Build" DependsOnTargets="List;Compile" />
+  <Target Name="List"><MakeDir Directories="$(Obj);$(Bin)" /><WriteLinesToFile File="$(Obj)list.txt" Lines="@(Source);@(Inside)" Overwrite="true" WriteOnlyWhenDifferent="true" /></Target>
+  <Target Name="Compile" Inputs="@(Source);@(Dll);@(Inside);$(Obj)list.txt;$(MSBuildProjectFullPath)" Outputs="$(Bin)apex-tests.dll">
+    <Copy SourceFiles="@(Dll)" DestinationFolder="$(Bin)" SkipUnchangedFiles="true" />
+    <WriteLinesToFile File="$(Bin)apex-tests.runtimeconfig.json" Lines="{ &quot;runtimeOptions&quot;: { &quot;framework&quot;: { &quot;name&quot;: &quot;Microsoft.NETCore.App&quot;, &quot;version&quot;: &quot;$(BundledNETCoreAppPackageVersion)&quot; }, &quot;configProperties&quot;: { &quot;System.Globalization.Invariant&quot;: true, &quot;System.GC.Server&quot;: false, &quot;System.GC.Concurrent&quot;: false } } }" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup><Of Include="$(Net)*.dll;@(Dll)" /></ItemGroup>
+    <Csc Sources="@(Source)" References="@(Of)" Resources="@(Inside)" OutputAssembly="$(Bin)apex-tests.dll" TargetType="exe" MainEntryPoint="Xunit.Runner" DefineConstants="TRACE;RELEASE;NET;NET10_0;NET10_0_OR_GREATER;NET8_0_OR_GREATER" LangVersion="latest" AllowUnsafeBlocks="true" Optimize="true" DebugType="portable" PdbFile="$(Bin)apex-tests.pdb" Deterministic="true" NoConfig="true" NoStandardLib="true" NoLogo="true" WarningLevel="0" UseSharedCompilation="true" />
+  </Target>
+</Project>

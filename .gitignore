@@ -13,6 +13,7 @@
 !/Tools/open/dump/dump.csproj
 !/Tools/endless/carstudio/carstudio.csproj
 !/Tools/handling/handling.csproj
+!/Tools/check/**/*.csproj
 /Tools/**/bin/
 /Tools/**/obj/
 /Tools/endless/dump/obj/
