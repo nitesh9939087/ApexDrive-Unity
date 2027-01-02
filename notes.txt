@@ -1,0 +1,141 @@
+Graphics: llvmpipe (LLVM 22.1.2, 256 bits) | OpenGLCore
+  HARBOUR CIRCUIT: 7 pieces
+  Sun: 0 pieces
+  Sky: 0 pieces
+  Far land: 0 pieces
+Ready after 3.7 s
+Picture 01-menu-Home 8889 ms, drawn 109 / 223k, in front 100 pieces 213k triangles, shadows 23 / 42k
+Picture 02-menu-Settings 1112 ms, drawn 122 / 224k, in front 113 pieces 214k triangles, shadows 23 / 42k
+Picture 05-menu-Garage 1114 ms, drawn 140 / 147k, in front 125 pieces 137k triangles, shadows 30 / 57k
+OPEN there after 5.3 s
+OPEN begin: MEET PLAZA at 0.0 13.9 0.0, 0 km/h, g65, under the wheels Road Road Road Road, springs 12 12 12 12 cm, water 0.00, up 1.00, sunk 0.00, flown 0.0, leaned 0, stood, tiles left 0, SOLO, coins 1000, traps 0, jumps 0
+Picture 08-shot 3231 ms, drawn 356 / 338k, in front 298 pieces 298k triangles, shadows 36 / 62k
+Picture 09-world-turn-150-1_3-7-38 821 ms, drawn 422 / 380k, in front 254 pieces 258k triangles, shadows 36 / 62k
+Picture 10-world-turn--35-1_2-6_5-38 285 ms, drawn 673 / 581k, in front 252 pieces 258k triangles, shadows 35 / 61k
+t 4.2  s 962  x -20.0  0 km/h  gear 1  rpm 868  lap 0  place 0  best 0.00  y 0.000 | YOU 827/0  
+Picture 13-world-turn--40-1_6-7-40 306 ms, drawn 309 / 307k, in front 255 pieces 265k triangles, shadows 36 / 64k
+Picture 14-world-turn-145-1_9-7-40 366 ms, drawn 565 / 500k, in front 257 pieces 253k triangles, shadows 37 / 65k
+Picture 15-world-turn-90-1_2-7-40 406 ms, drawn 679 / 606k, in front 201 pieces 232k triangles, shadows 37 / 65k
+OPEN g65 becomes g65: 0.00 m and 0.0 degrees away
+t 5.8  s 962  x -20.0  0 km/h  gear 1  rpm 868  lap 0  place 0  best 0.00  y 0.000 | YOU 827/0  
+Picture 18-world-turn--40-1_6-7-40 376 ms, drawn 308 / 306k, in front 255 pieces 265k triangles, shadows 36 / 64k
+Picture 19-world-turn-145-1_9-7-40 377 ms, drawn 563 / 497k, in front 255 pieces 252k triangles, shadows 37 / 64k
+t 7.0  s 962  x -20.0  0 km/h  gear 1  rpm 868  lap 0  place 0  best 0.00  y 0.000 | YOU 827/0  
+Picture 23-shot 772 ms, drawn 356 / 340k, in front 296 pieces 297k triangles, shadows 37 / 64k
+Picture 25-shot 440 ms, drawn 356 / 338k, in front 297 pieces 297k triangles, shadows 36 / 63k
+Picture 27-shot 453 ms, drawn 357 / 339k, in front 297 pieces 297k triangles, shadows 37 / 64k
+Picture 29-shot 574 ms, drawn 357 / 339k, in front 297 pieces 297k triangles, shadows 37 / 64k
+Picture 31-shot 466 ms, drawn 357 / 339k, in front 297 pieces 297k triangles, shadows 37 / 64k
+Picture 33-shot 400 ms, drawn 357 / 339k, in front 297 pieces 297k triangles, shadows 37 / 64k
+OPEN g65 becomes urus: 0.03 m and 0.0 degrees away
+OPEN travelled 752 m in 1.4 s
+OPEN travel: HILL TOP at 420.0 67.8 545.0, 0 km/h, urus, under the wheels Road Road Road Road, springs 12 12 12 12 cm, water 0.00, up 1.00, sunk 0.00, flown 0.0, leaned 0, stood, tiles left 97, SOLO, coins 1000, traps 0, jumps 0
+Picture 37-shot 569 ms, drawn 594 / 597k, in front 522 pieces 541k triangles, shadows 25 / 52k
+t 10.2  s 1181  x -377.6  60 km/h  gear 1  rpm 4230  lap 0  place 0  best 0.00  y -0.086 | YOU 743/60  
+Picture 40-shot 457 ms, drawn 519 / 538k, in front 454 pieces 462k triangles, shadows 18 / 50k
+OPEN 41-world-how: MUD TRAIL at -377.5 6.3 156.8, 60 km/h, urus, under the wheels Dirt Dirt Dirt Dirt, springs 15 16 13 12 cm, water 0.00, up 1.00, sunk 0.16, flown 0.1, leaned 9, stood, tiles left 125, SOLO, coins 1000, traps 0, jumps 0
+t 14.2  s 1185  x -313.8  61 km/h  gear 1  rpm 4748  lap 0  place 0  best 0.00  y 0.257 | YOU 747/61  
+Picture 43-shot 460 ms, drawn 325 / 452k, in front 279 pieces 390k triangles, shadows 19 / 50k
+Picture 44-world-turn-150-1_3-7-45 407 ms, drawn 363 / 497k, in front 175 pieces 283k triangles, shadows 19 / 50k
+t 20.5  s 1455  x -115.3  51 km/h  gear 1  rpm 3567  lap 0  place 0  best 0.00  y -0.120 | YOU 746/51  
+Picture 47-shot 487 ms, drawn 364 / 393k, in front 302 pieces 349k triangles, shadows 18 / 50k
+OPEN 48-world-how: RIVER FORD at -115.2 31.9 431.4, 51 km/h, urus, under the wheels Dirt Dirt Dirt Dirt, springs 15 15 11 12 cm, water 0.00, up 0.99, sunk 0.13, flown 0.2, leaned 11, stood, tiles left 67, SOLO, coins 1000, traps 0, jumps 0
+OPEN travelled 1071 m in 1.6 s
+OPEN travel: AIRPORT at -520.0 9.0 -560.0, 0 km/h, urus, under the wheels Road Road Road Road, springs 12 12 12 12 cm, water 0.00, up 1.00, sunk 0.13, flown 0.2, leaned 11, stood, tiles left 96, SOLO, coins 1000, traps 0, jumps 0
+Picture 50-shot 385 ms, drawn 498 / 455k, in front 426 pieces 388k triangles, shadows 21 / 51k
+OPEN travelled 1020 m in 1.3 s
+OPEN travel: DRIFT PAD at 500.0 11.4 -560.0, 0 km/h, urus, under the wheels Road Road Road Road, springs 12 12 12 12 cm, water 0.00, up 1.00, sunk 0.13, flown 0.2, leaned 11, stood, tiles left 165, SOLO, coins 1000, traps 0, jumps 0
+Picture 52-shot 297 ms, drawn 114 / 164k, in front 108 pieces 161k triangles, shadows 22 / 50k
+OPEN travelled 1470 m in 1.3 s
+OPEN travel: BEACH at -914.9 2.8 -160.2, 0 km/h, urus, under the wheels Gravel Gravel Gravel Gravel, springs 12 12 12 13 cm, water 0.00, up 1.00, sunk 0.13, flown 0.2, leaned 11, stood, tiles left 187, SOLO, coins 1000, traps 0, jumps 0
+Picture 54-shot 344 ms, drawn 200 / 292k, in front 174 pieces 242k triangles, shadows 22 / 53k
+OPEN travelled 1496 m in 2.6 s
+OPEN travel: QUARRY at 580.4 36.0 -208.8, 0 km/h, urus, under the wheels Gravel Gravel Gravel Gravel, springs 13 12 12 13 cm, water 0.00, up 0.99, sunk 0.13, flown 0.2, leaned 11, stood, tiles left 126, SOLO, coins 1000, traps 0, jumps 0
+Picture 56-shot 287 ms, drawn 126 / 203k, in front 104 pieces 178k triangles, shadows 23 / 48k
+OPEN travelled 991 m in 1.4 s
+OPEN travel: RIVER FORD at -169.7 34.6 439.6, 0 km/h, urus, under the wheels Dirt Dirt Dirt Dirt, springs 15 10 9 15 cm, water 0.00, up 1.00, sunk 0.13, flown 0.2, leaned 11, stood, tiles left 175, SOLO, coins 1000, traps 0, jumps 0
+Picture 58-shot 432 ms, drawn 318 / 443k, in front 279 pieces 361k triangles, shadows 21 / 52k
+OPEN travelled 378 m in 1.5 s
+OPEN travel: NORTH WOODS at -543.0 25.4 496.1, 0 km/h, urus, under the wheels Mud Grass Mud Grass, springs 12 12 12 12 cm, water 0.00, up 1.00, sunk 0.13, flown 0.2, leaned 11, stood, tiles left 145, SOLO, coins 1000, traps 0, jumps 0
+Picture 60-shot 518 ms, drawn 459 / 591k, in front 376 pieces 517k triangles, shadows 20 / 52k
+Picture 62-shot 447 ms, drawn 461 / 591k, in front 376 pieces 515k triangles, shadows 20 / 52k
+t 43.8  s 907  x -844.6  25 km/h  gear 2  rpm 3450  lap 0  place 0  best 0.00  y 0.002 | YOU 858/25  
+Picture 65-shot 374 ms, drawn 215 / 345k, in front 185 pieces 310k triangles, shadows 29 / 65k
+t 48.2  s 1795  x 106.7  143 km/h  gear 4  rpm 5222  lap 0  place 0  best 0.00  y -0.028 | YOU 854/143  
+Picture 68-shot 360 ms, drawn 185 / 227k, in front 163 pieces 203k triangles, shadows 23 / 54k
+OPEN travelled 48 m in 1.0 s
+OPEN travel: NEON TUNNEL at 59.3 28.5 767.4, 0 km/h, urus, under the wheels Road Road Road Road, springs 12 12 12 12 cm, water 0.00, up 1.00, sunk 0.04, flown 0.0, leaned 9, stood, tiles left 151, SOLO, coins 1000, traps 0, jumps 0
+Picture 70-shot 398 ms, drawn 221 / 258k, in front 204 pieces 241k triangles, shadows 24 / 57k
+Picture 72-shot 375 ms, drawn 221 / 258k, in front 204 pieces 241k triangles, shadows 24 / 57k
+Picture 75-shot 432 ms, drawn 221 / 255k, in front 204 pieces 241k triangles, shadows 24 / 57k
+OPEN flipped: NEON TUNNEL at 59.1 30.1 767.5, 0 km/h, urus, under the wheels Road Road Road Road, springs 0 0 0 0 cm, water 0.00, up -1.00, sunk 0.04, flown 0.0, leaned 9, stood, tiles left 108, SOLO, coins 1000, traps 0, jumps 0
+Picture 77-shot 425 ms, drawn 221 / 254k, in front 203 pieces 240k triangles, shadows 25 / 59k
+OPEN reset 1.6 m beside, up 1.00, 0.0 km/h, water 0.00
+Picture 79-shot 433 ms, drawn 222 / 254k, in front 204 pieces 240k triangles, shadows 25 / 59k
+t 59.5  s 874  x 8.0  0 km/h  gear 1  rpm 966  lap 0  place 0  best 0.00  y 0.001 | YOU 856/0  
+OPEN life: job None step 0, goal none, button none, line 0 points 0 m, level 1, coins 1000, fuel 0.99, cars 20 (loose 0), people 26, 60 pictures a second
+Picture 84-shot-town-drive 349 ms, drawn 318 / 345k, in front 270 pieces 291k triangles, shadows 30 / 56k
+t 64.8  s 754  x -41.0  0 km/h  gear 1  rpm 966  lap 0  place 0  best 0.00  y 0.000 | YOU 856/0  
+Picture 87-shot-town-cross 348 ms, drawn 377 / 397k, in front 317 pieces 338k triangles, shadows 44 / 68k
+OPEN on foot True, 1.7 m from the car
+t 66.4  s 754  x -41.0  0 km/h  gear 1  rpm 966  lap 0  place 0  best 0.00  y 0.000 | YOU 856/0  
+Picture 90-shot-foot-out 401 ms, drawn 375 / 395k, in front 313 pieces 343k triangles, shadows 47 / 73k
+OPEN walked 3.1 m in 2 s, Idle, 0.00 m over the ground
+Picture 92-shot-foot-walk 325 ms, drawn 361 / 366k, in front 297 pieces 314k triangles, shadows 47 / 73k
+OPEN walked 0.1 m in 2 s, Idle, 0.00 m over the ground
+Picture 94-shot-foot-run 352 ms, drawn 366 / 364k, in front 299 pieces 312k triangles, shadows 47 / 73k
+OPEN walked 0.0 m in 1 s, Idle, 0.00 m over the ground
+Picture 97-shot-foot-dance 340 ms, drawn 358 / 355k, in front 295 pieces 307k triangles, shadows 46 / 71k
+Picture 100-shot-foot-who 344 ms, drawn 358 / 355k, in front 295 pieces 307k triangles, shadows 44 / 68k
+OPEN on foot False, 0.0 m from the car
+OPEN nearest car 6 m away
+Picture 102-world-meet-car-8-3 302 ms, drawn 318 / 338k, in front 270 pieces 291k triangles, shadows 44 / 68k
+OPEN nearest soul 56 m away
+Picture 103-world-meet-soul-3-1-1_5 251 ms, drawn 454 / 455k, in front 158 pieces 148k triangles, shadows 42 / 68k
+t 78.6  s 964  x 8.0  0 km/h  gear 1  rpm 966  lap 0  place 0  best 0.00  y 0.000 | YOU 856/0  
+OPEN nearest car 37 m away
+Picture 106-world-meet-car-9--4-2_2 282 ms, drawn 276 / 232k, in front 240 pieces 205k triangles, shadows 33 / 62k
+OPEN nearest soul 43 m away
+Picture 107-world-meet-soul-4-1-1_5 309 ms, drawn 592 / 542k, in front 294 pieces 293k triangles, shadows 35 / 65k
+OPEN job Courier: True
+OPEN life: job Courier step 1, goal PARCEL | Parcel 1 of 4, button none, line 78 points 624 m, level 1, coins 1000, fuel 0.99, cars 20 (loose 0), people 26, 60 pictures a second
+Picture 111-shot-job-courier 305 ms, drawn 251 / 262k, in front 195 pieces 218k triangles, shadows 45 / 65k
+OPEN on foot True, 1.7 m from the car
+Picture 115-shot-job-door 306 ms, drawn 255 / 233k, in front 212 pieces 190k triangles, shadows 29 / 55k
+Picture 117-shot-job-hand 272 ms, drawn 258 / 234k, in front 214 pieces 191k triangles, shadows 29 / 55k
+t 88.0  s 1013  x 221.0  0 km/h  gear 1  rpm 966  lap 0  place 0  best 0.00  y 0.001 | YOU 856/0  
+OPEN life: job Courier step 1, goal PARCEL | Ring at the door, button none, line 56 points 440 m, level 1, coins 1175, fuel 0.99, cars 20 (loose 0), people 9, 60 pictures a second
+OPEN job Taxi: True
+OPEN life: job Taxi step 2, goal PARK STREET | Bring LENA there, button none, line 63 points 489 m, level 1, coins 1175, fuel 0.99, cars 20 (loose 0), people 26, 60 pictures a second
+Picture 124-shot-job-taxi-wait 368 ms, drawn 259 / 280k, in front 226 pieces 256k triangles, shadows 28 / 55k
+OPEN life: job Taxi step 1, goal PORT ROAD | ADAM waits, button none, line 35 points 250 m, level 1, coins 1345, fuel 0.99, cars 20 (loose 0), people 28, 60 pictures a second
+Picture 127-shot-job-taxi-ride 326 ms, drawn 503 / 407k, in front 413 pieces 347k triangles, shadows 36 / 61k
+OPEN life: job Taxi step 2, goal OAK AVENUE | Bring ADAM there, button none, line 55 points 418 m, level 1, coins 1345, fuel 0.99, cars 20 (loose 0), people 26, 60 pictures a second
+Picture 130-shot-job-taxi-done 359 ms, drawn 401 / 340k, in front 331 pieces 295k triangles, shadows 31 / 58k
+OPEN job Service: True
+Picture 134-shot-job-service 342 ms, drawn 277 / 288k, in front 238 pieces 257k triangles, shadows 31 / 60k
+OPEN on foot True, 1.7 m from the car
+Picture 138-shot-job-repair 329 ms, drawn 245 / 252k, in front 209 pieces 221k triangles, shadows 31 / 60k
+t 127.2  s 744  x 211.0  3 km/h  gear 1  rpm 966  lap 0  place 0  best 0.00  y 0.010 | YOU 855/3  
+OPEN life: job Service step 3, goal none, button none, line 0 points 0 m, level 1, coins 1525, fuel 0.99, cars 19 (loose 1), people 25, 60 pictures a second
+OPEN on foot False, 0.0 m from the car
+OPEN job School: True
+OPEN life: job School step 1, goal TEST  1/6 | Follow the line, button none, line 20 points 159 m, level 1, coins 1525, fuel 0.99, cars 20 (loose 0), people 26, 60 pictures a second
+Picture 145-shot-job-school 345 ms, drawn 419 / 382k, in front 377 pieces 341k triangles, shadows 33 / 56k
+Picture 147-shot-page-life 364 ms, drawn 418 / 374k, in front 376 pieces 335k triangles, shadows 34 / 56k
+Picture 149-shot-page-map-way 456 ms, drawn 418 / 372k, in front 376 pieces 334k triangles, shadows 34 / 56k
+t 138.6  s 794  x -90.0  0 km/h  gear 1  rpm 966  lap 0  place 0  best 0.00  y 0.000 | YOU 856/0  
+Picture 154-shot-town-night 372 ms, drawn 398 / 345k, in front 329 pieces 292k triangles, shadows 38 / 60k
+OPEN life: job School step 1, goal TEST  1/6 | Follow the line, button none, line 20 points 40 m, level 1, coins 1525, fuel 0.99, cars 18 (loose 0), people 26, 39 pictures a second
+Online on: line On  None ping 0 clock True crowd 8 | stage Menu
+OPEN there after 0.7 s
+OPEN begin: MEET PLAZA at 0.0 13.9 0.0, 0 km/h, urus, under the wheels Road Road Road Road, springs 12 12 12 12 cm, water 0.00, up 1.00, sunk 0.04, flown 0.0, leaned 9, stood, tiles left 0, 24/50 ONLINE, coins 1525, traps 0, jumps 0
+OPEN people 24, near 11
+OPEN online: MEET PLAZA at -20.0 13.9 -62.0, 0 km/h, urus, under the wheels Road Road Road Road, springs 12 12 12 12 cm, water 0.00, up 1.00, sunk 0.04, flown 0.0, leaned 9, stood, tiles left 0, 24/50 ONLINE, coins 1525, traps 0, jumps 0
+Picture 162-shot-online-plaza 513 ms, drawn 410 / 520k, in front 339 pieces 436k triangles, shadows 64 / 169k
+OPEN on foot True, 1.7 m from the car
+OPEN walked 6.5 m in 1.5 s, Jog, 0.00 m over the ground
+Picture 165-shot-online-foot 383 ms, drawn 365 / 420k, in front 307 pieces 376k triangles, shadows 62 / 167k
+OPEN life: job None step 0, goal none, button none, line 0 points 0 m, level 1, coins 1525, fuel 0.99, cars 0 (loose 0), people 26, 38 pictures a second
+Picture 168-menu-Home 498 ms, drawn 139 / 143k, in front 130 pieces 138k triangles, shadows 30 / 57k
+Done after 129 s, problems: False
