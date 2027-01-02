@@ -38,7 +38,7 @@ namespace ApexDrive
 
         /// <summary>A car that has broken down and stands at the side of a road, for the road service.</summary>
         public Mover broken; public Mover Park(Vector3 at, Vector3 ahead) { var all = Array.FindAll(Rides.All, r => r.painted && !r.heavy); return broken = new Mover { number = MostCars, on = true, born = ++born, ride = all[dice.Of(all.Length)], coat = dice.Of(Rides.Paints.Length), place = at, ahead = ahead, loose = true }; }
-        public void Clear() { broken = null; for (int i = MostSouls; i < souls.Length; i++) souls[i].on = false; foreach (var c in cars) c.on = false; for (int i = 0; i < MostSouls; i++) souls[i].on = false; foreach (var c in claims) { c.by = c.road = -1; c.many = 0; } things.Clear(); hoot = null; fresh = true; } bool fresh = true;
+        public void Clear() { broken = null; for (int i = MostSouls; i < souls.Length; i++) souls[i].on = false; foreach (var c in cars) c.on = false; for (int i = 0; i < MostSouls; i++) souls[i].on = false; foreach (var c in claims) { c.by = c.road = -1; c.many = 0; } things.Clear(); hoot = null; fresh = true; } bool fresh = true; Vector3 eyeWas;
         public void Begin() => things.Clear(); public void Add(in Thing t) => things.Add(t);
 
         static float LaneAt(OpenMap.Road r, int lane) => r.kind == RoadKind.Highway ? lane == 0 ? 5.55f : 1.95f : 2.05f;
@@ -52,7 +52,10 @@ namespace ApexDrive
         /// <summary>One step. eye: where the viewer is; ahead: where he looks.</summary>
         public void Step(Vector3 eye, Vector3 ahead, float dt)
         {
-            time += dt; beat++; hoot = null; if (fresh) { fresh = false; for (int i = 0; i < 900; i++) { Hire(eye, ahead, 45); Meet(eye, ahead, 14); } } else if (beat % 7 == 0) { Hire(eye, ahead, 150); Meet(eye, ahead, 62); }
+            time += dt; beat++; hoot = null;
+            // Who was carried to another place finds it full of life already, and not only what comes from afar.
+            if (!fresh && (eye - eyeWas).LengthSquared() > 80 * 80) { fresh = true; for (int i = 0; i < cars.Length; i++) if (cars[i].on && (cars[i].place - eye).LengthSquared() > 130 * 130) Gone(i); for (int i = 0; i < MostSouls; i++) if (souls[i].on && (souls[i].place - eye).LengthSquared() > 80 * 80) souls[i].on = false; } eyeWas = eye;
+            if (fresh) { fresh = false; for (int i = 0; i < 900; i++) { Hire(eye, ahead, 45); Meet(eye, ahead, 14); } } else if (beat % 7 == 0) { Hire(eye, ahead, 150); Meet(eye, ahead, 62); }
             for (int i = 0; i < cars.Length; i++) { var m = cars[i]; if (!m.on) continue; float dx = m.place.X - eye.X, dz = m.place.Z - eye.Z, d2 = dx * dx + dz * dz; if (d2 > (Sight + 50) * (Sight + 50) || plans[i].patience > 14 && d2 > 70 * 70) { Gone(i); continue; } Drive(i, dt); }
             for (int i = 0; i < souls.Length; i++) { var s = souls[i]; if (!s.on) continue; if (i >= MostSouls) { Sent(s, dt); continue; } float dx = s.place.X - eye.X, dz = s.place.Z - eye.Z; if (dx * dx + dz * dz > (Walks + 25) * (Walks + 25)) { s.on = false; continue; } Stroll(s, dt); }
         }
@@ -62,7 +65,7 @@ namespace ApexDrive
         void Gone(int i) { cars[i].on = false; Free(i); } void Free(int i) { var p = plans[i]; if (p.holds < 0) return; var c = claims[p.holds]; if (--c.many <= 0) { c.by = c.road = -1; c.many = 0; } p.holds = -1; }
         void Hire(Vector3 eye, Vector3 ahead, float least)
         {
-            if (CarsNow >= Math.Min(wantCars, MostCars)) return; float pick = dice.Next() * rows; OpenMap.Road r = paved[0]; foreach (var q in paved) { r = q; if ((pick -= q.n) < 0) break; } float row = dice.Next() * (r.n - 1); int dir = dice.Next() < .5f ? 1 : -1, lane = r.kind == RoadKind.Highway && dice.Next() < .35f ? 1 : 0; var at = On(r, row, dir * LaneAt(r, lane), out var h); float dx = at.X - eye.X, dz = at.Z - eye.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < least || d > Sight) return;
+            if (CarsNow >= Math.Min(wantCars, MostCars)) return; float pick = dice.Next() * rows; OpenMap.Road r = paved[0]; foreach (var q in paved) { r = q; if ((pick -= q.n) < 0) break; } float row = dice.Next() * (r.n - 1); int dir = dice.Next() < .5f ? 1 : -1, lane = r.kind == RoadKind.Highway && dice.Next() < .35f ? 1 : 0; var at = On(r, row, dir * LaneAt(r, lane), out var h); float dx = at.X - eye.X, dz = at.Z - eye.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < least || d > Sight || dice.Next() < d / Sight * .65f) return;
             // Nobody sees it come into being: far away, or behind the viewer.
             if (least > 100 && d < 230 && (dx * ahead.X + dz * ahead.Z) / d > .35f) return; if (!Inside(r, row, 14)) return; foreach (var c in corners[r.number]) if (Math.Abs(c.row - row) < 12) return; foreach (var o in cars) if (o.on && (o.place - at).LengthSquared() < 26 * 26) return; foreach (var t in things) if ((t.x - at.X) * (t.x - at.X) + (t.z - at.Z) * (t.z - at.Z) < 30 * 30) return;
             int k = 0; while (k < cars.Length && cars[k].on) k++; if (k == cars.Length) return; var m = cars[k]; var p = plans[k]; float luck = dice.Next() * shares; Ride ride = Rides.All[0]; foreach (var q in Rides.All) { ride = q; if ((luck -= q.share) < 0) break; } if (ride.heavy && r.kind != RoadKind.Highway && ride.half > 5) return;

@@ -159,11 +159,11 @@ menuend
 # The same with others: who walks is seen walking.
 online on
 world online 0 0 0 0
-world inside 5
+world place MEET
+world inside 4
 shot online-plaza
-world eye 9 -4 2 300 4 50
 world foot out
-wait 1
+world walk 0 1 1.5 0
 shot online-foot
 world life
 menuend
