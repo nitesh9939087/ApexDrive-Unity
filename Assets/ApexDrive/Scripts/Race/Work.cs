@@ -27,11 +27,11 @@ namespace ApexDrive
         {
             bool had = workCar > 0; workCar = -1; changing = siren = false; if (!had) return;
             // Out of this world he goes in his own car, and the others hear of it.
-            if (life != null) life.save.fuel = tank; var p = me.transform.position; float way = Turned; MakeMine(); me.PlaceOpen(p, way); me.go = true; order.Clear(); order.Add(me); me.place = 1; openOnline?.Changed();
+            if (life != null) life.save.fuel = tank; var p = me.transform.position; float way = Turned; MakeMine(); me.PlaceOpen(p, way); me.go = true; order.Clear(); order.Add(me); me.place = 1; if (online) online.Tell();
         }
 
         // A heavy diesel has no boost: its store stays empty.
-        partial void WorkPhysics(float dt) { if (workCar > 0 && me.Sim != null && Cars.Of(workCar).large > 0) me.Sim.charge = 0; }
+        partial void WorkPhysics(float dt) { if (workCar > 0 && me.Sim != null && Cars.Of(workCar).large > .5f) me.Sim.charge = 0; }
 
         partial void WorkStep(float dt)
         {

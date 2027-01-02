@@ -75,7 +75,7 @@ namespace ApexDrive
             var o = new GameObject("Boards", typeof(Canvas)); var b = o.AddComponent<RouteBoard>(); o.transform.SetParent(hull, false); var c = o.GetComponent<Canvas>(); c.renderMode = RenderMode.WorldSpace; var r = (RectTransform)o.transform; r.sizeDelta = new Vector2(480, 74); r.localScale = Vector3.one * Scale; var m = new Vector2(.5f, .5f);
             for (int i = 0; i < 2; i++)
             {
-                bool front = i == 0; var t = Ui.Box(r, front ? "Front" : "Rear", m, m, 0, 0, 480, 74); t.localPosition = new Vector3(0, (front ? 2.82f : 2.83f) / Scale, (front ? 5.428f : -5.424f) / Scale); t.localRotation = Quaternion.Euler(0, front ? 180 : 0, 0);
+                bool front = i == 0; var t = Ui.Box(r, front ? "Front" : "Rear", m, m, 0, 0, 480, 74); t.localPosition = new Vector3(0, (front ? 2.82f : 2.83f) / Scale, (front ? 5.442f : -5.438f) / Scale); t.localRotation = Quaternion.Euler(0, front ? 180 : 0, 0);
                 Ui.Panel(t, Back, 4); b.number[i] = Ui.Label(t, "", 66, Bulb, m, -232, 0, 104, 74, TextAnchor.MiddleLeft, Ui.Face.Bold, new Vector2(0, .5f)); b.goal[i] = Ui.Label(t, "", 50, Bulb, m, 232, 0, 356, 74, TextAnchor.MiddleRight, Ui.Face.Bold, new Vector2(1, .5f)); b.goal[i].resizeTextForBestFit = true; b.goal[i].resizeTextMinSize = 24; b.goal[i].resizeTextMaxSize = 50;
             }
             return b;

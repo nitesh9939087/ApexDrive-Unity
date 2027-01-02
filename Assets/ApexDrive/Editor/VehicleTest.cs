@@ -77,7 +77,7 @@ namespace ApexDrive.Build
                 // Light bar and words on his own car, as others may hang them on theirs.
                 case "dress":
                     {
-                        var k = Cars.Of(g.me.model); var l = Livery.Dress(g.me.Look.hull, w[2], k.wide, k.half, k.roof, k.frontZ, g.assets); for (float end = Time.time + F(3, .5f); Time.time < end;) { l.Step(Time.time, true); yield return null; } VehicleEye(g, eye, 38, 1.5f, 1.15f, 40); Shoot(eye, name, false); break;
+                        var k = Cars.Of(g.me.model); var l = Livery.Dress(g.me.Look.hull, w[2], k.wide, k.half, k.high, k.frontZ, g.assets); for (float end = Time.time + F(3, .5f); Time.time < end;) { l.Step(Time.time, true); yield return null; } VehicleEye(g, eye, 38, 1.5f, 1.15f, 40); Shoot(eye, name, false); break;
                     }
                 // Into a bend with full lock: how far the body leans and what the springs do.
                 case "corner":

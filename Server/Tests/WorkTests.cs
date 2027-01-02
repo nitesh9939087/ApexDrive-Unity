@@ -131,4 +131,14 @@ public class WorkTests(ITestOutputHelper say)
         say.WriteLine(string.Join("  ", seen.OrderByDescending(k => k.Value).Select(k => k.Key + " " + k.Value)) + $"\nbus in the town {bus}, in a corner {turns}, touches {hits}\n" + string.Join("\n", where));
         Assert.True(seen.GetValueOrDefault("cab") > 3, "taxis"); Assert.True(seen.GetValueOrDefault("citybus") > 1, "buses"); Assert.True(seen.Count > 14, "looks"); Assert.True(hits < bus * .03f, "walls");
     }
+
+    /// <summary>In the yard of every job there is room for its vehicle, near the place where the job begins, and it can drive away from there.</summary>
+    [Theory, InlineData(Job.Taxi, "cab"), InlineData(Job.Police, "patrol"), InlineData(Job.Medic, "medic"), InlineData(Job.Bus, "citybus"), InlineData(Job.Truck, "hauler")] public void It_stands_ready_in_the_yard(Job job, string id)
+    {
+        var map = land.Value; var spec = Cars.Spec(Cars.Find(id)); var place = map.Places.Of(Life.YardOf[(int)job]); var pad = map.pads.FirstOrDefault(p => p.name == Life.YardOf[(int)job]); var at = place?.spot ?? new Vector3(pad.x, pad.y, pad.z); float way = place?.spotWay ?? 0, was = way; var to = Berth.Safe(map, at, ref way, spec);
+        var near = new OpenMap.Solid[48]; say.WriteLine($"{job}: {at:0.0} -> {to:0.0}, way {was * 57.3f:0} -> {way * 57.3f:0}, on {map.On(to.X, to.Z, to.Y + .5f)}"); Assert.True((to - at).Length() < 14, "near the yard"); Assert.True(Berth.Fits(map, to, way, spec.halfLength, spec.halfWidth, spec.roof, near), "it fits");
+        // Ahead or back: one of them is free for eight metres, else it would be locked in.
+        bool Free(float sign) { for (float d = 1; d <= 8; d += 1) if (!Berth.Fits(map, to + new Vector3(MathF.Sin(way), 0, MathF.Cos(way)) * (d * sign), way, spec.halfLength, spec.halfWidth, spec.roof, near)) return false; return true; }
+        Assert.True(Free(1) || Free(-1), "locked in");
+    }
 }
