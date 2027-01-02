@@ -25,7 +25,7 @@ namespace ApexDrive
         public const float Before = 6.9f;
         public const float Green = 17, Yellow = 2.5f, Clear = 2.5f, ReadyFor = 1, Half = Green + Yellow + Clear, Round = Half * 2;
         /// <summary>Somebody on foot needs so many seconds to get over a street.</summary>
-        public const float Walk = 7.5f;
+        public const float Walk = 9;
 
         public readonly OpenMap map; public readonly List<Crossing> all = new List<Crossing>(); readonly Crossing[] of;
         static readonly (string, string)[] Where = { ("main", "oak"), ("main", "lime"), ("lime", "elm"), ("lime", "king"), ("rose", "elm"), ("rose", "king"), ("rose", "park"), ("lime", "park") };

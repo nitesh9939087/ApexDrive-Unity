@@ -82,7 +82,7 @@ namespace ApexDrive
         {
             for (int i = 0; i < 400; i++)
             {
-                var r = map.roads[dice.Of(map.roads.Count)]; if (!r.Paved) continue; int row = dice.Of(r.n); if ((r.flags[row] & OpenMap.Pave) == 0 || (r.flags[r.Wrap(row + 7)] & OpenMap.Pave) == 0 || (r.flags[r.Wrap(row - 7)] & OpenMap.Pave) == 0) continue; int hand = dice.Next() < .5f ? 1 : -1; at = r.At(row, hand * (r.half + 2.1f)); float d = (at - from).Length(); if (d < least || d > most || map.Taken(at.X, at.Z, r.number)) continue; bool close = false; foreach (var j in map.joints) if ((j.x - at.X) * (j.x - at.X) + (j.z - at.Z) * (j.z - at.Z) < 22 * 22) close = true; if (close) continue; kerb = r.At(row, hand * (r.half - 2)); var h = r.Ahead(row); face = MathF.Atan2(-h.Z * hand, h.X * hand); street = OpenMap.Street(r.name); return true;
+                var r = map.roads[dice.Of(map.roads.Count)]; if (!r.Paved) continue; int row = dice.Of(r.n); if ((r.flags[row] & OpenMap.Pave) == 0 || (r.flags[r.Wrap(row + 7)] & OpenMap.Pave) == 0 || (r.flags[r.Wrap(row - 7)] & OpenMap.Pave) == 0) continue; int hand = dice.Next() < .5f ? 1 : -1; at = r.At(row, hand * (r.half + 2.1f)); float d = (at - from).Length(); if (d < least || d > most || map.Taken(at.X, at.Z, r.number) || map.Blocked(at.X, at.Z, 1.2f)) continue; bool close = false; foreach (var j in map.joints) if ((j.x - at.X) * (j.x - at.X) + (j.z - at.Z) * (j.z - at.Z) < 22 * 22) close = true; if (close) continue; kerb = r.At(row, hand * (r.half - 2)); var h = r.Ahead(row); face = MathF.Atan2(-h.Z * hand, h.X * hand); street = OpenMap.Street(r.name); return true;
             }
             at = kerb = default; face = 0; street = ""; return false;
         }
