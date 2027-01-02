@@ -38,6 +38,18 @@ namespace ApexDrive.Net
         /// <summary>The open world: who is there (All: the list is whole, own: the number of the own car), a car that has moved, a dot on the map, a word.</summary>
         public event Action<RoamersNews, byte, List<Roamer>> RoamersCame; public event Action<byte, RoverState> RoverMoved; public event Action<byte, float, float> DotMoved; public event Action<byte, byte> CalledOut; readonly List<Roamer> roamers = new List<Roamer>(); public event Action Changed;
 
+        // --- What only newer servers know (see Able) ---
+        /// <summary>What the server understands beyond races and dots on the map, 0: an older one. And its version in words.</summary>
+        public byte able { get; private set; } public string word { get; private set; } = "";
+        /// <summary>The number of the map that the town of the server is made of, 0: it has none.</summary>
+        public uint townMap { get; private set; } public bool HasTown => able > 0 && townMap != 0;
+        /// <summary>The cars of the town that are near.</summary>
+        public readonly TownMirror town = new TownMirror(); byte townWants = 20;
+        /// <summary>Somebody writes something (slot 255: the server itself); what somebody is; an officer is holding somebody (0 to 1); an arrest: officer, the other one, stars, pay; a street race; a lift: step, guest, host.</summary>
+        public event Action<Talk, byte, string> Talked; public event Action<byte, Role> RoleCame; public event Action<byte, byte, float> Holding; public event Action<byte, byte, int, int> Arrested; public event Action<DashNews> DashCame; public event Action<LiftStep, byte, byte> LiftCame;
+        /// <summary>The gates of the street race that was drawn up last.</summary>
+        public readonly List<Dash.Gate> gates = new List<Dash.Gate>();
+
         NetManager net; NetPeer peer; EventBasedNetListener ears; readonly NetDataWriter w = new NetDataWriter(); string host; int port; byte[] token; Profile who; uint circuit; bool wanted; double nextTry, lostAt, nextTime, offset, bestTrip = 1e9; int samples; Task<IPAddress[]> asking; bool wasOn;
 
         /// <summary>The time of the server in ms.</summary>
@@ -50,9 +62,9 @@ namespace ApexDrive.Net
         /// <summary>address: name or number of the server, with ":port" when it is not the usual one.</summary>
         public void Connect(string address, byte[] token, Profile who, uint circuit)
         {
-            Close(); if (!Split(address, out host, out port)) { trouble = "This is not an address"; link = Link.Off; Changed?.Invoke(); return; } this.token = token; this.who = who; this.circuit = circuit; wanted = true; wasOn = false; refused = Refusal.None; trouble = ""; lostAt = Now; samples = 0; bestTrip = 1e9;
+            Close(); if (!Split(address, out host, out port)) { trouble = "This is not an address"; link = Link.Off; Changed?.Invoke(); return; } this.token = token; this.who = who; this.circuit = circuit; wanted = true; able = 0; word = ""; townMap = 0; town.Clear(); wasOn = false; refused = Refusal.None; trouble = ""; lostAt = Now; samples = 0; bestTrip = 1e9;
             ears = new EventBasedNetListener(); ears.PeerConnectedEvent += p => { peer = p; }; ears.PeerDisconnectedEvent += Gone; ears.NetworkReceiveEvent += (p, r, ch, m) => { try { Hear(r); } catch (Exception e) { trouble = "Strange news: " + e.GetType().Name; } finally { r.Recycle(); } };
-            net = new NetManager(ears) { UpdateTime = 5, DisconnectTimeout = 7000, PingInterval = 1000, ReconnectDelay = 400, MaxConnectAttempts = 8, UnsyncedEvents = false, IPv6Enabled = true, DisconnectOnUnreachable = false }; if (!net.Start()) { trouble = "No network"; link = Link.Off; wanted = false; Changed?.Invoke(); return; } Ask();
+            net = new NetManager(ears) { UpdateTime = 5, DisconnectTimeout = 7000, PingInterval = 1000, ReconnectDelay = 400, MaxConnectAttempts = 8, UnsyncedEvents = false, IPv6Enabled = true, DisconnectOnUnreachable = false, EnableStatistics = true }; if (!net.Start()) { trouble = "No network"; link = Link.Off; wanted = false; Changed?.Invoke(); return; } Ask();
         }
         public static bool Split(string address, out string host, out int port)
         {
@@ -78,7 +90,7 @@ namespace ApexDrive.Net
 
         public void Close()
         {
-            wanted = false; if (net != null) { peer?.Disconnect(); net.Stop(true); } net = null; peer = null; asking = null; link = Link.Off; room = null; race = null; login = default; photos.Clear(); cars.Clear(); result.Clear(); resultFinal = false; nextTry = 0;
+            wanted = false; if (net != null) { peer?.Disconnect(); net.Stop(true); } net = null; peer = null; asking = null; link = Link.Off; room = null; race = null; login = default; able = 0; townMap = 0; town.Clear(); photos.Clear(); cars.Clear(); result.Clear(); resultFinal = false; nextTry = 0;
         }
 
         public void Poll()
@@ -117,6 +129,15 @@ namespace ApexDrive.Net
         public void Roam(bool on) { if (!Begin(FromPhone.Roam)) return; w.Put(on); Sure(); if (on) { room = null; race = null; cars.Clear(); } }
         public void Rove(in RoverState s) { if (!s.Sound || !Begin(FromPhone.Rove)) return; s.Write(w); Go(DeliveryMethod.Sequenced); }
         public void Call(byte phrase) { if (!Begin(FromPhone.Call)) return; w.Put(phrase); Sure(); }
+        /// <summary>So many cars of the town this phone can show.</summary>
+        public void WantTown(int cars) { byte n = (byte)Math.Clamp(cars, 0, 24); if (n == townWants) return; townWants = n; TellAble(); }
+        void TellAble() { if (able == 0 || !Begin(FromPhone.Able)) return; w.Put(Able.Level); w.Put(townWants); Sure(); }
+        public void Hit(in TownHit h) { if (able == 0 || !Begin(FromPhone.Hit)) return; h.Write(w); Sure(); }
+        public void Write(Talk where, string text) { if (able == 0 || !Begin(FromPhone.Talk)) return; w.Put((byte)where); w.Put(text, Manners.Most); Sure(); }
+        public void Report(byte slot) { if (able == 0 || !Begin(FromPhone.Report)) return; w.Put(slot); Sure(); }
+        public void Be(Role r) { if (able == 0 || !Begin(FromPhone.Duty)) return; r.Write(w); Sure(); }
+        public void AskDash(DashAsk what, byte slot) { if (able == 0 || !Begin(FromPhone.Dash)) return; w.Put((byte)what); w.Put(slot); Sure(); }
+        public void AskLift(LiftAsk what, byte slot) { if (able == 0 || !Begin(FromPhone.Lift)) return; w.Put((byte)what); w.Put(slot); Sure(); }
         public void AskPhoto(uint number) { if (!Begin(FromPhone.Face)) return; w.Put(number); Sure(); }
         public void Login(LoginWish wish) { if (!Begin(FromPhone.Login)) return; w.Put((byte)wish); Sure(); }
 
@@ -133,7 +154,7 @@ namespace ApexDrive.Net
                 }
                 case FromServer.Welcome:
                 {
-                    id = r.GetUShort(); rating = r.GetUShort(); races = r.GetInt(); wins = r.GetInt(); crowd = r.GetInt(); racing = 0; double there = r.GetDouble(); if (samples == 0) offset = there - Now; samples = 0; bestTrip = 1e9; nextTime = 0; bool still = r.GetBool(); link = Link.On; trouble = ""; if (!still) { room = null; if (race != null) { race = null; cars.Clear(); } } Changed?.Invoke(); break;
+                    able = 0; townMap = 0; town.Clear(); id = r.GetUShort(); rating = r.GetUShort(); races = r.GetInt(); wins = r.GetInt(); crowd = r.GetInt(); racing = 0; double there = r.GetDouble(); if (samples == 0) offset = there - Now; samples = 0; bestTrip = 1e9; nextTime = 0; bool still = r.GetBool(); link = Link.On; trouble = ""; if (!still) { room = null; if (race != null) { race = null; cars.Clear(); } } Changed?.Invoke(); break;
                 }
                 case FromServer.Room: { room = RoomInfo.Read(r); RoomChanged?.Invoke(room); break; }
                 case FromServer.NoRoom: { room = null; race = null; cars.Clear(); var why = (Refusal)r.GetByte(); RoomChanged?.Invoke(null); if (why != Refusal.None) Refused?.Invoke(why); break; }
@@ -155,6 +176,15 @@ namespace ApexDrive.Net
                 case FromServer.Rovers: { int now = r.GetInt(), n = r.GetByte(); for (int i = 0; i < n; i++) { byte slot = r.GetByte(); int age = r.GetUShort(); var s = RoverState.ReadBody(r); s.time = unchecked(now - age); RoverMoved?.Invoke(slot, s); } break; }
                 case FromServer.Dots: { int n = r.GetByte(); for (int i = 0; i < n; i++) { byte slot = r.GetByte(); float x = r.GetShort() / 16f, z = r.GetShort() / 16f; DotMoved?.Invoke(slot, x, z); } break; }
                 case FromServer.Called: { byte slot = r.GetByte(); CalledOut?.Invoke(slot, r.GetByte()); break; }
+                case FromServer.Able: { able = r.GetByte(); word = r.GetString(16); townMap = r.GetUInt(); TellAble(); Changed?.Invoke(); break; }
+                case FromServer.Town: { double now = ServerNow, at = now + Plains.Since(Plains.Stamp(now), r.GetInt()); int n = r.GetByte(); for (int i = 0; i < n; i++) if (TownCar.Read(r, out var c)) town.Take(c, at, now); else town.Gone(c.number); break; }
+                case FromServer.Near: { int now = r.GetInt(), n = r.GetByte(); for (int i = 0; i < n; i++) { byte slot = r.GetByte(); int age = r.GetByte() * 4; var s = RoverState.ReadSlim(r); s.time = unchecked(now - age); RoverMoved?.Invoke(slot, s); } break; }
+                case FromServer.Talked: { var where = (Talk)r.GetByte(); byte slot = r.GetByte(); var t = r.GetString(Manners.Most + 20); Talked?.Invoke(where, slot, t); break; }
+                case FromServer.Duties: { int n = r.GetByte(); for (int i = 0; i < n; i++) { byte slot = r.GetByte(); RoleCame?.Invoke(slot, Role.Read(r)); } break; }
+                case FromServer.Hold: { byte officer = r.GetByte(), other = r.GetByte(); Holding?.Invoke(officer, other, r.GetByte() / 255f); break; }
+                case FromServer.Arrest: { byte officer = r.GetByte(), other = r.GetByte(), stars = r.GetByte(); Arrested?.Invoke(officer, other, stars, r.GetUShort()); break; }
+                case FromServer.Dash: { var d = DashNews.Read(r, gates); DashCame?.Invoke(d); break; }
+                case FromServer.Lift: { var step = (LiftStep)r.GetByte(); byte guest = r.GetByte(); LiftCame?.Invoke(step, guest, r.GetByte()); break; }
                 case FromServer.Score: { rating = r.GetUShort(); races = r.GetInt(); wins = r.GetInt(); Changed?.Invoke(); break; }
             }
         }

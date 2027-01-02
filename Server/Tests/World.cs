@@ -19,10 +19,14 @@ public sealed class World : IDisposable
     public static readonly byte[][] Files = Program.Circuits(); public static readonly Circuit[] Circuits = Array.ConvertAll(Files, f => new Circuit(f)); public static readonly Circuit Circuit = Circuits[0]; public static readonly uint Mark = Wire.Mark(Files);
     public Lobby lobby; public readonly Store store; public readonly List<Robot> robots = new(); public readonly List<Rover> rovers = new(); readonly List<BadLine> lines = new(); readonly Thread thread; volatile bool stop; public readonly List<string> troubles = new(); readonly string folder;
 
-    public World(string folder = null)
+    /// <summary>ms that the server has worked since the beginning.</summary>
+    public double worked; static readonly Lazy<byte[]> open = new(Program.Land); static readonly Lazy<OpenMap> land = new(() => { var m = new OpenMap(open.Value); m.Stand(); return m; });
+    /// <summary>The land of the open world.</summary>
+    public static OpenMap Land => land.Value;
+    public World(string folder = null, bool town = false)
     {
-        this.folder = folder; store = new Store(folder); lobby = new Lobby(Files, store); Assert.True(lobby.Open(0));
-        thread = new Thread(() => { while (!stop) { try { lock (lobby) lobby.Tick(); } catch (Exception e) { lock (troubles) troubles.Add(e.ToString()); } Thread.Sleep(1); } }) { IsBackground = true }; thread.Start();
+        this.folder = folder; store = new Store(folder); lobby = new Lobby(Files, store, town ? open.Value : null); Assert.True(lobby.Open(0));
+        thread = new Thread(() => { while (!stop) { try { lock (lobby) { long t = System.Diagnostics.Stopwatch.GetTimestamp(); lobby.Tick(); worked += System.Diagnostics.Stopwatch.GetElapsedTime(t).TotalMilliseconds; } } catch (Exception e) { lock (troubles) troubles.Add(e.ToString()); } Thread.Sleep(1); } }) { IsBackground = true }; thread.Start();
     }
     public string Address(BadLine line = null) => "127.0.0.1:" + (line?.Port ?? lobby.Port);
     public BadLine Line(int delay, int shake, double loss) { var l = new BadLine(lobby.Port, delay, shake, loss); lines.Add(l); return l; }

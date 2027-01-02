@@ -8,6 +8,7 @@
     <Source Include="$(MSBuildThisFileDirectory)xunit-shim.cs;$(Repo)Server/*.cs;$(Repo)Server/Tests/*.cs;$(Game)Scripts/Core/**/*.cs;$(Game)Scripts/Net/**/*.cs;$(Repo)Packages/com.parozudev.pacejkaphysics/Runtime/**/*.cs" />
     <Dll Include="$(Game)Plugins/LiteNetLib/LiteNetLib.dll" />
     <Inside Include="$(Game)World/**/circuit.bytes" LogicalName="$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
+    <Inside Include="$(Game)World/open.bytes" LogicalName="open.bytes" />
   </ItemGroup>
   <Target Name="Restore" />
   <Target Name="Build" DependsOnTargets="List;Compile" />

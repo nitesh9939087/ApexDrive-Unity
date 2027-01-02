@@ -19,6 +19,10 @@ public sealed class Player
     public int tracks = 1;
     /// <summary>The circuits that it has raced on since it came, one bit for each.</summary>
     public int driven = 1;
+    /// <summary>What this phone understands beyond the oldest games (see Able), and how many cars of the town it can show.</summary>
+    public byte able, townCars = 20;
+    /// <summary>How often somebody may write, report others, and run into cars of the town.</summary>
+    public Manners.Purse lines; public double reportsFrom, hitsFrom; public int reports, hits;
     public bool Online => peer != null;
     public Member Member => new() { id = id, who = who, rating = (ushort)Math.Clamp(account.Rating, 0, 65535), ping = (ushort)Math.Clamp(peer?.RoundTripTime ?? 999, 0, 999), ready = ready };
     /// <summary>Something is on its way to a phone: the lobby sends it off at the end of its round.</summary>
@@ -36,12 +40,15 @@ public sealed class Lobby
 {
     const int MostPeople = 600, MostFromOne = 60, MostNews = 160;    // a phone company often puts many people behind one number
     public readonly Circuit[] circuits; public readonly Store store; readonly uint[] marks; readonly NetManager net; readonly EventBasedNetListener ears = new(); readonly NetDataWriter w = new(); readonly Dictionary<string, Player> players = new(); readonly Dictionary<string, Room> rooms = new(); readonly List<Plain> worlds = new(); ushort lastId; double nextCare, nextWords, nextCrowd; int told = -1; bool sent;
+    /// <summary>The map of the open world, for the town in it. Null: then the worlds have none. And its number, which the phones compare.</summary>
+    public readonly OpenMap land; readonly uint landMark;
     /// <summary>The login with Telegram, null on a server without a bot.</summary>
     public Telegram telegram;
     public int Port => net.LocalPort; public int People => net.ConnectedPeersCount; public IEnumerable<Room> Rooms => rooms.Values; public IReadOnlyList<Plain> Worlds => worlds; public Player Of(ushort id) => players.Values.First(p => p.id == id); public NetStatistics Traffic => net.Statistics; public Account AccountOf(ushort id) => players.Values.First(p => p.id == id).account;
 
-    public Lobby(byte[][] files, Store store)
+    public Lobby(byte[][] files, Store store, byte[] open = null)
     {
+        if (open != null) { land = new OpenMap(open); land.Stand(); landMark = Wire.Mark(open); }
         circuits = Array.ConvertAll(files, f => new Circuit(f)); marks = files.Select((_, i) => Wire.Mark(files.Take(i + 1).ToArray())).ToArray(); this.store = store;
         NetDebug.Logger = new Silent(); net = new NetManager(ears) { UpdateTime = 5, PingInterval = 2000, DisconnectTimeout = 8000, AllowPeerAddressChange = true, EnableStatistics = true, IPv6Enabled = true };
         ears.ConnectionRequestEvent += Knock; ears.PeerDisconnectedEvent += (p, i) => Gone(p); ears.NetworkReceiveEvent += (p, r, ch, m) => { try { Hear(p, r); } catch (Exception) { Strange(p); } finally { r.Recycle(); } };
@@ -98,8 +105,8 @@ public sealed class Lobby
     {
         if (players.TryGetValue(key, out var p)) { var old = p.peer; p.peer = null; if (old != null && old != peer) { old.Tag = null; old.Disconnect(new[] { (byte)Refusal.ReplacedByOtherPhone }); } }
         else { do lastId++; while (lastId == 0 || players.Values.Any(o => o.id == lastId)); players[key] = p = new Player { id = lastId, key = key, Sent = () => sent = true }; }
-        p.peer = peer; peer.Tag = p; p.toldRacing = 0; p.knows.Clear(); if (store.NameFor(key) is { } called) who.name = called; p.who = who; p.tracks = tracks; p.account = store.Get(key, who.name); bool still = p.room != null;
-        w.Reset(); w.Put((byte)FromServer.Welcome); w.Put(p.id); w.Put((ushort)p.account.Rating); w.Put(p.account.Races); w.Put(p.account.Wins); w.Put(People); w.Put(Clock.Now); w.Put(still); p.Send(w); TellLogin(p); if (still) p.room.Return(p);
+        p.peer = peer; peer.Tag = p; p.toldRacing = 0; p.knows.Clear(); if (store.NameFor(key) is { } called) who.name = called; p.who = who; p.tracks = tracks; p.able = 0; p.account = store.Get(key, who.name); bool still = p.room != null;
+        w.Reset(); w.Put((byte)FromServer.Welcome); w.Put(p.id); w.Put((ushort)p.account.Rating); w.Put(p.account.Races); w.Put(p.account.Wins); w.Put(People); w.Put(Clock.Now); w.Put(still); p.Send(w); w.Reset(); w.Put((byte)FromServer.Able); w.Put(Able.Level); w.Put(Able.Word, 16); w.Put(landMark); p.Send(w); TellLogin(p); if (still) p.room.Return(p);
     }
 
     void Gone(NetPeer peer) { if (peer.Tag is not Player p || p.peer != peer) return; p.peer = null; p.goneAt = Clock.Now; p.room?.Lost(); p.world?.Lost(p); }
@@ -131,6 +138,13 @@ public sealed class Lobby
             case FromPhone.Roam: { if (!r.GetBool()) { p.world?.Leave(p); break; } p.room?.Leave(p); if (p.world == null) { var into = worlds.Where(o => o.Takes).OrderByDescending(o => o.People).FirstOrDefault(); if (into == null) { int n = 1; while (worlds.Any(o => o.number == n)) n++; worlds.Add(into = new Plain(this, n)); } into.Enter(p); } else p.world.Enter(p); break; }
             case FromPhone.Rove: { var s = RoverState.Read(r); p.world?.Heard(p, s); break; }
             case FromPhone.Call: { byte phrase = r.GetByte(); p.world?.Call(p, phrase); break; }
+            case FromPhone.Able: { p.able = Math.Min(r.GetByte(), Able.Level); p.townCars = Math.Min(r.GetByte(), (byte)24); p.world?.Understands(p); break; }
+            case FromPhone.Hit: { var h = TownHit.Read(r); p.world?.Hit(p, h); break; }
+            case FromPhone.Talk: { var where = (Talk)r.GetByte(); var t = r.GetString(Manners.Most * 2); p.world?.Write(p, where, t); break; }
+            case FromPhone.Report: { byte slot = r.GetByte(); p.world?.Report(p, slot); break; }
+            case FromPhone.Duty: { var role = Role.Read(r); p.world?.Be(p, role); break; }
+            case FromPhone.Dash: { var what = (DashAsk)r.GetByte(); byte slot = r.GetByte(); p.world?.Dash(p, what, slot); break; }
+            case FromPhone.Lift: { var what = (LiftAsk)r.GetByte(); byte slot = r.GetByte(); p.world?.Lift(p, what, slot); break; }
             case FromPhone.Say: { byte phrase = r.GetByte(); p.room?.Say(p, phrase); break; }
             case FromPhone.Keep: { string of = r.GetString(16); int number = r.GetInt(), n = r.GetUShort(); if (n > r.AvailableBytes) break; byte[] b = null; if (n > 0) { b = new byte[n]; r.GetBytes(b, n); } Keep(p, of, number, b); break; }
             case FromPhone.Face:

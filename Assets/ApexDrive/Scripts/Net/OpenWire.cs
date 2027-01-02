@@ -20,7 +20,10 @@ namespace ApexDrive.Net
         public const int Crowded = 20;
         /// <summary>So many ms a car stays in the world whose phone has lost its line, and one whose phone still has it but says nothing more.</summary>
         public const int Silent = 9000, Asleep = 120000; public const int CarsInPacket = 14;
-        public static readonly string[] Phrases = { "FOLLOW ME!", "RACE?", "MEET AT AIRPORT", "NICE CAR!", "HELLO!", "THANK YOU!" };
+        /// <summary>Words that go with one tap. Older games and servers know the first six only: new ones go to the end.</summary>
+        public static readonly string[] Phrases = { "FOLLOW ME!", "RACE?", "MEET AT AIRPORT", "NICE CAR!", "HELLO!", "THANK YOU!", "CHALO!", "RUKO!", "SHUKRIYA!", "KAHAN HO?", "NEED A LIFT?", "SORRY BHAI!" }; public const int OldPhrases = 6, RaceWord = 1;
+        /// <summary>Bytes a second that one phone may be told of the cars of other people before those who are not right beside it are told of less often.</summary>
+        public const int Budget = 6500, Full = 30, Slim = RoverState.SlimBytes + 2; public const float FullNear = 30;
         /// <summary>The sky is the same for all of one world and changes every few minutes, by the clock of the server: day, sunset, night, sunrise, day, rain.</summary>
         public const int SkyLasts = 300000; static readonly byte[] skies = { 0, 1, 3, 2, 0, 4 };
         public static int Sky(double now) => skies[(int)((long)(now / SkyLasts) % skies.Length)];
@@ -69,6 +72,24 @@ namespace ApexDrive.Net
         }
         public void Write(NetDataWriter w) { w.Put(time); WriteBody(w); }
         public static RoverState Read(NetDataReader r) { int t = r.GetInt(); var o = ReadBody(r); o.time = t; return o; }
+
+        /// <summary>The same in 19 bytes, for cars that are not right beside the one who looks: the place on two centimetres, the turns on a third of a degree. Only newer games are told like this.</summary>
+        public const int SlimBytes = 19;
+        static uint Bits(float v, float from, float step, int bits) => (uint)Math.Clamp(MathF.Round((v - from) / step), 0, (1 << bits) - 1);
+        public void WriteSlim(NetDataWriter w)
+        {
+            uint q = Pack(turned), three = q >> 30; for (int i = 2; i >= 0; i--) three = three << 8 | Math.Min(255, ((q >> (i * 10) & 1023) + 2) >> 2);      // ten bits of each part become eight
+            ulong a = Bits(place.X, -1200, .01f, 18) | (ulong)Bits(place.Z, -1200, .01f, 18) << 18 | (ulong)Bits(place.Y, -60, .02f, 14) << 36 | (ulong)Bits(spin, -4.0f, .0157f, 9) << 50 | (ulong)(uint)(gear & 15) << 59 | (OnGround ? 0 : 1UL << 63);
+            ulong b = three | (ulong)Bits(speed.X, -102.4f, .1f, 11) << 26 | (ulong)Bits(speed.Z, -102.4f, .1f, 11) << 37 | (ulong)Bits(speed.Y, -16, .5f, 6) << 48 | (ulong)Bits(steer, -.62f, .04f, 5) << 54 | (ulong)Bits(throttle, 0, 1 / 3f, 2) << 59 | (ulong)Bits(brake, 0, 1 / 3f, 2) << 61 | ((flags & CarFlags.Drift) != 0 ? 1UL << 63 : 0);
+            w.Put(a); w.Put(b); w.Put((ushort)(show & 0x7fff | ((flags & CarFlags.Boost) != 0 ? 0x8000 : 0))); w.Put((byte)(((flags & CarFlags.Back) != 0 ? 1 : 0) | ((flags & CarFlags.Flap) != 0 ? 2 : 0)));
+        }
+        public static RoverState ReadSlim(NetDataReader r)
+        {
+            ulong a = r.GetULong(), b = r.GetULong(); ushort s = r.GetUShort(); byte more = r.GetByte(); float F(ulong v, int at, int bits, float from, float step) => from + (v >> at & (1UL << bits) - 1) * step;
+            uint three = (uint)(b & (1 << 26) - 1), q = three >> 24; for (int i = 2; i >= 0; i--) q = q << 10 | Math.Min(1023, (three >> (i * 8) & 255) << 2);
+            var o = new RoverState { place = new Vector3(F(a, 0, 18, -1200, .01f), F(a, 36, 14, -60, .02f), F(a, 18, 18, -1200, .01f)), spin = F(a, 50, 9, -4.0f, .0157f), gear = (byte)(a >> 59 & 15), turned = Unpack(q), speed = new Vector3(F(b, 26, 11, -102.4f, .1f), F(b, 48, 6, -16, .5f), F(b, 37, 11, -102.4f, .1f)), steer = F(b, 54, 5, -.62f, .04f), throttle = F(b, 59, 2, 0, 1 / 3f), brake = F(b, 61, 2, 0, 1 / 3f), show = (ushort)(s & 0x7fff) };
+            if ((a >> 63) != 0) o.flags |= CarFlags.Air; if ((b >> 63) != 0) o.flags |= CarFlags.Drift; if ((s & 0x8000) != 0) o.flags |= CarFlags.Boost; if ((more & 1) != 0) o.flags |= CarFlags.Back; if ((more & 2) != 0) o.flags |= CarFlags.Flap; if (Math.Abs(o.spin) < .009f) o.spin = 0; return o;
+        }
         public bool Sound { get { float a = place.X + place.Y + place.Z + speed.X + speed.Y + speed.Z + spin; return !float.IsNaN(a) && !float.IsInfinity(a); } }
         /// <summary>A gear that no car has: this is not the car but its driver on his feet. Then show holds who he is and what his body does.</summary>
         public const byte OnFoot = 15; public bool Walks => gear == OnFoot; public int Who => show & 15; public Act Does => (Act)Math.Min(show >> 4 & 31, (int)Act.Float);

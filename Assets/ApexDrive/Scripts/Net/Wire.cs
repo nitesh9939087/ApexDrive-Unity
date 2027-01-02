@@ -41,8 +41,8 @@ namespace ApexDrive.Net
         public static uint Mark(params byte[][] files) { uint h = 2166136261; foreach (var file in files) foreach (byte b in file) h = (h ^ b) * 16777619; return h; }
     }
 
-    public enum FromPhone : byte { Time = 1, State, Profile, Quick, Create, Join, Leave, Ready, Rules, Start, Back, Say, Board, Login, Face, Keep, Roam, Rove, Call }
-    public enum FromServer : byte { Time = 1, Cars, Welcome, Room, NoRoom, Race, Resume, Finished, Result, Say, Board, Refused, Crowd, Around, Score, Login, Faces, BoardFaces, Face, Kept, Roamers, Rovers, Dots, Called }      // Roam and what follows: the open world, see OpenWire.cs. Phones that do not know the last ones pass over them
+    public enum FromPhone : byte { Time = 1, State, Profile, Quick, Create, Join, Leave, Ready, Rules, Start, Back, Say, Board, Login, Face, Keep, Roam, Rove, Call, Able, Hit, Talk, Report, Duty, Dash, Lift }
+    public enum FromServer : byte { Time = 1, Cars, Welcome, Room, NoRoom, Race, Resume, Finished, Result, Say, Board, Refused, Crowd, Around, Score, Login, Faces, BoardFaces, Face, Kept, Roamers, Rovers, Dots, Called, Able, Town, Near, Talked, Duties, Hold, Arrest, Dash, Lift }      // Roam and what follows: the open world, see OpenWire.cs. New ones go to the end: who does not know them passes over them
 
     /// <summary>
     /// The small photo of a driver who has logged in with Telegram: a JPEG that travels as it is. Its number is made from its bytes, so a phone

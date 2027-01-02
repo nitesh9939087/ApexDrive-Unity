@@ -16,23 +16,23 @@ namespace ApexDrive
     /// The life of the streets round the viewer: cars that keep their lane, slow down for bends, wait where somebody else turns and choose their way at every
     /// corner, and people who walk round the blocks, cross where the bars are and jump out of the way of a car. Nothing exists far away. Plain C#, no Unity.
     /// </summary>
-    public sealed class Streets
+    public sealed partial class Streets
     {
         public const int MostCars = 24, MostSouls = 30; public const float Sight = 300, Walks = 150;
-        public readonly OpenMap map; public readonly Mover[] cars = new Mover[MostCars]; public readonly Soul[] souls = new Soul[MostSouls + 6]; public int wantCars = 14, wantSouls = 16; public int looks = 9; EndlessRoad.Dice dice; readonly List<OpenMap.Road> paved = new List<OpenMap.Road>(); float rows, shares; int born;
+        public readonly OpenMap map; public readonly Mover[] cars; public readonly Soul[] souls = new Soul[MostSouls + 6]; public int wantCars = 14, wantSouls = 16; public int looks = 9; EndlessRoad.Dice dice; readonly List<OpenMap.Road> paved = new List<OpenMap.Road>(); float rows, shares; int born;
         /// <summary>A car that hoots at the person because he stands in its way, or null.</summary>
         public Mover hoot;
 
         // Where the roads meet, for each road in the order of its rows.
         struct Corner { public int joint, other, row, rowThere; } readonly List<Corner>[] corners; sealed class Claim { public int by = -1, road = -1, many; public float until; } readonly Claim[] claims;
         // What a car is about to do: the corner that it has decided about, where to turn, and the curve that it is on.
-        sealed class Plan { public int road, dir, corner = -1, next = -1, nextDir, nextLane, holds = -1, lane; public float row, curve, curveLong, still, patience; public bool turns; public Vector3 a, b, c, d; } readonly Plan[] plans = new Plan[MostCars];
+        sealed class Plan { public int road, dir, corner = -1, next = -1, nextDir, nextLane, holds = -1, lane; public float row, curve, curveLong, still, patience; public bool turns; public Vector3 a, b, c, d; } readonly Plan[] plans;
         /// <summary>What else moves or stands there: the car of the person, the person himself, the cars of other people.</summary>
         public struct Thing { public float x, z, speedX, speedZ, half, wide, way; public bool person; } readonly List<Thing> things = new List<Thing>(); float time; int beat;
 
-        public Streets(OpenMap map, int seed = 11)
+        public Streets(OpenMap map, int seed = 11, int most = MostCars)
         {
-            this.map = map; dice = new EndlessRoad.Dice(seed * 77 + 5); for (int i = 0; i < cars.Length; i++) { cars[i] = new Mover { number = i }; plans[i] = new Plan(); } for (int i = 0; i < souls.Length; i++) souls[i] = new Soul(); foreach (var r in Rides.All) shares += r.share; corners = new List<Corner>[map.roads.Count]; for (int i = 0; i < corners.Length; i++) corners[i] = new List<Corner>();
+            cars = new Mover[most]; plans = new Plan[most]; this.map = map; dice = new EndlessRoad.Dice(seed * 77 + 5); for (int i = 0; i < cars.Length; i++) { cars[i] = new Mover { number = i }; plans[i] = new Plan(); } for (int i = 0; i < souls.Length; i++) souls[i] = new Soul(); foreach (var r in Rides.All) shares += r.share; corners = new List<Corner>[map.roads.Count]; for (int i = 0; i < corners.Length; i++) corners[i] = new List<Corner>();
             for (int i = 0; i < map.joints.Count; i++) { var j = map.joints[i]; if (!map.roads[j.a].Paved || !map.roads[j.b].Paved) continue; corners[j.a].Add(new Corner { joint = i, other = j.b, row = j.rowA, rowThere = j.rowB }); corners[j.b].Add(new Corner { joint = i, other = j.a, row = j.rowB, rowThere = j.rowA }); } foreach (var l in corners) l.Sort((a, b) => a.row.CompareTo(b.row)); claims = new Claim[map.joints.Count]; for (int i = 0; i < claims.Length; i++) claims[i] = new Claim(); foreach (var r in map.roads) if (r.Paved) { paved.Add(r); rows += r.n; }
         }
 
@@ -56,7 +56,7 @@ namespace ApexDrive
             // Who was carried to another place finds it full of life already, and not only what comes from afar.
             if (!fresh && (eye - eyeWas).LengthSquared() > 80 * 80) { fresh = true; for (int i = 0; i < cars.Length; i++) if (cars[i].on && (cars[i].place - eye).LengthSquared() > 130 * 130) Gone(i); for (int i = 0; i < MostSouls; i++) if (souls[i].on && (souls[i].place - eye).LengthSquared() > 80 * 80) souls[i].on = false; } eyeWas = eye;
             if (fresh) { fresh = false; for (int i = 0; i < 900; i++) { Hire(eye, ahead, 45); Meet(eye, ahead, 14); } } else if (beat % 7 == 0) { Hire(eye, ahead, 150); Meet(eye, ahead, 62); }
-            for (int i = 0; i < cars.Length; i++) { var m = cars[i]; if (!m.on) continue; float dx = m.place.X - eye.X, dz = m.place.Z - eye.Z, d2 = dx * dx + dz * dz; if (d2 > (Sight + 50) * (Sight + 50) || plans[i].patience > 14 && d2 > 70 * 70) { Gone(i); continue; } Drive(i, dt); }
+            for (int i = 0; i < cars.Length && !led; i++) { var m = cars[i]; if (!m.on) continue; float dx = m.place.X - eye.X, dz = m.place.Z - eye.Z, d2 = dx * dx + dz * dz; if (d2 > (Sight + 50) * (Sight + 50) || plans[i].patience > 14 && d2 > 70 * 70) { Gone(i); continue; } Drive(i, dt); }
             for (int i = 0; i < souls.Length; i++) { var s = souls[i]; if (!s.on) continue; if (i >= MostSouls) { Sent(s, dt); continue; } float dx = s.place.X - eye.X, dz = s.place.Z - eye.Z; if (dx * dx + dz * dz > (Walks + 25) * (Walks + 25)) { s.on = false; continue; } Stroll(s, dt); }
         }
         int CarsNow { get { int n = 0; foreach (var c in cars) if (c.on) n++; return n; } } int SoulsNow { get { int n = 0; for (int i = 0; i < MostSouls; i++) if (souls[i].on) n++; return n; } }
@@ -65,7 +65,7 @@ namespace ApexDrive
         void Gone(int i) { cars[i].on = false; Free(i); } void Free(int i) { var p = plans[i]; if (p.holds < 0) return; var c = claims[p.holds]; if (--c.many <= 0) { c.by = c.road = -1; c.many = 0; } p.holds = -1; }
         void Hire(Vector3 eye, Vector3 ahead, float least)
         {
-            if (CarsNow >= Math.Min(wantCars, MostCars)) return; float pick = dice.Next() * rows; OpenMap.Road r = paved[0]; foreach (var q in paved) { r = q; if ((pick -= q.n) < 0) break; } float row = dice.Next() * (r.n - 1); int dir = dice.Next() < .5f ? 1 : -1, lane = r.kind == RoadKind.Highway && dice.Next() < .35f ? 1 : 0; var at = On(r, row, dir * LaneAt(r, lane), out var h); float dx = at.X - eye.X, dz = at.Z - eye.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < least || d > Sight || dice.Next() < d / Sight * .65f) return;
+            if (CarsNow >= Math.Min(wantCars, cars.Length)) return; float pick = dice.Next() * rows; OpenMap.Road r = paved[0]; foreach (var q in paved) { r = q; if ((pick -= q.n) < 0) break; } float row = dice.Next() * (r.n - 1); int dir = dice.Next() < .5f ? 1 : -1, lane = r.kind == RoadKind.Highway && dice.Next() < .35f ? 1 : 0; var at = On(r, row, dir * LaneAt(r, lane), out var h); float dx = at.X - eye.X, dz = at.Z - eye.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < least || d > Sight || dice.Next() < d / Sight * .65f || viewers != null && Watched(at, eye)) return;
             // Nobody sees it come into being: far away, or behind the viewer.
             if (least > 100 && d < 230 && (dx * ahead.X + dz * ahead.Z) / d > .35f) return; if (!Inside(r, row, 14)) return; foreach (var c in corners[r.number]) if (Math.Abs(c.row - row) < 12) return; foreach (var o in cars) if (o.on && (o.place - at).LengthSquared() < 26 * 26) return; foreach (var t in things) if ((t.x - at.X) * (t.x - at.X) + (t.z - at.Z) * (t.z - at.Z) < 30 * 30) return;
             int k = 0; while (k < cars.Length && cars[k].on) k++; if (k == cars.Length) return; var m = cars[k]; var p = plans[k]; float luck = dice.Next() * shares; Ride ride = Rides.All[0]; foreach (var q in Rides.All) { ride = q; if ((luck -= q.share) < 0) break; } if (ride.heavy && r.kind != RoadKind.Highway && ride.half > 5) return;

@@ -13,5 +13,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)../Packages/com.parozudev.pacejkaphysics/Runtime/**/*.cs" LinkBase="Pacejka" />
     <PackageReference Include="LiteNetLib" Version="2.1.6" />
     <EmbeddedResource Include="$(Game)/World/**/circuit.bytes" LogicalName="$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
+    <!-- The map of the open world: the server lets the cars of the town drive on it. -->
+    <EmbeddedResource Include="$(Game)/World/open.bytes" LogicalName="open.bytes" />
   </ItemGroup>
 </Project>
