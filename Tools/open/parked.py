@@ -1,10 +1,11 @@
 """Makes light shapes of everyday cars, trucks and buses that stand at the kerbs of the town and never move: Core/Parked.cs, from World/Traffic.apx.
-The far shape of each vehicle is simplified until so many triangles are left (edges that cost the least of its form go first).   python3 parked.py"""
+The far shape of each vehicle is simplified until so many triangles are left (edges that cost the least of its form go first), and made a little smaller:
+World/ParkedView.cs puts the full shape over it when one comes near.   python3 parked.py"""
 import base64, heapq, json, os, struct
 import numpy as np
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); GAME = HERE + '/../../Assets/ApexDrive/'
-WANT = [('sedan 0 far', 330), ('hatch 0 far', 320), ('suv 0 far', 330), ('pickup 0 far', 330), ('mover 0 far', 320), ('auto 0 far', 230), ('bus 0 far', 330), ('truck 1 far', 340), ('box 0 far', 330), ('sport 0 far', 340)]
+WANT = [('sedan 0 far', 150), ('hatch 0 far', 145), ('suv 0 far', 150), ('pickup 0 far', 155), ('mover 0 far', 140), ('auto 0 far', 120), ('bus 0 far', 150), ('truck 1 far', 165), ('box 0 far', 145), ('sport 0 far', 155)]
 DT = {'Float32': '<f4', 'SNorm8': 'i1', 'UNorm8': 'u1'}
 
 def load():
@@ -79,7 +80,7 @@ def main():
             if k not in seen: seen.add(k); g2.append(i)
         P2, T3, K = simple(W, T2[g2], [kind[i] for i in g2], want)
         # Directions: soft where the surface is, hard at its edges and between materials.
-        N = np.cross(P2[T3[:, 1]] - P2[T3[:, 0]], P2[T3[:, 2]] - P2[T3[:, 0]]); area = np.linalg.norm(N, axis=1); N /= np.maximum(area, 1e-12)[:, None]; round_ = {}
+        P2[:, 0] *= .955; P2[:, 2] *= .982; P2[:, 1] = P2[:, 1] * .965 + .01; N = np.cross(P2[T3[:, 1]] - P2[T3[:, 0]], P2[T3[:, 2]] - P2[T3[:, 0]]); area = np.linalg.norm(N, axis=1); N /= np.maximum(area, 1e-12)[:, None]; round_ = {}
         for i, t in enumerate(T3): [round_.setdefault(v, []).append(i) for v in t]
         corners = {}; verts = []; tri = []
         for i, t in enumerate(T3):

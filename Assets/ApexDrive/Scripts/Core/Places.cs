@@ -119,7 +119,7 @@ namespace ApexDrive
                 var w = r.At(row, dir * (r.half + 2.1f)); s.wait = new Vector3(w.X, map.Height(w.X, w.Z, w.Y + 1), w.Z); s.waitWay = MathF.Atan2(-s.ahead.Z, s.ahead.X); stops.Add(s);
             }
             Add("AIRPORT", "air", -125, -427, 1); Add("ROSE AVENUE", "rose", 9, -388, -1); Add("HOSPITAL", "park", -66, -350, -1); Add("KING STREET", "lime", -90, -240, -1); Add("POLICE", "elm", 32, -178, 1);
-            Add("MEET PLAZA", "main", -36, -38, -1); Add("OAK AVENUE", "main", -152, -56, -1); Add("COAST CAFE", "main", -470, -68, -1); Add("BEACH", "main", -770, -58, 1); Add("RIVER BRIDGE", "air", -441, -262, 1);
+            Add("MEET PLAZA", "main", -36, -38, -1); Add("OAK AVENUE", "main", -152, -56, -1); Add("COAST CAFE", "main", -470, -68, -1); Add("BEACH", "main", -770, -58, 1); Add("RIVER BRIDGE", "air", -432, -326, 1);
         }
         public Stop NearestStop(Vector3 from) { Stop best = null; float least = float.MaxValue; foreach (var s in stops) { float d = (s.place - from).LengthSquared(); if (d < least) { least = d; best = s; } } return best; }
 

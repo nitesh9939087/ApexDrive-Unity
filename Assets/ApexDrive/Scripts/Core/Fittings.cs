@@ -42,7 +42,7 @@ namespace ApexDrive
         void Put(Fit what, Vector3 at, float way, float wide, float half, float high, int look = 0, int hue = 0) => all.Add(new Fitting { what = what, at = at, way = way, wide = wide, half = half, high = high, look = look, hue = hue });
         void Stand(Vector3 at, float way, Act act, int who = -1) => posts.Add(new Post { at = at, way = way, act = act, who = who });
         // A bench with its seat behind it, and perhaps somebody on it.
-        void Bench(Vector3 at, float way, float luck) { Put(Fit.Bench, at, way, .95f, .3f, .8f); var f = Way(way); var r = Right(f); if (dice.Next() < luck) Stand(at + f * .26f + r * .42f, way, Act.Sit); if (dice.Next() < luck * .6f) Stand(at + f * .26f - r * .42f, way, Act.Sit); }
+        void Bench(Vector3 at, float way, float luck) { Put(Fit.Bench, at, way, .95f, .17f, .8f); var f = Way(way); var r = Right(f); if (dice.Next() < luck) Stand(at + f * .26f + r * .42f, way, Act.Sit); if (dice.Next() < luck * .6f) Stand(at + f * .26f - r * .42f, way, Act.Sit); }
         /// <summary>A car that stands. look: a number in Parked.All, -1: any everyday car. paint: -1 for any.</summary>
         void Car(Vector3 at, float way, int look = -1, int paint = -1)
         {
@@ -161,7 +161,7 @@ namespace ApexDrive
             if (free > 7.4f && dice.Next() < .62f)
             {
                 const float One = 5.9f; int many = Math.Min(3, (int)((free - .8f) / One)); float half = many * One / 2, at = Mix(from + .4f + half, to - .4f - half, dice.Next()); bays.Add(new Bay { road = r.number, hand = hand, from = at - half, to = at + half });
-                for (int k = 0; k < many; k++) { if (dice.Next() < .26f) continue; float s = at - half + (k + .5f) * One + dice.In(-.3f, .3f); var p = Kerb(r, s, hand * (r.half + Places.Bay + dice.In(-.08f, .1f))); var h = Along(r, s) * hand; Car(p, Turn(h) + (dice.Next() < .12f ? MathF.PI : 0) + dice.In(-.02f, .02f), dice.Next() < .07f ? Parked.Auto : -1); }
+                for (int k = 0; k < many; k++) { if (dice.Next() < .3f) continue; float s = at - half + (k + .5f) * One + dice.In(-.3f, .3f); var p = Kerb(r, s, hand * (r.half + Places.Bay + dice.In(-.08f, .1f))); var h = Along(r, s) * hand; Car(p, Turn(h) + (dice.Next() < .12f ? MathF.PI : 0) + dice.In(-.02f, .02f), dice.Next() < .07f ? Parked.Auto : -1); }
                 if (at - half - from > 2.6f) Small(r, hand, at - half - 1.4f, back, look); if (to - at - half > 2.6f) Small(r, hand, at + half + 1.4f, back, look); return;
             }
             // Else somewhere to sit down.

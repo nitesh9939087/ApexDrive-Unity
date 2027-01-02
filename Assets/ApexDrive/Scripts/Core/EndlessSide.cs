@@ -11,7 +11,7 @@ namespace ApexDrive
         struct Bit { public float a, b, c, d; public Bit(float x, float y, float w, float h, float wide, float high) { a = x / wide; b = 1 - (y + h) / high; c = (x + w) / wide; d = 1 - y / high; } }
         static Bit T(float x, float y, float w, float h) => new Bit(x + 1, y + 1, w - 2, h - 2, 2048, 2048);                     // trackside.jpg
         static Bit H(float x, float y, float w, float h) => new Bit(x + 1, y + 1, w - 2, h - 2, 2048, 3840);                     // highway.jpg, see Tools/endless/pictures.py and Tools/open/signs.py
-        static readonly Bit Metal = T(746, 1860, 180, 170), Black = T(1056, 1940, 60, 50), White = T(944, 1856, 32, 30), Lamp = T(944, 1856, 32, 30), Truss = T(1134, 1970, 490, 62), Plank = T(1644, 1956, 196, 76), Plain = T(1024, 4, 500, 130);
+        static readonly Bit Metal = T(746, 1860, 180, 170), Black = T(1056, 1940, 60, 50), White = T(944, 1856, 32, 30), Lamp = T(944, 1856, 32, 30), Truss = T(1134, 1970, 490, 62), Plank = T(1644, 1956, 196, 76), Plain = T(1024, 4, 500, 130), Shutter_ = T(1854, 1858, 186, 176);
         static readonly Bit SignMetal = H(520, 1288, 112, 112), Chevron = H(0, 1280, 128, 128), Speed = H(256, 1280, 128, 128), Stone = H(384, 1280, 128, 192), Post = H(832, 1280, 64, 192), Beam_ = H(1024, 1264, 512, 256), Zinc = H(1552, 1264, 250, 250), Glass = H(650, 1290, 108, 108), Kerb = H(0, 1472, 512, 64);
 
         static readonly Vector3 Grey = new Vector3(.62f, .64f, .66f), Pale = new Vector3(.9f, .9f, .88f), One = new Vector3(1, 1, 1);

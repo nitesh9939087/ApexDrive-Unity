@@ -226,8 +226,20 @@ namespace ApexDrive
         void Mast_(Vector3 p, Vector3 f, Vector3 a, Vector3 o, int plate)
         {
             var dark = Grey * .28f; Pole(p, .085f, 5.75f, dark); Box(signs, p - Up1 * .1f, a * .16f, o * .16f, Up1 * .55f, Dull, dark); Box(signs, p - a * 1.65f + Up1 * 5.52f, a * 1.7f, o * .06f, Up1 * .12f, Dull, dark); var arm = new Signals.Arm { into = o, post = p }; Signals.Places(arm, out var high, out var low, out float one, out float two);
-            void Head(Vector3 at, float size) { var c = at + o * (size * .42f) - Up1 * (size * 1.72f); Box(signs, c, a * (size * .62f), o * (size * .4f), Up1 * (size * 3.44f), Gloss, Night_); var b = at + o * (size * .84f); Box(signs, b - Up1 * (size * 1.95f), a * (size * .92f), o * .015f, Up1 * (size * 3.9f), Gloss, Night_ * .8f); for (int k = 0; k < 3; k++) { var h = at + Up1 * ((1 - k) * size * 1.08f + size * .42f); Box(signs, h - o * (size * .3f), a * (size * .46f), o * (size * .3f), Up1 * (size * .07f), Dull, Night_); } }
+            // The box, the dark board round it, and a small roof over each lamp.
+            void Head(Vector3 at, float size)
+            {
+                var c = at + o * (size * .42f) - Up1 * (size * 1.72f); Box(signs, c, a * (size * .62f), o * (size * .4f), Up1 * (size * 3.44f), Gloss, Night_); var b = at + o * (size * .6f) - Up1 * (size * 2); Show(signs, b, a * (size * .95f), Up1 * (size * 4), Gloss, Night_ * .8f); Show(signs, b + o * .01f, a * (size * -.95f), Up1 * (size * 4), Gloss, Night_ * .8f);
+                for (int k = 0; k < 3; k++) { var h = at + Up1 * ((1 - k) * size * 1.08f + size * .5f); Face(signs, h - a * (size * .46f), h - a * (size * .46f) - o * (size * .6f) - Up1 * (size * .1f), h + a * (size * .46f) - o * (size * .6f) - Up1 * (size * .1f), h + a * (size * .46f), Dull, Night_); Face(signs, h + a * (size * .46f), h + a * (size * .46f) - o * (size * .6f) - Up1 * (size * .1f), h - a * (size * .46f) - o * (size * .6f) - Up1 * (size * .1f), h - a * (size * .46f), Dull, Night_); }
+            }
             Head(high, one); Head(low, two); Box(signs, low + o * .1f - Up1 * .05f, a * .05f, o * .1f, Up1 * .1f, Dull, dark); if (plate >= 0) { var c = p - a * 1.35f + Up1 * 5.02f; Both(c, a * .95f, Up1 * .3f, Label(plate), .05f, Bright); }
+        }
+
+        /// <summary>A lamp of a street: a post, an arm over the road, a flat head that shines down. There are many of them, so it has few triangles. w: from the road to the houses.</summary>
+        void StreetLamp(Vector3 p, Vector3 w)
+        {
+            var z = Right(w); var dark = Grey * .34f; const float High = 6.9f; Box(signs, p - Up1 * .5f, z * .06f, w * .06f, Up1 * (High + .5f), Zinc, dark, false); Box(signs, p - Up1 * .2f, z * .11f, w * .11f, Up1 * .95f, Zinc, dark); var c = p - w * .85f + Up1 * (High - .08f); Box(signs, c, z * .04f, w * .9f, Up1 * .07f, Zinc, dark); c = p - w * 1.75f + Up1 * (High - .1f);
+            Box(signs, c, z * .15f, w * .42f, Up1 * .1f, Zinc, dark); Face(signs, c - z * .13f + w * .38f - Up1 * .01f, c - z * .13f - w * .38f - Up1 * .01f, c + z * .13f - w * .38f - Up1 * .01f, c + z * .13f + w * .38f - Up1 * .01f, Glass, One, Glow);
         }
 
         // --- Bays at the kerb ------------------------------------------------------------------------------------------------------------------------
