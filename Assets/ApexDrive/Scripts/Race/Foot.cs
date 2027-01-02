@@ -41,7 +41,7 @@ namespace ApexDrive
 
         // --- Getting out and in ----------------------------------------------------------------------------------------
         public bool MayLeave => OnOpen && town && !walks && !moving && stage == Stage.Racing && me.Sim.speed < 2.6f && me.transform.up.y > .5f && me.Sim.Water < .9f;
-        public bool MayEnter => walks && !moving && !Busy && (me.transform.position - Here).sqrMagnitude < 4.2f * 4.2f;
+        public bool MayEnter => walks && !IsGuest && !moving && !Busy && (me.transform.position - Here).sqrMagnitude < 4.2f * 4.2f;
         /// <summary>Out of the car at its left door; where a wall is, at the right one, else behind it.</summary>
         public void GetOut()
         {
@@ -96,6 +96,7 @@ namespace ApexDrive
         // --- On his feet -----------------------------------------------------------------------------------------------------
         void Walking(float dt)
         {
+            if (IsGuest) { Carried(dt); return; }
             var k = Keyboard.current; var p = Gamepad.current; var s = input.stick; if (k != null && !busyHands) { s.x += (k.dKey.isPressed || k.rightArrowKey.isPressed ? 1 : 0) - (k.aKey.isPressed || k.leftArrowKey.isPressed ? 1 : 0); s.y += (k.wKey.isPressed || k.upArrowKey.isPressed ? 1 : 0) - (k.sKey.isPressed || k.downArrowKey.isPressed ? 1 : 0); if (k.leftShiftKey.wasPressedThisFrame) sprint = !sprint; } if (p != null && !busyHands) { var q = p.leftStick.ReadValue(); if (q.magnitude > .15f) s += q; var r = p.rightStick.ReadValue(); if (r.magnitude > .15f) input.turned += r * dt * .9f; if (p.leftStickButton.wasPressedThisFrame) sprint = !sprint; }
             if (busyHands || moving || Busy) s = Vector2.zero; s = Vector2.ClampMagnitude(s, 1); float much = s.magnitude; if (much < .1f) { s = Vector2.zero; sprint = false; } else poses = false;
             // The thumb on the right half turns the eye; without it the eye slowly comes round behind him.
@@ -113,7 +114,7 @@ namespace ApexDrive
         /// <summary>The eye behind him: over his right shoulder, never in a wall and never under the ground.</summary>
         void FootEye(float dt)
         {
-            if (!walks || moving) return; var p = Here; bool near = Mathf.Abs(p.y - eyeHigh) > 3; eyeHigh = near ? p.y : Mathf.Lerp(eyeHigh, p.y, 1 - Mathf.Exp(-12 * dt)); p.y = eyeHigh; var q = Quaternion.Euler(eyePitch, eyeYaw, 0); var head = p + Vector3.up * (walker.swims ? 1.9f : 1.55f) + q * Vector3.right * .34f; float want = 3.1f + Mathf.Clamp01(eyePitch / 40) * 1.6f + (sprint ? .5f : 0); var back = q * Vector3.back; float far = want; for (float d = .4f; d <= want; d += .3f) { var e = head + back * d; if (e.y < map.Height(e.x, e.z, e.y + .6f) + .22f || InWall(e)) { far = Mathf.Max(.5f, d - .35f); break; } }
+            if (!walks || moving) return; if (IsGuest) { CarriedEye(dt); return; } var p = Here; bool near = Mathf.Abs(p.y - eyeHigh) > 3; eyeHigh = near ? p.y : Mathf.Lerp(eyeHigh, p.y, 1 - Mathf.Exp(-12 * dt)); p.y = eyeHigh; var q = Quaternion.Euler(eyePitch, eyeYaw, 0); var head = p + Vector3.up * (walker.swims ? 1.9f : 1.55f) + q * Vector3.right * .34f; float want = 3.1f + Mathf.Clamp01(eyePitch / 40) * 1.6f + (sprint ? .5f : 0); var back = q * Vector3.back; float far = want; for (float d = .4f; d <= want; d += .3f) { var e = head + back * d; if (e.y < map.Height(e.x, e.z, e.y + .6f) + .22f || InWall(e)) { far = Mathf.Max(.5f, d - .35f); break; } }
             eyeFar = far < eyeFar ? Mathf.Lerp(eyeFar, far, 1 - Mathf.Exp(-22 * dt)) : Mathf.Lerp(eyeFar, far, 1 - Mathf.Exp(-3.5f * dt)); var at = head + back * eyeFar; at.y = Mathf.Max(at.y, map.Height(at.x, at.z, at.y + .6f) + .2f); cam.nearClipPlane = .1f; cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, sprint && walker.Pace > 5 ? 64 : 58, 1 - Mathf.Exp(-5 * dt)); cam.transform.SetPositionAndRotation(at, q);
         }
         readonly OpenMap.Solid[] walls = new OpenMap.Solid[12]; bool InWall(Vector3 e) { int n = map.Around(e.x, e.z, .3f, walls); for (int i = 0; i < n; i++) if (walls[i].box && e.y < walls[i].high && e.y > walls[i].low && walls[i].Away(e.x, e.z, e.x, e.z, out float d, out _, out _) && d < .22f) return true; return false; }
@@ -121,7 +122,7 @@ namespace ApexDrive
         // --- Every step of the physics -------------------------------------------------------------------------------------------
         void StreetStep()
         {
-            if (life == null || !town || stage != Stage.Racing) return; PartsPhysics(Time.fixedDeltaTime); if (me.hit > knocked) knocked = me.hit; var st = town.streets; st.Begin(); var v = me.Velocity; var p = me.Body.position; var c = me.Sim.spec; st.Add(new Streets.Thing { x = p.x, z = p.z, speedX = v.x, speedZ = v.z, half = c.halfLength, wide = c.halfWidth, way = Turned }); if (walks) st.Add(new Streets.Thing { x = walker.place.X, z = walker.place.Z, speedX = walker.speed.X, speedZ = walker.speed.Z, half = .4f, wide = .4f, person = true }); if (OpenRoom) foreach (var o in openOnline.Near) if (o.car != null) { var q = o.car.car; var w = q.Velocity; var at = q.transform.position; st.Add(new Streets.Thing { x = at.x, z = at.z, speedX = w.x, speedZ = w.z, half = q.Sim.spec.halfLength, wide = q.Sim.spec.halfWidth }); }
+            if (life == null || !town || stage != Stage.Racing) return; PartsPhysics(Time.fixedDeltaTime); if (me.hit > knocked) knocked = me.hit; var st = town.streets; st.Begin(); var v = me.Velocity; var p = me.Body.position; var c = me.Sim.spec; st.Add(new Streets.Thing { x = p.x, z = p.z, speedX = v.x, speedZ = v.z, half = c.halfLength, wide = c.halfWidth, way = Turned }); if (walks && !IsGuest) st.Add(new Streets.Thing { x = walker.place.X, z = walker.place.Z, speedX = walker.speed.X, speedZ = walker.speed.Z, half = .4f, wide = .4f, person = true }); if (OpenRoom) foreach (var o in openOnline.Near) if (o.car != null) { var q = o.car.car; var w = q.Velocity; var at = q.transform.position; st.Add(new Streets.Thing { x = at.x, z = at.z, speedX = w.x, speedZ = w.z, half = q.Sim.spec.halfLength, wide = q.Sim.spec.halfWidth }); }
             var eye = cam.transform; town.Tick(Here, eye.forward, p); if (st.hoot != null && Time.time > hootAt) { hootAt = Time.time + 3; float d = (F1Car.V(st.hoot.place) - Here).magnitude; sounds.Play("horn_car_0", .5f * Mathf.Clamp01(1 - d / 60), .95f); }
         }
         float hootAt;

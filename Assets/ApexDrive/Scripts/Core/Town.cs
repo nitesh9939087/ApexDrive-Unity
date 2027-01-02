@@ -17,6 +17,8 @@ namespace ApexDrive
         public const int TownCars = 90, TownRound = 18;
         /// <summary>The cars come from outside and nobody steps them here: the people still walk, and wait for them.</summary>
         public bool led;
+        /// <summary>From now on the cars come from outside, or are the own ones again. Those of before go.</summary>
+        public void Lead(bool on) { if (led == on) return; for (int i = 0; i < cars.Length; i++) if (cars[i].on) Gone(i); led = on; }
         List<Viewer> viewers; readonly List<int> roundMe = new List<int>(); Vector3[] slip; float[] whirl;
 
         /// <summary>One step of a town with many people in it.</summary>

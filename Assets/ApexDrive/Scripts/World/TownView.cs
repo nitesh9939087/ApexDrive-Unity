@@ -21,8 +21,11 @@ namespace ApexDrive
         }
         public void Begin() { gameObject.SetActive(true); streets.Clear(); for (int i = 0; i < Streets.MostCars; i++) shown[i] = streets.cars[i]; shown[Streets.MostCars] = nobody; cars.Show(shown, streets.map, Beat); foreach (var p in people) if (p) p.gameObject.SetActive(false); for (int i = 0; i < bornAs.Length; i++) bornAs[i] = -1; }
         public void Close() { streets.Clear(); cars.Close(); foreach (var h in hulls) Empty(h); foreach (var p in people) if (p) p.gameObject.SetActive(false); gameObject.SetActive(false); }
-        /// <summary>How many of them this phone can carry. quality: 0 to 3; with: others drive here too, then there are no cars of the computer, because each phone would have its own.</summary>
-        public void Much(int quality, bool with) { streets.wantCars = with ? 0 : quality <= 0 ? 7 : quality == 1 ? 11 : quality == 2 ? 15 : 20; streets.wantSouls = quality <= 0 ? 7 : quality == 1 ? 12 : quality == 2 ? 18 : 26; if (with) foreach (var c in streets.cars) c.on = false; }
+        /// <summary>How many of them this phone can carry. quality: 0 to 3; with: others drive here too, then the cars come from the server, or there are none when it is too old for that, because each phone would have its own.</summary>
+        public void Much(int quality, bool with) { int most = quality <= 0 ? 7 : quality == 1 ? 11 : quality == 2 ? 15 : 20; streets.Lead(with && live); shows = most; streets.wantCars = with ? 0 : most; streets.wantSouls = quality <= 0 ? 7 : quality == 1 ? 12 : quality == 2 ? 18 : 26; if (with && !live) foreach (var c in streets.cars) c.on = false; }
+        /// <summary>The server lets the cars of this world drive, the same ones for everybody: feed puts them where they are after each step, struck tells of one that somebody has run into. See Race/OpenLife.cs.</summary>
+        public bool live; public System.Action feed; public System.Action<int, Vector3, float> struck; /// <summary>So many cars this phone can show.</summary>
+        public int shows { get; private set; } = 15;
 
         Hull NewHull(int i)
         {
@@ -51,7 +54,7 @@ namespace ApexDrive
         {
             bool go = (++tick & 1) == 0; if (go)
             {
-                Feel(); cars.Before(); streets.Step(new N.Vector3(eye.x, eye.y, eye.z), new N.Vector3(ahead.x, ahead.y, ahead.z), Beat); shown[Streets.MostCars] = streets.broken ?? nobody; if (streets.broken != null) streets.broken.brake = Time.time % .9f < .45f ? 1 : 0; cars.After(); stepAt = Time.fixedTime; for (int i = 0; i < people.Length; i++) { var s = streets.souls[i]; if (!s.on) continue; var p = F1Car.V(s.place); was[i] = bornAs[i] == s.born ? now[i] : p; now[i] = p; if (bornAs[i] != s.born) { bornAs[i] = s.born; way[i] = s.way; if (people[i]) people[i].gameObject.SetActive(false); } }
+                Feel(); cars.Before(); streets.Step(new N.Vector3(eye.x, eye.y, eye.z), new N.Vector3(ahead.x, ahead.y, ahead.z), Beat); if (streets.led) feed(); shown[Streets.MostCars] = streets.broken ?? nobody; if (streets.broken != null) streets.broken.brake = Time.time % .9f < .45f ? 1 : 0; cars.After(); stepAt = Time.fixedTime; for (int i = 0; i < people.Length; i++) { var s = streets.souls[i]; if (!s.on) continue; var p = F1Car.V(s.place); was[i] = bornAs[i] == s.born ? now[i] : p; now[i] = p; if (bornAs[i] != s.born) { bornAs[i] = s.born; way[i] = s.way; if (people[i]) people[i].gameObject.SetActive(false); } }
             }
             Bodies(car, go); return go;
         }
@@ -61,7 +64,7 @@ namespace ApexDrive
         {
             foreach (var h in hulls)
             {
-                if (h.of < 0 || h.of == Streets.MostCars) continue; var m = streets.cars[h.of]; if (!m.on || m.born != h.born) { Empty(h); continue; } if (h.knock.hit > 0) { m.loose = true; m.looseFor = Mathf.Max(m.looseFor, 1.1f + Mathf.Min(1.5f, h.knock.hit * .12f)); h.knock.hit = 0; }
+                if (h.of < 0 || h.of == Streets.MostCars) continue; var m = streets.cars[h.of]; if (!m.on || m.born != h.born) { Empty(h); continue; } if (h.knock.hit > 0) { m.loose = true; m.looseFor = Mathf.Max(m.looseFor, streets.led ? .55f : 1.1f + Mathf.Min(1.5f, h.knock.hit * .12f)); if (streets.led) struck(h.of, Speed(h.body), h.body.angularVelocity.y); h.knock.hit = 0; }
                 if (!m.loose) continue; var b = h.body; var f = b.transform.forward; m.place = new N.Vector3(b.position.x, streets.map.Height(b.position.x, b.position.z, b.position.y + 1), b.position.z); m.ahead = new N.Vector3(f.x, 0, f.z); var v = Speed(b); m.roll += Vector3.Dot(v, f) * Beat / m.ride.radius; float k = Mathf.Exp(-2.6f * Beat); Speed(b, v * k); b.angularVelocity *= k;
             }
         }
