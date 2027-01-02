@@ -78,7 +78,6 @@ shot
 world reset
 shot
 menuend
-menu Home
 
 # The town and the life in it: traffic, people, on foot, jobs.
 world sky 0
@@ -128,3 +127,4 @@ world at -90 -230 0 0
 wait 2
 shot town-night
 world life
+menu Home
