@@ -97,7 +97,7 @@ namespace ApexDrive
             Ui.Button(p, "START", BL, BL, 168, 38, 300, 84, () => { g.save.Keep(); g.Begin(mode); }, true, 42); Ui.Button(p, "BACK", BL, BL, 48, 38, 108, 84, () => { g.save.Keep(); Open("Home"); }, false, 24);
         }
 
-        /// <summary>The paints: five liveries for the Formula car, eight coats for the closed ones.</summary>
+        /// <summary>The paints: five liveries for the Formula car, a row of coats for the closed ones, which can be pushed to the side.</summary>
         void PaintRow(Transform p, float y)
         {
             var paint = Ui.Box(p, "Paint", TL, TL, 48, y, 470, 100); Ui.Label(paint, "PAINT", 18, Ui.Muted, TL, 3, 0, 300, 24, TextAnchor.UpperLeft, Ui.Face.Bold, TL); var name = Ui.Label(paint, "", 18, Ui.Text, TR, 0, 0, 300, 24, TextAnchor.UpperRight, Ui.Face.Bold, TR); Color[] low = { new Color(.05f, .12f, .32f), new Color(1, .45f, .02f), new Color(.8f, .02f, .04f), new Color(.02f, .3f, .2f), new Color(.05f, .05f, .05f) }, high = { new Color(.35f, .8f, .95f), new Color(.1f, .12f, .14f), new Color(.95f, .95f, .95f), new Color(.95f, .95f, .93f), new Color(.85f, .66f, .25f) };
@@ -107,9 +107,14 @@ namespace ApexDrive
                 int k = i; var r = Ui.Box(formula, "Paint " + i, TL, TL, i * 95, -28, 86, 58); var edge = Ui.Panel(r, Ui.Line, 9, 6, 0, true); var a = Ui.Panel(Ui.Fill(r, "Low", 4, 4, 4, 4), low[i], 7, 5); var b = Ui.Panel(Ui.Box(a.transform, "High", R, R, -8, 0, 22, 50), high[i], 3, 5); var price = Ui.Label(Ui.Fill(r, "Price"), "", 20, Color.white); var t = r.gameObject.AddComponent<Tap>();
                 t.click = () => { if (!g.save.owned[k]) { if (g.save.credits < Garage.LiveryPrice[k]) { g.sounds.Play("back_0", .6f); return; } g.save.credits -= Garage.LiveryPrice[k]; g.save.owned[k] = true; g.sounds.Play("cash_0", .8f); } g.save.livery = k; g.save.Keep(); Game.Look(g.me).Paint(k); Fresh(); }; refresh.Add(() => { edge.Tone(g.save.livery == k ? Ui.Accent : Ui.Line); price.text = g.save.owned[k] ? "" : Garage.LiveryPrice[k].ToString(); if (g.Car == 0 && g.save.livery == k) name.text = Garage.Liveries[k]; });
             }
+            // The last one that fits is cut in the middle, so that everybody sees that there are more.
+            const float step = 62, wide = 470; var window = Ui.Box(closed, "Window", TL, TL, 0, -26, wide, 62); window.gameObject.AddComponent<RectMask2D>(); var hit = window.gameObject.AddComponent<Image>(); hit.color = Color.clear; var row = Ui.Box(window, "All", TL, TL, 0, 0, Coats.Names.Length * step - 6, 62);
+            var roll = window.gameObject.AddComponent<ScrollRect>(); roll.content = row; roll.viewport = window; roll.vertical = false; roll.movementType = ScrollRect.MovementType.Elastic; roll.elasticity = .08f; roll.decelerationRate = .12f; roll.scrollSensitivity = 30;
+            // The paint that the car wears is always in the window.
+            refresh.Add(() => { if (g.Car <= 0 || Cars.Of(g.Car).livery != null) return; float at = g.save.Coat(g.Car) * step, x = row.anchoredPosition.x; row.anchoredPosition = new Vector2(Mathf.Clamp(x, wide - step + 6 - at, -at), row.anchoredPosition.y); });
             for (int i = 0; i < Coats.Names.Length; i++)
             {
-                int k = i; var r = Ui.Box(closed, "Coat " + i, TL, TL, i * 59, -28, 53, 58); var edge = Ui.Panel(r, Ui.Line, 9, 5, 0, true); var a = Ui.Panel(Ui.Fill(r, "First", 4, 4, 4, 4), Coats.Seen(Coats.First[i]), 7, 4); Ui.Panel(Ui.Box(a.transform, "Second", R, R, -5, 0, 13, 50), Coats.Seen(Coats.Second[i]), 3, 4); var t = r.gameObject.AddComponent<Tap>();
+                int k = i; var r = Ui.Box(row, "Coat " + i, TL, TL, i * step, -2, step - 6, 58); var edge = Ui.Panel(r, Ui.Line, 9, 5, 0, true); var a = Ui.Panel(Ui.Fill(r, "First", 4, 4, 4, 4), Coats.Seen(Coats.First[i]), 7, 4); Ui.Panel(Ui.Box(a.transform, "Second", R, R, -5, 0, 13, 50), Coats.Seen(Coats.Second[i]), 3, 4); var t = r.gameObject.AddComponent<Tap>();
                 t.click = () => { g.save.coats[g.Car] = k + 1; g.save.Keep(); Game.Look(g.me).Paint(k); Fresh(); }; refresh.Add(() => { bool on = g.Car > 0 && Cars.Of(g.Car).livery == null && g.save.Coat(g.Car) == k; edge.Tone(on ? Ui.Accent : Ui.Line); if (on) name.text = Coats.Names[k]; });
             }
         }

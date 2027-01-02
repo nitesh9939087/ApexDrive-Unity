@@ -10,9 +10,20 @@ namespace ApexDrive
     /// <summary>The paints of the closed cars: two colours, and how metallic each of them is.</summary>
     public static class Coats
     {
-        public static readonly string[] Names = { "EMBER", "POLAR", "CHERRY", "SUNBEAM", "COBALT", "MIDNIGHT", "LAGOON", "VIOLET" };
-        public static readonly Vector4[] First = { new Vector4(.84f, .165f, .012f, .42f), new Vector4(.70f, .70f, .69f, .25f), new Vector4(.50f, .008f, .012f, .50f), new Vector4(.84f, .47f, .015f, .32f), new Vector4(.012f, .072f, .46f, .55f), new Vector4(.012f, .013f, .017f, .45f), new Vector4(.004f, .23f, .26f, .55f), new Vector4(.14f, .02f, .37f, .55f) };
-        public static readonly Vector4[] Second = { new Vector4(.018f, .018f, .020f, .2f), new Vector4(.52f, .015f, .012f, 0), new Vector4(.05f, .05f, .056f, .5f), new Vector4(.018f, .018f, .020f, .2f), new Vector4(.68f, .68f, .67f, 0), new Vector4(.60f, .60f, .60f, .2f), new Vector4(.80f, .20f, .012f, 0), new Vector4(.55f, .55f, .57f, .5f) };
+        public static readonly string[] Names = { "EMBER", "POLAR", "CHERRY", "SUNBEAM", "COBALT", "MIDNIGHT", "LAGOON", "VIOLET",
+            "SILVER", "GRAPHITE", "MATT BLACK", "MATT GREY", "PEARL", "CHAMPAGNE", "COPPER", "FOREST",
+            "LIME", "MINT", "SKY", "MATT NAVY", "ROSE", "MAGENTA", "BURGUNDY", "MATT SAND" };
+        // Linear colour and how metallic it is; 2 and more: matt, see Racer.shader. New ones go to the end: saves and the net keep the numbers.
+        public static readonly Vector4[] First = { new Vector4(.84f, .165f, .012f, .42f), new Vector4(.70f, .70f, .69f, .25f), new Vector4(.50f, .008f, .012f, .50f), new Vector4(.84f, .47f, .015f, .32f), new Vector4(.012f, .072f, .46f, .55f), new Vector4(.012f, .013f, .017f, .45f), new Vector4(.004f, .23f, .26f, .55f), new Vector4(.14f, .02f, .37f, .55f),
+            new Vector4(.5f, .51f, .53f, .78f), new Vector4(.055f, .058f, .064f, .72f), new Vector4(.014f, .014f, .016f, 2.1f), new Vector4(.12f, .125f, .13f, 2.25f),
+            new Vector4(.8f, .78f, .72f, .52f), new Vector4(.52f, .39f, .23f, .72f), new Vector4(.48f, .15f, .045f, .8f), new Vector4(.008f, .085f, .035f, .5f),
+            new Vector4(.3f, .62f, .012f, .3f), new Vector4(.27f, .66f, .46f, .28f), new Vector4(.1f, .42f, .78f, .42f), new Vector4(.01f, .022f, .075f, 2.3f),
+            new Vector4(.8f, .25f, .3f, .45f), new Vector4(.6f, .01f, .2f, .52f), new Vector4(.115f, .004f, .014f, .55f), new Vector4(.42f, .31f, .18f, 2.05f) };
+        public static readonly Vector4[] Second = { new Vector4(.018f, .018f, .020f, .2f), new Vector4(.52f, .015f, .012f, 0), new Vector4(.05f, .05f, .056f, .5f), new Vector4(.018f, .018f, .020f, .2f), new Vector4(.68f, .68f, .67f, 0), new Vector4(.60f, .60f, .60f, .2f), new Vector4(.80f, .20f, .012f, 0), new Vector4(.55f, .55f, .57f, .5f),
+            new Vector4(.02f, .02f, .022f, .3f), new Vector4(.6f, .15f, .012f, .2f), new Vector4(.5f, .008f, .012f, .2f), new Vector4(.018f, .018f, .02f, .2f),
+            new Vector4(.45f, .33f, .17f, .6f), new Vector4(.05f, .028f, .016f, .3f), new Vector4(.018f, .018f, .02f, .2f), new Vector4(.6f, .45f, .2f, .5f),
+            new Vector4(.018f, .018f, .02f, .2f), new Vector4(.68f, .68f, .67f, 0), new Vector4(.68f, .68f, .67f, 0), new Vector4(.55f, .55f, .57f, .5f),
+            new Vector4(.68f, .68f, .67f, 0), new Vector4(.018f, .018f, .02f, .2f), new Vector4(.6f, .45f, .2f, .5f), new Vector4(.018f, .018f, .02f, .2f) };
         /// <summary>The paint that a car wears when it is new.</summary>
         public static readonly int[] New = { 0, 6, 4, 3, 2, 0, 1, 1, 6, 4, 0, 1, 2, 7, 5, 3, 3, 3, 0, 3, 5 };
         static readonly int PaintId = Shader.PropertyToID("_Paint"), SecondId = Shader.PropertyToID("_Second");
