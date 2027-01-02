@@ -11,8 +11,10 @@ namespace ApexDrive
     /// The bus line: nine stops at the kerbs of the town, always the same ones for everybody. It goes round so that the bus only turns right and never has to turn back.
     /// Signs and shelters may be put at <see cref="BusStop.stand"/>.
     /// </summary>
-    public static class BusLine
+    public static partial class BusLine
     {
+        // Whoever puts stops into the town (signs, shelters, marks on the road) gives them here, in the order in which the bus comes to them; then those are the line.
+        static partial void Given(OpenMap map, List<BusStop> to);
         static OpenMap of; static List<BusStop> stops;
         // About where: the street, and the metres from which the nearest good piece of kerb is taken.
         static readonly (string road, string name, float x, float z)[] Plan =
@@ -23,7 +25,8 @@ namespace ApexDrive
         public static List<BusStop> Of(OpenMap map) { if (of == map) return stops; var l = Work(map); stops = l; of = map; return l; }
         static List<BusStop> Work(OpenMap map)
         {
-            var all = new List<BusStop>(); var route = new Route(map); foreach (var (road, name, x, z) in Plan) { var r = map.roads.Find(q => q.name == road); int row = Kerb(map, r, x, z); if (row >= 0) all.Add(new BusStop { name = name, road = r.number, row = row, hand = 1 }); }
+            var all = new List<BusStop>(); var route = new Route(map); Given(map, all); if (all.Count > 1) { for (int i = 0; i < all.Count; i++) { var a = all[(i + all.Count - 1) % all.Count]; route.Find(a.mark, all[i].mark); all[i].far = route.Long; } return all; }
+            foreach (var (road, name, x, z) in Plan) { var r = map.roads.Find(q => q.name == road); int row = Kerb(map, r, x, z); if (row >= 0) all.Add(new BusStop { name = name, road = r.number, row = row, hand = 1 }); }
             // Twice round: only then does the first one know from where the bus comes.
             for (int again = 0; again < 2; again++) for (int i = 0; i < all.Count; i++)
             {
