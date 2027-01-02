@@ -42,6 +42,8 @@ namespace ApexDrive
 
         public readonly List<Road> roads = new List<Road>(); public readonly List<Pad> pads = new List<Pad>(); public readonly List<Pit> pits = new List<Pit>(); public readonly List<Ramp> ramps = new List<Ramp>(); public readonly List<Trap> traps = new List<Trap>(); public readonly List<Zone> zones = new List<Zone>(); public readonly List<House> houses = new List<House>(); public readonly List<Drift> drifts = new List<Drift>();
         public readonly float[] rx, ry, rz, rw;                    // the river: its middle, the height of its water, half its width
+        Places places; /// <summary>Where something can be done: pumps, garage, police and so on.</summary>
+        public Places Places => places ??= new Places(this);
         readonly ushort[] high; readonly byte[] kind, wood; readonly int n, m; readonly float cell, low, step;
 
         public OpenMap(byte[] file)

@@ -63,7 +63,7 @@ namespace ApexDrive
         /// <summary>The camera of a speed trap flashes.</summary>
         public void Flash() => flash = 1; public float Flashes => flash;
         // What the person does with gas and brake while a drawer is open.
-        Controls Hands(Controls c) { if (moving || walks) return new Controls { brake = 1 }; if (life != null && life.save.fuel <= 0 && c.throttle > .42f) { c.throttle = .42f; c.boost = false; if (hintIn <= 0) { hintIn = 12; hud.Toast("NO FUEL: GO TO THE PUMPS", Ui.Accent, false); } } if (busyHands) { c.throttle = 0; c.steer = 0; c.boost = c.lever = c.back = false; c.brake = Mathf.Max(c.brake, .55f); } if (me.show.EngineOff && c.throttle > .3f) me.show.EngineOff = false; return c; }
+        Controls Hands(Controls c) { if (moving || walks) return new Controls { brake = 1 }; if (life != null && life.save.fuel <= 0 && c.throttle > .42f) { c.throttle = .42f; c.boost = false; if (hintIn <= 0) { hintIn = 12; hud.Toast("NO FUEL: GO TO THE PUMPS", Ui.Accent, false); } } if (busyHands) { c.throttle = 0; c.steer = 0; c.boost = c.lever = c.back = false; c.brake = Mathf.Max(c.brake, .55f); } if (me.show.EngineOff && c.throttle > .3f) me.show.EngineOff = false; return PartsHands(c); }
 
         /// <summary>RESET: upright on the nearest even, dry ground beside where it stands.</summary>
         void Unstuck()
@@ -72,7 +72,7 @@ namespace ApexDrive
         }
 
         /// <summary>To another place of the world, behind a dark picture for as long as the land there takes.</summary>
-        public void Travel(Vector3 to, float? way = null) { if (!OnOpen || moving || stage != Stage.Racing) return; Pause(false); if (life != null && life.job != Job.None && life.step > 0) life.Stop(); StartCoroutine(Travelling(to, way)); }   // a customer wants to be driven, not carried through the air
+        public void Travel(Vector3 to, float? way = null) { if (!OnOpen || moving || stage != Stage.Racing) return; Pause(false); var no = NoTravel; if (no != null) { hud.Toast(no, Ui.Red, false); return; } if (life != null && life.job != Job.None && life.step > 0) life.Stop(); StartCoroutine(Travelling(to, way)); }   // a customer wants to be driven, not carried through the air
         IEnumerator Travelling(Vector3 to, float? way)
         {
             moving = true; input.Free(); fadeTo = 1; if (walks) { while (fade < 1) yield return null; GetIn(false); } sounds.Play("travel_0", .6f); while (fade < 1) yield return null; float w = way ?? Turned; if (way == null && map.Along(to.x, to.z, to.y, out var h, out _, 12)) w = Mathf.Atan2(h.X, h.Z); var at = Spot(to, ref w); me.PlaceOpen(at, w); prints?.Clear(); effects.Clear(); roam.Moved(); rig.Fresh(); yield return null; float most = Time.unscaledTime + 6; do { land.Follow(at); yield return null; } while (!land.Fill(330) && Time.unscaledTime < most);

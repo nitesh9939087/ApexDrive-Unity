@@ -4,7 +4,8 @@ using System.Numerics;
 
 namespace ApexDrive
 {
-    public enum Job : byte { None, School, Taxi, Courier, Service }
+    /// <summary>What one can work as. New jobs go to the end: the numbers are kept in saves.</summary>
+    public enum Job : byte { None, School, Taxi, Courier, Service, Bus, Truck, Medic, Police }
 
     /// <summary>What a person has made of his life in the open world. Lies in the save of the game.</summary>
     [Serializable]
@@ -21,7 +22,7 @@ namespace ApexDrive
     /// The life of the person in the open world: the driving test, work as a taxi driver, courier and helper on the road, pay day, fuel, houses and shops to buy.
     /// Everything that can be done says by a goal where to go and by a button what to do there. Plain C#, so the tests work whole days through it.
     /// </summary>
-    public sealed class Life
+    public sealed partial class Life
     {
         public sealed class Estate { public string name; public bool shop; public Vector3 door; public float way; public int price, income, number; }
         /// <summary>What the person is doing in this moment. knock: how hard the car has hit something in this step; press: he has just pressed the button.</summary>
@@ -59,15 +60,15 @@ namespace ApexDrive
         public const int FuelPrice = 120; public static readonly Vector3 Pumps = new Vector3(34, 0, -74);
 
         // --- Places where work begins ----------------------------------------------------------------------------
-        public static readonly string[] YardOf = { "", "school", "taxi", "post", "works" }; public static readonly string[] JobNames = { "", "DRIVING TEST", "TAXI DRIVER", "COURIER", "ROAD SERVICE" };
-        public OpenMap.Pad Yard(Job j) { foreach (var p in map.pads) if (p.name == YardOf[(int)j]) return p; return default; }
+        public static readonly string[] YardOf = { "", "school", "taxi", "post", "works", "bus", "cargo", "hospital", "police" }; public static readonly string[] JobNames = { "", "DRIVING TEST", "TAXI DRIVER", "COURIER", "ROAD SERVICE", "BUS DRIVER", "TRUCK DRIVER", "PARAMEDIC", "POLICE OFFICER" };
+        public OpenMap.Pad Yard(Job j) { foreach (var p in map.pads) if (p.name == YardOf[(int)j]) return p; var q = map.Places.Of(YardOf[(int)j]); return q == null ? default : new OpenMap.Pad { name = q.id, x = q.spot.X, z = q.spot.Z, y = q.spot.Y, a = q.a, b = q.b }; }
         /// <summary>A place in the yard where a car can stand; its way out is to the south or north, whichever street is there.</summary>
         public Vector3 YardSpot(Job j) { var p = Yard(j); return new Vector3(p.x, p.y, p.z); }
         public bool May(Job j) => j != Job.Taxi && j != Job.Service || save.licence;
         static bool In(OpenMap.Pad p, Vector3 v) => Math.Abs(v.X - p.x) < p.a + 1 && Math.Abs(v.Z - p.z) < p.b + 1;
 
         /// <summary>Takes a job. It begins in its yard.</summary>
-        public bool Begin(Job j) { Stop(false); if (j == Job.None) return false; if (!May(j)) { Said?.Invoke("LICENCE NEEDED", "Pass the driving test first", false); return false; } job = j; step = 0; stops = 0; Goal(YardSpot(j), 12, j == Job.School ? "DRIVING SCHOOL" : JobNames[(int)j], j == Job.School ? "Stop in the yard" : "Start in the " + OpenMap.Yards[YardOf[(int)j]] + " yard"); return true; }
+        public bool Begin(Job j) { Stop(false); if (j == Job.None) return false; if (!May(j)) { Said?.Invoke("LICENCE NEEDED", "Pass the driving test first", false); return false; } job = j; step = 0; stops = 0; Goal(YardSpot(j), 12, j == Job.School ? "DRIVING SCHOOL" : JobNames[(int)j], j == Job.School ? "Stop in the yard" : OpenMap.Yards.TryGetValue(YardOf[(int)j], out var yard) ? "Start in the " + yard + " yard" : "Start at the " + map.Places.Of(YardOf[(int)j]).name); return true; }
         public void Stop(bool say = true) { if (job != Job.None && say) Said?.Invoke("WORK IS OVER", JobNames[(int)job], true); job = Job.None; step = 0; hasGoal = false; mood = left = -1; doing = 0; does = Act.Idle; Away(); } void Away() { if (soul != null) soul.on = false; soul = null; broken = null; streets.broken = null; }
         void Goal(Vector3 at, float reach, string title, string note, bool foot = false) { at.Y = map.Height(at.X, at.Z, at.Y + 2); goal = at; this.reach = reach; this.title = title; this.note = note; onFoot = foot; hasGoal = true; goals++; }
 
@@ -89,11 +90,18 @@ namespace ApexDrive
         {
             button = null; save.worked += dt; if (save.worked >= PayEvery) { save.worked -= PayEvery; save.paydays++; Paid?.Invoke(Income); Said?.Invoke("PAY DAY", "+" + Income + " COINS", true); Kept?.Invoke(); }
             if (!n.walks) save.fuel = Math.Max(0, save.fuel - n.speed * dt / 60000 * (1 + .006f * n.speed)); askEnd -= dt; if (askEnd < 0) ask = -1;
-            switch (job) { case Job.School: School(n, dt); break; case Job.Taxi: Taxi(n, dt); break; case Job.Courier: Courier(n, dt); break; case Job.Service: Service(n, dt); break; }
+            switch (job) { case Job.School: School(n, dt); break; case Job.Taxi: Taxi(n, dt); break; case Job.Courier: Courier(n, dt); break; case Job.Service: Service(n, dt); break; default: Later(n, dt); break; } Every(n, dt);
             if (button == null && doing <= 0) Around(n);
         }
         float Far(Vector3 a) { float dx = a.X - goal.X, dz = a.Z - goal.Z; return MathF.Sqrt(dx * dx + dz * dz); }
         bool Press(in Now n, string word) { button = word; return n.press; }
+
+        // --- Where other files join in (each of these is written in one file of its own) ---------------------------
+        /// <summary>The jobs that came later, each in a file of its own: BUS, TRUCK, PARAMEDIC (LifeJobs.cs), POLICE OFFICER (LifePolice.cs).</summary>
+        void Later(in Now n, float dt) { if (job == Job.Police) PoliceWork(n, dt); else JobWork(n, dt); }
+        partial void PoliceWork(in Now n, float dt); partial void JobWork(in Now n, float dt);
+        /// <summary>Runs in every step, whatever he works as: fuel stations, repair, food, tasks of the day (LifeDay.cs).</summary>
+        void Every(in Now n, float dt) { DayStep(n, dt); } partial void DayStep(in Now n, float dt);
 
         // What one can do here without a job: begin one, fill up, buy.
         void Around(in Now n)

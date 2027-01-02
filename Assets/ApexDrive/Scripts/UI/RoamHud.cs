@@ -41,7 +41,7 @@ namespace ApexDrive
             var f = Ui.Fill(canvas, "Flash"); flash = f.gameObject.AddComponent<Image>(); flash.color = Color.clear; flash.raycastTarget = false; flash.enabled = false;
             // The way back from a picture without buttons.
             var b = Ui.Box(canvas, "Back from photo", TR, M, -58, -56, 64, 64); var ring = Ui.Ring(b, new Color(.05f, .06f, .07f, .35f), 64); ring.raycastTarget = true; Ui.Ring(Ui.Fill(b, "Edge"), new Color(1, 1, 1, .4f), 2); Cross(b, 13, new Color(1, 1, 1, .85f)); b.gameObject.AddComponent<Tap>().click = () => g.Photo(false); back = b.gameObject; back.SetActive(false);
-            Pages(canvas); LifeHud(canvas);
+            Pages(canvas); LifeHud(canvas); PartsHud(canvas);
         }
         static void Line(Transform on, string name, float thick, Color c, params Vector2[] at) { var s = Ui.Fill(on, name).gameObject.AddComponent<Shape>(); s.kind = Shape.Kind.Path; s.path = at; s.thick = thick; s.color = c; s.raycastTarget = false; }
         static void Cross(Transform on, float k, Color c) { Line(on, "One", 5, c, new Vector2(-k, -k), new Vector2(k, k)); Line(on, "Two", 5, c, new Vector2(-k, k), new Vector2(k, -k)); }
@@ -76,7 +76,7 @@ namespace ApexDrive
         readonly List<Blip> dots = new List<Blip>();
         void SmallMap()
         {
-            var p = g.Here; float k = Small * .5f / Around, u = Around / Wide * .5f; small.Show(new Rect((p.x / Wide + 1) * .5f - u, (p.z / Wide + 1) * .5f - u, 2 * u, 2 * u)); own.localRotation = Quaternion.Euler(0, 0, -g.HereWay * Mathf.Rad2Deg); WayOnSmall(p, k); const float Edge = Small * .5f - 12;
+            var p = g.Here; float k = Small * .5f / Around, u = Around / Wide * .5f; small.Show(new Rect((p.x / Wide + 1) * .5f - u, (p.z / Wide + 1) * .5f - u, 2 * u, 2 * u)); own.localRotation = Quaternion.Euler(0, 0, -g.HereWay * Mathf.Rad2Deg); WayOnSmall(p, k); PartsMaps(p, k); const float Edge = Small * .5f - 12;
             foreach (var b in blips) { var d = (b.at - new Vector2(p.x, p.z)) * k; bool on = Mathf.Abs(d.x) < Edge && Mathf.Abs(d.y) < Edge; if (b.r.gameObject.activeSelf != on) b.r.gameObject.SetActive(on); if (on) b.r.anchoredPosition = d; }
             int n = 0; if (g.OpenRoom) foreach (var o in g.openOnline.others.Values) { if (!o.Known) continue; var d = (o.At - new Vector2(p.x, p.z)) * k; bool far = Mathf.Abs(d.x) > Edge || Mathf.Abs(d.y) > Edge; if (far) d *= Edge / Mathf.Max(Mathf.Abs(d.x), Mathf.Abs(d.y)); while (dots.Count <= n) { var r = Ui.Box(slip, "Person", M, M, 0, 0, 4, 4); dots.Add(new Blip { r = r, tone = Mark(r, 3, People, 9) }); } var q = dots[n++]; if (!q.r.gameObject.activeSelf) q.r.gameObject.SetActive(true); q.r.anchoredPosition = d; q.r.localScale = Vector3.one * (far ? .62f : 1); }
             for (int i = n; i < dots.Count; i++) if (dots[i].r.gameObject.activeSelf) dots[i].r.gameObject.SetActive(false);
@@ -86,7 +86,7 @@ namespace ApexDrive
         /// <summary>For a new visit, and after the settings have been changed.</summary>
         public void Fresh(bool on)
         {
-            Close(false); back.SetActive(false); flash.enabled = false; if (gameObject.activeSelf != on) gameObject.SetActive(on); if (!on) return; shownCoins = -1; shownSign = null; signIn = 0; sign.gameObject.SetActive(false); foreach (var l in lines) Destroy(l.t.gameObject); lines.Clear(); Blips(); Marks(); if (horn) Destroy(horn.gameObject); horn = RideHud.HornOn(area, g); Walk(g.walks); Slow();
+            Close(false); back.SetActive(false); flash.enabled = false; if (gameObject.activeSelf != on) gameObject.SetActive(on); if (!on) return; shownCoins = -1; shownSign = null; signIn = 0; sign.gameObject.SetActive(false); foreach (var l in lines) Destroy(l.t.gameObject); lines.Clear(); Blips(); Marks(); if (horn) Destroy(horn.gameObject); horn = RideHud.HornOn(area, g); Walk(g.walks); PartsHudFresh(); Slow();
         }
         /// <summary>One line at the left for some seconds: who has come, who says what.</summary>
         public void Feed(string word, Color? tone = null)
@@ -106,7 +106,7 @@ namespace ApexDrive
         void LateUpdate()
         {
             if (!g.OnOpen || !g.me || g.me.Sim == null) return; float real = Time.unscaledDeltaTime; slow -= real; if (slow < 0) { slow = .2f; Slow(); if (lines.Count > 0 && Time.unscaledTime > lines[0].until) { Destroy(lines[0].t.gameObject); lines.RemoveAt(0); Lines(); } }
-            bool hold = !g.busyHands, drives = hold && !g.walks; LifeStep(real); if (horn && horn.gameObject.activeSelf != drives) horn.gameObject.SetActive(drives); if (side.gameObject.activeSelf != hold) side.gameObject.SetActive(hold); SmallMap(); Signs(real); if (open == Page.Map) MapStep(); else if (open == Page.Show) ShowStep(); else if (open == Page.Life) LifePageStep();
+            bool hold = !g.busyHands, drives = hold && !g.walks; LifeStep(real); PartsHudStep(real); if (horn && horn.gameObject.activeSelf != drives) horn.gameObject.SetActive(drives); if (side.gameObject.activeSelf != hold) side.gameObject.SetActive(hold); SmallMap(); Signs(real); if (open == Page.Map) MapStep(); else if (open == Page.Show) ShowStep(); else if (open == Page.Life) LifePageStep();
             float f = g.Flashes * .30f; if (flash.enabled != f > .004f) flash.enabled = f > .004f; if (f > .004f) flash.color = new Color(1, 1, 1, f);
         }
 

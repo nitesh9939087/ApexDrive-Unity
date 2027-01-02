@@ -31,13 +31,13 @@ namespace ApexDrive
         void Arrive()
         {
             if (folk == null) return; if (!town) { town = TownView.Make(assets, land.transform.parent, map, folk); route = new Route(map); walker = new Walker(map); beam = Beam(); } save.life ??= new LifeSave(); life = new Life(map, town.streets, save.life, System.Environment.TickCount & 4095) { Said = Said, Paid = c => { save.credits = Mathf.Max(0, save.credits + c); if (c != 0) sounds.Play("cash_0", .7f); }, Coins = () => save.credits, Kept = save.Keep };
-            walks = poses = sprint = false; guide = null; goalSeen = -1; knocked = 0; route.Clear(); town.Begin(); HowMuch();
+            walks = poses = sprint = false; guide = null; goalSeen = -1; knocked = 0; route.Clear(); town.Begin(); HowMuch(); PartsArrive();
         }
         // Behind the dark cover: his shape and shader are on the graphics chip before he is seen for the first time.
         void Warmed(bool on) { if (!town) return; if (!body) body = Human.Make(town.clothes, land.transform.parent, "You", save.life.who); body.gameObject.SetActive(on); if (on) { var t = cam.transform; body.transform.SetPositionAndRotation(t.position + t.forward * 5 - t.up, Quaternion.identity); } }
         void HowMuch() { if (town) town.Much(quality.Now, OpenRoom); }
         void Said(string big, string small, bool good) { hud.Say(big, small, good ? 1.9f : 2.2f, false, good ? Ui.Text : Ui.Red); sounds.Play(good ? "pop_0" : "back_0", .6f); }
-        void DepartLife() { if (life != null) life.Stop(false); walks = false; rig.enabled = true; if (body) body.gameObject.SetActive(false); if (beam) beam.gameObject.SetActive(false); if (town) town.Close(); hud?.Walk(false); life = null; }
+        void DepartLife() { if (life != null) { PartsLeave(); life.Stop(false); } walks = false; rig.enabled = true; if (body) body.gameObject.SetActive(false); if (beam) beam.gameObject.SetActive(false); if (town) town.Close(); hud?.Walk(false); life = null; }
 
         // --- Getting out and in ----------------------------------------------------------------------------------------
         public bool MayLeave => OnOpen && town && !walks && !moving && stage == Stage.Racing && me.Sim.speed < 2.6f && me.transform.up.y > .5f && me.Sim.Water < .9f;
@@ -66,7 +66,7 @@ namespace ApexDrive
         {
             if (life == null || !town) return; HowMuch(); if (doorsShut > 0 && (doorsShut -= dt) <= 0) me.show.Doors = false; Keys(); if (walks) Walking(dt); input.turned = walks ? input.turned : Vector2.zero; var t = me.transform; float v = me.Sim.speed, slow = dt > 0 ? (wasSpeed - v) / dt : 0; wasSpeed = v;
             bool open = busyHands || photo; var s = me.Sim.spec; life.Step(new Life.Now { place = Num(Here), car = Num(t.position), carAhead = N.Vector3.Normalize(new N.Vector3(Mathf.Sin(Turned), 0, Mathf.Cos(Turned))), speed = walks ? walker.Pace : v, slow = slow, knock = Mathf.Max(knocked, me.hit), half = s.halfLength, wide = s.halfWidth, walks = walks, press = pressed && !open }, dt); pressed = false; knocked = 0;
-            Lead(dt); Welcome(dt, open);
+            PartsStep(dt); Lead(dt); Welcome(dt, open);
         }
         // The first time: three things that one would not find by oneself, one after the other.
         float tipIn = 7; int tip; static readonly string[,] Tips = { { "THIS IS YOUR TOWN", "Stop and tap GET OUT to walk" }, { "WORK FOR COINS", "Tap LIFE: jobs, houses, who you are" }, { "START WITH THE TEST", "The driving test opens taxi and road service" } };
@@ -121,7 +121,7 @@ namespace ApexDrive
         // --- Every step of the physics -------------------------------------------------------------------------------------------
         void StreetStep()
         {
-            if (life == null || !town || stage != Stage.Racing) return; if (me.hit > knocked) knocked = me.hit; var st = town.streets; st.Begin(); var v = me.Velocity; var p = me.Body.position; var c = me.Sim.spec; st.Add(new Streets.Thing { x = p.x, z = p.z, speedX = v.x, speedZ = v.z, half = c.halfLength, wide = c.halfWidth, way = Turned }); if (walks) st.Add(new Streets.Thing { x = walker.place.X, z = walker.place.Z, speedX = walker.speed.X, speedZ = walker.speed.Z, half = .4f, wide = .4f, person = true }); if (OpenRoom) foreach (var o in openOnline.Near) if (o.car != null) { var q = o.car.car; var w = q.Velocity; var at = q.transform.position; st.Add(new Streets.Thing { x = at.x, z = at.z, speedX = w.x, speedZ = w.z, half = q.Sim.spec.halfLength, wide = q.Sim.spec.halfWidth }); }
+            if (life == null || !town || stage != Stage.Racing) return; PartsPhysics(Time.fixedDeltaTime); if (me.hit > knocked) knocked = me.hit; var st = town.streets; st.Begin(); var v = me.Velocity; var p = me.Body.position; var c = me.Sim.spec; st.Add(new Streets.Thing { x = p.x, z = p.z, speedX = v.x, speedZ = v.z, half = c.halfLength, wide = c.halfWidth, way = Turned }); if (walks) st.Add(new Streets.Thing { x = walker.place.X, z = walker.place.Z, speedX = walker.speed.X, speedZ = walker.speed.Z, half = .4f, wide = .4f, person = true }); if (OpenRoom) foreach (var o in openOnline.Near) if (o.car != null) { var q = o.car.car; var w = q.Velocity; var at = q.transform.position; st.Add(new Streets.Thing { x = at.x, z = at.z, speedX = w.x, speedZ = w.z, half = q.Sim.spec.halfLength, wide = q.Sim.spec.halfWidth }); }
             var eye = cam.transform; town.Tick(Here, eye.forward, p); if (st.hoot != null && Time.time > hootAt) { hootAt = Time.time + 3; float d = (F1Car.V(st.hoot.place) - Here).magnitude; sounds.Play("horn_car_0", .5f * Mathf.Clamp01(1 - d / 60), .95f); }
         }
         float hootAt;
