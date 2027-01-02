@@ -10,8 +10,8 @@ namespace ApexDrive
     {
         // How often: passengers and whole rounds of the bus, loads of the truck, patients, meals, tanks filled, rides without a fault, parcels in time, repairs of the own car, new clothes.
         public int riders, rounds, loads, patients, meals, fills, perfect, quick, repairs, dresses;
-        /// <summary>Coins earned at work since the beginning, coins of all fines, what he still owes, what lies in the bank.</summary>
-        public int earned, fines, debt, bank;
+        /// <summary>Coins earned at work since the beginning, coins of all fines, what lies in the bank. What he still owes stands in Life.cs.</summary>
+        public int earned, fines, bank;
         /// <summary>Kilometres driven, metres walked, hours in the open world.</summary>
         public float km, walked, hours;
         /// <summary>Stars that his passengers give him, 1 to 5, and how many have; the theory of the driving test is passed.</summary>
@@ -31,15 +31,15 @@ namespace ApexDrive
         {
             if (task == null || task.Length != Tasks || did == null || did.Length != Tasks) { task = new int[Tasks]; did = new float[Tasks]; day = paid = places = 0; }
             for (int i = 0; i < Tasks; i++) { did[i] = Sound(did[i]); if (task[i] < 0 || task[i] >= Life.Chores.Length) { day = paid = places = 0; task[i] = 0; } }
-            km = Sound(km); walked = Sound(walked); hours = Sound(hours); rating = Sound(rating, 5); fed = Sound(fed, Life.FedFor); debt = Math.Max(0, debt); bank = Math.Max(0, bank); earned = Math.Max(0, earned); fines = Math.Max(0, fines);
+            km = Sound(km); walked = Sound(walked); hours = Sound(hours); rating = Sound(rating, 5); fed = Sound(fed, Life.FedFor); bank = Math.Max(0, bank); earned = Math.Max(0, earned); fines = Math.Max(0, fines);
         }
 
         partial void JoinMore(LifeSave o)
         {
             riders = Math.Max(riders, o.riders); rounds = Math.Max(rounds, o.rounds); loads = Math.Max(loads, o.loads); patients = Math.Max(patients, o.patients); meals = Math.Max(meals, o.meals);
             fills = Math.Max(fills, o.fills); perfect = Math.Max(perfect, o.perfect); quick = Math.Max(quick, o.quick); repairs = Math.Max(repairs, o.repairs); dresses = Math.Max(dresses, o.dresses);
-            // Who has paid on one of the two phones owes nothing any more. What lies in the bank: Save.Join puts that right together with the coins.
-            earned = Math.Max(earned, o.earned); fines = Math.Max(fines, o.fines); debt = Math.Min(debt, o.debt); bank = Math.Max(bank, o.bank);
+            // What lies in the bank: Save.Join puts that right together with the coins.
+            earned = Math.Max(earned, o.earned); fines = Math.Max(fines, o.fines); bank = Math.Max(bank, o.bank);
             km = Math.Max(km, o.km); walked = Math.Max(walked, o.walked); hours = Math.Max(hours, o.hours); theory |= o.theory; fed = Math.Max(fed, o.fed); can = Math.Max(can, o.can); known |= o.known; first |= o.first; medals |= o.medals;
             if (o.rated > rated || o.rated == rated && o.rating > rating) { rated = o.rated; rating = o.rating; }
             tasks = Math.Max(tasks, o.tasks); weeks = Math.Max(weeks, o.weeks);

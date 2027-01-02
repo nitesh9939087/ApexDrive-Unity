@@ -54,8 +54,8 @@ namespace ApexDrive
                 var count = Ui.Label(r, "", 16, Ui.Accent, BL, 82, 6, 270, 22, TextAnchor.MiddleLeft, Ui.Face.Bold, BL); var b = Ui.Button(r, "START", R, R, -12, 0, 118, 62, () => JobTap(j), false, 23); cards.Add((j, r));
                 lifeFresh[0].Add(() =>
                 {
-                    var l = g.life; var s = l.save; bool on = l.job == j, may = l.May(j); int n = j == Job.Taxi ? s.trips : j == Job.Courier ? s.parcels : j == Job.Service ? s.fixes : j == Job.Bus ? s.riders : j == Job.Truck ? s.loads : j == Job.Medic ? s.patients : -1;
-                    string done = n < 0 ? "" : "   <color=#adb8bf>" + n.ToString("N0", C) + (j == Job.Taxi ? " RIDE" : j == Job.Courier ? " PARCEL" : j == Job.Service ? " CAR" : j == Job.Bus ? " PASSENGER" : j == Job.Truck ? " LOAD" : " PATIENT") + (n == 1 ? "" : "S") + "</color>";
+                    var l = g.life; var s = l.save; bool on = l.job == j, may = l.May(j); int n = j == Job.Taxi ? s.trips : j == Job.Courier ? s.parcels : j == Job.Service ? s.fixes : j == Job.Bus ? s.riders : j == Job.Truck ? s.loads : j == Job.Medic ? s.patients : s.arrests;
+                    string done = n < 0 ? "" : "   <color=#adb8bf>" + n.ToString("N0", C) + (j == Job.Taxi ? " RIDE" : j == Job.Courier ? " PARCEL" : j == Job.Service ? " CAR" : j == Job.Bus ? " PASSENGER" : j == Job.Truck ? " LOAD" : j == Job.Medic ? " PATIENT" : " ARREST") + (n == 1 ? "" : "S") + "</color>";
                     count.text = j == Job.School ? s.licence ? "<color=#40e673>YOU HAVE THE LICENCE</color>" : "600 COINS WHEN YOU PASS" : !may ? "<color=#ff5445>" + l.Needs(j) + "</color>   ~" + l.PerMinute(j) + " / MIN" : "~" + l.PerMinute(j) + " / MIN" + done;
                     b.Say(on ? "STOP" : may ? "START" : "LOCKED"); b.Strong(!on && may); b.word.color = on ? Ui.Text : may ? Ui.OnAccent : Ui.Muted; edge.Tone(on ? Ui.Accent : Edge); sign.Show(may ? Pictogram.For(j) : Picto.Lock); sign.Tone(may ? Pictogram.Tone(j) : new Color(.42f, .46f, .5f), new Color(.05f, .055f, .065f));
                 });
@@ -122,7 +122,7 @@ namespace ApexDrive
             var boxes = new (string word, Func<Life, string> what)[]
             {
                 ("KM DRIVEN", l => (g.save.km ? l.save.km : l.save.km * .62137f).ToString(l.save.km < 100 ? "0.0" : "0", C)), ("HOURS HERE", l => l.save.hours.ToString("0.0", C)), ("EARNED", l => l.save.earned.ToString("N0", C)), ("FINES", l => l.save.fines.ToString("N0", C)),
-                ("JOBS DONE", l => (l.save.trips + l.save.parcels + l.save.fixes + l.save.rounds + l.save.loads + l.save.patients).ToString("N0", C)), ("PERFECT RIDES", l => l.save.perfect.ToString("N0", C)), ("TAXI STARS", l => l.save.rated > 0 ? l.save.rating.ToString("0.0", C) : "-"), ("TASK DAYS", l => l.save.days.ToString("N0", C)),
+                ("JOBS DONE", l => (l.save.trips + l.save.parcels + l.save.fixes + l.save.rounds + l.save.loads + l.save.patients + l.save.arrests).ToString("N0", C)), ("PERFECT RIDES", l => l.save.perfect.ToString("N0", C)), ("TAXI STARS", l => l.save.rated > 0 ? l.save.rating.ToString("0.0", C) : "-"), ("TASK DAYS", l => l.save.days.ToString("N0", C)),
             };
             float each = (w - 3 * 7) / 4; for (int i = 0; i < boxes.Length; i++) { var q = boxes[i]; var r = Ui.Box(p, q.word, TL, TL, i % 4 * (each + 7), -122 - i / 4 * 66, each, 59); Ui.Panel(r, Ui.Glass, 9); var n = Ui.Label(r, "", 24, Ui.Text, M, 0, 9, each, 30, TextAnchor.MiddleCenter, Ui.Face.Title); Ui.Label(r, q.word, 14, Ui.Muted, M, 0, -17, each, 18); fresh.Add(() => { n.text = q.what(g.life); Fit(n, 24, each - 12); }); }
             // Petrol.
