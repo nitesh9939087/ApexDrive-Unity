@@ -28,7 +28,7 @@ namespace ApexDrive
         // What a car is about to do: the corner that it has decided about, where to turn, and the curve that it is on.
         sealed class Plan { public int road, dir, corner = -1, next = -1, nextDir, nextLane, holds = -1, lane; public float row, curve, curveLong, still, patience; public bool turns; public Vector3 a, b, c, d; } readonly Plan[] plans = new Plan[MostCars];
         /// <summary>What else moves or stands there: the car of the person, the person himself, the cars of other people.</summary>
-        public struct Thing { public float x, z, speedX, speedZ, half, wide, way; public bool person; } readonly List<Thing> things = new List<Thing>(); float time; int beat;
+        public struct Thing { public float x, z, speedX, speedZ, half, wide, way; public bool person, siren; } readonly List<Thing> things = new List<Thing>(); float time; int beat;
 
         public Streets(OpenMap map, int seed = 11)
         {
@@ -39,7 +39,8 @@ namespace ApexDrive
         /// <summary>A car that has broken down and stands at the side of a road, for the road service.</summary>
         public Mover broken; public Mover Park(Vector3 at, Vector3 ahead) { var all = Array.FindAll(Rides.All, r => r.painted && !r.heavy); return broken = new Mover { number = MostCars, on = true, born = ++born, ride = all[dice.Of(all.Length)], coat = dice.Of(Rides.Paints.Length), place = at, ahead = ahead, loose = true }; }
         public void Clear() { broken = null; for (int i = MostSouls; i < souls.Length; i++) souls[i].on = false; foreach (var c in cars) c.on = false; for (int i = 0; i < MostSouls; i++) souls[i].on = false; foreach (var c in claims) { c.by = c.road = -1; c.many = 0; } things.Clear(); hoot = null; fresh = true; } bool fresh = true; Vector3 eyeWas;
-        public void Begin() => things.Clear(); public void Add(in Thing t) => things.Add(t);
+        /// <summary>Who wants to add things of his own in each step (the police) is asked here.</summary>
+        public Action<Streets> Joins; public void Begin() { things.Clear(); Joins?.Invoke(this); } public void Add(in Thing t) => things.Add(t);
 
         static float LaneAt(OpenMap.Road r, int lane) => r.kind == RoadKind.Highway ? lane == 0 ? 5.55f : 1.95f : 2.05f;
         // The middle of a lane between two rows.
@@ -69,7 +70,7 @@ namespace ApexDrive
             // Nobody sees it come into being: far away, or behind the viewer.
             if (least > 100 && d < 230 && (dx * ahead.X + dz * ahead.Z) / d > .35f) return; if (!Inside(r, row, 14)) return; foreach (var c in corners[r.number]) if (Math.Abs(c.row - row) < 12) return; foreach (var o in cars) if (o.on && (o.place - at).LengthSquared() < 26 * 26) return; foreach (var t in things) if ((t.x - at.X) * (t.x - at.X) + (t.z - at.Z) * (t.z - at.Z) < 30 * 30) return;
             int k = 0; while (k < cars.Length && cars[k].on) k++; if (k == cars.Length) return; var m = cars[k]; var p = plans[k]; float luck = dice.Next() * shares; Ride ride = Rides.All[0]; foreach (var q in Rides.All) { ride = q; if ((luck -= q.share) < 0) break; } if (ride.heavy && r.kind != RoadKind.Highway && ride.half > 5) return;
-            m.on = true; m.born = ++born; m.ride = ride; m.coat = dice.Of(Math.Max(ride.painted || ride.model > 0 ? Rides.Paints.Length : ride.coats, 1)); m.place = at; m.ahead = h * dir; m.roll = 0; m.brake = m.sideways = 0; m.loose = false; m.want = dice.In(.86f, 1.1f); p.road = r.number; p.dir = dir; p.row = row; p.lane = lane; p.corner = p.next = p.holds = -1; p.turns = false; p.still = p.patience = 0; m.speed = Pace(m, p, r) * .8f;
+            m.on = true; m.born = ++born; m.ride = ride; m.coat = dice.Of(Math.Max(ride.painted || ride.model > 0 ? Rides.Paints.Length : ride.coats, 1)); m.place = at; m.ahead = h * dir; m.roll = 0; m.brake = m.sideways = m.give = 0; m.loose = false; m.want = dice.In(.86f, 1.1f); p.road = r.number; p.dir = dir; p.row = row; p.lane = lane; p.corner = p.next = p.holds = -1; p.turns = false; p.still = p.patience = 0; m.speed = Pace(m, p, r) * .8f;
         }
         float Pace(Mover m, Plan p, OpenMap.Road r) { float bend = 0; for (int k = 0; k < 9; k++) bend = Math.Max(bend, Math.Abs(r.bend[r.Wrap((int)p.row + k * 2 * p.dir)])); float v = r.kind == RoadKind.Highway ? p.lane == 1 ? 27 : 22 : 12.5f; if (m.ride.heavy) v *= .82f; return Math.Min(v * m.want, MathF.Sqrt(3.6f / Math.Max(bend, .004f))); }
 
@@ -89,6 +90,8 @@ namespace ApexDrive
                 }
                 else if (!r.closed && (p.dir > 0 ? r.n - 1 - p.row : p.row) * 2 < 8) { Gone(i); return; }
             }
+            // A siren behind it: to the kerb, and slowly, until it is past.
+            float aside = 0; foreach (var t in things) { if (!t.siren) continue; float dx = t.x - m.place.X, dz = t.z - m.place.Z, f = dx * m.ahead.X + dz * m.ahead.Z; if (f < 9 && f > -65 && dx * dx + dz * dz - f * f < 64) aside = 1.1f; } m.give += Math.Clamp(aside - m.give, -.8f * dt, 1.6f * dt); if (aside > 0) want = Math.Min(want, r.kind == RoadKind.Highway ? 15 : 6);
             // Who is before it: another car of the town, the person, somebody who crosses.
             var h = m.ahead; var right = new Vector3(h.Z, 0, -h.X); float reach = 9 + m.speed * 2.2f; bool person = false; void See(float x, float z, float vx, float vz, float half, float wide, bool who)
             {
@@ -102,7 +105,7 @@ namespace ApexDrive
             }
             else
             {
-                p.row += go * p.dir / 2; if (r.closed) { if (p.row >= r.n) p.row -= r.n; else if (p.row < 0) p.row += r.n; } var to = On(r, p.row, p.dir * LaneAt(r, p.lane), out var a); a *= p.dir; float pull = 1 - MathF.Exp(-6 * dt); m.place = new Vector3(to.X, to.Y, to.Z); m.ahead = Vector3.Normalize(Vector3.Lerp(m.ahead, a, pull)); if (p.holds >= 0) { var j = map.joints[p.holds]; float dx = m.place.X - j.x, dz = m.place.Z - j.z; if (dx * m.ahead.X + dz * m.ahead.Z > 9 + m.ride.half) Free(i); }
+                p.row += go * p.dir / 2; if (r.closed) { if (p.row >= r.n) p.row -= r.n; else if (p.row < 0) p.row += r.n; } var to = On(r, p.row, p.dir * (LaneAt(r, p.lane) + m.give), out var a); a *= p.dir; float pull = 1 - MathF.Exp(-6 * dt); m.place = new Vector3(to.X, to.Y, to.Z); m.ahead = Vector3.Normalize(Vector3.Lerp(m.ahead, a, pull)); if (p.holds >= 0) { var j = map.joints[p.holds]; float dx = m.place.X - j.x, dz = m.place.Z - j.z; if (dx * m.ahead.X + dz * m.ahead.Z > 9 + m.ride.half) Free(i); }
             }
             float turned = was.X * m.ahead.Z - was.Z * m.ahead.X; m.sideways += (turned / Math.Max(dt, 1e-3f) * m.speed - m.sideways) * (1 - MathF.Exp(-5 * dt));
         }

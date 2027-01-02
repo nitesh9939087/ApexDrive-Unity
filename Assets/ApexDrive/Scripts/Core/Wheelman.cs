@@ -270,24 +270,47 @@ namespace ApexDrive
         public void Step(float dt)
         {
             if (!on) return;
-            beat++;
-            if ((beat & 7) == 0) Soil();
-            float bend = 0, want = 0, v = Forward;
-            if (order != Order.Park) Think(dt, v, out bend, out want);
-            // Backwards out of a corner that he does not get round: the wheel is turned the other way.
-            back = false;
-            if (reverse > 0)
-            {
-                reverse -= dt;
-                back = true;
-                want = -4.5f;
-                bend = reverseBend;
-                if (reverse <= 0) relay = 0;
-            }
-            float gas = back ? Math.Clamp((want - v) * 2.5f, -5, car.stop) : Math.Clamp((want - v) * (want < v ? 6 : 2.5f), -car.stop, car.pull);
+            Plan(dt, out float bend, out float want);
+            float v = Forward, gas;
+            if (back) gas = Math.Clamp((want - v) * 2.5f, -5, car.stop);
+            else gas = Math.Clamp((want - v) * (want < v ? 6 : 2.5f), -car.stop, car.pull);
             brake = !back && (gas < -1.5f || want < .3f && v < 1) ? 1 : 0;
             Move(bend, gas, want, dt);
             Stuck(want, dt);
+        }
+
+        /// <summary>
+        /// Only what he wants to do in this moment: bend, the circle that he would like to drive (1 / metres, + to the right), and want, metres a second, below zero backwards.
+        /// For a car that somebody else moves, see <see cref="Take"/> and <see cref="Hands"/>; such a car has to tell him in each step where it is.
+        /// </summary>
+        public void Plan(float dt, out float bend, out float want)
+        {
+            beat++;
+            if ((beat & 7) == 0) Soil();
+            bend = want = 0;
+            back = false;
+            if (order != Order.Park) Think(dt, Forward, out bend, out want);
+            if (reverse <= 0) return;
+            // Backwards out of a corner that he does not get round: the wheel is turned the other way.
+            reverse -= dt;
+            back = true;
+            want = -4.5f;
+            bend = reverseBend;
+            if (reverse <= 0) relay = 0;
+        }
+
+        /// <summary>He sits in a real car of the game: what he does with wheel and pedals. The car is where the body of it is.</summary>
+        public Controls Hands(CarSim sim, Vector3 at, Vector3 speed, float dt)
+        {
+            place = at;
+            Take(at, sim.heading, speed.X, speed.Z, sim.yawRate);
+            Plan(dt, out float bend, out float want);
+            Stuck(want, dt);
+            float v = Forward, steer = MathF.Atan(sim.spec.Wheelbase * bend) / Math.Max(.02f, sim.ArcadeLock(Math.Max(3, v)));
+            var c = new Controls { steer = Math.Clamp(back ? -steer : steer, -1, 1) };
+            if (back) { c.back = v < 1; c.brake = v > 1 ? 1 : 0; }
+            else { c.throttle = Math.Clamp((want - v) * .5f, 0, 1); c.brake = want < .5f ? 1 : Math.Clamp((v - want - .5f) * .35f, 0, 1); }
+            return c;
         }
 
         void Soil()

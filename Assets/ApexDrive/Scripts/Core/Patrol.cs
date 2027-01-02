@@ -406,6 +406,15 @@ namespace ApexDrive
                 if (s < 2 && k > 0) { z = -(mine + .9f) - 6.5f * k; x = 1.2f; }
             }
             else if (s < 2) { z = -(mine + 5 + 8 * k); x = k == 1 ? 1.5f : 0; }
+            else if (s > 2 && v < 24)
+            {
+                // He is slow: two go before him side by side and brake together, one goes on each side, one stays behind. That is the end if he does not find a hole.
+                bool front = k == 1 || k == 2;
+                float hand = (k & 1) == 0 ? 1 : -1, along = Before(c, v, out float off);
+                x = front ? hand * 1.2f : k > 2 ? hand * (beside + .45f) : 0;
+                z = front ? mine + 2.5f : k == 3 || k == 4 ? .6f : -(mine + 1.2f);
+                if (front && along > mine - 1 && along < mine + 12 && off < 3.2f) z = mine - 1.5f - .5f * s;
+            }
             else
             {
                 // Now and then the nearest ones drive into his rear corner, then they fall back a moment.
@@ -415,12 +424,24 @@ namespace ApexDrive
                 if (ram) { x = hand * him.wide * .8f; z = -him.half * .8f - c.car.half * .4f; }
                 else if (k == 0) { x = 0; z = -(mine + 2.5f); }
                 else if (k == 1) { x = hand * (beside + .55f); z = .8f; }
-                // In front of him: once he is there he brakes, and with the others beside him that is a box.
-                else if (k == 2) { x = 0; z = mine + 4; float fx = c.place.X - him.place.X, fz = c.place.Z - him.place.Z, along = (fx * him.vx + fz * him.vz) / v, off = MathF.Abs(fx * him.vz - fz * him.vx) / v; if (along > mine - 1 && along < mine + 14 && off < 2.6f) z = mine - 4 - s; }
+                else if (k == 2)
+                {
+                    // In front of him: once he is there he brakes, and with the others beside him that is a box.
+                    float along = Before(c, v, out float off);
+                    x = 0;
+                    z = along > mine - 1 && along < mine + 14 && off < 2.6f ? mine - 4 - s : mine + 4;
+                }
                 else if (k == 3) { x = -hand * (beside + .55f); z = -.5f; }
                 else { x = (k & 1) == 0 ? 1.6f : -1.6f; z = -(mine + 4 + 7 * (k - 3)); }
             }
             c.Chase(Target, c.car.top, x, z, ram);
+        }
+        // How far before him a car is on his way, and how far beside it.
+        float Before(Wheelman c, float v, out float off)
+        {
+            float fx = c.place.X - him.place.X, fz = c.place.Z - him.place.Z;
+            off = MathF.Abs(fx * him.vz - fz * him.vx) / v;
+            return (fx * him.vx + fz * him.vz) / v;
         }
         /// <summary>This car has touched him: for a moment it has had enough.</summary>
         public void Bumped(Wheelman w) { int i = Array.IndexOf(cars, w); if (i >= 0) attack[i] = Math.Max(attack[i], time + dice.In(2.2f, 4) - .3f * law.stars); }
