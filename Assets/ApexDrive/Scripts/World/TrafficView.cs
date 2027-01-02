@@ -9,7 +9,7 @@ namespace ApexDrive
     public sealed class TrafficView : MonoBehaviour
     {
         sealed class Slot { public GameObject on; public Transform at, shade; public MeshFilter shape, dark; public MeshRenderer body, cast; public Material coat, skin, mine; public int born = -1, level = -1; public Mesh near, mid, far; public Vector3 p0, p1, a0, a1; public float r0, r1, lamp, lean; public Vector4 rim; public Ride ride; }
-        readonly List<Slot> all = new List<Slot>(); readonly Dictionary<string, Mesh> shapes = new Dictionary<string, Mesh>(); GameAssets assets; Traffic traffic; Circuit road; GameObject trial; static readonly int Body = Shader.PropertyToID("_Body");
+        readonly List<Slot> all = new List<Slot>(); readonly Dictionary<string, Mesh> shapes = new Dictionary<string, Mesh>(); GameAssets assets; Mover[] traffic; Circuit road; OpenMap map; float stepAt, stepLong; GameObject trial; static readonly int Body = Shader.PropertyToID("_Body");
 
         public static TrafficView Make(GameAssets a, Transform to)
         {
@@ -18,7 +18,13 @@ namespace ApexDrive
 
         public void Show(Traffic t, Circuit ring)
         {
-            traffic = t; road = ring; while (all.Count < t.all.Length) all.Add(New(all.Count)); foreach (var s in all) { s.born = -1; s.on.SetActive(false); } gameObject.SetActive(true); Before(); After();
+            Show(t.all, ring, null, Time.fixedDeltaTime);
+        }
+        /// <summary>The cars of the town, on the ground of the open world. seconds: from one of their steps to the next.</summary>
+        public void Show(Mover[] movers, OpenMap map, float seconds) => Show(movers, null, map, seconds);
+        void Show(Mover[] movers, Circuit ring, OpenMap map, float seconds)
+        {
+            traffic = movers; road = ring; this.map = map; stepLong = seconds; while (all.Count < movers.Length) all.Add(New(all.Count)); foreach (var s in all) { s.born = -1; s.on.SetActive(false); } gameObject.SetActive(true); Before(); After();
         }
         public void Close() { traffic = null; foreach (var s in all) s.on.SetActive(false); Try(false, null); gameObject.SetActive(false); }
 
@@ -44,17 +50,17 @@ namespace ApexDrive
         static readonly int PaintId = Shader.PropertyToID("_Paint"), SecondId = Shader.PropertyToID("_Second");
 
         /// <summary>Around each step of the traffic: where everything was, and where it is now. The pictures lie in between.</summary>
-        public void Before() { if (traffic == null) return; for (int i = 0; i < all.Count; i++) { var s = all[i]; var m = traffic.all[i]; if (!m.on) continue; s.p0 = F1Car.V(m.place); s.a0 = F1Car.V(m.ahead); s.r0 = m.roll; } }
-        public void After() { if (traffic == null) return; for (int i = 0; i < all.Count; i++) { var s = all[i]; var m = traffic.all[i]; if (!m.on) continue; s.p1 = F1Car.V(m.place); s.a1 = F1Car.V(m.ahead); s.r1 = m.roll; if (m.born != s.born) { Dress(s, m); s.p0 = s.p1; s.a0 = s.a1; s.r0 = s.r1; } } }
+        public void Before() { if (traffic == null) return; for (int i = 0; i < all.Count && i < traffic.Length; i++) { var s = all[i]; var m = traffic[i]; if (!m.on) continue; s.p0 = F1Car.V(m.place); s.a0 = F1Car.V(m.ahead); s.r0 = m.roll; } }
+        public void After() { if (traffic == null) return; for (int i = 0; i < all.Count && i < traffic.Length; i++) { var s = all[i]; var m = traffic[i]; if (!m.on) continue; s.p1 = F1Car.V(m.place); s.a1 = F1Car.V(m.ahead); s.r1 = m.roll; if (m.born != s.born) { Dress(s, m); s.p0 = s.p1; s.a0 = s.a1; s.r0 = s.r1; } } stepAt = Time.fixedTime; }
 
         void LateUpdate()
         {
-            if (traffic == null) return; var cam = Camera.main; if (!cam) return; float dt = Time.deltaTime, k = Mathf.Clamp01((Time.time - Time.fixedTime) / Time.fixedDeltaTime), zoom = cam.fieldOfView / 60, gloom = WorldLight.Gloom; eye = cam.transform.position; lit = 0;
-            for (int i = 0; i < all.Count; i++)
+            if (traffic == null) return; var cam = Camera.main; if (!cam) return; float dt = Time.deltaTime, k = Mathf.Clamp01((Time.time - stepAt) / stepLong), zoom = cam.fieldOfView / 60, gloom = WorldLight.Gloom; eye = cam.transform.position; lit = 0;
+            for (int i = 0; i < all.Count && i < traffic.Length; i++)
             {
-                var s = all[i]; var m = traffic.all[i]; bool on = m.on && m.born == s.born; if (s.on.activeSelf != on) s.on.SetActive(on); if (!on) continue; var p = Vector3.Lerp(s.p0, s.p1, k); var way = Vector3.Slerp(s.a0, s.a1, k); float d = (p - eye).magnitude * zoom;
+                var s = all[i]; var m = traffic[i]; bool on = m.on && m.born == s.born; if (s.on.activeSelf != on) s.on.SetActive(on); if (!on) continue; var p = Vector3.Lerp(s.p0, s.p1, k); var way = Vector3.Slerp(s.a0, s.a1, k); float d = (p - eye).magnitude * zoom;
                 // Near by it lies on the road as the road lies, far away nobody sees that.
-                var up = Vector3.up; if (d < 260) { road.Ground(road.Wrap((float)(m.at % road.Length)), m.x, out float y, out var n); up = F1Car.V(n); p.y = y; } way = Vector3.ProjectOnPlane(way, up).normalized; if (way.sqrMagnitude < .5f) way = Vector3.forward; s.at.SetPositionAndRotation(p, Quaternion.LookRotation(way, up));
+                var up = Vector3.up; if (d < 260) { float y; System.Numerics.Vector3 n; if (map != null) map.Ground(p.x, p.z, p.y + 1, out y, out n); else road.Ground(road.Wrap((float)(m.at % road.Length)), m.x, out y, out n); up = F1Car.V(n); p.y = y; } way = Vector3.ProjectOnPlane(way, up).normalized; if (way.sqrMagnitude < .5f) way = Vector3.forward; s.at.SetPositionAndRotation(p, Quaternion.LookRotation(way, up));
                 int level = d < 26 + (s.level == 0 ? 4 : 0) ? 0 : d < (s.ride.model > 0 ? 90 : 52) + (s.level == 1 ? 8 : 0) ? 1 : 2; if (level != s.level) { s.level = level; s.shape.sharedMesh = level == 0 ? s.near : level == 1 ? s.mid : s.far; }
                 bool dark = d < 80, shade = d < 170; if (s.cast.enabled != dark) s.cast.enabled = dark; if (s.shade.gameObject.activeSelf != shade) s.shade.gameObject.SetActive(shade); s.lamp = Mathf.Lerp(s.lamp, m.brake > .15f ? 1 : 0, 1 - Mathf.Exp(-22 * dt)); s.lean = Mathf.Lerp(s.lean, Mathf.Clamp(-m.sideways * (s.ride.heavy ? .014f : .02f), -.05f, .05f), 1 - Mathf.Exp(-5 * dt));
                 if (d < 220) { s.rim.w = Mathf.Clamp01((m.speed * 3.6f - 40) / 60); s.mine.SetVector(RacerLook.Rim, s.rim); s.mine.SetVector(Body, new Vector4(s.lean, 0, 0, 0)); s.mine.SetVector(RacerLook.Motion, new Vector4(Mathf.Lerp(s.r0, s.r1, k) % (Mathf.PI * 2), 0, s.lamp * 2.4f, 0)); }
@@ -85,6 +91,9 @@ namespace ApexDrive
             if (trial) Destroy(trial); trial = null; if (!on) return; trial = new GameObject("Trial"); trial.transform.SetParent(transform, false); int i = 0; void Hang(Mesh m, Material mat) { var t = CarLook.Part(trial.transform, m.name, m, mat, ShadowCastingMode.On); t.SetPositionAndRotation(cam.position + cam.forward * 30 + cam.right * (i % 9 - 4) * 3 + cam.up * (i / 9 - 2) * 2, Quaternion.identity); t.localScale = Vector3.one * .4f; i++; }
             var painted = new HashSet<string>(); foreach (var r in Rides.All) if (r.painted) painted.Add(r.id); foreach (var m in assets.rides) Hang(m, painted.Contains(m.name.Split(' ')[0]) ? assets.racer : assets.traffic); foreach (var r in Rides.All) if (r.model > 0) { var k = assets.racers[r.model - 1]; Hang(k.near, assets.racer); Hang(k.mid, assets.racer); Hang(k.far, assets.racer); }
         }
+
+        /// <summary>Where the vehicle with this number stands on the screen.</summary>
+        public Transform At(int i) => i < all.Count ? all[i].at : null;
 
         void OnDestroy() { foreach (var s in all) { Destroy(s.coat); Destroy(s.skin); } if (lights) Destroy(lights); }
     }

@@ -27,9 +27,9 @@ namespace ApexDrive
     {
         public static readonly Track[] All =
         {
-            new Track { id = "harbour", name = "HARBOUR CIRCUIT", short_ = "HARBOUR", words = "Harbour circuit, 4.8 km, 21 corners", facts = "4.8 KM   21 CORNERS", file = "circuit.bytes", drs = new[] { 232f, 2010f }, goals = new[] { 96f, 92, 88, 85 }, rain = 14 },
+            new Track { id = "harbour", name = "HARBOUR CIRCUIT", short_ = "HARBOUR", words = "Harbour circuit, 4.8 km, 21 corners", facts = "4.8 KM   21 CORNERS", file = "circuit.bytes", drs = new[] { 232f, 2010f }, goals = new[] { 99f, 95, 91, 88 }, rain = 14 },
             // The line of the road: "Race Track - C .001 - 3.3km" by Kristo.V, CC BY-NC 4.0, see README.
-            new Track { id = "valley", name = "VALLEY CIRCUIT", short_ = "VALLEY", words = "Valley circuit, 3.4 km, 11 corners", facts = "3.4 KM   11 CORNERS", file = "Valley/circuit.bytes", by = "Kristo.V", stage = 960, roll = 195, rollSpeed = 34, drs = new[] { 232f, 1610f }, goals = new[] { 70f, 67, 64, 61 }, rain = 10, haze = .55f },
+            new Track { id = "valley", name = "VALLEY CIRCUIT", short_ = "VALLEY", words = "Valley circuit, 3.4 km, 11 corners", facts = "3.4 KM   11 CORNERS", file = "Valley/circuit.bytes", by = "Kristo.V", stage = 960, roll = 195, rollSpeed = 34, drs = new[] { 232f, 1610f }, goals = new[] { 72f, 69, 66, 63 }, rain = 10, haze = .55f },
         };
         public static Track Of(int i) => All[i >= 0 && i < All.Length ? i : 0];
     }

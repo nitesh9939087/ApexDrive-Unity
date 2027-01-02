@@ -79,7 +79,7 @@ namespace ApexDrive.Build
         static int lastFrame = -1;
         static void Step()
         {
-            if (Time.frameCount == lastFrame) return; lastFrame = Time.frameCount; Tape(); Beat(); Deep(Game.I); while (keys.Count > 0 && Time.time >= keys.Peek().at && Game.I) { var q = keys.Dequeue(); var i = Game.I.input; person = false; Game.I.me.pilot = null; i.wheelHeld = false; i.left = q.left; i.right = q.right; i.gas = q.gas; i.brake = q.brake; i.drift = q.drift; i.lever = q.lever; } Person(Game.I); Cruise(Game.I); bool more; try { more = run.MoveNext(); } catch (Exception e) { Note("Tour failed: " + e); more = false; failed = true; }
+            if (Time.frameCount == lastFrame) return; lastFrame = Time.frameCount; Tape(); Beat(); Deep(Game.I); Along(Game.I); while (keys.Count > 0 && Time.time >= keys.Peek().at && Game.I) { var q = keys.Dequeue(); var i = Game.I.input; person = false; Game.I.me.pilot = null; i.wheelHeld = false; i.left = q.left; i.right = q.right; i.gas = q.gas; i.brake = q.brake; i.drift = q.drift; i.lever = q.lever; } Person(Game.I); Cruise(Game.I); bool more; try { more = run.MoveNext(); } catch (Exception e) { Note("Tour failed: " + e); more = false; failed = true; }
             if (!more) { EditorApplication.update -= Step; Shaders(); Note("Done after " + (Time.realtimeSinceStartup - started).ToString("0") + " s, problems: " + failed); EditorApplication.Exit(0); }
         }
 
@@ -120,7 +120,7 @@ namespace ApexDrive.Build
         }
         static byte Mix(float v) => (byte)(Mathf.LinearToGammaSpace(Mathf.Clamp01(v)) * 255 + .5f);
 
-        static IEnumerator Wait(float seconds) { float end = Time.time + seconds; while (Time.time < end) yield return null; }
+        static IEnumerator Wait(float seconds) { float end = Time.time + seconds; int still = 0; while (Time.time < end && still < seconds * 30) { if (Time.timeScale == 0) still++; yield return null; } }   // the large map stops the time
         static IEnumerator All(params IEnumerator[] parts) { foreach (var p in parts) while (p.MoveNext()) yield return p.Current; }
 
         static IEnumerator Tour()
@@ -198,6 +198,8 @@ namespace ApexDrive.Build
                     case "online": { var p = OnlineStep(g, w); while (p.MoveNext()) yield return null; break; }
                     // ride WHAT: the endless road, see EndlessTest.cs
                     case "ride": { var p = RideStep(g, w, n.ToString("00")); while (p.MoveNext()) yield return null; break; }
+                    // world WHAT: the open world, see OpenTest.cs
+                    case "world": { var p = WorldStep(g, w, name, cam, eye); while (p.MoveNext()) yield return null; break; }
                     default: Note("What is " + line + "?"); break;
                 }
             }

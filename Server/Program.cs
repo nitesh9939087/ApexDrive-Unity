@@ -13,7 +13,8 @@ public static class Program
   apex-server [--port 7777] [--data FOLDER]     runs the server
   apex-server telegram [--data FOLDER]          gives the server a Telegram bot that players log in with
   apex-server ping ADDRESS[:PORT]               asks a server whether it answers
-  apex-server robots N ADDRESS[:PORT] [CODE]    lets N make-believe phones race there (in the room CODE, or QUICK RACE)";
+  apex-server robots N ADDRESS[:PORT] [CODE]    lets N make-believe phones race there (in the room CODE, or QUICK RACE)
+  apex-server rovers N ADDRESS[:PORT] FILE      lets N make-believe phones drive in the open world there (FILE: open.bytes of the game)";
 
     /// <summary>The numbers of all circuits, in the order of Tracks.cs.</summary>
     public static byte[][] Circuits() => Array.ConvertAll(Tracks.All, t => { using var s = typeof(Program).Assembly.GetManifestResourceStream(t.file); using var m = new MemoryStream(); s.CopyTo(m); return m.ToArray(); });
@@ -26,6 +27,7 @@ public static class Program
         if (a.Length > 1 && a[0] == "ping") return Robot.Ping(a[1]);
         if (a.Length > 3 && a[0] == "stage") return Stage.Run(int.Parse(a[1]), int.Parse(a[2]), int.Parse(a[3]));
         if (a.Length > 2 && a[0] == "robots") return Robot.Run(int.Parse(a[1]), a[2], a.Length > 3 ? a[3] : null);
+        if (a.Length > 3 && a[0] == "rovers") return Rover.Run(int.Parse(a[1]), a[2], a[3]);
         if (!int.TryParse(Option(a, "--port", Environment.GetEnvironmentVariable("APEX_PORT") ?? Wire.Port.ToString()), out int port)) { Console.Error.WriteLine("The port has to be a number."); return 2; } var data = Option(a, "--data", Environment.GetEnvironmentVariable("APEX_DATA") ?? "data");
         var lobby = new Lobby(Circuits(), new Store(data)); if (!lobby.Open(port)) { Console.Error.WriteLine($"Could not open UDP port {port}. Is another server running?"); return 1; }
         lobby.telegram = Telegram.Find(data); if (lobby.telegram == null) Log.Say("No login with Telegram: nobody has given this server a bot (apex-server telegram)");

@@ -17,7 +17,7 @@ static class Setup { [ModuleInitializer] public static void Begin() { NetClient.
 public sealed class World : IDisposable
 {
     public static readonly byte[][] Files = Program.Circuits(); public static readonly Circuit[] Circuits = Array.ConvertAll(Files, f => new Circuit(f)); public static readonly Circuit Circuit = Circuits[0]; public static readonly uint Mark = Wire.Mark(Files);
-    public Lobby lobby; public readonly Store store; public readonly List<Robot> robots = new(); readonly List<BadLine> lines = new(); readonly Thread thread; volatile bool stop; public readonly List<string> troubles = new(); readonly string folder;
+    public Lobby lobby; public readonly Store store; public readonly List<Robot> robots = new(); public readonly List<Rover> rovers = new(); readonly List<BadLine> lines = new(); readonly Thread thread; volatile bool stop; public readonly List<string> troubles = new(); readonly string folder;
 
     public World(string folder = null)
     {
@@ -32,15 +32,18 @@ public sealed class World : IDisposable
         var r = new Robot(Circuits, name, robots.Count, share, token, car); robots.Add(r); r.Connect(Address(line), Wire.Mark(Files.Take(knows).ToArray())); if (wait) Until(() => r.net.link == Link.On && r.net.ClockGood, 8, name + " connects"); return r;
     }
 
+    /// <summary>A phone in the open world whose car goes that way.</summary>
+    public Rover Roams(string name, Func<double, RoverState> way, int car = 0, BadLine line = null, byte[] token = null) { var r = new Rover(name, car, way, null, token); rovers.Add(r); r.Connect(Address(line), Mark); return r; }
+
     /// <summary>Lets everything run until something is so. seconds: of real time.</summary>
     public void Until(Func<bool> done, double seconds, string what)
     {
-        var end = DateTime.UtcNow.AddSeconds(seconds); while (true) { foreach (var r in robots) r.Tick(); if (done()) break; if (DateTime.UtcNow > end) { lock (troubles) Assert.Fail($"Not in {seconds} s: {what}. " + string.Join("\n", troubles)); } Thread.Sleep(1); }
+        var end = DateTime.UtcNow.AddSeconds(seconds); while (true) { foreach (var r in robots) r.Tick(); foreach (var r in rovers) r.Tick(); if (done()) break; if (DateTime.UtcNow > end) { lock (troubles) Assert.Fail($"Not in {seconds} s: {what}. " + string.Join("\n", troubles)); } Thread.Sleep(1); }
         lock (troubles) Assert.True(troubles.Count == 0, string.Join("\n", troubles));
     }
     public void Run(double seconds) { var end = DateTime.UtcNow.AddSeconds(seconds); Until(() => DateTime.UtcNow > end, seconds + 5, "time goes by"); }
 
-    public void Dispose() { stop = true; thread.Join(); foreach (var r in robots) r.net.Close(); lobby.telegram?.Dispose(); lobby.Close(); foreach (var l in lines) l.Dispose(); }
+    public void Dispose() { stop = true; thread.Join(); foreach (var r in robots) r.net.Close(); foreach (var r in rovers) r.net.Close(); lobby.telegram?.Dispose(); lobby.Close(); foreach (var l in lines) l.Dispose(); }
 }
 
 /// <summary>A phone network: packets come late, in another order, or never. Times are ms of the race clock, one way.</summary>

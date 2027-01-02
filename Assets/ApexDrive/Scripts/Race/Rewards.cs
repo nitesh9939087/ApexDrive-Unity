@@ -41,7 +41,7 @@ namespace ApexDrive
             bool lostIt = now - touched < .1f || Mathf.Abs(s.slide) > .84f && s.speed > 5 && s.Spun <= 0 || s.forward < -1 && s.Spun <= 0, wide = s.Drifts && now - touched > .6f;
             if (lostIt) { spoiled = true; score = calm = cleanDrift = 0; times = 1; way = 0; }
             else if (wide) { spoiled = false; calm = 0; cleanDrift += s.speed * dt; int to = s.slide > 0 ? 1 : -1; if (way != 0 && way != to && score > 60) times = Mathf.Min(5, times + 1); way = to; score += s.speed * 3.6f * Mathf.Clamp(Mathf.Abs(s.slide) * 1.6f, .3f, 1.1f) * times * 2 * dt; }
-            else if ((calm += dt) > .7f) { int got = Mathf.RoundToInt(score / 10) * 10; if (got >= 150) { s.Fill(Mathf.Min(.2f, got / 8000f)); if (g.OnRoad) g.ride.Drift(got); g.sounds.Play("combo_0", .4f); g.hud.Toast("DRIFT " + got, new Color(1, .6f, .25f)); } score = cleanDrift = 0; times = 1; way = 0; }
+            else if ((calm += dt) > .7f) { int got = Mathf.RoundToInt(score / 10) * 10; if (got >= 150) { s.Fill(Mathf.Min(.2f, got / 8000f)); if (g.OnRoad) g.ride.Drift(got); else if (g.OnOpen) g.roam.Drifted(g, got); g.sounds.Play("combo_0", .4f); g.hud.Toast("DRIFT " + got, new Color(1, .6f, .25f)); } score = cleanDrift = 0; times = 1; way = 0; }
             // Whoever has never used the boost is told where it is.
             asked -= dt; if (!g.save.boosted && asked <= 0 && s.charge > .5f && s.forward > 30 && Mathf.Abs(s.steerAngle) < .05f) { asked = 20; g.hud.Hint("TAP BOOST"); }
             if (s.boosting && !g.save.boosted) { g.save.boosted = true; g.save.Keep(); }

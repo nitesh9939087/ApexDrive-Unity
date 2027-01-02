@@ -31,7 +31,7 @@ namespace ApexDrive
         // The picture is dark. Lays the first two kilometres, and shows everything once so that nothing jolts later.
         IEnumerator StartRide()
         {
-            Pause(false); Bank(); Solid(); stage = Stage.Lights; Brought(); black.raycastTarget = true; bringing = Ui.Label(coverCanvas.transform, "ENDLESS ROAD", 64, Ui.Text, new Vector2(.5f, .5f), 0, 20, 900, 90, TextAnchor.MiddleCenter, Ui.Face.Title).rectTransform; yield return null;
+            Pause(false); Bank(); Solid(); LeaveOpen(); stage = Stage.Lights; Brought(); black.raycastTarget = true; bringing = Ui.Label(coverCanvas.transform, "ENDLESS ROAD", 64, Ui.Text, new Vector2(.5f, .5f), 0, 20, 900, 90, TextAnchor.MiddleCenter, Ui.Face.Title).rectTransform; yield return null;
             if (!highway) { var world = views[0].transform.parent; highway = EndlessWorld.Make(assets, world, views[0].sky, views[0].farLand, light_); others = TrafficView.Make(assets, world); }
             int seed = rideSeed != 0 ? rideSeed : System.Environment.TickCount & 0xfffff; traffic = null; others.Close(); highway.Begin(seed, save.rideFrom > 0 ? (Country?)(save.rideFrom - 1) : null, save.oneWay, EndlessRoad.First); while (!highway.Fill()) yield return null;
             ClearRivals(); ghost.Stop(); view.gameObject.SetActive(false); OnRoad = true; circuit = highway.road.ring; light_.Show(Borrowed, highway.Own); quality.road = highway; quality.Reach();

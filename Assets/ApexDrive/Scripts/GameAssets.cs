@@ -17,7 +17,7 @@ namespace ApexDrive
 
         [Header("Player's car")]
         public Mesh body; public Mesh glass, shadow, wheelFront, wheelRear, fineBody, fineWheelFront, fineWheelRear;
-        public Material carBody, carWheel, carBodyClose, carWheelClose, carGlass, shade;
+        public Material carBody, carWheel, carBodyClose, carWheelClose, carGlass, window, under, shade;
         public Texture2D[] skins;
 
         [Header("The others")]
@@ -28,6 +28,10 @@ namespace ApexDrive
 
         [Header("Endless road")]
         public Material marks; public Material ground, highway, plants, sea, tunnel, traffic, neon; [Tooltip("Trucks, vans and buses: Traffic.apx")] public Mesh[] rides; public Texture endless;   // endless: the picture on the first page
+
+        [Header("Open world")]
+        public TextAsset open; public Material print; public Texture openMap, openCard, openCars;   // openMap: the world seen from above; openCard: the picture on the first page; openCars: all cars, five in a row (Tools/open)
+        [Tooltip("The people of the town: shapes and movements, and a picture for each of them")] public TextAsset people; public Material person; public Texture[] clothes;
 
         [Header("Palms with real leaves")]
         public Mesh[] palms; public Material palm;

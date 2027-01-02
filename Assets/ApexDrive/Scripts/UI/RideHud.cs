@@ -48,12 +48,17 @@ namespace ApexDrive
         // The horn lies above the hand that steers.
         void Horn()
         {
-            if (horn) Destroy(horn.gameObject); bool swap = g.save.leftHanded; var at = swap ? BR : BL; float way_ = swap ? -1 : 1, x = g.save.steering == 0 ? 72 : g.save.steering == 1 ? 182 : 110, y = g.save.steering == 0 ? 356 : g.save.steering == 1 ? 262 : 120; horn = Ui.Box(transform, "Horn", at, M, way_ * x, y, 96, 96); Ui.Alone(horn, true);
+            if (horn) Destroy(horn.gameObject); horn = HornOn(transform, g);
+        }
+        /// <summary>The button of the horn, also for the open world.</summary>
+        public static RectTransform HornOn(Transform to_, Game g)
+        {
+            RectTransform horn; bool swap = g.save.leftHanded; var at = swap ? BR : BL; float way_ = swap ? -1 : 1, x = g.save.steering == 0 ? 72 : g.save.steering == 1 ? 182 : 110, y = g.save.steering == 0 ? 356 : g.save.steering == 1 ? 262 : 120; horn = Ui.Box(to_, "Horn", at, M, way_ * x, y, 96, 96); Ui.Alone(horn, true);
             var dark = new Color(.05f, .06f, .07f, .6f); var face = Ui.Ring(horn, dark, 96); face.raycastTarget = true; Ui.Ring(Ui.Fill(horn, "Edge", 4, 4, 4, 4), new Color(1, 1, 1, .5f), 4);
             void Line(string name, float thick, params Vector2[] to) { var s = Ui.Fill(horn, name).gameObject.AddComponent<Shape>(); s.kind = Shape.Kind.Path; s.path = to; s.thick = thick; s.color = Ui.Text; s.raycastTarget = false; }
             // A horn from the side, and what comes out of it.
             Line("Tube", 8, new Vector2(-24, 7), new Vector2(-6, 7)); Line("Bell 1", 5, new Vector2(-8, 9), new Vector2(8, 20), new Vector2(8, -6), new Vector2(-8, 5)); Line("Wave 1", 4, new Vector2(17, 14), new Vector2(21, 7), new Vector2(17, 0)); Line("Wave 2", 4, new Vector2(25, 20), new Vector2(31, 7), new Vector2(25, -6)); Ui.Label(horn, "HORN", 17, Ui.Text, M, 0, -24, 90, 24, TextAnchor.MiddleCenter, Ui.Face.Title);
-            var tap = horn.gameObject.AddComponent<Tap>(); tap.sound = null; tap.down = () => { g.input.horn = true; if (face) face.color = new Color(Ui.Accent.r * .7f, Ui.Accent.g * .7f, Ui.Accent.b * .4f, .9f); }; tap.up = () => { g.input.horn = false; if (face) face.color = dark; };
+            var tap = horn.gameObject.AddComponent<Tap>(); tap.sound = null; tap.down = () => { g.input.horn = true; if (face) face.color = new Color(Ui.Accent.r * .7f, Ui.Accent.g * .7f, Ui.Accent.b * .4f, .9f); }; tap.up = () => { g.input.horn = false; if (face) face.color = dark; }; return horn;
         }
 
         void Update()

@@ -33,6 +33,7 @@ namespace ApexDrive
             SeasonPage();
             FinePage();
             RidePages();
+            OpenCard();
         }
         RectTransform Page(string name) { var p = Ui.Fill(area, name); pages[name] = p.gameObject; p.gameObject.SetActive(false); return p; }
 
@@ -127,7 +128,7 @@ namespace ApexDrive
                 var r = Ui.Box(p, word, TL, TL, 48, -236 - i * 41, 470, 36); Ui.Label(r, word, 20, Ui.Muted, L, 2, 0, 130, 30, TextAnchor.MiddleLeft, Ui.Face.Bold, L); Ui.Panel(Ui.Box(r, "Back", L, L, 132, 0, 246, 12), Ui.Line, 3, 3); var full = Ui.Box(r, "Full", L, L, 132, 0, 100, 12); Ui.Panel(full, Ui.Text, 3, 3); var at = Ui.Label(r, "", 20, Ui.Text, R, -2, 0, 84, 30, TextAnchor.MiddleRight, Ui.Face.Bold, R); refresh.Add(() => { var c = Cars.Of(g.Car); full.sizeDelta = new Vector2(246 * share(c), 12); at.text = say(c); });
             }
             // Seconds and speeds are measured (0 to 62 mph is the same as to 100 km/h), the rest are shares of what the Formula car can do.
-            Bar(0, "TOP SPEED", c => Share(c.top, 220, 362), c => g.save.km ? c.top.ToString("0") + " km/h" : (c.top * .6214f).ToString("0") + " mph"); Bar(1, "0-100 KM/H", c => Share(-c.sprint, -3.6f, -1.7f), c => c.sprint.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s"); Bar(2, "GRIP", c => Share((c.slow + c.fast) * .5f, .55f, 1), c => Mathf.RoundToInt((c.slow + c.fast) * 50).ToString()); Bar(3, "BRAKES", c => Share(c.stop, .55f, 1), c => Mathf.RoundToInt(c.stop * 100).ToString()); Bar(4, "SLIDES", c => Share(c.tail, .7f, 2.2f), c => c.tail < .95f ? "HARDLY" : c.tail < 1.25f ? "A LITTLE" : c.tail < 1.45f ? "WELL" : "A LOT"); PaintRow(p, -452);
+            Bar(0, "TOP SPEED", c => Share(c.top, 220, 362), c => g.save.km ? c.top.ToString("0") + " km/h" : (c.top * .6214f).ToString("0") + " mph"); Bar(1, "0-100 KM/H", c => Share(-c.sprint, -5.1f, -2.4f), c => c.sprint.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s"); Bar(2, "GRIP", c => Share((c.slow + c.fast) * .5f, .55f, 1), c => Mathf.RoundToInt((c.slow + c.fast) * 50).ToString()); Bar(3, "BRAKES", c => Share(c.stop, .55f, 1), c => Mathf.RoundToInt(c.stop * 100).ToString()); Bar(4, "SLIDES", c => Share(c.tail, .7f, 2.2f), c => c.tail < .95f ? "HARDLY" : c.tail < 1.25f ? "A LITTLE" : c.tail < 1.45f ? "WELL" : "A LOT"); PaintRow(p, -452);
             int Place() => Array.IndexOf(Cars.Shelf, g.Car); void Show(int step) { int n = Cars.Shelf.Length; g.pick = Cars.Shelf[(Place() + step + n) % n]; g.Renew(); Fresh(); }
             // Below the car, so that nothing lies over it.
             var steps = Ui.Box(p, "Steps", new Vector2(.695f, 0), B, 0, 34, 290, 74); Ui.Button(steps, "<", L, L, 0, 0, 84, 74, () => Show(-1), false, 44); Ui.Button(steps, ">", R, R, 0, 0, 84, 74, () => Show(1), false, 44); var count = Ui.Label(steps, "", 28, Ui.Text, M, 0, 0, 110, 40); refresh.Add(() => count.text = Place() + 1 + " / " + Cars.Shelf.Length);
@@ -165,7 +166,7 @@ namespace ApexDrive
 
         void PausePage()
         {
-            var p = Page("Pause"); Ui.Label(p, "PAUSED", 84, Ui.Text, M, 0, 190, 500, 90, TextAnchor.MiddleCenter, Ui.Face.Title); Ui.Button(p, "GO ON", M, M, 0, 82, 360, 82, () => g.Pause(false), true, 40); Ui.Button(p, "START AGAIN", M, M, 0, 0, 360, 62, () => { g.Pause(false); g.Begin(g.mode); }, false, 27); Ui.Button(p, "SETTINGS", M, M, -92, -72, 176, 62, () => Open("Settings"), false, 25); Ui.Button(p, "SENSITIVITY", M, M, 92, -72, 176, 62, FineOpen, false, 25); var stop = Ui.Button(p, "END RACE", M, M, 0, -144, 360, 62, () => { g.Pause(false); if (g.OnRoad) g.EndRide(); else g.ToMenu(); }, false, 27); refresh.Add(() => stop.Say(g.mode == Mode.Race ? "END RACE" : g.OnRoad ? "END RIDE" : "MENU"));
+            var p = Page("Pause"); var stands = Ui.Label(p, "PAUSED", 84, Ui.Text, M, 0, 190, 700, 90, TextAnchor.MiddleCenter, Ui.Face.Title); Ui.Button(p, "GO ON", M, M, 0, 82, 360, 82, () => g.Pause(false), true, 40); var again_ = Ui.Button(p, "START AGAIN", M, M, 0, 0, 360, 62, () => { g.Pause(false); if (g.OnOpen) g.hud.roam.Open("Map"); else g.Begin(g.mode); }, false, 27); refresh.Add(() => { again_.Say(g.OnOpen ? "MAP, PLACES, MODES" : "START AGAIN"); stands.text = g.OpenRoom ? "THE WORLD GOES ON" : "PAUSED"; }); Ui.Button(p, "SETTINGS", M, M, -92, -72, 176, 62, () => Open("Settings"), false, 25); Ui.Button(p, "SENSITIVITY", M, M, 92, -72, 176, 62, FineOpen, false, 25); var stop = Ui.Button(p, "END RACE", M, M, 0, -144, 360, 62, () => { g.Pause(false); if (g.OnRoad) g.EndRide(); else g.ToMenu(); }, false, 27); refresh.Add(() => stop.Say(g.OnOpen ? "HOME MENU" : g.mode == Mode.Race ? "END RACE" : g.OnRoad ? "END RIDE" : "MENU"));
         }
 
         void ResultPage()

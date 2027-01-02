@@ -40,12 +40,14 @@ namespace ApexDrive
         // The circuits (Tracks.cs). The laps of the first one lie in the fields above, those of the others here, one after the other.
         // The endless road: farthest ride and most points, on the road with two ways and on the one with one. rideSky 5: another sky in each country; rideFrom 0: begins anywhere, else the country + 1.
         public float[] far = new float[2], points = new float[2]; public int rides, dense = 1, rideSky = 5, rideFrom; public bool oneWay;
+        // The open world: where the car was left (x, height, z, way), the fastest at each speed trap, the farthest over each ramp, the most points in each drift zone, its sky, how often one was there.
+        public float[] openAt = new float[4], openFast = new float[16], openFar = new float[16], openSlide = new float[8]; public int openSky, openVisits; public bool openWith; public LifeSave life = new LifeSave();   // life: who one is there, work, licence, houses (Core/Life.cs)
         public int track; public float[] elsewhere = new float[(Tracks.All.Length - 1) * Room * 5];
         public ref float Best(int on, int c, int sky) => ref (on <= 0 ? ref Best(c, sky) : ref elsewhere[((on - 1) * Room + Mathf.Max(0, c)) * 5 + sky]);
         /// <summary>Has nobody finished a lap there yet?</summary>
         public bool Untouched(int on) { for (int c = 0; c < Cars.All.Length; c++) for (int sky = 0; sky < 5; sky++) if (Best(on, c, sky) > 0) return false; return true; }
         bool Whole => bought != null && bought.Length == Room && tuned != null && tuned.Length == Room * 5 && coats != null && coats.Length == Room && times != null && times.Length == Room * 5;
-        void Mend() { if (!Whole) { bought = new bool[Room]; tuned = new int[Room * 5]; coats = new int[Room]; times = new float[Room * 5]; } if (far == null || far.Length != 2) far = new float[2]; if (points == null || points.Length != 2) points = new float[2]; dense = Mathf.Clamp(dense, 0, 2); rideSky = Mathf.Clamp(rideSky, 0, 5); rideFrom = Mathf.Clamp(rideFrom, 0, 5); if (car < 0 || car >= Cars.All.Length || !Has(car)) car = 0; if (track < 0 || track >= Tracks.All.Length) track = 0; int laps = (Tracks.All.Length - 1) * Room * 5; if (elsewhere == null) elsewhere = new float[laps]; else if (elsewhere.Length != laps) Array.Resize(ref elsewhere, laps); }
+        void Mend() { if (!Whole) { bought = new bool[Room]; tuned = new int[Room * 5]; coats = new int[Room]; times = new float[Room * 5]; } if (far == null || far.Length != 2) far = new float[2]; if (points == null || points.Length != 2) points = new float[2]; dense = Mathf.Clamp(dense, 0, 2); rideSky = Mathf.Clamp(rideSky, 0, 5); rideFrom = Mathf.Clamp(rideFrom, 0, 5); if (openAt == null || openAt.Length != 4) openAt = new float[4]; if (openFast == null || openFast.Length != 16) openFast = new float[16]; if (openFar == null || openFar.Length != 16) openFar = new float[16]; if (openSlide == null || openSlide.Length != 8) openSlide = new float[8]; openSky = Mathf.Clamp(openSky, 0, 4); life ??= new LifeSave(); life.Mend(); if (car < 0 || car >= Cars.All.Length || !Has(car)) car = 0; if (track < 0 || track >= Tracks.All.Length) track = 0; int laps = (Tracks.All.Length - 1) * Room * 5; if (elsewhere == null) elsewhere = new float[laps]; else if (elsewhere.Length != laps) Array.Resize(ref elsewhere, laps); }
 
         const string Key = "apex-drive-save"; const int Now = 11;
         // Since version 2 gas and brake belong to the driver.
@@ -76,25 +78,25 @@ namespace ApexDrive
 
         // --- Two saves of one driver ---------------------------------------------------------------------------------
         /// <summary>Nothing has been reached with this one yet, as after the game was installed.</summary>
-        public bool Untouched_ { get { if (credits != 1000 || races > 0 || wins > 0 || rides > 0 || Array.IndexOf(bought, true) >= 0 || Array.Exists(upgrades, u => u > 0) || Array.Exists(tuned, u => u > 0)) return false; for (int i = 0; i < Tracks.All.Length; i++) if (!Untouched(i)) return false; return true; } }
+        public bool Untouched_ { get { if (credits != 1000 || races > 0 || wins > 0 || rides > 0 || life != null && life.xp > 0 || Array.IndexOf(bought, true) >= 0 || Array.Exists(upgrades, u => u > 0) || Array.Exists(tuned, u => u > 0)) return false; for (int i = 0; i < Tracks.All.Length; i++) if (!Untouched(i)) return false; return true; } }
         /// <summary>What was reached becomes that of the other one.</summary>
         public void Take(Save o)
         {
             credits = o.credits; livery = o.livery; car = o.car; bestRace = o.bestRace; wins = o.wins; races = o.races; rides = o.rides; hand = o.hand; seen = o.seen;
-            void Same<T>(T[] to, T[] from) => Array.Copy(from, to, Math.Min(to.Length, from.Length)); Same(upgrades, o.upgrades); Same(owned, o.owned); Same(bought, o.bought); Same(tuned, o.tuned); Same(coats, o.coats); Same(best, o.best); Same(times, o.times); Same(elsewhere, o.elsewhere); Same(far, o.far); Same(points, o.points); Mend();
+            void Same<T>(T[] to, T[] from) => Array.Copy(from, to, Math.Min(to.Length, from.Length)); Same(upgrades, o.upgrades); Same(owned, o.owned); Same(bought, o.bought); Same(tuned, o.tuned); Same(coats, o.coats); Same(best, o.best); Same(times, o.times); Same(elsewhere, o.elsewhere); Same(far, o.far); Same(points, o.points); Same(openFast, o.openFast); Same(openFar, o.openFar); Same(openSlide, o.openSlide); if (o.life != null) life = o.life.Copy(); Mend();
         }
         /// <summary>What was chosen: handling, buttons, sounds, the last circuit. Not the quality of the picture, which belongs to the phone.</summary>
         public void Habits(Save o)
         {
             weather = o.weather; laps = o.laps; level = o.level; cars = o.cars; view = o.view; track = o.track; autoGas = o.autoGas; autoBrake = o.autoBrake; leftHanded = o.leftHanded; racingLine = o.racingLine; blur = o.blur; km = o.km; steering = o.steering; steerHelp = o.steerHelp; handling = o.handling; music = o.music; engine = o.engine; world = o.world;
-            feel = o.feel; quick = o.quick; gasFeel = o.gasFeel; brakeFeel = o.brakeFeel; lookFeel = o.lookFeel; dense = o.dense; rideSky = o.rideSky; rideFrom = o.rideFrom; oneWay = o.oneWay; Mend();
+            feel = o.feel; quick = o.quick; gasFeel = o.gasFeel; brakeFeel = o.brakeFeel; lookFeel = o.lookFeel; dense = o.dense; rideSky = o.rideSky; rideFrom = o.rideFrom; oneWay = o.oneWay; openSky = o.openSky; Mend();
         }
         /// <summary>Both have gone on: of each thing the better one. before: the coins that both had when they were last the same, below zero when they never were; what was earned and spent here since then counts on top of the other one.</summary>
         public void Join(Save o, int before)
         {
             credits = before >= 0 ? Math.Max(0, o.credits + credits - before) : Math.Max(credits, o.credits); wins = Math.Max(wins, o.wins); races = Math.Max(races, o.races); rides = Math.Max(rides, o.rides); if (o.seen > seen) { seen = o.seen; hand = o.hand; } bestRace = Quicker(bestRace, o.bestRace);
             for (int i = 0; i < 5; i++) { upgrades[i] = Math.Max(upgrades[i], o.upgrades[i]); owned[i] |= o.owned[i]; } for (int i = 0; i < Room; i++) { bought[i] |= o.bought[i]; if (coats[i] == 0) coats[i] = o.coats[i]; } for (int i = 0; i < tuned.Length; i++) tuned[i] = Math.Max(tuned[i], o.tuned[i]);
-            void Laps(float[] a, float[] b) { for (int i = 0; i < a.Length && i < b.Length; i++) a[i] = Quicker(a[i], b[i]); } Laps(best, o.best); Laps(times, o.times); Laps(elsewhere, o.elsewhere); for (int i = 0; i < 2; i++) { far[i] = Math.Max(far[i], o.far[i]); points[i] = Math.Max(points[i], o.points[i]); } Mend();
+            void Laps(float[] a, float[] b) { for (int i = 0; i < a.Length && i < b.Length; i++) a[i] = Quicker(a[i], b[i]); } Laps(best, o.best); Laps(times, o.times); Laps(elsewhere, o.elsewhere); for (int i = 0; i < 2; i++) { far[i] = Math.Max(far[i], o.far[i]); points[i] = Math.Max(points[i], o.points[i]); } void Most(float[] a, float[] b) { for (int i = 0; i < a.Length && i < b.Length; i++) a[i] = Math.Max(a[i], b[i]); } Most(openFast, o.openFast); Most(openFar, o.openFar); Most(openSlide, o.openSlide); openVisits = Math.Max(openVisits, o.openVisits); life.Join(o.life); Mend();
         }
         static float Quicker(float a, float b) => a <= 0 ? b : b <= 0 ? a : Math.Min(a, b);
 

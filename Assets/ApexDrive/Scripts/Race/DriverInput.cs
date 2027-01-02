@@ -6,7 +6,7 @@ namespace ApexDrive
     /// <summary>What the person wants: round wheel or buttons on the screen, keys, gamepad.</summary>
     public sealed class DriverInput
     {
-        public float wheel, gas, brake; public bool wheelHeld, left, right, boost, flap, lever, drift; public Vector2 look; public bool looking, lookHeld, standing;       // set by the wheel, pedals and buttons on the screen; lever: the hand brake; drift: a switch, on until the next tap or the next race
+        public float wheel, gas, brake; public bool wheelHeld, left, right, boost, flap, lever, drift; public Vector2 look, turned, stick; public bool looking, lookHeld, standing;       // set by the wheel, pedals and buttons on the screen; lever: the hand brake; drift: a switch, on until the next tap or the next race
         public bool horn, cameraTap, pauseTap, resetTap, startTap; public int shift;
         public float Steer { get; private set; } public bool Touched { get; private set; }
         public float feel { get; private set; } = 1; public float gasFeel { get; private set; } = 1; public float brakeFeel { get; private set; } = 1; public float lookFeel { get; private set; } = 1;   // sensitivity, from the settings
@@ -73,7 +73,7 @@ namespace ApexDrive
             keepFor = foot || stop || c.lever ? 0 : keepFor - dt; if (!stop && !c.lever && keepFor > 0) c.throttle = 1;
         }
         public void Level() { tiltOn = false; }
-        public void Free() { wheel = gas = brake = still = 0; wheelHeld = left = right = horn = boost = flap = lever = looking = lookHeld = boostOn = false; gasAge = 9; keepFor = 0; look = Vector2.zero; raw = button = smooth = 0; Steer = 0; cameraTap = pauseTap = resetTap = startTap = false; shift = 0; }
+        public void Free() { wheel = gas = brake = still = 0; wheelHeld = left = right = horn = boost = flap = lever = looking = lookHeld = boostOn = false; gasAge = 9; keepFor = 0; look = turned = stick = Vector2.zero; raw = button = smooth = 0; Steer = 0; cameraTap = pauseTap = resetTap = startTap = false; shift = 0; }
     }
 
     /// <summary>Brakes for the person where the bend ahead asks for it, if they want this help.</summary>

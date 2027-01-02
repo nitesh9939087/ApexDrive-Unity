@@ -25,7 +25,7 @@ def low(p):
 
 if __name__ == '__main__':
     shapes = {}; names = ['formula']; table = HOME + '/Scripts/Core/Cars.cs'
-    for f in ('Car', 'Cars', 'W17'):
+    for f in ('Car', 'Cars', 'W17', 'Suv'):
         if os.path.exists(f'{HOME}/World/{f}.apx'): shapes.update(places(f'{HOME}/World/{f}.apx'))
     if os.path.exists(table): names = re.findall(r'new CarModel \{ id = "(\w+)"', open(table).read())
     for k in names: print('            new short[] { ' + ', '.join(str(v) for v in low(shapes['body' if k == 'formula' else k + '/body']).ravel()) + ' },   // ' + k)
