@@ -21,7 +21,7 @@ namespace ApexDrive
             {
                 if (k < 0) continue; int q = o.Wrap(k - pad), i = k % Rows; r.x[i] = o.x[q]; r.y[i] = o.y[q]; r.z[i] = o.z[q]; r.hx[i] = o.hx[q]; r.hz[i] = o.hz[q]; r.bank[i] = o.bank[q]; r.bend[i] = o.bend[q]; r.left[i] = r.right[i] = wall; r.den[i] = o.den[q]; r.country[i] = (byte)Country.Fields; r.shore[i] = 0; r.leg[i] = 0;
             }
-            dark = Math.Abs(o.den[o.Wrap(from)]) < 152 || Math.Abs(o.den[o.Wrap(from + Long)]) < 152; if (o.kind == RoadKind.Highway) { Road(); Marks(); Tunnel(); } else { Street(); StreetMarks(); Zebras(); }
+            dark = Math.Abs(o.den[o.Wrap(from)]) < 152 || Math.Abs(o.den[o.Wrap(from + Long)]) < 152; if (o.kind == RoadKind.Highway) { Road(); Marks(); Tunnel(); } else { Street(); StreetMarks(); Zebras(); Bays(); }
             Verge(); Rails(); Bridges(); OpenFurniture();
         }
         int F(int j) => lane.flags[lane.Wrap(first - pad + j)];
@@ -69,7 +69,7 @@ namespace ApexDrive
             {
                 bool a = q.a == lane.number; if (!a && q.b != lane.number) continue; var o = map.roads[a ? q.b : q.a]; if (!o.Paved || o.kind == RoadKind.Highway) continue; int row = a ? q.rowA : q.rowB; for (int e = -1; e < 2; e += 2)
                 {
-                    float u = (row - (first - pad)) * 2 + e * (o.half + 4.1f), v = u / 2; if (v < 1 || v > count - 1 || (F((int)v) & OpenMap.Pave) == 0 || row + e * 9 < 0 || row + e * 9 >= lane.n) continue; for (int k = -4; k < 5; k++) Stripe(u - 1.5f, u + 1.5f, k * .88f, .46f, white, true); Stripe(u + e * 2.3f, u + e * 2.3f + .35f, e * 2.05f, 3.5f, white, true);
+                    float u = (row - (first - pad)) * 2 + e * (o.half + 4.1f), v = u / 2; if (v < 1 || v > count - 1 || (F((int)v) & OpenMap.Pave) == 0 || row + e * 9 < 0 || row + e * 9 >= lane.n) continue; for (int k = -4; k < 5; k++) Stripe(u - 1.5f, u + 1.5f, k * .88f, .46f, white, true); Stripe(u + e * 2.3f, u + e * 2.3f + .35f, -e * 2.05f, 3.5f, white, true);
                 }
             }
         }
@@ -188,10 +188,15 @@ namespace ApexDrive
             for (int i = 0; i < m.houses.Count; i++)
             {
                 var h = m.houses[i]; if (!Mine(h.x, h.z)) continue; var o = new Vector3(MathF.Sin(h.way), 0, MathF.Cos(h.way)); var a = Right(o); var mid = new Vector3(h.x, 0, h.z); float low = 1e9f, top_ = -1e9f; for (int e = 0; e < 4; e++) { var q = mid + a * (h.wide * (e < 2 ? -1 : 1)) + o * (h.deep * (e % 2 * 2 - 1)); float y = m.Land(q.X, q.Z); low = Math.Min(low, y); top_ = Math.Max(top_, y); }
-                mid.Y = h.kind == 0 ? Math.Max(low, m.Land(h.x - o.X * h.deep, h.z - o.Z * h.deep)) + .05f : (low + top_) / 2 + .05f; if (h.kind < 5) House(mid, a, o, Vector3.Dot(Right(a), o) > 0 ? 1 : -1, h.wide, h.deep, h.floors, h.kind, i); else if (h.kind == 5) Hangar(mid, a, o, h.wide, h.deep); else if (h.kind == 6) Tower(mid, a, o); else Fuel(mid, a, o, h.wide, h.deep);
+                mid.Y = h.kind == 0 ? Math.Max(low, m.Land(h.x - o.X * h.deep, h.z - o.Z * h.deep)) + .05f : (low + top_) / 2 + .05f; if (h.kind < 5)
+                {
+                    bool place = m.Places.fronts.TryGetValue(i, out var p); plainHouse = place; style = -1; if (place && Styled(p.kind, out int row, out var paint)) { style = row; coat = paint; } House(mid, a, o, Vector3.Dot(Right(a), o) > 0 ? 1 : -1, h.wide, h.deep, h.floors, h.kind, i);
+                    if (place) Front(p, mid, a, o, h.wide, h.deep, h.floors); else if (h.kind == 0) Shops(mid, a, o, h.wide, h.deep, i); style = -1; plainHouse = false;
+                }
+                else if (h.kind == 8) { mid.Y = m.Height(h.x, h.z); Hall(mid, a, o, h.wide, h.deep); } else if (h.kind == 5) Hangar(mid, a, o, h.wide, h.deep); else if (h.kind == 6) Tower(mid, a, o); else Fuel(mid, a, o, h.wide, h.deep);
             }
             foreach (var q in m.ramps) if (Mine(q.x, q.z)) Jump(q);
-            foreach (var t in m.traps) if (Mine(t.x, t.z)) Trap(t);
+            foreach (var t in m.traps) if (Mine(t.x, t.z)) Trap(t); Town_(cx, cz);
         }
         void Hangar(Vector3 at, Vector3 a, Vector3 o, float w, float d)
         {
@@ -202,10 +207,6 @@ namespace ApexDrive
         void Tower(Vector3 at, Vector3 a, Vector3 o)
         {
             var up = new Vector3(0, 1, 0); Box(side, at - up, a * 2.6f, o * 2.6f, up * 17, Plain, Pale); Box(side, at + up * 16, a * 4.4f, o * 4.4f, up * .7f, Plain, One); Block(at + up * 16.7f, a * 3.7f, o * 3.7f, 2.7f, new Vector3(.16f, .24f, .30f), 3); Box(side, at + up * 19.4f, a * 4.5f, o * 4.5f, up * .6f, Plain, One); Vector3[] c = { a * 4.5f + o * 4.5f, a * 4.5f - o * 4.5f, -a * 4.5f - o * 4.5f, -a * 4.5f + o * 4.5f }; for (int k = 0; k < 4; k++) Tube(at + c[k] + up * 16.4f, at + c[(k + 1) % 4] + up * 16.4f, Red, .45f, Breath); Box(side, at + up * 20, a * .07f, o * .07f, up * 5, Metal, Grey); Tube(at + up * 24.6f, at + up * 25, Red, .9f, Breath);
-        }
-        void Fuel(Vector3 at, Vector3 a, Vector3 o, float w, float d)
-        {
-            var up = new Vector3(0, 1, 0); Box(side, at + up * 5, a * w, o * d, up * .9f, Plain, One); Vector3[] c = { a * w + o * d, a * w - o * d, -a * w - o * d, -a * w + o * d }; for (int k = 0; k < 4; k++) Tube(at + c[k] * 1.01f + up * 5.45f, at + c[(k + 1) % 4] * 1.01f + up * 5.45f, Rose, .5f, Steady, 0, 1, true); for (int e = -1; e < 2; e += 2) for (int h = -1; h < 2; h += 2) Box(side, at + a * (e * w * .62f) + o * (h * d * .3f) - up * .3f, a * .2f, o * .2f, up * 5.4f, Metal, Pale); for (int e = -1; e < 2; e++) { var p = at + a * (e * w * .42f); Box(side, p - up * .2f, a * .9f, o * 1.9f, up * .38f, Plain, Pale); Box(side, p + up * .15f, a * .32f, o * .5f, up * 1.6f, Plank, new Vector3(.85f, .16f, .2f)); Face(side, p - o * .52f + a * .26f + up * 1.05f, p - o * .52f + a * .26f + up * 1.55f, p - o * .52f - a * .26f + up * 1.55f, p - o * .52f - a * .26f + up * 1.05f, Lamp, new Vector3(.5f, .9f, 1), Glow); Face(side, p + o * .52f - a * .26f + up * 1.05f, p + o * .52f - a * .26f + up * 1.55f, p + o * .52f + a * .26f + up * 1.55f, p + o * .52f + a * .26f + up * 1.05f, Lamp, new Vector3(.5f, .9f, 1), Glow); }
         }
         void Jump(OpenMap.Ramp q)
         {

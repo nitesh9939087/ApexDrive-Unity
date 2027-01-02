@@ -10,7 +10,7 @@ namespace ApexDrive
         /// <summary>A piece of a picture: from the left, from below, 0 to 1.</summary>
         struct Bit { public float a, b, c, d; public Bit(float x, float y, float w, float h, float wide, float high) { a = x / wide; b = 1 - (y + h) / high; c = (x + w) / wide; d = 1 - y / high; } }
         static Bit T(float x, float y, float w, float h) => new Bit(x + 1, y + 1, w - 2, h - 2, 2048, 2048);                     // trackside.jpg
-        static Bit H(float x, float y, float w, float h) => new Bit(x + 1, y + 1, w - 2, h - 2, 2048, 2048);                     // highway.jpg, see Tools/endless/pictures.py
+        static Bit H(float x, float y, float w, float h) => new Bit(x + 1, y + 1, w - 2, h - 2, 2048, 3840);                     // highway.jpg, see Tools/endless/pictures.py and Tools/open/signs.py
         static readonly Bit Metal = T(746, 1860, 180, 170), Black = T(1056, 1940, 60, 50), White = T(944, 1856, 32, 30), Lamp = T(944, 1856, 32, 30), Truss = T(1134, 1970, 490, 62), Plank = T(1644, 1956, 196, 76), Plain = T(1024, 4, 500, 130);
         static readonly Bit SignMetal = H(520, 1288, 112, 112), Chevron = H(0, 1280, 128, 128), Speed = H(256, 1280, 128, 128), Stone = H(384, 1280, 128, 192), Post = H(832, 1280, 64, 192), Beam_ = H(1024, 1264, 512, 256), Zinc = H(1552, 1264, 250, 250), Glass = H(650, 1290, 108, 108), Kerb = H(0, 1472, 512, 64);
 
@@ -284,11 +284,12 @@ namespace ApexDrive
             if (top_ - low > 9) return; mid.Y = kind == 0 ? low : (low + top_) / 2; float turn = kind == 2 || kind == 4 ? dice.In(-.35f, .35f) : 0; { var a2 = Vector3.Normalize(a + o * turn); o = Vector3.Normalize(o - a * turn); a = a2; }
             House(mid, a, o, hand, w, d, floors, kind, number);
         }
+        int style = -1; Vector3 coat; bool plainHouse;                                                                     // for a house of a place: its row of pictures and its paint, see TownShapes.cs
         /// <summary>A house at a place. a: along its front, o: from the road to its back; hand: 1 if that is to the right of a.</summary>
         void House(Vector3 mid, Vector3 a, Vector3 o, int hand, float w, float d, int floors, int kind, int number)
         {
             int tile = kind == 0 ? new[] { 0, 1, 2, 3, 8, 7, 1 }[dice.Of(7)] : kind == 1 ? new[] { 4, 5, 6, 7, 9, 2, 4 }[dice.Of(7)] : kind == 2 ? (dice.Next() < .75f ? 0 : 8) : kind == 3 ? new[] { 2, 6, 3, 1 }[dice.Of(4)] : 13; float rooms = tile == 1 || tile == 3 ? 5 : tile == 2 || tile == 4 || tile == 5 || tile == 9 ? 4 : tile == 7 ? 8 : 6, step = kind == 2 ? 3 : 3.3f, glass = tile == 4 || tile == 5 || tile == 9 ? .32f : tile == 13 ? 0 : .10f;
-            var paint = tile == 8 ? new Vector3(1, .95f, .92f) : kind == 1 && glass > .2f ? new Vector3(.85f, .92f, 1) * dice.In(.8f, 1.05f) : kind == 4 ? new Vector3(.93f, .76f, .56f) * dice.In(.85f, 1.05f) : Walls_[dice.Of(Walls_.Length)]; int start = dice.Of(5); float foot = kind == 0 ? 4 : 0, up = foot + floors * step; uint num = (uint)((number * 37 + first) & 255);
+            var paint = tile == 8 ? new Vector3(1, .95f, .92f) : kind == 1 && glass > .2f ? new Vector3(.85f, .92f, 1) * dice.In(.8f, 1.05f) : kind == 4 ? new Vector3(.93f, .76f, .56f) * dice.In(.85f, 1.05f) : Walls_[dice.Of(Walls_.Length)]; if (style >= 0) { tile = style; paint = coat; rooms = tile == 3 ? 5 : tile == 9 ? 4 : 8; glass = tile == 9 ? .32f : .10f; } int start = dice.Of(5); float foot = kind == 0 ? 4 : 0, up = foot + floors * step; uint num = (uint)((number * 37 + first) & 255);
             void Piece(Vector3 p0, Vector3 p1, float y0, float y1, float v0, float v1, float u0, float u1, int t, Vector3 tone, float sky0, float sky1, float mirror)
             {
                 if (!town.Room(4)) return; var n = Vector3.Normalize(Vector3.Cross(new Vector3(0, 1, 0), p1 - p0)); uint way = Pack.Way(n, mirror), own = (uint)t | num << 8 | 16u << 16; var h0 = new Vector3(0, y0, 0); var h1 = new Vector3(0, y1, 0); int q = town.Add(new LandV { at = p0 + h0, n = way, c = Pack.Tone(tone, sky0), uv = new Vector2(u0, -v0), own = own }, p0 + h0);
@@ -306,7 +307,7 @@ namespace ApexDrive
                 if (kind != 2) Piece(p0, p1, up, up + .8f, .25f, .32f, 0, l / 10, 13, paint * .95f, 1, 1, 0);
             }
             if (kind == 1 && dice.Next() < .5f) Edges(ring, up);
-            if (kind == 0 && floors > 2) { var front = mid - o * d; bool named = dice.Next() < .3f; if (dice.Next() < .55f) Blade(front + a * (w * (named ? dice.Next() < .5f ? -.86f : .86f : dice.In(-.8f, .8f))), a, -o, foot + .7f, up - foot - 1.2f); if (named) Name(front, a, -o, foot + .55f); }
+            if (kind == 0 && floors > 2 && !plainHouse) { var front = mid - o * d; bool named = dice.Next() < .3f; if (dice.Next() < .55f) Blade(front + a * (w * (named ? dice.Next() < .5f ? -.86f : .86f : dice.In(-.8f, .8f))), a, -o, foot + .7f, up - foot - 1.2f); if (named) Name(front, a, -o, foot + .55f); }
             Vector3 H_(int k, float y) => ring[k] + new Vector3(0, y, 0);
             if (kind != 2) { Flat(H_(0, up + .1f), H_(3, up + .1f), H_(2, up + .1f), H_(1, up + .1f), 13, new Vector3(.62f, .60f, .57f), (ring[0] - ring[1]).Length() / 10, (ring[1] - ring[2]).Length() / 10); if (Vector3.Cross(ring[3] - ring[0], ring[2] - ring[0]).Y < 0) { town.m -= 6; int q = town.n - 4; town.Quad(q + 3, q + 2, q + 1, q); } if (kind == 1 || kind == 3) Block(mid + new Vector3(0, up, 0), a * w * .4f, o * d * .4f, 2.8f, paint * .85f, num); return; }
             // A roof of tiles: its top runs along the longer side of the house.
