@@ -101,6 +101,8 @@ namespace ApexDrive.Build
             a.marks = marks; a.ground = mats["ground"]; a.plants = mats["plants"]; a.sea = mats["sea"]; a.tunnel = mats["tunnel"]; a.neon = Mat("Neon", "Neon"); a.highway = Mat("Highway", "Side", ("_Main", Pic("highway")), ("_Relief", Pic("highway_n"))); a.traffic = Mat("Traffic", "Racer", ("_Skin", Pic("traffic")), ("APEX_SKIN", true)); a.rides = Shapes("Traffic").OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => k.Value).ToArray(); a.endless = Pic("map_endless");
             // The open world: its one file, its map, the pictures of the cars for the drawer.
             a.open = Get<TextAsset>("World/open.bytes"); a.print = Mat("Print", "Print"); a.openMap = Pic("open_map"); a.openCard = Pic("open_card"); a.openCars = Pic("open_cars");
+            // The people who walk about in it (Tools/people).
+            a.people = Get<TextAsset>("World/people.bytes"); a.person = Mat("Folk", "People", ("_Main", Pic("people_0"))); a.clothes = Enumerable.Range(0, 9).Select(i => Pic("people_" + i)).ToArray();
             a.text = Get<Font>("Fonts/BarlowCondensed-Medium.ttf"); a.bold = Get<Font>("Fonts/BarlowCondensed-SemiBold.ttf"); a.title = Get<Font>("Fonts/BarlowCondensed-BoldItalic.ttf"); a.engineOn = Files<AudioClip>("Audio", "engine_on_"); a.engineOff = Files<AudioClip>("Audio", "engine_off_"); a.engines = Files<AudioClip>("Audio", "engine_").Where(s => !s.name.StartsWith("engine_on_") && !s.name.StartsWith("engine_off_")).ToArray(); a.sounds = Files<AudioClip>("Audio", "").Where(s => !s.name.StartsWith("engine_")).ToArray();
             EditorUtility.SetDirty(a); return a;
         }

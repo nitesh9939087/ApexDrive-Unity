@@ -201,7 +201,7 @@ def main__(out, picture=None):
     def rows(r, a, b, off, step, kinds, hand):
         i = a
         while i < b:
-            w, d = rnd.uniform(6, 10), rnd.uniform(5, 7.5); k = min(int(i + w / 2), r.n - 1); g = np.array([r.h[k, 1], -r.h[k, 0]]) * hand; c = r.p[k] + g * (r.half + off + d); ok = all(cKDTree(q.p).query(c)[0] > q.half + max(w, d) + 1.5 for q in ROADS) and np.hypot(river[:, 0] - c[0], river[:, 1] - c[1]).min() > 24 and all(np.maximum(abs(c[0] - x) - a_ - w, abs(c[1] - z) - b_ - w) > 2 for _, x, z, a_, b_, _ in pads) and not (r.flags[k] & BRIDGE)
+            w, d = rnd.uniform(6, 10), rnd.uniform(5, 7.5); k = min(int(i + w / 2), r.n - 1); g = np.array([r.h[k, 1], -r.h[k, 0]]) * hand; c = r.p[k] + g * (r.half + off + d); ok = all(cKDTree(q.p).query(c)[0] > q.half + (max(w, d) + 1.5 if q is r or not (r in TOWN or q in TOWN) else math.hypot(w, d) * .93 + 4.7) for q in ROADS) and np.hypot(river[:, 0] - c[0], river[:, 1] - c[1]).min() > 24 and all(np.maximum(abs(c[0] - x) - a_ - w, abs(c[1] - z) - b_ - w) > 2 for _, x, z, a_, b_, _ in pads) and not (r.flags[k] & BRIDGE)
             low = h[int((c[1] + HALF) / CELL) - 3:int((c[1] + HALF) / CELL) + 4, int((c[0] + HALF) / CELL) - 3:int((c[0] + HALF) / CELL) + 4]
             ok = ok and all(math.hypot(q[0] - c[0], q[1] - c[1]) > max(q[3], q[4]) + max(w, d) - 1.5 for q in houses)
             if ok and np.ptp(low) < 3.2: houses.append((c[0], c[1], math.degrees(math.atan2(g[0], g[1])), w, d, int(rnd.integers(*kinds[1:])), kinds[0])); f[(np.hypot(X - c[0], Z - c[1]) < max(w, d) + 7)] = 0

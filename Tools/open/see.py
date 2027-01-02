@@ -30,6 +30,11 @@ class Open(view.World):
         t = self.ctx.texture((N, N), 2, (m * 255).astype(np.uint8).tobytes()); t.repeat_x = t.repeat_y = True; self.T['_ApexTracks'] = t; self.V['_ApexTracksAt'] = [x, z, 1 / S, S / N]
     def park(self, id, x, z, way, coat=0, **k):
         y = ask(x, z)[0][2]; a = np.radians(way); s = self.circuit.put([x, y, z], [np.sin(a), 0, np.cos(a)]); self.car(id, s, 0, coat, near=True, **k)
+    def folk(self, who, clip, frame, x, z, way, high=None):
+        """One of the people of the town in a pose."""
+        import importlib.util; s = importlib.util.spec_from_file_location('people_see', HERE + '/../people/see.py'); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); up, sets, people = self.all_people = getattr(self, 'all_people', None) or m.load(); P, N, uv, F = m.posed(up, sets, people[who], clip, frame, 0)
+        q = view.Mesh.__new__(view.Mesh); q.name, q.ctx, q.k, q.i, q.made = 'Folk', self.ctx, 2, self.ctx.buffer(F.astype('<u2').tobytes()), {}; q.center, q.size = np.array([0, .9, 0]), np.array([2, 2, 2.]); q.parts = {'POSITION': P.astype('f4'), 'NORMAL': N.astype('f4'), 'TEXCOORD0': uv.astype('f4')}
+        y = ask(x, z)[0][2] if high is None else high; M = view.move([x, y, z]) @ view.rot('y', way); self.things = getattr(self, 'things', []); self.things.append(('Folk', q, M, {}, (), {'_Main': f'people_{who}'}))
     def suv(self, id, x, z, way, coat=0, open_=(0,) * 6, steer=0., high=None, lights=0, beam=False):
         """A car with doors, bonnet and tailgate of its own. open_: how far each of them stands open, 0 to 1."""
         import re
@@ -45,5 +50,7 @@ def main(a):
     o = dict(q.split('=') for q in a if '=' in q); p = [q for q in a if '=' not in q]; out, sky = p[0], int(p[1]); x, z, high, turn, tilt, fov = map(float, p[2:8]); size = tuple(map(int, o.get('size', '1280x720').split('x'))); w = Open(x, z, size, float(o.get('reach', 1200))); w.light(sky); yaw, t = np.radians(turn), np.radians(-tilt); f = np.array([np.sin(yaw), 0, np.cos(yaw)])
     if 'tracks' in o: w.tracks(x + f[0] * 4, z + f[2] * 4, turn + float(o['tracks']))
     if 'car' in o: d, e = float(o.get('ahead', 7)), float(o.get('aside', 0)); w.park(o['car'], x + f[0] * d + f[2] * e, z + f[2] * d - f[0] * e, turn + float(o.get('turned', 0)), int(o.get('coat', 0)))
+    # folk=WHO:CLIP:PICTURE:AHEAD:ASIDE:TURNED,...   people before the viewer
+    for q in o.get('folk', '').split(',') if 'folk' in o else []: k = q.split(':'); d, e = float(k[3]), float(k[4]); w.folk(int(k[0]), k[1], int(k[2]), x + f[0] * d + f[2] * e, z + f[2] * d - f[0] * e, turn + float(k[5]))
     y = ask(x, z)[0][2]; w.draw(np.array([x, y + high, z]), [f[0] * np.cos(t), np.sin(t), f[2] * np.cos(t)], fov, out)
 if __name__ == '__main__': main(sys.argv[1:])

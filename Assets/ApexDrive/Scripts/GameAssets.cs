@@ -31,6 +31,7 @@ namespace ApexDrive
 
         [Header("Open world")]
         public TextAsset open; public Material print; public Texture openMap, openCard, openCars;   // openMap: the world seen from above; openCard: the picture on the first page; openCars: all cars, five in a row (Tools/open)
+        [Tooltip("The people of the town: shapes and movements, and a picture for each of them")] public TextAsset people; public Material person; public Texture[] clothes;
 
         [Header("Palms with real leaves")]
         public Mesh[] palms; public Material palm;
