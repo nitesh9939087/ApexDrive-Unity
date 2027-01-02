@@ -120,7 +120,7 @@ namespace ApexDrive.Build
         }
         static byte Mix(float v) => (byte)(Mathf.LinearToGammaSpace(Mathf.Clamp01(v)) * 255 + .5f);
 
-        static IEnumerator Wait(float seconds) { float end = Time.time + seconds; while (Time.time < end) yield return null; }
+        static IEnumerator Wait(float seconds) { float end = Time.time + seconds; int still = 0; while (Time.time < end && still < seconds * 30) { if (Time.timeScale == 0) still++; yield return null; } }   // the large map stops the time
         static IEnumerator All(params IEnumerator[] parts) { foreach (var p in parts) while (p.MoveNext()) yield return p.Current; }
 
         static IEnumerator Tour()
