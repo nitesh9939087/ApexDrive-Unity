@@ -19,7 +19,7 @@ namespace ApexDrive
         // A window in which a long page rolls up and down under the thumb.
         static GameObject Roll(Transform to, string name, float top, out RectTransform all)
         {
-            var window = Ui.Fill(to, name, 0, -16, -8, top); window.gameObject.AddComponent<RectMask2D>(); var hit = window.gameObject.AddComponent<Image>(); hit.color = Color.clear; var roll = window.gameObject.AddComponent<ScrollRect>(); all = Ui.Box(window, "All", TL, TL, 0, 0, LifeWide, 100);
+            var window = Ui.Fill(to, name, -10, -16, -10, top); window.gameObject.AddComponent<RectMask2D>(); var hit = window.gameObject.AddComponent<Image>(); hit.color = Color.clear; var roll = window.gameObject.AddComponent<ScrollRect>(); all = Ui.Box(window, "All", TL, TL, 10, 0, LifeWide, 100);
             roll.content = all; roll.viewport = window; roll.horizontal = false; roll.movementType = ScrollRect.MovementType.Elastic; roll.elasticity = .08f; roll.decelerationRate = .12f; roll.scrollSensitivity = 30; return window.gameObject;
         }
         static void Tall(RectTransform all, float high) { if (Mathf.Abs(all.sizeDelta.y - high) > .5f) all.sizeDelta = new Vector2(LifeWide, high); }
@@ -27,9 +27,11 @@ namespace ApexDrive
 
         /// <summary>Opens the drawer on one of its pages: 0 jobs, 1 tasks, 2 the person, 3 houses, 4 the bank.</summary>
         public void LifeOpen(int page) { lifeTab = Mathf.Clamp(page, 0, LifePages_ - 1); if (open != Page.Life) Drawer(Page.Life); if (open == Page.Life) LifeFresh(); }
+        /// <summary>Rolls the open page down so far.</summary>
+        public void LifeDown(float y) { var a = lifeAll[lifeTab]; a.anchoredPosition = new Vector2(10, Mathf.Clamp(y, 0, Mathf.Max(0, a.sizeDelta.y - 560))); }
         void LifeFresh()
         {
-            var l = g.life; if (l == null) return; for (int i = 0; i < LifePages_; i++) { if (lifePages[i].activeSelf != (i == lifeTab)) { lifePages[i].SetActive(i == lifeTab); if (i == lifeTab) lifeAll[i].anchoredPosition = Vector2.zero; } lifeTaps[i].Strong(i == lifeTab); }
+            var l = g.life; if (l == null) return; for (int i = 0; i < LifePages_; i++) { if (lifePages[i].activeSelf != (i == lifeTab)) { lifePages[i].SetActive(i == lifeTab); if (i == lifeTab) lifeAll[i].anchoredPosition = new Vector2(10, 0); } lifeTaps[i].Strong(i == lifeTab); }
             drawerNote.text = g.save.credits.ToString("N0", C) + " COINS"; bool news = l.Ripes > 0; if (taskNews.gameObject.activeSelf != news) taskNews.gameObject.SetActive(news); foreach (var f in lifeFresh[lifeTab]) f();
         }
         void LifePageStep() { lifeIn -= Time.unscaledDeltaTime; if (lifeIn > 0) return; lifeIn = 1; LifeFresh(); }

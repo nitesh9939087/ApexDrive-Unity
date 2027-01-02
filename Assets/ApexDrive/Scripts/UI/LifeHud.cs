@@ -58,7 +58,7 @@ namespace ApexDrive
             // The large button.
             string word = hands ? l.button : null; bool a = word != null; if (actBox.gameObject.activeSelf != a) actBox.gameObject.SetActive(a); if (a) { var low = new Vector2(0, g.walks ? 18 : 92); if (actBox.anchoredPosition != low) actBox.anchoredPosition = low; string say = l.busy ? l.working ?? (l.does == Act.Fix ? "REPAIRING" : "HANDING OVER") : word; if (actWord.text != say) { actWord.text = say; actBox.sizeDelta = new Vector2(Mathf.Max(220, actWord.preferredWidth + 70), 64); } actFill.rectTransform.sizeDelta = new Vector2(actBox.sizeDelta.x * (l.busy ? Mathf.Clamp01(l.doing) : 0), 64); if (actFill.enabled != l.busy) actFill.enabled = l.busy; }
             // Fuel beside the speed.
-            bool f = hands && !g.walks; if (fuelBox.gameObject.activeSelf != f) fuelBox.gameObject.SetActive(f); if (f) { float u = l.save.fuel; fuelBar.rectTransform.sizeDelta = new Vector2(7, Mathf.Round(Mathf.Max(3, 54 * u))); fuelBar.Tone(u < .15f ? Ui.Red : u < .35f ? Ui.Accent : Ui.Green); }
+            bool f = hands && !g.walks && l.vehicle == null; if (fuelBox.gameObject.activeSelf != f) fuelBox.gameObject.SetActive(f); if (f) { float u = l.save.fuel; fuelBar.rectTransform.sizeDelta = new Vector2(7, Mathf.Round(Mathf.Max(3, 54 * u))); fuelBar.Tone(u < .15f ? Ui.Red : u < .35f ? Ui.Accent : Ui.Green); }
             // The goal, and its sign on the picture.
             var goal = g.Goal; TaskStep(l, hands, goal); bool seen = false; if (goal != null && hands)
             {

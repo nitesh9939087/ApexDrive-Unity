@@ -59,7 +59,7 @@ namespace ApexDrive
             switch (p)
             {
                 case Picto.Fuel: return new[] { L(-.42f, -.48f, -.42f, .48f, .12f, .48f, .12f, -.48f, -.42f, -.48f), L(-.24f, .2f, -.06f, .2f), L(.12f, .02f, .32f, .02f, .32f, -.34f, .5f, -.34f, .5f, .24f, .34f, .42f) };
-                case Picto.Garage: return new[] { L(-.44f, -.44f, .12f, .12f), L(.04f, .54f, -.02f, .24f, .24f, -.02f, .54f, .04f) };
+                case Picto.Garage: return new[] { L(-.46f, -.46f, .1f, .1f), L(-.38f, -.5f, .12f, 0), Round(.27f, .27f, .25f, 12, .23f, 1.02f) };
                 case Picto.Car: return new[] { L(-.56f, -.16f, -.52f, .1f, -.3f, .15f, -.14f, .38f, .2f, .38f, .36f, .15f, .56f, .08f, .56f, -.16f, -.56f, -.16f), L(-.29f, -.24f), L(.29f, -.24f) };
                 case Picto.Taxi: return new[] { L(-.56f, -.2f, -.52f, .06f, -.3f, .11f, -.14f, .32f, .2f, .32f, .36f, .11f, .56f, .04f, .56f, -.2f, -.56f, -.2f), L(-.06f, .5f, .14f, .5f), L(-.29f, -.28f), L(.29f, -.28f) };
                 case Picto.Police: return new[] { L(-.42f, .38f, 0, .54f, .42f, .38f, .38f, -.12f, 0, -.54f, -.38f, -.12f, -.42f, .38f), L(-.14f, .04f, .14f, .04f) };

@@ -63,7 +63,7 @@ namespace ApexDrive
         /// <summary>The camera of a speed trap flashes.</summary>
         public void Flash() => flash = 1; public float Flashes => flash;
         // What the person does with gas and brake while a drawer is open.
-        Controls Hands(Controls c) { if (moving || walks) return new Controls { brake = 1 }; if (life != null && life.save.fuel <= 0 && c.throttle > .42f) { c.throttle = .42f; c.boost = false; if (hintIn <= 0) { hintIn = 12; hud.Toast("NO FUEL: GO TO THE PUMPS", Ui.Accent, false); } } if (busyHands) { c.throttle = 0; c.steer = 0; c.boost = c.lever = c.back = false; c.brake = Mathf.Max(c.brake, .55f); } if (me.show.EngineOff && c.throttle > .3f) me.show.EngineOff = false; return PartsHands(c); }
+        Controls Hands(Controls c) { if (moving || walks) return new Controls { brake = 1 }; if (life != null && life.save.fuel <= 0 && life.vehicle == null && c.throttle > .42f) { c.throttle = .42f; c.boost = false; if (hintIn <= 0) { hintIn = 12; hud.Toast("NO FUEL: GO TO THE PUMPS", Ui.Accent, false); } } if (busyHands) { c.throttle = 0; c.steer = 0; c.boost = c.lever = c.back = false; c.brake = Mathf.Max(c.brake, .55f); } if (me.show.EngineOff && c.throttle > .3f) me.show.EngineOff = false; return PartsHands(c); }
 
         /// <summary>RESET: upright on the nearest even, dry ground beside where it stands.</summary>
         void Unstuck()

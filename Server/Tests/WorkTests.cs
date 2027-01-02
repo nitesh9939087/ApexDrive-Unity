@@ -256,4 +256,13 @@ public class WorkTests(ITestOutputHelper say)
         // And what is broken is made right.
         var bad = new LifeSave { task = null, did = new float[1], rating = float.NaN, km = -4, debt = -9, owned = null }; bad.Mend(); Assert.Equal(3, bad.did.Length); Assert.Equal(0, bad.debt); Assert.Equal(0, bad.rating); var far = new LifeSave { task = new[] { 1, 999, 2 }, day = 5, paid = 3 }; far.Mend(); Assert.Equal(0, far.paid);
     }
+
+    /// <summary>Nothing is thrown away in an ordinary picture: that would make the phone stutter.</summary>
+    [Theory, InlineData(Job.None), InlineData(Job.Taxi), InlineData(Job.Courier), InlineData(Job.Service), InlineData(Job.Bus), InlineData(Job.Truck), InlineData(Job.Medic)]
+    public void A_step_makes_no_garbage(Job job)
+    {
+        var b = new Bot(land.Value, Licensed(5), 2); if (job != Job.None) { b.life.Begin(job); b.Run(200, () => b.life.step > 0); } b.Run(20); long most = 0, all = 0; int steps = 0, dear = 0;
+        for (int i = 0; i < 6000; i++) { b.Step(.05f); var n = new Life.Now { place = b.walks ? b.feet : b.car, car = b.car, carAhead = b.on, half = 2.3f, wide = 1, walks = b.walks, speed = b.walks ? 1 : b.speed }; long was = GC.GetAllocatedBytesForCurrentThread(); b.life.Step(n, 0); long got = GC.GetAllocatedBytesForCurrentThread() - was; most = Math.Max(most, got); all += got; steps++; if (got > 0) dear++; }
+        say.WriteLine($"{job}: {all / (double)steps:0.0} bytes a step, {dear} of {steps} steps with something, at most {most}"); Assert.True(dear < steps * .02, $"{dear} of {steps} steps");
+    }
 }

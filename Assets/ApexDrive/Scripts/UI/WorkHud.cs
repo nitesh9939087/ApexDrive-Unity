@@ -14,7 +14,7 @@ namespace ApexDrive
 
         // --- The box beside the map ------------------------------------------------------------------------------------
         RectTransform task, extra; Shape taskFace, moodBar, moodBack, extraFace; Text taskTitle, taskNote, taskFar, taskClock; GameObject taskGo; readonly Text[] extras = new Text[3];
-        int farStep = -1, clockStep = -1, hintSeen = -1, hintKind, hintWhich = -1, extraSeen = -1; float hintIn, extraIn; string extraHad;
+        int farStep = -1, clockStep = -1, hintSeen = -1, hintKind, hintWhich = -1, extraSeen = -1; float hintIn, extraIn; Job extraJob;
 
         void TaskBox()
         {
@@ -52,7 +52,7 @@ namespace ApexDrive
 
         void ExtraStep(Life l, bool job)
         {
-            extraIn -= Time.unscaledDeltaTime; if (job && extraIn > 0) return; extraIn = .3f; if (!job) { if (extra.gameObject.activeSelf) extra.gameObject.SetActive(false); extraSeen = -1; return; }
+            extraIn -= Time.unscaledDeltaTime; if (job && extraIn > 0 && extraJob == l.job) return; extraJob = job ? l.job : Job.None; extraIn = .3f; if (!job) { if (extra.gameObject.activeSelf) extra.gameObject.SetActive(false); extraSeen = -1; return; }
             int fed = Mathf.CeilToInt(l.save.fed / 60), whole = l.mood >= 0 ? Mathf.RoundToInt(l.mood * 100) : 0, stars = Mathf.RoundToInt(l.save.rating * 10), a = l.job == Job.Bus ? l.aboard : l.job == Job.Truck ? l.cargo > 0 ? (int)l.cargo * 101 + whole : 0 : l.job == Job.Medic ? whole : l.job == Job.Taxi ? stars : 0;
             int key = ((int)l.job * 7919 + a) * 131 + Mathf.Min(l.row, 99) * 17 + fed * 7; if (key == extraSeen) return; extraSeen = key; int n = 0; void Say(string t, Color c) { extras[n].text = t; extras[n].color = c; n++; }
             if (l.job == Job.Bus && l.vehicle != null) Say(l.aboard + " ON BOARD", Ui.Text); else if (l.job == Job.Truck && l.cargo > 0) Say(l.cargo.ToString("0", C) + " T    " + whole + " % WHOLE", Ui.Text); else if (l.job == Job.Medic && l.mood >= 0) Say("CONDITION " + whole + " %", Ui.Text); else if (l.job == Job.Taxi && stars > 0) Say((stars / 10f).ToString("0.0", C) + " STARS", Ui.Text);
@@ -73,7 +73,7 @@ namespace ApexDrive
         readonly Shown[] results = new Shown[6]; int resultsHad, resultsSeen; RectTransform resultBox, resultLevelBox; CanvasGroup resultVeil; Text resultTitle, resultCoins, resultNote, resultMore, resultLevel; float resultAt = -9, resultFor;
         void ResultBuild()
         {
-            resultBox = Ui.Box(area, "Result", T, T, 0, -112, 300, 138); Ui.Alone(resultBox); resultVeil = resultBox.gameObject.AddComponent<CanvasGroup>(); resultVeil.blocksRaycasts = false; Ui.Panel(resultBox, new Color(.03f, .037f, .048f, .9f), 13, 8); Ui.Panel(Ui.Fill(resultBox, "Edge"), new Color(Ui.Accent.r, Ui.Accent.g, Ui.Accent.b, .7f), 13, 8, 2);
+            resultBox = Ui.Box(area, "Result", T, T, -6, -112, 300, 138); Ui.Alone(resultBox); resultVeil = resultBox.gameObject.AddComponent<CanvasGroup>(); resultVeil.blocksRaycasts = false; Ui.Panel(resultBox, new Color(.03f, .037f, .048f, .9f), 13, 8); Ui.Panel(Ui.Fill(resultBox, "Edge"), new Color(Ui.Accent.r, Ui.Accent.g, Ui.Accent.b, .7f), 13, 8, 2);
             resultTitle = Ui.Label(resultBox, "", 28, Ui.Text, T, 0, -24, 276, 34, TextAnchor.MiddleCenter, Ui.Face.Title); resultCoins = Ui.Label(resultBox, "", 42, Ui.Accent, T, 0, -60, 276, 46, TextAnchor.MiddleCenter, Ui.Face.Title); resultNote = Ui.Label(resultBox, "", 16, Ui.Muted, T, 0, -92, 272, 22); resultMore = Ui.Label(resultBox, "", 16, Ui.Green, T, 0, -115, 272, 22);
             resultLevelBox = Ui.Box(resultBox, "Level", B, T, 0, -6, 300, 40); Ui.Panel(resultLevelBox, new Color(.16f, .09f, .27f, .94f), 10, 6); resultLevel = Ui.Label(Ui.Fill(resultLevelBox, "Word"), "", 20, new Color(.86f, .74f, 1), TextAnchor.MiddleCenter, Ui.Face.Title); resultBox.gameObject.SetActive(false);
         }
@@ -93,7 +93,7 @@ namespace ApexDrive
             }
             if (!on) return; if (gone > resultFor) { resultBox.gameObject.SetActive(false); return; }
             float pop = Mathf.Clamp01(gone / .16f), alpha = Mathf.Min(pop, Mathf.Clamp01((resultFor - gone) / .3f)); if (resultVeil.alpha != alpha) resultVeil.alpha = alpha; if (pop < 1 || resultBox.localScale.x != 1) resultBox.localScale = Vector3.one * (pop < 1 ? 1.12f - .12f * pop : 1);
-            var at = new Vector2(g.busyHands ? -270 : 0, -112); if (resultBox.anchoredPosition != at) resultBox.anchoredPosition = at;
+            var at = new Vector2(g.busyHands ? -270 : -6, -112); if (resultBox.anchoredPosition != at) resultBox.anchoredPosition = at;
         }
         // Which jobs a level opens.
         static string Opened(int level) { string s = null; for (int j = 2; j < Life.From.Length; j++) if (Life.From[j] == level) s = s == null ? Life.JobNames[j] : s + ", " + Life.JobNames[j]; return s == null ? ":  EVERY JOB PAYS MORE" : ":  " + s + " IS OPEN"; }
@@ -116,7 +116,7 @@ namespace ApexDrive
         void ChoiceStep(Life l)
         {
             var c = l?.choice; bool on = c != null && !g.busyHands && !g.photo; if (choiceBox.gameObject.activeSelf != on) choiceBox.gameObject.SetActive(on); if (!on) return;
-            if (choiceSeen != l.choices) { choiceSeen = l.choices; choicePick = -1; choiceTitle.text = c.title; choiceLong = Mathf.Max(c.time, .01f); for (int i = 0; i < 3; i++) { bool there = i < c.n; choiceCards[i].gameObject.SetActive(there); if (!there) continue; choiceCards[i].anchoredPosition = new Vector2((i - (c.n - 1) * .5f) * 216, choiceCards[i].anchoredPosition.y); choiceHeads[i].text = c.head[i]; Fit(choiceHeads[i], 25, 154); choiceSmalls[i].text = c.small[i]; Fit(choiceSmalls[i], 16, 182); choicePays[i].text = c.pay[i]; } }
+            if (choiceSeen != l.choices) { choiceSeen = l.choices; choicePick = -1; choiceTitle.text = c.title; choiceLong = Mathf.Max(c.time, .01f); for (int i = 0; i < 3; i++) { bool there = i < c.n; choiceCards[i].gameObject.SetActive(there); if (!there) continue; choiceCards[i].anchoredPosition = new Vector2((i - (c.n - 1) * .5f) * 216, choiceCards[i].anchoredPosition.y); choiceHeads[i].text = c.head[i]; Fit(choiceHeads[i], 25, 154); choiceSmalls[i].text = c.small[i]; Fit(choiceSmalls[i], 16, 182); choicePays[i].text = c.pay[i] + " COINS"; } }
             if (choicePick != c.pick) { choicePick = c.pick; for (int i = 0; i < c.n; i++) choiceEdges[i].Tone(i == c.pick ? Ui.Accent : Edge); }
             float wide = c.time > 0 ? Mathf.Round(340 * Mathf.Clamp01(c.time / choiceLong)) : 0; if (choiceTime.sizeDelta.x != wide) choiceTime.sizeDelta = new Vector2(wide, 3);
             var k = Keyboard.current; if (k != null) { if (k.digit1Key.wasPressedThisFrame) l.Pick(0); else if (k.digit2Key.wasPressedThisFrame) l.Pick(1); else if (k.digit3Key.wasPressedThisFrame) l.Pick(2); else if (k.tabKey.wasPressedThisFrame) l.Next(); } var p = Gamepad.current; if (p != null && p.dpad.right.wasPressedThisFrame) l.Next();
@@ -158,7 +158,7 @@ namespace ApexDrive
             foreach (var s in spots)
             {
                 // On the small map the yard of a job that lies at another place shows only once.
-                bool twice = false; foreach (var o in spots) if (o != s && o.group != 2 && s.group == 2 && (o.at - s.at).sqrMagnitude < 15 * 15) twice = true; if (!twice) { s.small = Ui.Box(slip, "Place", M, M, 0, 0, 4, 4); Pictogram.Make(s.small, s.sign, M, 0, 0, 22, s.tone); s.small.gameObject.SetActive(false); }
+                bool twice = false; foreach (var o in spots) if (o != s && o.group != 2 && s.group == 2 && (o.at - s.at).sqrMagnitude < 15 * 15) twice = true; if (!twice) { s.small = Ui.Box(slip, "Place", M, M, 0, 0, 4, 4); Pictogram.Make(s.small, s.sign, M, 0, 0, 19, s.tone); s.small.gameObject.SetActive(false); }
                 s.large = Ui.Box(marks, "Place", M, M, 0, 0, 4, 4); s.face = Pictogram.Make(s.large, s.sign, M, 0, 0, 24, s.tone);
             }
             GroupShow();
@@ -170,7 +170,7 @@ namespace ApexDrive
             at = default; name = null; float least = 15; var tap = world / Wide * (Large * .5f); foreach (var s in spots) { if (!s.large || !s.large.gameObject.activeSelf) continue; float d = (s.large.anchoredPosition - tap).magnitude; if (d < least) { least = d; at = s.at; name = s.name; } } return name != null;
         }
         /// <summary>What the list of places and the large map show: where to travel, petrol, work, or the rest of the town.</summary>
-        void Group(int k) { group = k; GroupShow(); }
+        public void Group(int k) { group = k; GroupShow(); }
         void GroupShow()
         {
             if (!groupRows) return; for (int i = 0; i < groupTaps.Length; i++) groupTaps[i].Strong(i == group); zoneRows.gameObject.SetActive(group == 0); groupRows.gameObject.SetActive(group != 0); foreach (Transform t in groupRows) Destroy(t.gameObject); int n = 0; var here = new Vector2(g.Here.x, g.Here.z);
@@ -208,6 +208,6 @@ namespace ApexDrive
         }
         /// <summary>How many cars and parts of cars he has bought so far.</summary>
         int Bought() { var s = g.save; int n = 0; foreach (bool b in s.bought) if (b) n++; foreach (int u in s.tuned) n += u; foreach (int u in s.upgrades) n += u; return n; }
-        void Opens(string page) { if (page == "cars") { if (open != Page.Cars) Drawer(Page.Cars); } else LifeOpen(page == "bank" ? 4 : 2); }
+        void Opens(string page) { if (page == "cars") { if (open != Page.Cars) Drawer(Page.Cars); } else { LifeOpen(page == "bank" ? 4 : 2); if (page == "clothes") LifeDown(330); } }
     }
 }
