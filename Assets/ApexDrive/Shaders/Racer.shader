@@ -13,6 +13,7 @@ Shader "Apex/Racer"
         _Rim ("Rims that turn fast: colour, blur 0 to 1", Vector) = (0.2, 0.2, 0.2, 0)
         _Motion ("Turn of the wheels, steering, rear lamps, front lamps", Vector) = (0, 0, 0, 0)
         _Body ("How the body leans, nods and sinks", Vector) = (0, 0, 0, 0)
+        _Signals ("Turn lamps left and right, reverse lamps, front lamps: 0 by themselves, 1 off, 2 low, 3 high", Vector) = (0, 0, 0, 0)
         _Alone ("The shape is one wheel around its hub", Float) = 0
         [NoScaleOffset] _Skin ("Picture of the paint", 2D) = "white" {}
     }
@@ -22,7 +23,7 @@ Shader "Apex/Racer"
         HLSLINCLUDE
         #include "Apex.hlsl"
         CBUFFER_START(UnityPerMaterial)
-            float4 _Paint, _Second, _Front, _Rear, _Rim, _Motion, _Body; float _Alone;
+            float4 _Paint, _Second, _Front, _Rear, _Rim, _Motion, _Body, _Signals; float _Alone;
         CBUFFER_END
         half4 _ApexRoadLight;    // light that comes up from the road
         struct In
@@ -67,7 +68,8 @@ Shader "Apex/Racer"
                     o.uv = v.uv; o.dye.rgb = v.colour.rgb * v.colour.rgb; o.look.x = v.look.x;
                 #endif
                 // The front lamps are always on, in the dark and in the rain so bright that they glow; at the rear faintly there until the driver brakes.
-                float dark = saturate((_ApexMood.w - 1.3) / 3.2 + _ApexMood.z); if (kind > 0.5 && kind < 1.5) o.glow = float3(1.0, 0.95, 0.86) * max(_Motion.w, 0.55 + dark * 3.2); else if (kind > 1.5 && kind < 2.5) o.glow = float3(1.0, 0.018, 0.02) * max(_Motion.z, dark * 0.9);
+                float dark = saturate((_ApexMood.w - 1.3) / 3.2 + _ApexMood.z); if (kind > 0.5 && kind < 1.5) o.glow = float3(1.0, 0.95, 0.86) * (_Signals.w > 0.5 ? (_Signals.w < 1.5 ? 0.02 : _Signals.w < 2.5 ? 1.6 + dark * 2.2 : 3.4 + dark * 4.0) : max(_Motion.w, 0.55 + dark * 3.2)); else if (kind > 1.5 && kind < 2.5) o.glow = float3(1.0, 0.018, 0.02) * max(_Motion.z, abs(_Signals.w - 1.0) < 0.5 ? 0.0 : dark * 0.9);
+                if (kind > 2.5 && kind < 3.5) o.glow = float3(1.0, 0.36, 0.02) * (v.at.x < 0.0 ? _Signals.x : _Signals.y) * 3.0;
                 return o;
             }
             half4 frag(Mid i, bool front : SV_IsFrontFace) : SV_Target

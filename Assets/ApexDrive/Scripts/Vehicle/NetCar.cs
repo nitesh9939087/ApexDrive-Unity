@@ -4,28 +4,30 @@ using UnityEngine;
 
 namespace ApexDrive
 {
+    /// <summary>The car of somebody else, in a race or in the open world: whoever knows where it is moves it. number: its place on the grid, or in the open world.</summary>
+    public abstract class OtherCar { public readonly F1Car car; public readonly byte number; protected OtherCar(F1Car car, byte number) { this.car = car; this.number = number; car.net = this; car.Body.useGravity = false; } /// <summary>One step of the physics.</summary>
+        public abstract void Step(float dt); /// <summary>Somebody has touched this car here. For a moment it may be pushed aside.</summary>
+        public abstract void Bumped(); }
+
     /// <summary>
     /// Drives the car of somebody else. The news from the server say where it was a moment ago; Follower guesses where it is
     /// now. The Rigidbody is pulled there by its speed and is never set down hard, so that cars can still touch each other.
     /// </summary>
-    public sealed class NetCar
+    public sealed class NetCar : OtherCar
     {
-        public readonly F1Car car; public readonly byte number; public CarMarks marks { get; private set; } readonly Follower follow; readonly Circuit circuit; float from, laps, soft; bool there;
+        public CarMarks marks { get; private set; } readonly Follower follow; readonly Circuit circuit; float from, laps, soft; bool there;
 
-        public NetCar(F1Car car, byte number, Circuit circuit) { this.car = car; this.number = number; this.circuit = circuit; follow = new Follower(circuit); car.net = this; car.Body.useGravity = false; }
+        public NetCar(F1Car car, byte number, Circuit circuit) : base(car, number) { this.circuit = circuit; follow = new Follower(circuit); }
 
         /// <summary>now: ms of the race.</summary>
         public void News(in CarNews n, double now)
         {
             if (!n.state.Sound || follow.Has && n.state.time <= follow.Last.time) return; bool jump = follow.Take(n.state, now); marks = n.marks; laps = n.laps * circuit.Length + circuit.Wrap(n.state.s - F1Car.Line); from = n.state.s; if (jump) there = false;
         }
-        /// <summary>Somebody has touched this car here. For a moment it may be pushed aside.</summary>
-        public void Bumped() => soft = .35f;
-
-        /// <summary>One step of the physics. now: ms of the race at its beginning.</summary>
-        public void Step(double now, float dt)
+        public override void Bumped() => soft = .35f;
+        public override void Step(float dt)
         {
-            if (!follow.Has) { car.Velocity = Vector3.zero; return; }
+            double now = Game.I.online.FixedNow; if (!follow.Has) { car.Velocity = Vector3.zero; return; }
             var a = follow.At(now + dt * 1000); a.Pose(circuit, out var p, out var ahead, out var up); var goal = F1Car.V(p); var turned = Quaternion.LookRotation(F1Car.V(ahead), F1Car.V(up)); var h = circuit.Heading(a.s); var way = new Vector3(h.X * a.along + h.Z * a.aside, 0, h.Z * a.along - h.X * a.aside); var body = car.Body; var gap = goal - body.position;
             if (!there || gap.sqrMagnitude > 60) { there = true; car.transform.SetPositionAndRotation(goal, turned); body.position = goal; body.rotation = turned; car.Velocity = way; body.angularVelocity = Vector3.zero; }
             else

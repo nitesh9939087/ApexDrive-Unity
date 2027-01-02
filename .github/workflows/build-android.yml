@@ -26,6 +26,14 @@ jobs:
         id: todo
         run: cat ci/steps.env >> "$GITHUB_OUTPUT"
 
+      # Unity with Android, its cache and the Library need about 30 GB. The machine comes with languages and tools that nobody uses here.
+      - name: Room on the disk
+        run: |
+          df -h / /mnt 2> /dev/null || df -h /
+          sudo rm -rf /opt/ghc /usr/local/.ghcup /usr/share/swift /usr/local/share/boost /usr/local/share/powershell /usr/local/share/chromium /opt/hostedtoolcache/CodeQL /usr/local/julia* /usr/lib/jvm/temurin-8* /usr/local/lib/android/sdk/ndk /usr/local/lib/android/sdk/system-images || true
+          sudo docker image prune --all --force > /dev/null 2>&1 || true
+          df -h /
+
       - name: Library from the last build
         uses: actions/cache@v4
         with:
@@ -134,7 +142,7 @@ jobs:
     needs: build
     if: needs.build.outputs.phone == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     continue-on-error: true
     steps:
       - uses: actions/download-artifact@v4

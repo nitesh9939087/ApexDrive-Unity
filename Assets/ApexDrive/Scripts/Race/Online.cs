@@ -158,7 +158,7 @@ namespace ApexDrive
         /// <summary>The race that is on the screen is one with other people: cars that go equally well, same handling, no pause.</summary>
         public bool OnlineRace => online && online.racing;
         /// <summary>Online everybody drives ARCADE, so that the race is fair.</summary>
-        public int Handling => OnlineRace ? 0 : save.handling;
+        public int Handling => OnlineRace || OnOpen ? 0 : save.handling;
 
         public void BeginOnline(RaceInfo r) { StopAllCoroutines(); Brought(); StartCoroutine(StartingOnline(r)); }
         IEnumerator StartingOnline(RaceInfo r)

@@ -124,8 +124,8 @@ namespace ApexDrive
         int tapSide; float lineUp, lineMost;
         float LineUp(ref Controls c, float dt)
         {
-            if (!c.tap || helpers.guard <= 0 || !walls || forward < 8 || spun > 0 || eased > .02f || airborne) { tapSide = 0; lineUp = 0; return 0; }
-            var h = circuit.Heading(circuit.Wrap(s + forward * .12f)); float off = Turned(heading + slide - MathF.Atan2(h.X, h.Z)); int side = Math.Abs(c.steer) > .3f ? Math.Sign(c.steer) : 0;
+            if (!c.tap || helpers.guard <= 0 || !walls && circuit.open == null || forward < 8 || spun > 0 || eased > .02f || airborne) { tapSide = 0; lineUp = 0; return 0; }
+            var h = circuit.open != null ? RoadWay() : circuit.Heading(circuit.Wrap(s + forward * .12f)); if (h == Vector3.Zero) { tapSide = 0; lineUp = 0; return 0; } float off = Turned(heading + slide - MathF.Atan2(h.X, h.Z)); int side = Math.Abs(c.steer) > .3f ? Math.Sign(c.steer) : 0;
             if (side != 0) { if (side != tapSide) { tapSide = side; lineMost = Math.Min(spec.arcLine * Degree, -off * side * spec.arcLineShare); } lineUp = lineMost > .5f * Degree ? spec.arcLineTime : 0; return 0; }
             tapSide = 0; if (lineUp <= 0) return 0; lineUp -= dt; float near = Smooth((lineMost - Math.Abs(off)) / (.35f * lineMost)); return MathF.Atan(spec.Wheelbase * Math.Clamp(-off * spec.arcLineFirm, -.6f, .6f) / Math.Max(forward, 8)) * near;
         }
@@ -180,10 +180,10 @@ namespace ApexDrive
                 ref var w = ref wheels[i]; bool f = i < 2; w.steer = f ? Ackermann(steerAngle, i == 1) : 0; if (!w.grounded) { w.side = w.along = 0; w.use = 0; continue; }
                 float cs = MathF.Cos(w.steer), sn = MathF.Sin(w.steer); var n = normal[i]; var fw = ahead * cs + right * sn; fw = Vector3.Normalize(fw - n * Vector3.Dot(fw, n)); var rt = Vector3.Cross(n, fw); var at = hub[i] - n * w.radius; var pv = velocity + Vector3.Cross(spin, at - com); float vf = Vector3.Dot(pv, fw), vr = Vector3.Dot(pv, rt);
                 // How much it can hold: its share of the weight, now. Less after a jump, on paint and in the gutter, and at the rear with the handbrake.
-                float share = Math.Min((f ? front : 1 - front) * w.press / Math.Max(1, f ? onFront : press - onFront), .6f) * light, hold = w.surface == Surface.Kerb ? .96f : w.surface == Surface.Paint ? .94f : w.surface == Surface.Gutter ? .8f : w.surface == Surface.Grass ? .72f : w.surface == Surface.Gravel ? .64f : 1; if (slipFlight > 0) hold *= Mix(1, .3f, slipFlight); hold *= slips; if (!f) hold *= Mix(1, spec.arcEaseHold, eased) * (1 - .12f * kicked);
+                float share = Math.Min((f ? front : 1 - front) * w.press / Math.Max(1, f ? onFront : press - onFront), .6f) * light, bites = 1.25f, hold = circuit.open != null ? Bite(ref w, out bites) : w.surface == Surface.Kerb ? .96f : w.surface == Surface.Paint ? .94f : w.surface == Surface.Gutter ? .8f : w.surface == Surface.Grass ? .72f : w.surface == Surface.Gravel ? .64f : 1; if (slipFlight > 0) hold *= Mix(1, .3f, slipFlight); hold *= slips; if (!f) hold *= Mix(1, spec.arcEaseHold, eased) * (1 - .12f * kicked);
                 float most = spec.mass * grip * share * hold * (f ? spec.arcFront : 2 - spec.arcFront) + 1;
                 // Along: gas never spins the wheels away, but it takes from what is left for the side. So do the brakes.
-                float along = f ? 0 : push > 0 ? Math.Min(push, spec.mass * grip * share * 1.25f) : push, part = Math.Clamp(Math.Max(Math.Max(brakes, f ? 0 : lift), along / Math.Max(1, spec.mass * grip * share * 1.25f) * power * (1 - .6f * Loose)), 0, .95f), side = MathF.Sqrt(1 - part * part); if (!f) side = Math.Max(side, spec.arcGrab);
+                float drive_ = circuit.open == null ? f ? 0 : push : push > 0 ? push * 2 * (f ? spec.awd : 1 - spec.awd) : f ? 0 : push, most2 = circuit.open == null ? spec.mass * grip * share * 1.25f : bites, along = drive_ > 0 ? Math.Min(drive_, most2) : drive_, wants = drive_ - along, part = Math.Clamp(Math.Max(Math.Max(brakes, f ? 0 : lift), along / Math.Max(1, spec.mass * grip * share * 1.25f) * power * (1 - .6f * Loose)), 0, .95f), side = MathF.Sqrt(1 - part * part); if (!f) side = Math.Max(side, spec.arcGrab);
                 if (along != 0) AddAt(fw * along, at + up * (Vector3.Dot(com - at, up) - lowRise), com); if (stop > 0) AddAt(way * (-stop * share * Math.Min(1, hold * 1.1f)), at + up * (Vector3.Dot(com - at, up) - lowNod) - right * (mine ? spec.arcEven * Vector3.Dot(at - com, right) : 0), com);
                 // To the side: as far as the tyre is turned against its way. In a car that nearly stands it only holds.
                 float peak = f ? spec.arcPeakFront : spec.arcPeakRear, angle = MathF.Atan2(vr, Math.Max(5, Math.Abs(vf))), x = Math.Abs(angle) / peak, pull = -Math.Sign(vr) * Math.Min(most * side * Hold(x), Math.Abs(vr) * spec.mass * .25f * 30f);
@@ -191,7 +191,7 @@ namespace ApexDrive
                 if (Loose < 1) { float his = Math.Min(most * side, Math.Abs(vr) * spec.mass * share * hold * ArcadeCar.Hold), y = his / Math.Max(1, most * side); pull = Mix(-Math.Sign(vr) * his, pull, Loose); x = Mix(y, x, Loose); } used = Math.Max(used, x); pull *= 1 - spun; if (spun > 0) { x = Mix(x, 2, spun); used = Math.Max(used, 1.6f * spun); } w.side = pull; w.along = along; w.slipAngle = Math.Sign(angle) * x * .135f; w.use = Math.Min(2.4f, MathF.Sqrt(x * x + part * part * .4f));
                 AddAt(rt * pull, at + up * (Vector3.Dot(com - at, up) - lowRoll), com); sideDrag += Vector3.Dot(rt, way) * pull;
                 // Turning speed of the wheel, for the eye: it spins a little with gas in a slide, and stands with the hand brake.
-                float roll = f ? brake > .8f ? vf * .8f : vf : pulling ? 0 : brake > .9f && !helpers.antiLock ? vf * .3f : vf + (gas > .3f ? 5 * eased : 0) + (part > .8f && gas > .5f ? 2.5f : 0); if (!f && !pulling && spun > 0) roll = Math.Max(roll, gas * spun * 15); w.tyre.omega += (roll / w.radius - w.tyre.omega) * Math.Min(1, dt * 18); w.slipRatio = (w.tyre.omega * w.radius - vf) / Math.Max(4, Math.Abs(vf)); w.locked = !f && pulling && v > 3; if (Math.Abs(w.slipRatio) > .2f && !f) w.use = Math.Max(w.use, 1.5f);
+                float roll = f ? brake > .8f ? vf * .8f : vf : pulling ? 0 : brake > .9f && !helpers.antiLock ? vf * .3f : vf + (gas > .3f ? 5 * eased : 0) + (part > .8f && gas > .5f ? 2.5f : 0); if (!f && !pulling && spun > 0) roll = Math.Max(roll, gas * spun * 15); if (wants > 300 && circuit.open != null) roll = Math.Max(roll, vf + Math.Min(11, wants * .0016f)); w.tyre.omega += (roll / w.radius - w.tyre.omega) * Math.Min(1, dt * 18); w.slipRatio = (w.tyre.omega * w.radius - vf) / Math.Max(4, Math.Abs(vf)); w.locked = !f && pulling && v > 3; if (Math.Abs(w.slipRatio) > .2f && !f) w.use = Math.Max(w.use, 1.5f);
                 w.temperature += (Math.Clamp(Math.Abs(pull * vr), 0, 90000) / 90000f * 2.2f - w.temperature * .35f) * dt;
             }
             // The boost pushes the whole car, at any speed but the very highest.
@@ -205,7 +205,7 @@ namespace ApexDrive
             if (eased > 0 && sideDrag < 0) force -= way * (sideDrag * Mix(spec.arcEaseGlide, spec.arcGlide, wild ? gas : 0) * eased);
             if (spun > 0) Whirling(gas, on, lowRoll, com, right, up, ahead);
             // The hand brake locks the rear wheels.
-            if (pulling && spun <= 0 && speed > .5f) AddAt(way * (-spec.mass * spec.arcLever * on * Math.Clamp(speed / 2, 0, 1)), low, com);
+            if (circuit.open != null) OpenIdle(gas, down, up, ahead, right, velocity); if (pulling && spun <= 0 && speed > .5f) AddAt(way * (-spec.mass * spec.arcLever * on * Math.Clamp(speed / 2, 0, 1)), low, com);
             // Off the gas a turned wheel takes speed away, and the bend gets tighter. With gas it takes none: how fast a bend is taken is up to the driver.
             float bite = eased > .1f || spun > 0 ? 0 : Math.Clamp((Held - .5f) * 2.4f, 0, 1) * Math.Clamp((v - 4) / 16, 0, 1) * Math.Clamp(1 - gas * 3, 0, 1) * (1 - brake); if (bite > 0) force -= way * (spec.mass * spec.arcBite * bite * on);
             if (gas < .05f && !reversing && brake < .05f) force -= way * (spec.mass * (.6f + speed * .02f) * on * Math.Clamp(speed / 1.5f, 0, 1));

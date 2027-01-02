@@ -123,7 +123,7 @@ namespace ApexDrive
         {
             Vector3 right = Vector3.Transform(Vector3.UnitX, rotation), up = Vector3.Transform(Vector3.UnitY, rotation), ahead = Vector3.Transform(Vector3.UnitZ, rotation);
             Vector3 com = position + up * spec.massY + ahead * spec.massZ; force = torque = Vector3.Zero;
-            circuit.Locate(position, ref s, out x);
+            circuit.Locate(position, ref s, out x); at_ = position; pointing = ahead;
             speed = velocity.Length(); forward = Vector3.Dot(velocity, ahead); sideways = Vector3.Dot(velocity, right); yawRate = Vector3.Dot(spin, up);
             heading = MathF.Atan2(ahead.X, ahead.Z);
             slide = spun > 0 && speed > 1.5f ? MathF.Atan2(sideways, forward) : Math.Abs(forward) > 3 ? MathF.Atan2(sideways, Math.Abs(forward)) : 0; Slides(ref c, dt);
@@ -224,7 +224,7 @@ namespace ApexDrive
             // --- Air.
             air:
             // Grass and gravel hold the wheels back: who leaves the road loses speed before he meets the wall.
-            float mud = 0; for (int i = 0; i < 4; i++) if (wheels[i].grounded) mud += wheels[i].surface == Surface.Gravel ? .25f * (4.5f + .07f * speed) : wheels[i].surface == Surface.Grass ? .25f * (1.2f + .035f * speed) : 0; if (mud > 0 && speed > .5f) force -= velocity / speed * (spec.mass * mud * Math.Min(1, speed / 4));
+            if (circuit.open != null) OpenGround(position, com, right, up, ahead, velocity, spin, dt); float mud = 0; if (circuit.open == null) for (int i = 0; i < 4; i++) if (wheels[i].grounded) mud += wheels[i].surface == Surface.Gravel ? .25f * (4.5f + .07f * speed) : wheels[i].surface == Surface.Grass ? .25f * (1.2f + .035f * speed) : 0; if (mud > 0 && speed > .5f) force -= velocity / speed * (spec.mass * mud * Math.Min(1, speed / 4));
             float v2 = forward * Math.Abs(forward), air = 1 - .28f * slipstream; float dn = spec.down * spec.aero * v2 * (flapOpen ? spec.downFlap : 1) * (1 - .12f * slipstream) * Mix(1, spec.arcSink, soft), dr = spec.drag * (laden ? spec.arcWork : 1) * v2 * (flapOpen ? spec.dragFlap : 1) * air;
             float bal = Arcade ? .5f : flapOpen ? spec.balance + .05f : spec.balance; bal += Math.Clamp(-slide * slide * .3f, -.05f, 0);
             AddAt(up * -(dn * bal), position + ahead * spec.frontAxle, com); AddAt(up * -(dn * (1 - bal)), position + ahead * spec.rearAxle, com);

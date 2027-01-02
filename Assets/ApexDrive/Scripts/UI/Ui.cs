@@ -136,7 +136,7 @@ namespace ApexDrive
         void OnDisable() { finger = int.MinValue; if (input != null) { input.look = Vector2.zero; input.looking = input.lookHeld = false; } }
         void OnApplicationFocus(bool on) { if (!on) OnDisable(); }
         // Let go, and it comes back behind the car, the short way: soon while it drives, a little later while it stands, and also when the finger only rests on the glass. The camera moves there on its damper, see OrbitLook.
-        void Update() { if (!input.looking) return; bool on = finger != int.MinValue; rest -= Time.unscaledDeltaTime * (input.standing ? .4f : on ? .5f : 1); if (rest > 0 || on && input.standing) return; input.look = Vector2.zero; input.looking = input.lookHeld = false; if (on) finger = int.MinValue; }
+        void Update() { if (!input.looking) return; if (Game.I && Game.I.photo) { input.lookHeld = finger != int.MinValue; return; } bool on = finger != int.MinValue; rest -= Time.unscaledDeltaTime * (input.standing ? .4f : on ? .5f : 1); if (rest > 0 || on && input.standing) return; input.look = Vector2.zero; input.looking = input.lookHeld = false; if (on) finger = int.MinValue; }
     }
 
     /// <summary>Gas, brake and hand brake for a thumb: near the lower edge of a pedal a little, from the middle on all of it. A thumb may slide from one to the other.</summary>

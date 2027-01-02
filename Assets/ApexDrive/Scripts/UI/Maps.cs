@@ -8,13 +8,15 @@ namespace ApexDrive
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class Photo : MaskableGraphic
     {
-        public Texture picture; public float round = 12; public override Texture mainTexture => picture ? picture : s_WhiteTexture;
+        public Texture picture; public float round = 12; /// <summary>The part of the picture that is shown, from its lower left corner, 0 to 1.</summary>
+        public Rect part = new Rect(0, 0, 1, 1); public override Texture mainTexture => picture ? picture : s_WhiteTexture;
         protected override void OnPopulateMesh(VertexHelper vh)
         {
-            vh.Clear(); var r = GetPixelAdjustedRect(); if (r.width < 1 || r.height < 1) return; Color32 c = color; void Put(Vector2 p) => vh.AddVert(p, c, new Vector4(Mathf.Lerp(.004f, .996f, (p.x - r.xMin) / r.width), Mathf.Lerp(.004f, .996f, (p.y - r.yMin) / r.height)));
+            vh.Clear(); var r = GetPixelAdjustedRect(); if (r.width < 1 || r.height < 1) return; Color32 c = color; void Put(Vector2 p) => vh.AddVert(p, c, new Vector4(part.x + part.width * Mathf.Lerp(.004f, .996f, (p.x - r.xMin) / r.width), part.y + part.height * Mathf.Lerp(.004f, .996f, (p.y - r.yMin) / r.height)));
             Put(r.center); for (int k = 0; k < 4; k++) { var mid = new Vector2(k == 0 || k == 3 ? r.xMax - round : r.xMin + round, k < 2 ? r.yMax - round : r.yMin + round); for (int i = 0; i < 7; i++) { float a = (k * 90 + 15 * i) * Mathf.Deg2Rad; Put(mid + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * round); } }
             for (int i = 0; i < 28; i++) vh.AddTriangle(0, 1 + (i + 1) % 28, 1 + i);
         }
+        public void Show(Rect r) { if (part == r) return; part = r; SetVerticesDirty(); }
     }
 
     /// <summary>The circuits seen from above, and the cards with their pictures to choose one.</summary>

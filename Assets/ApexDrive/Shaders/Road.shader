@@ -21,7 +21,6 @@ Shader "Apex/Road"
         CBUFFER_START(UnityPerMaterial)
             float _IsMarks, _Src, _Dst, _Write;
         CBUFFER_END
-        float4 _ApexBeam; half _ApexBeams;            // the player's car: place, way it looks (x, z); how strong its front lamps shine
         #if defined(APEX_MARKS)
         struct In { float4 at : POSITION; float3 n : NORMAL; float4 colour : COLOR; float2 uv : TEXCOORD0; float4 a : TEXCOORD1; float4 b : TEXCOORD2; };
         #else
@@ -41,7 +40,7 @@ Shader "Apex/Road"
             Mid vert(In v)
             {
                 Mid o; o.world = TransformObjectToWorld(v.at.xyz); o.clip = TransformWorldToHClip(o.world); o.n = TransformObjectToWorldNormal(v.n); o.road = v.uv; o.a = v.a; o.b = v.b; o.spot = ApexSpot(o.world).zw; o.air = ApexFogAt(o.world);
-                float3 p = v.colour.rgb; o.paint = float4(p * p, v.colour.a); float3 to = normalize(o.world - _WorldSpaceCameraPos) * float3(1, -1, 1); o.around = ApexSkyAt(lerp(to, float3(0, 1, 0), 0.65), 0.86); o.up = _ApexHemiHigh.rgb + ApexRound(float3(0, 1, 0)) * PI; float2 away = o.world.xz - _ApexBeam.xy; o.beam = float2(away.x * _ApexBeam.w - away.y * _ApexBeam.z, dot(away, _ApexBeam.zw));
+                float3 p = v.colour.rgb; o.paint = float4(p * p, v.colour.a); float3 to = normalize(o.world - _WorldSpaceCameraPos) * float3(1, -1, 1); o.around = ApexSkyAt(lerp(to, float3(0, 1, 0), 0.65), 0.86); o.up = _ApexHemiHigh.rgb + ApexRound(float3(0, 1, 0)) * PI; o.beam = ApexBeamAt(o.world);
                 #if defined(APEX_MARKS)
                 #if UNITY_REVERSED_Z
                 o.clip.z += 0.00002 * o.clip.w;
@@ -154,11 +153,7 @@ Shader "Apex/Road"
                     float3 p = float3(at.x, 0.0, i.spot.y), den = ApexDen(p, float3(0, 1, 0)); light = lerp(light, den * PI, inside); float t = 6.3 / max(R.y, 0.03), wx = 0.5 + a * t * 0.35, dx = abs(at.x) - 3.1; around += _ApexDenLamps.rgb * (inside * min(5.0 / wx, 6.0) * exp(-dx * dx / (wx * wx)) * 0.4);
                 }
                 // The front lamps of the player's car: two bright strips that run together.
-                half beams = _ApexBeams;
-                if (beams > 0.0h && i.beam.y > 1.8 && i.beam.y < 60.0)
-                {
-                    half z = i.beam.y, wide = 0.42h + z * 0.13h, x = (abs(i.beam.x) - 0.62h - z * 0.03h) / wide, glare = beams * exp2(-x * x) * smoothstep(1.8h, 7.0h, z) / (1.0h + z * z * 0.0025h) * (1.0h - smoothstep(25.0h, 60.0h, z)); light += half3(1.0, 0.94, 0.82) * glare; if (film > 0.0h) around += half3(1.0, 0.94, 0.82) * (glare * film * 0.12h);
-                }
+                half glare = ApexGlare(i.beam); if (glare > 0.0h) { light += half3(1.0, 0.94, 0.82) * glare; if (film > 0.0h) around += half3(1.0, 0.94, 0.82) * (glare * film * 0.12h); }
                 half3 all = c * light * HINV_PI + shine + around * mirror; all = ApexThrough(all, i.air);
                 #if defined(APEX_MARKS)
                 return half4(all, cover);

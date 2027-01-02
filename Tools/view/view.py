@@ -191,9 +191,9 @@ class World:
         p = json.load(open(f'{ROOT}/World/{self.folder}plants.json')); dark = np.clip((w['lamps'] - 1.3) / 3.2, 0, 1); G = w['grade']; haze = .55 if self.track else 1; up = .115 * (1 - .35 * w['wet']); flat = max(0, np.sin(e)) * w['power'] / np.pi; sun = linear(w['sun']); air = w['air']
         fill = lambda k, n: np.array([four(x) for x in (p[k] + [[0, 0, 0]] * n)[:n]]); night = 1 if w['floods'] >= .9 else 0
         self.V = dict(_ApexSun=L('sun', 'power'), _ApexSunWay=four(way), _ApexHemiHigh=L('high', 'soft'), _ApexHemiLow=L('low', 'soft'), _ApexRound=np.array([four(r) for r in rounds[i]]), _ApexAirs=np.array([four(air[k * 3:k * 3 + 3]) for k in range(4)] + [four([air[12], air[13]])]), _ApexWater=w['water'], _ApexMood=[w['haze'] * haze, w['floods'], w['wet'], w['lamps']], _ApexNight=[w['lit'], *w['stand'], w['coast']], _ApexBounce=four(w['bounce']),
-            _ApexLane=[x0, z0, 1 / sx, 1 / sz], _ApexDenLamps=w['denLamps'], _ApexDenSky=four(w['denSky']), _ApexDenSun=w['denSun'], _ApexTime=[time, 0, 0, 0], _ApexGrade=np.array([four(G, 0), four(w['tintLow']), four(w['tintHigh']), [w['exposure'], .22 + .2 * dark, smear, 0]]), _ApexLeaf=fill('leaf', 32), _ApexBark=fill('bark', 32), _ApexBloom=fill('blooms', 8), _ApexPalmFar=0., _ApexGrass=60., _ApexRoadLight=np.append(up * (w['level'] + w['floods'] * .75 + flat * sun), 1), _ApexRoadWay=[0, 1, 0, 0], _ApexCarNow=[0, 0, 0, 0], _ApexAroundAt=[0, 0, 0, 1], _ApexBeam=[0, 0, 0, 1], _ApexBeams=0., _ApexFine=float(os.environ.get('FINE', 1)), _ApexAroundLight=self.beside(w, flat, sun),
+            _ApexLane=[x0, z0, 1 / sx, 1 / sz], _ApexDenLamps=w['denLamps'], _ApexDenSky=four(w['denSky']), _ApexDenSun=w['denSun'], _ApexTime=[time, 0, 0, 0], _ApexGrade=np.array([four(G, 0), four(w['tintLow']), four(w['tintHigh']), [w['exposure'], .22 + .2 * dark, smear, 0]]), _ApexLeaf=fill('leaf', 32), _ApexBark=fill('bark', 32), _ApexBloom=fill('blooms', 8), _ApexPalmFar=0., _ApexGrass=60., _ApexRoadLight=np.append(up * (w['level'] + w['floods'] * .75 + flat * sun), 1), _ApexRoadWay=[0, 1, 0, 0], _ApexCarNow=[0, 0, 0, 0], _ApexAroundAt=[0, 0, 0, 1], _ApexBeam=[0, 0, 0, 1], _ApexBeams=0., _ApexOpen=0., _ApexTracksAt=[0, 0, 0, 0], _ApexFine=float(os.environ.get('FINE', 1)), _ApexAroundLight=self.beside(w, flat, sun),
             _Lit=[max(.1, dark * .4), .12 + (w['lamps'] * .34 - .12) * min(1, dark * 4), 1.5 - dark * .4, 0], _Flag=[.05, .95, .22, 1], _Street=four(np.array([1, .64, .34]) * w['street']), _Rooms=[w['rooms'], w['dull'], 0, 0], _FarHaze=[w['farHaze'], .3 if i == 2 else 1, w['farLamps'], 0], _ApexSharp=0.)
-        self.T.update(_ApexSky=self.cube, _ApexLaneMap=t, _ApexAround=self.tex(f'around_{self.track}')); self.sky = 'sky_' + ('golden', 'night', 'rain', 'sunrise', 'day')[i]
+        self.T.update(_ApexSky=self.cube, _ApexTracks=c.texture((1, 1), 4, b'\0\0\0\0'), _ApexLaneMap=t, _ApexAround=self.tex(f'around_{self.track}')); self.sky = 'sky_' + ('golden', 'night', 'rain', 'sunrise', 'day')[i]
     def beside(self, w, flat, sun):
         # WorldLight.CarSees
         return np.append((w['level'] + w['floods'] * .3 + .6 * flat * (1 - .55 * w['floods']) * sun) / 1.0, 1)
@@ -208,8 +208,8 @@ class World:
     def car(self, id, s, x, coat=0, steer=0., near=False, turned=0.):
         """Puts a closed car on the road."""
         if id not in self.cars:
-            for f in ('W17',) if id == 'w17' else ('Cars',):
-                for m in shapes(self.ctx, f): a, b = m.name.split(' ')[:2]; self.cars.setdefault(a, {})[b] = m
+            for f in ('W17',) if id == 'w17' else ('Suv',) if id in ('urus', 'g65') else ('Cars',):
+                for m in shapes(self.ctx, f): a, b = m.name.replace('/', ' ').split(' ')[:2]; self.cars.setdefault(a, {})[b] = m
         cs = open(f'{ROOT}/Scripts/Core/Cars.cs').read(); line_ = next(l for l in cs.split('\n') if f'id = "{id}"' in l); g = lambda k: float(re.search(rf'\b{k} = (-?[\d.]+)f?', line_).group(1)); look_ = open(f'{ROOT}/Scripts/Vehicle/RacerLook.cs').read()
         rows = lambda k: [[float(q.replace('f', '')) for q in v.split(',')] for v in re.findall(r'new Vector4\(([^)]*)\)', re.search(rf'Vector4\[\] {k} = (.*?);', look_).group(1))]; first, second = rows('First')[coat], rows('Second')[coat]
         p, h = self.circuit.at(s, x); long = self.circuit.n * self.circuit.step; self.V['_ApexAroundAt'] = [(s - p[0] * h[0] - p[2] * h[2]) / long, 1 / long, h[0], h[2]] if not near else self.V['_ApexAroundAt']; self.V.update({} if near or id == 'w17' else dict(_ApexBeam=[p[0], p[2], h[0], h[2]], _ApexBeams=7.5 * max(np.clip((self.w['lamps'] - 1.3) / 3.2, 0, 1), self.w['wet'] * .4))); M = move(p) @ rot('y', np.degrees(np.arctan2(h[0], h[2])) + turned); front, rear = [g('frontX'), g('radiusFront'), g('frontZ'), g('radiusFront')], [g('rearX'), g('radiusRear'), g('rearZ'), g('radiusRear')]; rim = [g('rim')] * 3 + [0]; base = dict(_Paint=first, _Second=second, _Rim=rim, _Motion=[0, 0, 0, 0]); sh = self.cars[id]; defs = ('APEX_SKIN',) if id == 'w17' else (); pic = {'_Skin': 'w17_skin' if id == 'w17' else None}
@@ -234,7 +234,7 @@ class World:
         for k, v in (pic or {}).items(): t[k] = self.tex(v) if v else self.white
         return p, {k: v if isinstance(v, list) else float(v) for k, v in nums.items()}, t
     def draw(self, eye, fwd, fov, name=None, up=(0, 1, 0), quality=92):
-        c = self.ctx; W, H = self.size; c.enable(moderngl.DEPTH_TEST); fwd = np.asarray(fwd, float) / np.linalg.norm(fwd); V = look(eye, fwd, up); P = persp(fov, W / H, .12, 4200); self.white = getattr(self, 'white', None) or c.texture((1, 1), 4, b'\xff' * 4); ORDER = dict(Car=-20, Racer=-15, Side=0, Stands=0, Lawn=0, People=0, Coast=0, Town=10, Tunnel=10, Road=20, Marks=25, Ground=40, Sea=60)
+        c = self.ctx; W, H = self.size; c.enable(moderngl.DEPTH_TEST); fwd = np.asarray(fwd, float) / np.linalg.norm(fwd); V = look(eye, fwd, up); P = persp(fov, W / H, .12, 4200); self.white = getattr(self, 'white', None) or c.texture((1, 1), 4, b'\xff' * 4); ORDER = dict(Car=-20, Racer=-15, Side=0, Stands=0, Lawn=0, People=0, Coast=0, Town=10, Tunnel=10, Road=20, Flat=22, Marks=25, Ground=40, Sea=60, Window=80)
         base = dict(self.V, _WorldSpaceCameraPos=eye, _ScreenParams=[W, H, 1 + 1 / W, 1 + 1 / H], _LightDirection=self.way, _KindNone=0)
         # Shadows, two steps.
         self.dark = getattr(self, 'dark', None) or [c.framebuffer(depth_attachment=c.depth_texture((2048, 2048))) for _ in range(2)]; maps = []; things = sorted(self.items(eye, fwd), key=lambda q: ORDER.get(q[0], 50))
@@ -262,8 +262,8 @@ class World:
         c.copy_framebuffer(self.flat, self.fine); return self.film(name, quality)
     def one(self, n, m, M, v, defs, pic, base, VP, V, P):
         c = self.ctx; p, nums, t = self.setup(n, defs, pic); s = p.state; c.front_face = 'cw'; c.cull_face = 'back'
-        (c.disable if 'Cull Off' in s or n in ('Lawn', 'People') or self.mats[n][0] == 'Stands' and n != 'Stands' else c.enable)(moderngl.CULL_FACE); blend = n in ('Marks', 'Net', 'Lace', 'Far') or 'Blend' in s and '[_Src]' not in s
-        if blend: c.enable(moderngl.BLEND); c.blend_func = (moderngl.ONE, moderngl.ONE) if 'Blend One One' in s else (moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA); self.fine.depth_mask = False
+        (c.disable if 'Cull Off' in s or n in ('Lawn', 'People') or self.mats[n][0] == 'Stands' and n != 'Stands' else c.enable)(moderngl.CULL_FACE); blend = n in ('Marks', 'Net', 'Lace', 'Far') or 'Blend' in s and '[_Src]' not in s; first = moderngl.ONE if 'Blend One OneMinus' in s else moderngl.SRC_ALPHA
+        if blend: c.enable(moderngl.BLEND); c.blend_func = (moderngl.ONE, moderngl.ONE) if 'Blend One One' in s else (first, moderngl.ONE_MINUS_SRC_ALPHA); self.fine.depth_mask = False
         if 'AlphaToMask On' in s: c.enable_direct(0x809E)
         p.use({**base, **nums, **v, '_M': M, '_VP': VP, '_V': V, '_P': P}, t); m.draw(p); c.disable(moderngl.BLEND); c.disable_direct(0x809E); self.fine.depth_mask = True
     def shade(self, M, wide, long, base, VP):

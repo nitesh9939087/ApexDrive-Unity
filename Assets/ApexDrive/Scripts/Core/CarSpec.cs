@@ -109,6 +109,9 @@ namespace ApexDrive
         // The weight that is felt in the speed: what the heavy car and those who race against it get of their engine, and of the air that holds them, so the top speed stays and only takes longer. And how long a gear takes, seconds more than the gearbox needs: for a moment nobody pushes, then the next gear does.
         public float arcWork = .66f, arcChange = .07f;
 
+        // Where there is no road (OpenDrive.cs): how well it goes there, 0 to 1; share of the engine that the front wheels get; how high the body hangs above the ground, metres, and how high the roof is.
+        public float rough, awd, clear = .11f, roof = 1.3f;
+
         public float power = 1f, aero = 1f;         // upgrades of the garage
 
         public float Wheelbase => frontAxle - rearAxle;

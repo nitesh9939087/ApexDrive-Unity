@@ -1,6 +1,6 @@
 # Apex Drive
 
-A Grand Prix racing game for Android, made with Unity 6.3 LTS and the Universal Render Pipeline: two cars with open wheels and seventeen closed ones, eleven rivals, two tracks (a 4.8 km street circuit between the sea and the town, and a 3.4 km road circuit in a green valley), five skies, race, time attack, an endless highway with traffic, and races against other people online.
+A Grand Prix racing game for Android, made with Unity 6.3 LTS and the Universal Render Pipeline: two cars with open wheels and nineteen closed ones, eleven rivals, two tracks (a 4.8 km street circuit between the sea and the town, and a 3.4 km road circuit in a green valley), five skies, race, time attack, an endless highway with traffic, and races against other people online.
 
 ## Get the APK
 
@@ -27,7 +27,7 @@ Unity **6000.3.31f1** with Android Build Support. Open the folder, wait for the 
 | Drift | DRIFT: one tap on, one tap off | Left Ctrl or X | X |
 | Boost | tap BOOST | hold Shift | hold A |
 | Look around | a finger on the free part of the screen: all the way round the car, and from below to nearly straight above | | |
-| Horn, on the endless road | HORN above the arrows | | |
+| Horn, on the endless road and in the open world | HORN above the arrows | | |
 | Camera, five views | CAM | C | View |
 | Back on the road | RESET | R | |
 | Pause | II | P or Esc | Menu |
@@ -36,7 +36,7 @@ The car is yours alone: it does not steer or follow the road by itself, and with
 
 The cards under CHOOSE YOUR MAP, on the first page and on the page before the race, choose where to drive; TEST DRIVE has the same card on the CARS page. HARBOUR is the street circuit with walls close to the road. VALLEY goes up and down through hills and woods, with eleven corners; beside its road lie kerbs, grass and gravel before any wall comes: grass holds less than three quarters of what the road holds, and gravel takes the speed out of the car. Each track has its own best laps and ghosts, and the championship visits both.
 
-CARS on the first page shows all nineteen cars, their class (S to D), what each can do, and its paints. They really differ: from 0 to 100 km/h in 2.6 to 4.6 seconds, 231 to 371 km/h at the end of the straight, one to eight gears, and a sound for each kind of engine. TEST DRIVE takes any of them round the track alone, also one that is not bought yet. Five cars are free, the others cost credits from races. Every car has its own upgrades in the GARAGE, its own best laps and its own ghost. Who races a car with open wheels (FORMULA APEX, MERCEDES W17) meets formula cars; who races a closed car meets eleven different ones of the other sixteen, as quick as the own car, so that every car can win.
+CARS on the first page shows all twenty-one cars, their class (S to D), what each can do, and its paints. They really differ: from 0 to 100 km/h in 2.6 to 4.6 seconds, 231 to 371 km/h at the end of the straight, one to eight gears, and a sound for each kind of engine. TEST DRIVE takes any of them round the track alone, also one that is not bought yet. Five cars are free, the others cost credits from races. Every car has its own upgrades in the GARAGE, its own best laps and its own ghost. Who races a car with open wheels (FORMULA APEX, MERCEDES W17) meets formula cars; who races a closed car meets eleven different ones of the other sixteen, as quick as the own car, so that every car can win.
 
 CHAMPIONSHIP on the first page is five races, each under another sky, against the same eleven drivers. The first ten of each race get 25, 18, 15, 12, 10, 8, 6, 4, 2 and 1 points, the next race starts from the place where the last one ended (4th at best), and the table at the end decides about the title and the prize. It can be left after any race and goes on where it stopped (`Season.cs`).
 
@@ -44,11 +44,26 @@ ENDLESS ROAD on the first page is a highway that never stops, with everyday traf
 
 Small missions run along with it, one after the other: five close passes, ten cars overtaken without a crash, a kilometre at 180 or more, 200 metres of clean drift, passes against the oncoming traffic, a chain. The one that runs stands in the upper corner; done, it brings extra points, and each round asks for a little more. The page at the end counts them (`EndlessMissions.cs`).
 
+## Open world
+
+OPEN WORLD on the first page is 2 by 2 km of land where you drive wherever you like, alone or with up to fifty people: a highway ring of 5.8 km with bridges and a tunnel full of neon, town roads round the MEET PLAZA, an airfield with a runway, a drift pad, a hill pass, and tracks through mud, woods, a quarry, along the beach and through a river. It goes on where you left it.
+
+- **Ground:** each wheel feels what is under it: asphalt, gravel, dirt, mud, sand, grass, rock or water, each with its own grip and drag. Potholes, ruts and rocks are real shapes that the springs work on. Tyres leave tracks in soft ground and carry the mud on to the road.
+- **Cars:** all of them drive here. The LAMBORGHINI URUS and the MERCEDES-AMG G 65 are made for it: four driven wheels, long springs, high above the ground. A low car gets through too, but touches the ground and gets stuck in deep mud sooner.
+- **Small map:** a tap on it opens the large one with four tabs. PLACES: tap a place or any point and GO TO takes you there. MODES: the circuits, the endless road, a quick race, alone or online, without a way back over the first page. RECORDS: speed traps, jumps and drift zones. PLAYERS: who is here, and the way to them.
+- **CARS** changes the car on the same spot. **SHOW** opens doors, bonnet and tailgate (of the two 4x4 cars; the other models are one piece), sets the lamps, hazards, the light under the car, the engine and, alone, the sky, and has PHOTO MODE without any button on the picture. **CHAT** has six short words for people near you.
+- **RESET** puts the car upright on the nearest even, dry ground beside where it is stuck.
+- Speed traps, ramps and drift zones pay coins for a new best.
+
+Where things are: `Tools/open/world.py` lays roads and land and writes `World/open.bytes`; `Core/OpenMap.cs` reads it, `Core/OpenShapes.cs` and `World/OpenWorld.cs` draw it in pieces round the player, `Core/OpenDrive.cs` holds what the ground does to the car, `Race/Open.cs` puts it together, `Race/Roam.cs` counts traps, jumps and drifts. `python3 Tools/open/see.py` shows it without Unity.
+
 ## Online
 
 ONLINE on the first page races against other people, and against nobody else: as many cars start as there are people, up to twelve. **QUICK RACE** joins whoever is there and starts by itself, 15 seconds after the second one has come or as soon as all are ready; track and sky change from race to race. Who is alone sees whether others are driving just now, and can drive laps until the race calls. Who gives up a quick race loses its points, and the car goes off the road; when all others have given up, the last one has won. **MAKE A ROOM** gives five digits for friends, who type them at **JOIN A ROOM**; the host chooses track, laps and sky. Everybody comes in the own car and paint; online all cars go equally well, without the upgrades of the garage and with ARCADE handling, so that only the driver counts. Quick races count for points and a rank, and the LEADERBOARD shows who has the most of them and the best laps on every track under each sky. When the network breaks off, a computer keeps the car going until its driver is back, for half a minute at most.
 
 It needs one server that everybody meets on. A free machine of Oracle is enough, and one command puts it there: see [Server/README.md](Server/README.md). Its address stands in `Assets/ApexDrive/Resources/server.txt` and comes with the game: players press QUICK RACE or MAKE A ROOM, or type the 5 numbers of a friend's room, and never see an address.
+
+OPEN WORLD ONLINE (`Server/Plain.cs`) holds fifty people in one world and opens another one when it is full; there are no computer cars in it. A phone hears of cars within 180 m twenty to thirty times a second, up to 400 m six or seven times, and of everybody else only as a dot on the map, one or two times. It draws the nearest sixteen in full, the next ones as light shapes. Doors, lamps, paint, horn, short words and a change of car go to all who are near.
 
 TELEGRAM LOGIN, on the first page and on ONLINE, takes name and photo from Telegram and keeps everything reached in the account: coins, cars, upgrades, paints, stars, goals, points, records and the championship. On another phone, or after the game was deleted, the same login brings it all back. Without a login everything stays on the phone only (`Race/Cloud.cs`).
 
@@ -117,6 +132,8 @@ Libraries:
 - [Car Studio](https://github.com/unitycoder/com.unitycoder.carstudio) by unitycoder, VibeLicense 1.0 (`Licences/CarStudio.txt`): the shapes of seven vehicles in the traffic, made with it and changed by `Tools/endless/vehicles.py`
 - [LiteNetLib](https://github.com/RevenantX/LiteNetLib) by Ruslan Pyrch, MIT licence (`Licences/LiteNetLib.txt`): carries the news of the online races
 
+Ideas for the open world, no files of theirs: [AuraLite World Generator](https://github.com/AlexanderNyr/AuraLite-world-generator) by Alexander Nyr, Apache License 2.0 (how the land is built up out of broad and small hills with soft masks for roads and river), [SnowShaderGraph](https://github.com/mert-dev-acc/SnowShaderGraph) by Mert Kirimgeri, MIT licence, and [GenshinSandprints](https://github.com/NoiRC256/GenshinSandprints) by NoiRC256, MIT licence (tyre tracks drawn into a picture that goes with the player).
+
 These have to be named wherever the game is published:
 
 - "2021 Redbull RB16B" by [Dave Love SketchFab](https://sketchfab.com/Tyler_Dave), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: fewer triangles, own liveries without the original names and logos, parts that nobody sees left out, a driver added.
@@ -135,6 +152,8 @@ These have to be named wherever the game is published:
   - VOLTA HYBRID, REGENT V12: "Electric Luxury Fastback" and "V12 Grand Tourer" from ["Premium Vehicles"](https://vinish.dev/free-3d-models/premium-vehicles) by vinish.dev, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
   - COMET LM: ["Generic Sport Car Low Poly"](https://sketchfab.com/3d-models/generic-sport-car-low-poly-7ad3bfb2bd7449c19698fc7d0592a601) by Han66st, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
   - ZERO 50: ["FREE AI based ConceptCar 050"](https://sketchfab.com/3d-models/free-ai-based-conceptcar-050-public-domain-cc0-3f7a98a53efe48068adddf0c0f3ddbae) by Unity Fan, [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+  - LAMBORGHINI URUS, for games that earn no money only: ["Urus Absolut™"](https://sketchfab.com/3d-models/urus-absoluttm-914bbca2f7f54783a00062a695bae0ea) by [SDC PERFORMANCE](https://sketchfab.com/3Duae), [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Changed also: doors, bonnet and tailgate cut out and given hinges and an inner side; seats and dashboard come from the G 65 below
+  - MERCEDES-AMG G 65: ["Mercedes-AMG G 65"](https://sketchfab.com/3d-models/mercedes-amg-g-65-46e4138a69604e348058b91c58cd488f) by [Mona x Supercars](https://sketchfab.com/Car2022), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed also: doors, bonnet and tailgate cut out and given hinges and an inner side
   - LAMBORGHINI AVENTADOR: ["Lamborghini Aventador Roadster (www.vecarz.com)"](https://sketchfab.com/3d-models/lamborghini-aventador-roadster-wwwvecarzcom-f2d7da886a6840b6a1e9ccc6e09675f4) by [vecarz](https://sketchfab.com/heynic), [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). **NC: this car has to go before the game earns any money**, also with advertisements.
 - MERCEDES W17: ["2026 Mercedes W17"](https://sketchfab.com/3d-models/2026-mercedes-w17-b806f1e70aa343219e7158169549b97b) by Dave Love SketchFab, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), changed: fewer triangles, paint and logos baked into one picture, driver and hands of the formula car, light models for the others
 - The line of the track VALLEY, for games that earn no money only: ["Race Track - C .001 - 3.3km"](https://sketchfab.com/3d-models/race-track-c-001-33km-ae5378bd1cde4f13830eec4bf71eb3bd) by Kristo.V, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Changed: its middle line and widths taken over, heights, kerbs, run-off and everything beside the road made new. Before this game is ever sold, shows advertisements or asks for money, this track has to go or its author has to agree.
@@ -143,7 +162,7 @@ These have to be named wherever the game is published:
 - Leaves of trees, bushes and grass by [LOLIPOP](https://sketchfab.com/lolipop_1707), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: single twigs put together to new plants and rendered into one picture.
 - The rival that goes by, and the colour of the engine: "Formula 1 Whoosh Zip Flyby 6" by [Geoff-Bremner-Audio](https://freesound.org/s/745819/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: cut, filtered, played at three speeds.
 - The engine is sent through exhaust recordings from [engine-sim](https://github.com/ange-yaghi/engine-sim), copyright 2022 AngeTheGreat (Ange Yaghi), MIT licence.
-- The engines of the closed cars (V8, V10, V12, flat six, turbo, electric): made for this game, worked out from the firing order and the pipes by `Tools/audio/engines.py`. No samples of anybody.
+- The engines of the closed cars (V8, V10, V12, flat six, turbo, the V8 and V12 with two turbos, electric) and the sounds of mud, stones, water and doors (`Tools/audio/world.py`): made for this game, worked out from the firing order and the pipes by `Tools/audio/engines.py`. No samples of anybody.
 - Music: made for this game, worked out note by note by `Tools/audio/music.py`. No samples of anybody.
 - Letters: Barlow Condensed by Jeremy Tribby, SIL Open Font License 1.1 (`Assets/ApexDrive/Fonts/OFL.txt`). The Hindi words on the trucks: Noto Sans Devanagari by the Noto Project, SIL Open Font License 1.1; the font itself is not in the game.
 

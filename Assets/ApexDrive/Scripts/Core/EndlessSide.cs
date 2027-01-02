@@ -282,6 +282,11 @@ namespace ApexDrive
         {
             var a = Way(u); var o = Right(a) * hand; var mid = new Vector3(houses[number].X, 0, houses[number].Y); float low = 1e9f, top_ = -1e9f; for (int e = 0; e < 4; e++) { float y = On(hand, u + (e < 2 ? -w : w) * .9f, Col(Math.Max(.4f, off + (e % 2) * 2 * d))).Y; low = Math.Min(low, y); top_ = Math.Max(top_, y); }
             if (top_ - low > 9) return; mid.Y = kind == 0 ? low : (low + top_) / 2; float turn = kind == 2 || kind == 4 ? dice.In(-.35f, .35f) : 0; { var a2 = Vector3.Normalize(a + o * turn); o = Vector3.Normalize(o - a * turn); a = a2; }
+            House(mid, a, o, hand, w, d, floors, kind, number);
+        }
+        /// <summary>A house at a place. a: along its front, o: from the road to its back; hand: 1 if that is to the right of a.</summary>
+        void House(Vector3 mid, Vector3 a, Vector3 o, int hand, float w, float d, int floors, int kind, int number)
+        {
             int tile = kind == 0 ? new[] { 0, 1, 2, 3, 8, 7, 1 }[dice.Of(7)] : kind == 1 ? new[] { 4, 5, 6, 7, 9, 2, 4 }[dice.Of(7)] : kind == 2 ? (dice.Next() < .75f ? 0 : 8) : kind == 3 ? new[] { 2, 6, 3, 1 }[dice.Of(4)] : 13; float rooms = tile == 1 || tile == 3 ? 5 : tile == 2 || tile == 4 || tile == 5 || tile == 9 ? 4 : tile == 7 ? 8 : 6, step = kind == 2 ? 3 : 3.3f, glass = tile == 4 || tile == 5 || tile == 9 ? .32f : tile == 13 ? 0 : .10f;
             var paint = tile == 8 ? new Vector3(1, .95f, .92f) : kind == 1 && glass > .2f ? new Vector3(.85f, .92f, 1) * dice.In(.8f, 1.05f) : kind == 4 ? new Vector3(.93f, .76f, .56f) * dice.In(.85f, 1.05f) : Walls_[dice.Of(Walls_.Length)]; int start = dice.Of(5); float foot = kind == 0 ? 4 : 0, up = foot + floors * step; uint num = (uint)((number * 37 + first) & 255);
             void Piece(Vector3 p0, Vector3 p1, float y0, float y1, float v0, float v1, float u0, float u1, int t, Vector3 tone, float sky0, float sky1, float mirror)
