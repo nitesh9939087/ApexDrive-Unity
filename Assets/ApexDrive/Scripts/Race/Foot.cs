@@ -66,8 +66,11 @@ namespace ApexDrive
         {
             if (life == null || !town) return; HowMuch(); if (doorsShut > 0 && (doorsShut -= dt) <= 0) me.show.Doors = false; Keys(); if (walks) Walking(dt); input.turned = walks ? input.turned : Vector2.zero; var t = me.transform; float v = me.Sim.speed, slow = dt > 0 ? (wasSpeed - v) / dt : 0; wasSpeed = v;
             bool open = busyHands || photo; var s = me.Sim.spec; life.Step(new Life.Now { place = Num(Here), car = Num(t.position), carAhead = N.Vector3.Normalize(new N.Vector3(Mathf.Sin(Turned), 0, Mathf.Cos(Turned))), speed = walks ? walker.Pace : v, slow = slow, knock = Mathf.Max(knocked, me.hit), half = s.halfLength, wide = s.halfWidth, walks = walks, press = pressed && !open }, dt); pressed = false; knocked = 0;
-            Lead(dt);
+            Lead(dt); Welcome(dt, open);
         }
+        // The first time: three things that one would not find by oneself, one after the other.
+        float tipIn = 7; int tip; static readonly string[,] Tips = { { "THIS IS YOUR TOWN", "Stop and tap GET OUT to walk" }, { "WORK FOR COINS", "Tap LIFE: jobs, houses, who you are" }, { "START WITH THE TEST", "The driving test opens taxi and road service" } };
+        void Welcome(float dt, bool open) { if (life.save.met || open || moving || life.job != Job.None || (tipIn -= dt) > 0) return; hud.Say(Tips[tip, 0], Tips[tip, 1], 3.4f); tipIn = 6; if (++tip < 3) return; tip = 0; life.save.met = true; save.Keep(); }
         void Keys()
         {
             var k = Keyboard.current; var p = Gamepad.current; if (k != null && !busyHands) { if (k.gKey.wasPressedThisFrame) { if (walks) { if (MayEnter) GetIn(); } else GetOut(); } if (k.hKey.wasPressedThisFrame) Press(); if (walks && k.spaceKey.wasPressedThisFrame) Jump(); }
