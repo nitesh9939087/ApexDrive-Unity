@@ -288,7 +288,9 @@ namespace ApexDrive
         float pinned, freeing; int freeSide; bool noseIn;
         void Unpin(Vector3 ahead, float dt)
         {
-            bool gas = throttle > .3f && Math.Abs(steerWant) > .2f && !reversing && brake < .1f; var h = circuit.Heading(s); float off = Turned(MathF.Atan2(h.X, h.Z) - heading);
+            bool gas = throttle > .3f && Math.Abs(steerWant) > .2f && !reversing && brake < .1f; var h = circuit.open != null ? RoadWay() : circuit.Heading(s);
+            // Where there is no road it turns to the side that the wheel points to.
+            float off = h == Vector3.Zero ? Math.Sign(steerWant) * 1.5f : Turned(MathF.Atan2(h.X, h.Z) - heading);
             if (freeing <= 0)
             {
                 pinned = noseIn && gas && Math.Abs(forward) < 2.5f ? pinned + dt : Math.Max(0, pinned - dt * 3); if (pinned < .25f) return; pinned = 0; freeing = 1.6f;

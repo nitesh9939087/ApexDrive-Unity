@@ -174,4 +174,39 @@ public static class OpenBench
         }
         return (window, -best, slide);
     }
+
+    /// <summary>
+    /// A person with two arrows drives through the real world, from place to place along the roads: he sees everything a fifth of a second late, taps and holds, goes as fast as the next bend allows (push: 1 is somebody who knows the car), brakes before it and gives gas behind it.
+    /// Tells the mean speed, for how much of the time a wheel was beside the road, how often he hit something, how often a minute he presses an arrow, and the largest slide.
+    /// </summary>
+    public static (float kmh, float beside, int hits, float presses, float slide) Drive(int car, Vector2[] through, float push = 1, float most = 400, float late = .2f)
+    {
+        var map = OpenRig.Real(); var route = new Route(map); var from = through[0]; var r = new OpenRig(map, car); var first = new Vector3(from.X, map.Height(from.X, from.Y), from.Y);
+        float way = 0, secs = 0, beside = 0, slide = 0, owed = 0, wait = 0; int presses = 0, hits = 0, side = 0; var seen = new Queue<(Vector3 p, float way, float v, float yaw)>();
+        for (int leg = 1; leg < through.Length; leg++)
+        {
+            var to = new Vector3(through[leg].X, map.Height(through[leg].X, through[leg].Y), through[leg].Y); route.Find(leg == 1 ? first : r.place, to); if (leg == 1) { var d = route.Point(6) - first; r.Put(from.X, from.Y, MathF.Atan2(d.X, d.Z) * Deg); }
+            for (float began = secs; secs - began < most; )
+            {
+                secs += OpenRig.Dt; seen.Enqueue((r.place, r.sim.heading, r.sim.speed, r.sim.yawRate)); if (seen.Count > late / OpenRig.Dt) seen.Dequeue(); var e = seen.Peek(); route.Follow(r.place); if (route.Long < 12) break;
+                // The own lane is 2 m right of the line on the map.
+                float v = MathF.Max(e.v, 3), see = 5 + v * .5f; Vector3 Lane(float a) { var p = route.Point(a); var q = route.Point(a + 3); var d = q - p; d.Y = 0; if (d.LengthSquared() < .01f) return p; d = Vector3.Normalize(d); return p + new Vector3(d.Z, 0, -d.X) * 2; }
+                var goal = Lane(see) - r.place; float off = Turned(MathF.Atan2(goal.X, goal.Z) - r.sim.heading), need = 2 * v * MathF.Sin(Math.Clamp(off, -1.5f, 1.5f)) / see, full = Math.Min(r.spec.arcRound, r.sim.ArcadeGrip(v) * .85f / v); owed = Math.Clamp(owed + (need / full - side) * OpenRig.Dt, -.12f, .12f); wait -= OpenRig.Dt;
+                int want = owed > .03f || need > full * .9f ? 1 : owed < -.03f || need < -full * .9f ? -1 : side * (need * side > full * .5f ? 1 : 0); if (want != side && wait <= 0) { if (want != 0) presses++; side = want; wait = .07f; }
+                // How fast may he be: he looks at the bends ahead, and how far he can still brake.
+                float may = 70, stop = r.sim.ArcadeStop(v) * .55f, far = 30 + v * v / (2 * stop); for (float a = 4; a < far; a += 4)
+                {
+                    var p = route.Point(a - 4); var q = route.Point(a + 5); var z = route.Point(a + 14); var d0 = q - p; var d1 = z - q; float bend = MathF.Max(1e-3f, MathF.Abs(Turned(MathF.Atan2(d1.X, d1.Z) - MathF.Atan2(d0.X, d0.Z))) / 10), here = 14;
+                    for (int k = 0; k < 3; k++) here = MathF.Sqrt(r.sim.ArcadeGrip(here) * .62f * push / bend); may = Math.Min(may, MathF.Sqrt(here * here + 2 * stop * MathF.Max(0, a - 6)));
+                }
+                float gas = r.sim.speed < may - 1 ? 1 : r.sim.speed < may ? .35f : 0, brake = r.sim.speed > may + 1.5f ? Math.Min(1, (r.sim.speed - may) * .25f) : 0; var was = r.place; float hit = r.sim.wallHit; r.Step(side, gas, brake); Watch?.Invoke(r); way += Flat(r.place - was); if (r.sim.wallHit > 1 && hit <= 1) hits++; slide = Math.Max(slide, MathF.Abs(r.sim.slide) * (r.sim.speed > 6 ? 1 : 0));
+                int out_ = 0; for (int i = 0; i < 4; i++) { if (r.sim.wheels[i].surface != Surface.Road) out_++; } if (out_ > 0) beside += OpenRig.Dt;
+                if (r.sim.Stuck) return (way / secs * 3.6f, beside / secs, 99, 0, 0);
+            }
+        }
+        return (way / secs * 3.6f, beside / secs, hits, presses / secs * 60, slide * Deg);
+    }
+    /// <summary>Round the blocks of the town, and out over the pass, along the highway and back on the port road: never back the way one came.</summary>
+    public static readonly Vector2[] Town = { new(-190, -100), new(-190, -300), new(-140, -350), new(-91, -310), new(-40, -268), new(8, -230), new(-40, -181), new(-90, -120), new(-150, -52), new(-190, -120), new(-190, -240), new(-140, -271), new(-91, -320), new(-40, -352), new(8, -300), new(8, -120) };
+    public static Vector2[] Country { get { var m = OpenRig.Real(); Vector2 P(int road, int row) => new(m.roads[road].x[row], m.roads[road].z[row]); return new[] { P(4, 20), P(4, 400), P(4, 780), new(840, -136), P(2, 30), P(2, 200), P(2, 400) }; } }
 }
