@@ -38,6 +38,8 @@ namespace ApexDrive
         public float mood { get; private set; } = -1; public float left { get; private set; } = -1;
         /// <summary>News for the screen: a large word, a small one, whether it is good; coins that have been earned or spent; a soul was given something.</summary>
         public Action<string, string, bool> Said; public Action<int> Paid; public Func<int> Coins; public Action Kept;
+        /// <summary>The vehicle of the job (an id of Cars.All that only work has), null: he drives his own car. The game gives it to him in the yard and takes it back when the work is over (Race/Work.cs).</summary>
+        public string vehicle { get; private set; }
         EndlessRoad.Dice dice; float way, fast, hurry, ride; int faults, ask = -1, stops; Soul soul; public Mover broken { get; private set; } Vector3 spot; float askEnd; int mate; string who; readonly List<Vector3> test = new List<Vector3>();
 
         public Life(OpenMap map, Streets streets, LifeSave save, int seed = 5)
@@ -69,7 +71,7 @@ namespace ApexDrive
 
         /// <summary>Takes a job. It begins in its yard.</summary>
         public bool Begin(Job j) { Stop(false); if (j == Job.None) return false; if (!May(j)) { Said?.Invoke("LICENCE NEEDED", "Pass the driving test first", false); return false; } job = j; step = 0; stops = 0; Goal(YardSpot(j), 12, j == Job.School ? "DRIVING SCHOOL" : JobNames[(int)j], j == Job.School ? "Stop in the yard" : OpenMap.Yards.TryGetValue(YardOf[(int)j], out var yard) ? "Start in the " + yard + " yard" : "Start at the " + map.Places.Of(YardOf[(int)j]).name); return true; }
-        public void Stop(bool say = true) { if (job != Job.None && say) Said?.Invoke("WORK IS OVER", JobNames[(int)job], true); job = Job.None; step = 0; hasGoal = false; mood = left = -1; doing = 0; does = Act.Idle; Away(); } void Away() { if (soul != null) soul.on = false; soul = null; broken = null; streets.broken = null; }
+        public void Stop(bool say = true) { if (job != Job.None && say) Said?.Invoke("WORK IS OVER", JobNames[(int)job], true); job = Job.None; vehicle = null; step = 0; hasGoal = false; mood = left = -1; doing = 0; does = Act.Idle; Away(); } void Away() { if (soul != null) soul.on = false; soul = null; broken = null; streets.broken = null; }
         void Goal(Vector3 at, float reach, string title, string note, bool foot = false) { at.Y = map.Height(at.X, at.Z, at.Y + 2); goal = at; this.reach = reach; this.title = title; this.note = note; onFoot = foot; hasGoal = true; goals++; }
 
         static readonly string[] Men = { "RAHUL", "ARJUN", "VIKRAM", "SAM", "LEO", "KABIR", "MARCO", "ADAM" }, Women = { "PRIYA", "ANANYA", "MEERA", "SARA", "NINA", "ZOYA", "LENA", "ISHA" }; static readonly bool[] Woman = { false, false, true, true, false, false, false, true, false };
